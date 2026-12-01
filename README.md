@@ -1,0 +1,37 @@
+# Schach 2027
+
+Schach mit **Evolutionen**, **Helden** und **Champions**. Vor der Partie belegst du bis zu drei Slots, danach gelten die normalen Schachregeln, nur deine Figuren können mehr.
+
+Spielen: lokal zu zweit an einem Gerät oder online. Online erstellt einer einen Raum und schickt den Link, der andere öffnet ihn.
+
+## Regeln
+
+Normales Schach: Schachmatt gewinnt, Patt ist Remis, mit Rochade, en passant und Umwandlung. Dazu kommen drei Slots:
+
+| Slot | Art | Wie |
+|---|---|---|
+| Evolution | passiv | gilt für alle eigenen Figuren einer Art (Bauer, Springer, Läufer, Turm). Jede lädt sich durch ihre eigenen Züge auf, Schlagen zählt doppelt. Ist sie voll, leuchtet sie golden. |
+| Held | aktiv | einmal pro Partie setzt eine Figur dieser Art statt eines Zugs ihre Fähigkeit ein. |
+| Champion | aktiv | König oder Dame. Fähigkeit statt eines Zugs, erstmals im 6. Zug, danach mit Abklingzeit, dafür mit Nachteil. |
+
+Eine Fähigkeit darf den eigenen König nie im Schach lassen. Die einzelnen Karten mit Werten stehen in `src/core/chess.ts` (`EVOS`, `HEROES`, `CHAMPS`) und im Spiel unter „Regeln“.
+
+## Technik
+
+- Vite + TypeScript + Svelte 5. Die Spiellogik (`src/core/chess.ts`) ist reines TypeScript ohne DOM und deterministisch.
+- Online über [trystero](https://github.com/dmotz/trystero): WebRTC direkt zwischen den beiden Spielern, vermittelt über öffentliche Nostr-Relays. Es gibt keinen eigenen Server, gehostet wird statisch auf GitHub Pages.
+- Beide Seiten rechnen dieselbe Partie. Übers Netz gehen nur Aktionen (`{ ply, a }`), jede Seite prüft sie mit `play()`, bevor sie sie übernimmt.
+- Lädt ein Spieler neu, schickt ihm der andere die Partie nach (`sync`).
+- `?net=local` verbindet Tabs desselben Browsers über `BroadcastChannel`, zum Testen ohne Internet.
+
+## Entwickeln
+
+```
+npm install
+npm run dev               # Entwicklungsserver
+npx tsc --noEmit -p .     # Typprüfung
+npm test                  # Tests der Spiellogik
+npm run build             # Produktions-Build nach dist/
+```
+
+Jeder Push auf `main` baut und veröffentlicht über `.github/workflows/deploy.yml` auf GitHub Pages.
