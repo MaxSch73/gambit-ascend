@@ -12,6 +12,8 @@ export interface Net {
   onError?: (err: unknown) => void;
   readonly peerCount: number;
   readonly closed: boolean;
+  /** Aktuellen Peer abweisen (bis zum Verlassen ignorieren) und zum nächsten wartenden wechseln. */
+  skip(): void;
   leave(): void;
 }
 
@@ -49,6 +51,7 @@ async function p2p(room: string): Promise<Net> {
       onLeave: () => {},
       get peerCount() { return 0; },
       get closed() { return true; },
+      skip: () => {},
       leave: () => {},
     };
     queueMicrotask(() => dead.onError?.(err));
@@ -57,6 +60,9 @@ async function p2p(room: string): Promise<Net> {
 
   let closed = false;
   let activePeer: string | null = null;
+  // Alle verbundenen Peers; nur einer ist aktiv. Abgewiesene bleiben bis zum Verlassen gesperrt.
+  const peers = new Set<string>();
+  const blocked = new Set<string>();
   const actions = new Map<string, MessageAction<any>>();
   const handlers = new Map<string, (d: any) => void>();
   const unsubs: (() => void)[] = [];
@@ -96,6 +102,12 @@ async function p2p(room: string): Promise<Net> {
     onLeave: () => {},
     get peerCount() { return activePeer ? 1 : 0; },
     get closed() { return closed; },
+    skip() {
+      if (closed || !activePeer) return;
+      blocked.add(activePeer);
+      activePeer = null;
+      queueMicrotask(promote);
+    },
     leave() {
       if (closed) return;
       closed = true;
@@ -110,16 +122,30 @@ async function p2p(room: string): Promise<Net> {
     },
   };
 
+  const promote = () => {
+    if (closed || activePeer !== null) return;
+    for (const p of peers) {
+      if (blocked.has(p)) continue;
+      activePeer = p;
+      n.onJoin();
+      return;
+    }
+  };
+
   unsubs.push(
     r.onPeerJoin(({ peerId }) => {
-      if (closed || activePeer !== null) return;
-      activePeer = peerId;
-      n.onJoin();
+      if (closed) return;
+      peers.add(peerId);
+      promote();
     }),
     r.onPeerLeave(({ peerId }) => {
-      if (closed || peerId !== activePeer) return;
+      if (closed) return;
+      peers.delete(peerId);
+      blocked.delete(peerId);
+      if (peerId !== activePeer) return;
       activePeer = null;
       n.onLeave();
+      promote();
     }),
     r.onError((err) => {
       if (!closed) n.onError?.(err);
@@ -139,15 +165,31 @@ function local(room: string): Net {
   const handlers = new Map<string, (d: any) => void>();
   let closed = false;
   let activePeer: string | null = null;
+  const peers = new Set<string>();
+  const blocked = new Set<string>();
 
   const post = (msg: Record<string, unknown>) => {
     if (closed) return;
     try { ch.postMessage(msg); } catch { /* channel already closed */ }
   };
 
+  // _leave geht an alle, damit auch wartende Tabs ihre Peer-Liste aufräumen.
   const onPageHide = () => {
     if (closed) return;
-    try { ch.postMessage({ from: selfId, to: activePeer ?? undefined, type: '_leave' }); } catch { /* ignore */ }
+    try { ch.postMessage({ from: selfId, type: '_leave' }); } catch { /* ignore */ }
+  };
+
+  const pair = (id: string) => {
+    activePeer = id;
+    post({ from: selfId, to: id, type: '_here' });
+    n.onJoin();
+  };
+
+  const promote = () => {
+    if (closed || activePeer !== null) return;
+    for (const p of peers) {
+      if (!blocked.has(p)) return pair(p);
+    }
   };
 
   const n: Net = {
@@ -164,15 +206,20 @@ function local(room: string): Net {
     onLeave: () => {},
     get peerCount() { return activePeer ? 1 : 0; },
     get closed() { return closed; },
+    skip() {
+      if (closed || !activePeer) return;
+      blocked.add(activePeer);
+      activePeer = null;
+      queueMicrotask(promote);
+    },
     leave() {
       if (closed) return;
       closed = true;
-      const peer = activePeer;
       activePeer = null;
       handlers.clear();
       if (typeof removeEventListener === 'function') removeEventListener('pagehide', onPageHide);
       ch.onmessage = null;
-      try { ch.postMessage({ from: selfId, to: peer ?? undefined, type: '_leave' }); } catch { /* ignore */ }
+      try { ch.postMessage({ from: selfId, type: '_leave' }); } catch { /* ignore */ }
       try { ch.close(); } catch { /* ignore */ }
     },
   };
@@ -184,26 +231,26 @@ function local(room: string): Net {
     if (m.to !== undefined && m.to !== selfId) return;
 
     if (m.type === '_join') {
-      if (activePeer === null) {
-        activePeer = from;
-        post({ from: selfId, to: from, type: '_here' });
-        n.onJoin();
-      } else if (activePeer === from) {
-        post({ from: selfId, to: from, type: '_here' });
-      }
+      peers.add(from);
+      if (activePeer === null && !blocked.has(from)) pair(from);
+      else if (activePeer === from) post({ from: selfId, to: from, type: '_here' });
       return;
     }
     if (m.type === '_here') {
-      if (activePeer === null) {
+      peers.add(from);
+      if (activePeer === null && !blocked.has(from)) {
         activePeer = from;
         n.onJoin();
       }
       return;
     }
     if (m.type === '_leave') {
+      peers.delete(from);
+      blocked.delete(from);
       if (activePeer === from) {
         activePeer = null;
         n.onLeave();
+        promote();
       }
       return;
     }

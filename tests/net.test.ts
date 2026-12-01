@@ -3,18 +3,28 @@ import assert from 'node:assert/strict';
 import { newGame, play, sanitizeLoadout, type Action, type Loadout } from '../src/core/chess.ts';
 import { connect, newRoomCode, parseRoom } from '../src/net.ts';
 import {
+  applyCatchup,
+  checkSeatProof,
   cleanName,
   commitLoadout,
+  compatTag,
+  deriveMatchKey,
+  isToken,
   makeNonce,
+  parseMatchRecord,
+  PROTOCOL_VERSION,
   replaySync,
+  seatProof,
   sha256Sync,
   validateRemoteAct,
   verifyCommit,
 } from '../src/lib/protocol.ts';
 import {
+  keysWithPrefix,
   readJson,
   readSession,
   readText,
+  removeKey,
   writeJson,
   writeSession,
   writeText,
@@ -227,6 +237,112 @@ await test('replaySync lehnt korrupte oder manipulierte Sync-Daten ab', () => {
   assert.equal(replaySync(validStart, [{ bogus: true }]), null);
 });
 
+// ---------- Commitment einfrieren (Konter-Pick) ----------
+
+await test('Eingefrorenes Commitment: ein nachgeschobenes Konter-Loadout fällt durch', async () => {
+  // Gast committet A, Gastgeber friert dieses Commitment beim Klick ein.
+  const loA: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
+  const nonceA = makeNonce();
+  const frozen = await commitLoadout(loA, nonceA);
+  // Nach dem Aufdecken des Gastgebers schickt der Gast ein neues Commitment für ein Konter-Loadout.
+  const loB: Loadout = { evo: 'p', hero: 'r', champ: 'q' };
+  const nonceB = makeNonce();
+  const later = await commitLoadout(loB, nonceB);
+  // Prüfung gegen das neueste Commitment würde den Konter durchlassen ...
+  assert.equal(await verifyCommit(loB, nonceB, later), true);
+  // ... gegen das eingefrorene nicht.
+  assert.equal(await verifyCommit(loB, nonceB, frozen), false);
+  assert.equal(await verifyCommit(loA, nonceA, frozen), true);
+});
+
+// ---------- Version, Sitz-Nachweis, Nachholen, gespeicherte Partie ----------
+
+await test('compatTag und isToken', () => {
+  assert.equal(compatTag('abc123'), `p${PROTOCOL_VERSION}:abc123`);
+  assert.notEqual(compatTag('abc123'), compatTag('abc124'));
+  assert.equal(isToken(makeNonce(), 32), true);
+  assert.equal(isToken(sha256Sync('x'), 64), true);
+  assert.equal(isToken('A'.repeat(32), 32), false);
+  assert.equal(isToken('g'.repeat(32), 32), false);
+  assert.equal(isToken('a'.repeat(31), 32), false);
+  assert.equal(isToken(42, 32), false);
+});
+
+await test('Sitz-Nachweis: nur mit Partieschlüssel, passender Herausforderung und Seite', () => {
+  const id = makeNonce();
+  const hostNonce = makeNonce();
+  const guestNonce = makeNonce();
+  const key = deriveMatchKey(id, hostNonce, guestNonce);
+  assert.equal(key, deriveMatchKey(id, hostNonce, guestNonce));
+  assert.equal(isToken(key, 64), true);
+  assert.notEqual(key, deriveMatchKey(id, guestNonce, hostNonce));
+
+  const chal = makeNonce();
+  const proof = seatProof(key, chal, 'g');
+  assert.equal(checkSeatProof(key, chal, 'g', proof), true);
+  // Falsche Seite, alte Herausforderung (Replay), falscher Schlüssel, Müll
+  assert.equal(checkSeatProof(key, chal, 'h', proof), false);
+  assert.equal(checkSeatProof(key, makeNonce(), 'g', proof), false);
+  assert.equal(checkSeatProof(deriveMatchKey(id, hostNonce, makeNonce()), chal, 'g', proof), false);
+  assert.equal(checkSeatProof(key, '', 'g', seatProof(key, '', 'g')), false);
+  assert.equal(checkSeatProof(key, chal, 'g', null), false);
+  assert.equal(checkSeatProof(key, chal, 'g', proof.slice(1)), false);
+});
+
+await test('applyCatchup übernimmt nur legale Aktionen des Gegners', () => {
+  const s0 = newGame(NONE, NONE);
+  const e4: Action = { t: 'move', from: sq('e2'), to: sq('e4') };
+  const e5: Action = { t: 'move', from: sq('e7'), to: sq('e5') };
+  const nf3: Action = { t: 'move', from: sq('g1'), to: sq('f3') };
+
+  // Schwarz holt Weiß' Zug nach
+  const a = applyCatchup(s0, 'b', [e4]);
+  assert.equal(a.actions.length, 1);
+  assert.equal(a.state.ply, 1);
+
+  // Eigene Züge kann der Gegner nicht unterschieben: Schluss beim ersten fremden Zug
+  const b = applyCatchup(s0, 'b', [e4, e5, nf3]);
+  assert.equal(b.actions.length, 1);
+  assert.equal(b.state.ply, 1);
+
+  // Zug und anschließende Aufgabe des Gegners
+  const s1 = play(s0, e4)!;
+  const c = applyCatchup(s1, 'w', [e5, { t: 'resign', c: 'b' }]);
+  assert.equal(c.actions.length, 2);
+  assert.deepEqual(c.state.result, { winner: 'w', reason: 'Schwarz gibt auf' });
+
+  // Illegales, Müll und fremde Aufgabe: nichts passiert
+  assert.equal(applyCatchup(s0, 'b', [{ t: 'move', from: sq('e2'), to: sq('e6') }]).actions.length, 0);
+  assert.equal(applyCatchup(s0, 'b', 'nope').actions.length, 0);
+  assert.equal(applyCatchup(s0, 'b', [{ t: 'resign', c: 'b' }]).actions.length, 0);
+  assert.equal(applyCatchup(s0, 'b', new Array(2001).fill(e4)).actions.length, 0);
+});
+
+await test('parseMatchRecord prüft gespeicherte Partien vollständig', () => {
+  const start = { w: { name: 'A', loadout: NONE }, b: { name: 'B', loadout: NONE }, hostColor: 'w' };
+  const actions: Action[] = [
+    { t: 'move', from: sq('e2'), to: sq('e4') },
+    { t: 'move', from: sq('e7'), to: sq('e5') },
+  ];
+  const id = makeNonce();
+  const key = sha256Sync('k');
+  const rec = parseMatchRecord(JSON.parse(JSON.stringify({ id, key, start, actions, at: 123 })));
+  assert.ok(rec);
+  assert.equal(rec.id, id);
+  assert.equal(rec.key, key);
+  assert.equal(rec.at, 123);
+  assert.equal(rec.state.ply, 2);
+  assert.equal(rec.actions.length, 2);
+  assert.equal(rec.start.hostColor, 'w');
+
+  assert.equal(parseMatchRecord(null), null);
+  assert.equal(parseMatchRecord({ id: 'kurz', key, start, actions }), null);
+  assert.equal(parseMatchRecord({ id, key: 'x', start, actions }), null);
+  assert.equal(parseMatchRecord({ id, key, start, actions: [{ t: 'move', from: sq('e2'), to: sq('e5') }] }), null);
+  assert.equal(parseMatchRecord({ id, key, start: { ...start, hostColor: 'x' }, actions }), null);
+  assert.equal(parseMatchRecord({ id, key, start, actions })?.at, 0);
+});
+
 // ---------- local() Transport-Lebenszyklus & 3.-Peer-Isolation ----------
 
 await test('local()-Transport: Idempotentes leave, pagehide-Aufräumen, Stale-Guard und 3.-Peer-Schutz', async () => {
@@ -311,12 +427,39 @@ await test('local()-Transport: Idempotentes leave, pagehide-Aufräumen, Stale-Gu
     assert.equal(a.peerCount, 0);
     assert.equal(pagehideListeners.size, 1);
 
+    // skip(): A weist den aktiven Peer ab und nimmt den wartenden
+    const d = await connect('room42');
+    await flush();
+    assert.equal(aJoins, 2);
+    let eJoins = 0;
+    const e = await connect('room42');
+    e.onJoin = () => eJoins++;
+    await flush();
+    assert.equal(eJoins, 0); // A ist schon mit D verbunden
+    d.send('ping', { n: 3 });
+    await flush();
+    assert.deepEqual(aMsgs, [{ n: 1 }, { n: 3 }]);
+    a.skip();
+    await flush();
+    assert.equal(aJoins, 3);
+    assert.equal(eJoins, 1);
+    d.send('ping', { n: 4 }); // abgewiesen: wird ignoriert
+    e.send('ping', { n: 5 });
+    await flush();
+    assert.deepEqual(aMsgs, [{ n: 1 }, { n: 3 }, { n: 5 }]);
+    e.leave();
+    await flush();
+    assert.equal(a.peerCount, 0); // D bleibt gesperrt und rückt nicht nach
+    d.leave();
+    await flush();
+
     // Doppeltes leave() darf nicht werfen; Nachrichten danach werden ignoriert
     a.leave();
     a.leave();
     b.leave();
     assert.equal(a.closed, true);
     assert.equal(pagehideListeners.size, 0);
+    assert.doesNotThrow(() => a.skip());
     assert.doesNotThrow(() => a.send('ping', { n: 2 }));
   } finally {
     (globalThis as any).BroadcastChannel = origBC;
@@ -337,6 +480,9 @@ await test('storage-Wrapper lesen/schreiben sicher und fangen Speicherfehler ab'
     return {
       getItem: (k: string) => (m.has(k) ? m.get(k)! : null),
       setItem: (k: string, v: string) => void m.set(k, String(v)),
+      removeItem: (k: string) => void m.delete(k),
+      key: (i: number) => [...m.keys()][i] ?? null,
+      get length() { return m.size; },
     };
   };
 
@@ -354,6 +500,13 @@ await test('storage-Wrapper lesen/schreiben sicher und fangen Speicherfehler ab'
     // Defektes JSON liefert Fallback
     writeText('bad', '{not-json');
     assert.deepEqual(readJson('bad', NONE, sanitizeLoadout), NONE);
+
+    // Präfix-Suche und Entfernen
+    writeText('s27:match:abc:h', '{}');
+    writeText('s27:match:abc:g', '{}');
+    assert.deepEqual(keysWithPrefix('s27:match:').sort(), ['s27:match:abc:g', 's27:match:abc:h']);
+    removeKey('s27:match:abc:h');
+    assert.deepEqual(keysWithPrefix('s27:match:'), ['s27:match:abc:g']);
 
     // sessionStorage
     assert.equal(readSession('host'), null);
@@ -374,6 +527,8 @@ await test('storage-Wrapper lesen/schreiben sicher und fangen Speicherfehler ab'
     assert.equal(writeJson('lo', NONE), false);
     assert.equal(readSession('host'), null);
     assert.equal(writeSession('host', '1'), false);
+    assert.deepEqual(keysWithPrefix('s27:'), []);
+    assert.doesNotThrow(() => removeKey('k'));
   } finally {
     if (origLS) Object.defineProperty(globalThis, 'localStorage', origLS);
     else delete (globalThis as any).localStorage;

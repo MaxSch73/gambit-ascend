@@ -236,8 +236,9 @@ test('detectLang wählt Deutsch für de-Locales/leer und Englisch für internati
 test('Alle Netzfehler-Schlüssel sind in DE und EN hinterlegt', () => {
   const keys: NetErrorKey[] = [
     'connProblem', 'missingHostCommit', 'hostCommitMismatch',
-    'missingPeerCommit', 'peerCommitMismatch',
+    'peerCommitMismatch',
     'startUnconfirmed', 'startAborted', 'startTimeout',
+    'revealedAborted', 'versionMismatch', 'intruder', 'roomBusy',
   ];
   for (const k of keys) {
     assert.ok(netErrorText(k, 'de').length > 10);

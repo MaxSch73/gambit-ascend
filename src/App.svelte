@@ -12,22 +12,45 @@
   import { unlockAudio } from './lib/sound';
   import { newGame, play, sanitizeLoadout, other, type Action, type Color, type Loadout, type State } from './core/chess';
   import {
+    applyCatchup,
+    checkSeatProof,
     cleanName,
     commitLoadout,
+    compatTag,
+    deriveMatchKey,
+    isToken,
     makeNonce,
-    replaySync,
+    parseMatchRecord,
+    seatProof,
     validateRemoteAct,
     verifyCommit,
+    type MatchRecord,
     type MatchStart,
     type PlayerSide,
-    type SyncResult,
   } from './lib/protocol';
-  import { readJson, readSession, readText, writeJson, writeSession, writeText } from './lib/storage';
+  import { keysWithPrefix, readJson, readSession, readText, removeKey, writeJson, writeSession, writeText } from './lib/storage';
   import { connect, parseRoom, newRoomCode, type Net } from './net';
 
-  type GameSession = { s: State; names: Record<Color, string> | null; me: Color | null; start?: MatchStart; actions: Action[] };
-  type PendingHost = { id: string; hostColor: Color; name: string; loadout: Loadout; nonce: string };
-  type PendingGuest = { id: string; start: MatchStart };
+  /** Online-Partien tragen `id` und `key` (geheimer Partieschlüssel für den Sitz-Nachweis). */
+  type GameSession = {
+    s: State;
+    names: Record<Color, string> | null;
+    me: Color | null;
+    start?: MatchStart;
+    actions: Action[];
+    id?: string;
+    key?: string;
+  };
+  /** Ein verschicktes Commitment samt dem, was es verbirgt. */
+  type Sent = { lo: Loadout; nonce: string; commit: string };
+  type PendingHost = { id: string; hostColor: Color; name: string; mine: Sent; guestCommit: string };
+  type PendingGuest = { id: string; start: MatchStart; key: string };
+
+  const COMPAT = compatTag(__RULES_HASH__);
+  const MATCH_PREFIX = 's27:match:';
+  const MATCH_TTL = 3 * 24 * 60 * 60 * 1000;
+  const ADMIT_MS = 8000;
+  const recKey = (code: string, host: boolean) => MATCH_PREFIX + code + (host ? ':h' : ':g');
 
   const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
 
@@ -48,9 +71,20 @@
   let nonce = makeNonce();
   let lastLoKey = '';
   let helloSeq = 0;
+  let sent: Sent[] = []; // die letzten zwei verschickten Commitments
   let pendingHost: PendingHost | null = null;
   let pendingGuest: PendingGuest | null = null;
+  let revealedUnstarted = false; // Gast hat aufgedeckt, aber die Partie begann nicht
   let startTimer: ReturnType<typeof setTimeout> | undefined;
+  let admitTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // Pro Verbindung (neu bei jedem Beitritt eines Peers)
+  let connSeq = 0;
+  let myChal = '';
+  let peerChal = '';
+  let replied = false;
+  let seatShown = false; // Gegner weiß, dass wir in der aktuellen Partie sitzen
+  let peerN: number | null = null; // Aktionsanzahl des Gegners laut `resume`
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
   let room = $state('');
@@ -90,6 +124,7 @@
   $effect(() => {
     return () => {
       clearTimeout(startTimer);
+      clearTimeout(admitTimer);
       clearTimeout(copyTimer);
     };
   });
@@ -103,33 +138,80 @@
   }
 
   // ---------- online ----------
+  // Ablauf: `hello` (Commitment, Herausforderung, Partie-ID) -> beim Start `reveal-req`/`reveal-res`/`start`.
+  // Nach dem Wiederverbinden beweisen beide mit `resume` ihren Sitz und holen fehlende Züge per `catchup` nach.
+  // Wer in einer laufenden Partie seinen Sitz nicht beweist, wird abgewiesen (`busy`) und übersprungen.
+
   async function sendHello() {
     const cur = net;
     if (!cur || cur.closed) return;
     const seq = ++helloSeq;
     const lo = sanitizeLoadout(loadout);
-    const commit = await commitLoadout(lo, nonce);
+    const n = nonce;
+    const commit = await commitLoadout(lo, n);
     if (net !== cur || cur.closed || seq !== helloSeq) return;
-    cur.send('hello', { name: cleanName(name, tr.defaultPlayer), commit, inGame: !!game?.start });
+    if (sent.at(-1)?.commit !== commit) sent = [...sent.slice(-1), { lo, nonce: n, commit }];
+    cur.send('hello', {
+      v: COMPAT,
+      name: cleanName(name, tr.defaultPlayer),
+      commit,
+      chal: myChal,
+      match: game?.id ?? null,
+    });
   }
 
-  function applyStart(start: MatchStart, state: State, actions: Action[]) {
+  function applyStart(start: MatchStart, state: State, actions: Action[], id: string, key: string) {
     const me: Color = isHost ? start.hostColor : other(start.hostColor);
     hideResult = false;
     // Gleiche Namen (z. B. beide „Spieler“ / „Player“) wären mehrdeutig: dann Farben zeigen.
     const names = start.w.name === start.b.name ? null : { w: start.w.name, b: start.b.name };
-    game = { s: state, names, me, start, actions };
+    game = { s: state, names, me, start, actions, id, key };
     flipped = me === 'b';
     screen = 'game';
   }
 
-  function applySynced(synced: SyncResult) {
-    const start: MatchStart = { w: synced.w, b: synced.b, hostColor: synced.hostColor };
-    applyStart(start, synced.state, synced.actions);
+  /** Neue Partie mit dem gerade verbundenen Gegner: er kennt unseren Sitz schon. */
+  function begin(start: MatchStart, id: string, key: string) {
+    applyStart(start, newGame(start.w.loadout, start.b.loadout), [], id, key);
+    seatShown = true;
+    peerN = 0;
   }
 
-  function begin(start: MatchStart) {
-    applyStart(start, newGame(start.w.loadout, start.b.loadout), []);
+  function resetConn() {
+    connSeq++;
+    clearTimeout(admitTimer);
+    myChal = makeNonce();
+    peerChal = '';
+    replied = false;
+    seatShown = false;
+    peerN = null;
+    peerConnected = false;
+    peerName = null;
+    peerCommit = null;
+  }
+
+  function sendResume(cur: Net) {
+    const g = game;
+    if (!g?.id || !g.key || !peerChal || seatShown) return;
+    cur.send('resume', { match: g.id, n: g.actions.length, proof: seatProof(g.key, peerChal, isHost ? 'h' : 'g') });
+    seatShown = true;
+    maybeCatchup(cur);
+  }
+
+  /** Schickt dem Gegner die Aktionen, die ihm laut `resume` fehlen. */
+  function maybeCatchup(cur: Net) {
+    const g = game;
+    if (!g?.id || !peerConnected || !seatShown || peerN === null || g.actions.length <= peerN) return;
+    cur.send('catchup', { match: g.id, from: peerN, actions: g.actions.slice(peerN) });
+    peerN = g.actions.length;
+  }
+
+  function rejectPeer(cur: Net) {
+    cur.send('busy', {});
+    resetConn();
+    peerGone = true;
+    if (netErrorKey !== 'versionMismatch') netErrorKey = 'intruder';
+    cur.skip();
   }
 
   async function openRoom(code: string, host: boolean) {
@@ -139,14 +221,14 @@
     const gen = ++roomGen;
     pendingHost = null;
     pendingGuest = null;
+    revealedUnstarted = false;
+    sent = [];
     nonce = makeNonce();
     lastLoKey = JSON.stringify(loadout);
 
     room = code;
     isHost = host;
-    peerConnected = false;
-    peerName = null;
-    peerCommit = null;
+    resetConn();
     peerGone = false;
     starting = false;
     netErrorKey = null;
@@ -156,6 +238,13 @@
     if (host) writeSession('s27:host:' + code, '1');
     history.replaceState(null, '', '#room=' + code);
     screen = 'lobby';
+
+    // Eigene gespeicherte Partie in diesem Raum fortsetzen (komplett über play() geprüft).
+    const rec = readJson(recKey(code, host), null, parseMatchRecord);
+    if (rec) {
+      applyStart(rec.start, rec.state, rec.actions, rec.id, rec.key);
+      peerGone = true;
+    }
 
     const connNet = await connect(code);
     if (gen !== roomGen) {
@@ -172,110 +261,165 @@
 
     connNet.onJoin = () => {
       if (gen !== roomGen) return;
-      peerGone = false;
+      resetConn();
       netErrorKey = null;
+      if (game?.id) {
+        // Laufende oder beendete Partie: Neuer Peer muss sich rechtzeitig ausweisen.
+        const seq = connSeq;
+        admitTimer = setTimeout(() => {
+          if (gen === roomGen && seq === connSeq && net === connNet && !peerConnected) rejectPeer(connNet);
+        }, ADMIT_MS);
+      } else {
+        peerGone = false;
+      }
       void sendHello();
     };
 
     connNet.onLeave = () => {
       if (gen !== roomGen) return;
+      resetConn();
       peerGone = true;
       starting = false;
       pendingHost = null;
-      pendingGuest = null;
       clearTimeout(startTimer);
-      if (!game) {
-        peerConnected = false;
-        peerName = null;
-        peerCommit = null;
-      }
     };
 
     connNet.on('hello', (d) => {
-      if (gen !== roomGen || !d || typeof d.commit !== 'string' || d.commit.length !== 64) return;
-      const fresh = !peerConnected;
-      peerConnected = true;
+      if (gen !== roomGen || !d || typeof d !== 'object') return;
+      if (!replied) {
+        replied = true;
+        void sendHello();
+      }
+      if (d.v !== COMPAT) {
+        peerConnected = false;
+        netErrorKey = 'versionMismatch';
+        return;
+      }
+      if (!isToken(d.commit, 64) || !isToken(d.chal, 32) || (peerChal && d.chal !== peerChal)) return;
+      const first = !peerChal;
+      peerChal = d.chal;
       peerName = cleanName(d.name, '') || null;
       peerCommit = d.commit;
+      if (netErrorKey === 'versionMismatch') netErrorKey = null;
+
+      // Verbindung brach nach dem Aufdecken ab: Hat der Gastgeber die Partie begonnen, steigen wir ein.
+      if (first && pendingGuest) {
+        const pg = pendingGuest;
+        pendingGuest = null;
+        if (d.match === pg.id) {
+          revealedUnstarted = false;
+          begin(pg.start, pg.id, pg.key);
+          seatShown = false;
+          peerN = null;
+        }
+      }
+
+      const g = game;
+      if (g?.id && d.match === g.id) sendResume(connNet);
+      // In einer Partie zählt nur der Sitz-Nachweis (`resume`). Laufende Partie ohne Nachweis: Zeitlimit aus onJoin.
+      if (peerConnected || (g?.id && (d.match === g.id || !g.s.result))) return;
+      peerConnected = true;
+      peerGone = false;
+    });
+
+    connNet.on('resume', (d) => {
+      const g = game;
+      if (gen !== roomGen || peerConnected || !g?.id || !g.key || !d || d.match !== g.id) return;
+      if (!checkSeatProof(g.key, myChal, isHost ? 'g' : 'h', d.proof)) return rejectPeer(connNet);
+      clearTimeout(admitTimer);
+      peerConnected = true;
       peerGone = false;
       netErrorKey = null;
-      if (fresh || (game?.start && !d.inGame)) void sendHello();
-      // Der Gegner hat neu geladen: Partie mit allen bisherigen Aktionen nachschicken.
-      if (game?.start && !d.inGame) {
-        connNet.send('sync', { start: game.start, actions: game.actions });
-      }
+      peerN = Number.isInteger(d.n) && d.n >= 0 ? d.n : g.actions.length;
+      sendResume(connNet);
+      maybeCatchup(connNet);
+    });
+
+    connNet.on('catchup', (d) => {
+      const g = game;
+      if (gen !== roomGen || !peerConnected || !g?.id || !g.me || !d || d.match !== g.id || d.from !== g.actions.length) return;
+      const res = applyCatchup(g.s, g.me, d.actions);
+      if (res.actions.length) game = { ...g, s: res.state, actions: [...g.actions, ...res.actions] };
+    });
+
+    connNet.on('busy', () => {
+      if (gen !== roomGen) return;
+      peerConnected = false;
+      if (netErrorKey !== 'versionMismatch') netErrorKey = 'roomBusy';
     });
 
     connNet.on('reveal-req', async (d) => {
-      if (gen !== roomGen || isHost) return;
-      if (!d || typeof d.matchId !== 'string' || (d.hostColor !== 'w' && d.hostColor !== 'b')) return;
-      if (!peerCommit) {
-        netErrorKey = 'missingHostCommit';
-        connNet.send('reveal-err', { matchId: d.matchId, reason: 'missing-commit' });
-        return;
+      if (gen !== roomGen || isHost || !d || !isToken(d.matchId, 32) || (d.hostColor !== 'w' && d.hostColor !== 'b')) return;
+      const refuse = (reason: string, key: NetErrorKey | null) => {
+        if (key && netErrorKey !== 'versionMismatch') netErrorKey = key;
+        connNet.send('reveal-err', { matchId: d.matchId, reason });
+      };
+      if (!peerConnected || !peerCommit) return refuse('missing-commit', 'missingHostCommit');
+      if (game?.id && !game.s.result) return refuse('in-game', null);
+      // Nach einem abgebrochenen Start nicht sofort wieder aufdecken: Der Gastgeber kennt das Loadout schon.
+      if (revealedUnstarted) {
+        revealedUnstarted = false;
+        return refuse('reveal-pending', 'revealedAborted');
       }
+      // Genau das Commitment aufdecken, das der Gastgeber beim Klick eingefroren hat.
+      const mine = sent.find((c) => c.commit === d.expect);
+      if (!mine) return refuse('commit-mismatch', 'startAborted');
+      const hostCommit = peerCommit;
       const hostLo = sanitizeLoadout(d.loadout);
-      const ok = await verifyCommit(hostLo, typeof d.nonce === 'string' ? d.nonce : '', peerCommit);
-      if (gen !== roomGen) return;
-      if (!ok) {
-        netErrorKey = 'hostCommitMismatch';
-        connNet.send('reveal-err', { matchId: d.matchId, reason: 'commit-mismatch' });
-        return;
-      }
-      const myLo = sanitizeLoadout(loadout);
-      const myNonce = nonce;
+      const hostNonce = isToken(d.nonce, 32) ? d.nonce : '';
+      const ok = hostNonce !== '' && (await verifyCommit(hostLo, hostNonce, hostCommit));
+      if (gen !== roomGen || !peerConnected) return;
+      if (!ok) return refuse('commit-mismatch', 'hostCommitMismatch');
       const myName = cleanName(name, tr.defaultPlayer);
       const hostSide: PlayerSide = { name: cleanName(d.name, peerName ?? tr.defaultOpponent), loadout: hostLo };
-      const guestSide: PlayerSide = { name: myName, loadout: myLo };
+      const guestSide: PlayerSide = { name: myName, loadout: mine.lo };
       const start: MatchStart =
         d.hostColor === 'w'
           ? { w: hostSide, b: guestSide, hostColor: 'w' }
           : { w: guestSide, b: hostSide, hostColor: 'b' };
-      pendingGuest = { id: d.matchId, start };
+      pendingGuest = { id: d.matchId, start, key: deriveMatchKey(d.matchId, hostNonce, mine.nonce) };
+      revealedUnstarted = true;
       netErrorKey = null;
-      connNet.send('reveal-res', { matchId: d.matchId, name: myName, loadout: myLo, nonce: myNonce });
+      connNet.send('reveal-res', { matchId: d.matchId, name: myName, loadout: mine.lo, nonce: mine.nonce });
+      // Aufgedeckte Nonce nie wiederverwenden, sonst wäre ein neues Loadout durchprobierbar.
+      nonce = makeNonce();
+      void sendHello();
     });
 
     connNet.on('reveal-res', async (d) => {
-      if (gen !== roomGen || !isHost || !pendingHost || !d || d.matchId !== pendingHost.id) return;
       const pm = pendingHost;
+      if (gen !== roomGen || !isHost || !pm || !d || d.matchId !== pm.id) return;
       pendingHost = null;
       starting = false;
       clearTimeout(startTimer);
-      if (!peerCommit) {
-        netErrorKey = 'missingPeerCommit';
-        connNet.send('reveal-err', { matchId: pm.id, reason: 'missing-commit' });
-        return;
-      }
       const guestLo = sanitizeLoadout(d.loadout);
-      const ok = await verifyCommit(guestLo, typeof d.nonce === 'string' ? d.nonce : '', peerCommit);
-      if (gen !== roomGen) return;
+      const guestNonce = isToken(d.nonce, 32) ? d.nonce : '';
+      // Gegen das beim Klick eingefrorene Commitment prüfen, nicht gegen ein später geschicktes.
+      const ok = guestNonce !== '' && (await verifyCommit(guestLo, guestNonce, pm.guestCommit));
+      if (gen !== roomGen || !peerConnected) return;
       if (!ok) {
         netErrorKey = 'peerCommitMismatch';
         connNet.send('reveal-err', { matchId: pm.id, reason: 'commit-mismatch' });
         return;
       }
-      const hostSide: PlayerSide = { name: pm.name, loadout: pm.loadout };
+      const hostSide: PlayerSide = { name: pm.name, loadout: pm.mine.lo };
       const guestSide: PlayerSide = { name: cleanName(d.name, peerName ?? tr.defaultOpponent), loadout: guestLo };
       const start: MatchStart =
         pm.hostColor === 'w'
           ? { w: hostSide, b: guestSide, hostColor: 'w' }
           : { w: guestSide, b: hostSide, hostColor: 'b' };
       connNet.send('start', { matchId: pm.id });
-      nonce = makeNonce();
       netErrorKey = null;
-      begin(start);
-      void sendHello();
+      begin(start, pm.id, deriveMatchKey(pm.id, pm.mine.nonce, guestNonce));
     });
 
     connNet.on('start', (d) => {
-      if (gen !== roomGen || isHost || !pendingGuest || !d || d.matchId !== pendingGuest.id) return;
-      const start = pendingGuest.start;
+      const pg = pendingGuest;
+      if (gen !== roomGen || isHost || !pg || !d || d.matchId !== pg.id) return;
       pendingGuest = null;
-      nonce = makeNonce();
+      revealedUnstarted = false;
       netErrorKey = null;
-      begin(start);
-      void sendHello();
+      begin(pg.start, pg.id, pg.key);
     });
 
     connNet.on('reveal-err', (d) => {
@@ -288,44 +432,39 @@
       }
       if (pendingGuest && d.matchId === pendingGuest.id) {
         pendingGuest = null;
-        netErrorKey = 'startAborted';
+        netErrorKey = 'revealedAborted';
       }
     });
 
-    connNet.on('sync', (d) => {
-      if (gen !== roomGen || game) return;
-      const synced = replaySync(d?.start, d?.actions);
-      if (!synced) return;
-      applySynced(synced);
-    });
-
     connNet.on('act', (d) => {
-      if (gen !== roomGen || !game || !game.me) return;
-      const res = validateRemoteAct(game.s, game.me, d?.a, d?.ply);
-      if (res.ok) game = { ...game, s: res.next, actions: [...game.actions, res.action] };
+      const g = game;
+      if (gen !== roomGen || !peerConnected || !g?.id || !g.me) return;
+      const res = validateRemoteAct(g.s, g.me, d?.a, d?.ply);
+      if (res.ok) game = { ...g, s: res.next, actions: [...g.actions, res.action] };
     });
-
-    void sendHello();
   }
 
   function hostStart(hostColor: Color) {
-    if (!isHost || !peerConnected || !peerCommit || peerGone || starting || !net) return;
+    const mine = sent.at(-1);
+    if (!isHost || !peerConnected || !peerCommit || peerGone || starting || !net || !mine) return;
+    if (game?.id && !game.s.result) return;
     const matchId = makeNonce();
-    const myLo = sanitizeLoadout(loadout);
-    const myNonce = nonce;
     const myName = cleanName(name, tr.defaultPlayer);
-    pendingHost = { id: matchId, hostColor, name: myName, loadout: myLo, nonce: myNonce };
+    // Commitment des Gasts jetzt einfrieren: Ein später geschicktes (Konter-Loadout) zählt nicht.
+    pendingHost = { id: matchId, hostColor, name: myName, mine, guestCommit: peerCommit };
     starting = true;
     netErrorKey = null;
     clearTimeout(startTimer);
     startTimer = setTimeout(() => {
+      // Knöpfe wieder freigeben; eine späte, gültige Antwort startet die Partie trotzdem.
       if (pendingHost?.id === matchId) {
-        pendingHost = null;
         starting = false;
         netErrorKey = 'startTimeout';
       }
     }, 5000);
-    net.send('reveal-req', { matchId, hostColor, name: myName, loadout: myLo, nonce: myNonce });
+    net.send('reveal-req', { matchId, hostColor, name: myName, loadout: mine.lo, nonce: mine.nonce, expect: peerCommit });
+    nonce = makeNonce();
+    void sendHello();
   }
 
   function rematch() {
@@ -345,13 +484,13 @@
     net = null;
     netKind = null;
     game = null;
-    peerConnected = false;
-    peerName = null;
-    peerCommit = null;
+    resetConn();
     peerGone = false;
     starting = false;
     pendingHost = null;
     pendingGuest = null;
+    revealedUnstarted = false;
+    sent = [];
     netErrorKey = null;
     room = '';
     history.replaceState(null, '', location.pathname + location.search);
@@ -359,13 +498,23 @@
   }
 
   function onact(a: Action) {
-    if (!game) return;
-    const ply = game.s.ply;
-    const n = play(game.s, a);
+    const g = game;
+    if (!g) return;
+    const ply = g.s.ply;
+    const n = play(g.s, a);
     if (!n) return;
-    game = { ...game, s: n, actions: [...game.actions, a] };
-    net?.send('act', { ply, a });
+    game = { ...g, s: n, actions: [...g.actions, a] };
+    // Ohne bestätigten Gegner bleibt der Zug lokal; nach dem Wiederverbinden holt `catchup` ihn nach.
+    if (g.id && peerConnected && seatShown) net?.send('act', { ply, a });
   }
+
+  // Online-Partie nach jeder Aktion speichern, damit Neuladen oder Tab-Schließen sie nicht beendet.
+  $effect(() => {
+    const g = game;
+    if (!g?.id || !g.key || !g.start || !room) return;
+    const rec: MatchRecord = { id: g.id, key: g.key, start: g.start, actions: g.actions, at: Date.now() };
+    writeJson(recKey(room, isHost), rec);
+  });
 
   const link = $derived(location.origin + location.pathname + location.search + '#room=' + room);
 
@@ -403,9 +552,20 @@
     document.documentElement.classList.toggle('no-motion', !prefs.motion);
   });
 
-  // Einladungslink geöffnet
+  // Gespeicherte Online-Partien nach einigen Tagen aufräumen
+  for (const k of keysWithPrefix(MATCH_PREFIX)) {
+    const at = readJson(k, 0, (r) => (r && typeof r === 'object' && typeof (r as { at?: unknown }).at === 'number' ? (r as { at: number }).at : 0));
+    if (Date.now() - at > MATCH_TTL) removeKey(k);
+  }
+
+  // Einladungslink geöffnet. Ohne Tab-Merker zählt als Gastgeber, wer hier nur die Gastgeber-Partie gespeichert hat
+  // (Tab geschlossen und Link neu geöffnet).
   const fromUrl = parseRoom(location.hash);
-  if (fromUrl) void openRoom(fromUrl, readSession('s27:host:' + fromUrl) === '1');
+  if (fromUrl) {
+    const hostTab = readSession('s27:host:' + fromUrl) === '1';
+    const hostRec = readText(recKey(fromUrl, true), '') !== '' && readText(recKey(fromUrl, false), '') === '';
+    void openRoom(fromUrl, hostTab || hostRec);
+  }
 
   // Gegner bekommt Commitment-Updates in der Lobby (nie das Klartext-Loadout!)
   $effect(() => {
@@ -597,6 +757,7 @@
       {flipped}
       {onact}
       peerGone={!!game.start && peerGone}
+      notice={game.start && !game.s.result ? netError : null}
       onflip={game.me ? undefined : () => (flipped = !flipped)}
       onleave={game.start ? leave : () => { game = null; screen = 'home'; }}
       leaveLabel={game.start ? tr.leaveRoom : tr.menu}

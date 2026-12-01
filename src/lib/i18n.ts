@@ -8,11 +8,14 @@ export type NetErrorKey =
   | 'connProblem'
   | 'missingHostCommit'
   | 'hostCommitMismatch'
-  | 'missingPeerCommit'
   | 'peerCommitMismatch'
   | 'startUnconfirmed'
   | 'startAborted'
-  | 'startTimeout';
+  | 'startTimeout'
+  | 'revealedAborted'
+  | 'versionMismatch'
+  | 'intruder'
+  | 'roomBusy';
 
 /** Erkennt die Startsprache: Deutsch für de-Locales oder leer, Englisch für alle anderen. */
 export function detectLang(navLang?: string): Lang {
@@ -259,11 +262,14 @@ const DE = {
   errConnProblem: 'Verbindungsproblem im Online-Raum. Prüfe deine Verbindung oder erstelle einen neuen Raum.',
   errMissingHostCommit: 'Start abgelehnt: Kein Commitment vom Gastgeber vorhanden.',
   errHostCommitMismatch: 'Start abgelehnt: Das Loadout des Gastgebers passt nicht zum Commitment.',
-  errMissingPeerCommit: 'Start abgelehnt: Kein Commitment vom Gegner vorhanden.',
   errPeerCommitMismatch: 'Start abgelehnt: Loadout des Gegners hat sich geändert oder stimmt nicht mit dem Commitment überein. Bitte erneut starten.',
   errStartUnconfirmed: 'Start konnte nicht bestätigt werden. Bitte erneut versuchen.',
   errStartAborted: 'Start wurde abgebrochen (Commitment passte nicht). Bitte erneut starten.',
   errStartTimeout: 'Keine Antwort vom Gegner beim Start. Bitte erneut versuchen.',
+  errRevealedAborted: 'Der letzte Start brach ab, nachdem dein Loadout schon aufgedeckt war. Ändere es, wenn du willst; danach kann der Gastgeber neu starten.',
+  errVersionMismatch: 'Ihr nutzt unterschiedliche Versionen des Spiels. Ladet beide die Seite neu.',
+  errIntruder: 'Jemand, der nicht zu dieser Partie gehört, wollte beitreten und wurde abgewiesen.',
+  errRoomBusy: 'In diesem Raum läuft schon eine Partie ohne dich. Erstelle einen neuen Raum.',
 
   // Ergebnisdialog & Spiel-Kopf
   resultAria: 'Partieergebnis',
@@ -288,7 +294,7 @@ const DE = {
   aimChampQ: 'Springer-Feld wählen',
   aimDefault: 'Ziel auf dem Brett wählen',
   cancel: 'Abbrechen',
-  peerDisconnected: 'Verbindung zum Gegner unterbrochen. Lädt er neu, geht die Partie weiter.',
+  peerDisconnected: 'Gegner nicht verbunden. Öffnet er den Raum-Link wieder, geht die Partie weiter.',
   resign: 'Aufgeben',
   confirmResign: 'Wirklich aufgeben?',
   resultBtn: 'Ergebnis',
@@ -454,11 +460,14 @@ const EN: Dict = {
   errConnProblem: 'Connection issue in the online room. Check your connection or create a new room.',
   errMissingHostCommit: 'Start rejected: missing commitment from host.',
   errHostCommitMismatch: 'Start rejected: host’s loadout does not match the commitment.',
-  errMissingPeerCommit: 'Start rejected: missing commitment from opponent.',
   errPeerCommitMismatch: 'Start rejected: opponent’s loadout changed or did not match the commitment. Please try starting again.',
   errStartUnconfirmed: 'Could not confirm match start. Please try again.',
   errStartAborted: 'Start aborted (commitment mismatch). Please try again.',
   errStartTimeout: 'No response from opponent when starting. Please try again.',
+  errRevealedAborted: 'The last start was aborted after your loadout had already been revealed. Change it if you like; then the host can start again.',
+  errVersionMismatch: 'You are on different versions of the game. Both of you should reload the page.',
+  errIntruder: 'Someone who is not part of this match tried to join and was turned away.',
+  errRoomBusy: 'A match without you is already running in this room. Create a new room.',
 
   // Result dialog & game chrome
   resultAria: 'Match result',
@@ -483,7 +492,7 @@ const EN: Dict = {
   aimChampQ: 'Choose a knight-leap square',
   aimDefault: 'Choose a target on the board',
   cancel: 'Cancel',
-  peerDisconnected: 'Opponent disconnected. If they reload, the match will resume.',
+  peerDisconnected: 'Opponent not connected. If they open the room link again, the match resumes.',
   resign: 'Resign',
   confirmResign: 'Confirm resign?',
   resultBtn: 'Result',
@@ -579,11 +588,14 @@ export function netErrorText(key: NetErrorKey, lang: Lang): string {
     case 'connProblem': return d.errConnProblem;
     case 'missingHostCommit': return d.errMissingHostCommit;
     case 'hostCommitMismatch': return d.errHostCommitMismatch;
-    case 'missingPeerCommit': return d.errMissingPeerCommit;
     case 'peerCommitMismatch': return d.errPeerCommitMismatch;
     case 'startUnconfirmed': return d.errStartUnconfirmed;
     case 'startAborted': return d.errStartAborted;
     case 'startTimeout': return d.errStartTimeout;
+    case 'revealedAborted': return d.errRevealedAborted;
+    case 'versionMismatch': return d.errVersionMismatch;
+    case 'intruder': return d.errIntruder;
+    case 'roomBusy': return d.errRoomBusy;
   }
 }
 

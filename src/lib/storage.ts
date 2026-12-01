@@ -54,3 +54,26 @@ export function writeSession(key: string, value: string): boolean {
     return false;
   }
 }
+
+export function removeKey(key: string): void {
+  try {
+    globalThis.localStorage.removeItem(key);
+  } catch {
+    // nicht verfügbar
+  }
+}
+
+/** Alle localStorage-Schlüssel mit diesem Präfix (leer, wenn der Speicher nicht verfügbar ist). */
+export function keysWithPrefix(prefix: string): string[] {
+  try {
+    const ls = globalThis.localStorage;
+    const out: string[] = [];
+    for (let i = 0; i < ls.length; i++) {
+      const k = ls.key(i);
+      if (k !== null && k.startsWith(prefix)) out.push(k);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}

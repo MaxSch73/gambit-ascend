@@ -1,4 +1,4 @@
-// Reine Protokoll-Helfer für Online-Partien: Commit-Reveal, Aktionsprüfung, Sync-Replay.
+// Reine Protokoll-Helfer für Online-Partien: Commit-Reveal, Aktionsprüfung, Sitz-Nachweis, Nachholen, gespeicherte Partien.
 // Kein DOM, kein Netz-Transport, deterministisch testbar.
 import {
   newGame,
@@ -140,14 +140,50 @@ export async function commitLoadout(loadout: Loadout, nonce: string): Promise<st
   return sha256Hex(JSON.stringify({ evo, hero, champ, nonce }));
 }
 
+/** Vergleicht zwei Hex-Strings ohne frühen Abbruch. */
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 /** Prüft, ob ein aufgedecktes Loadout + Nonce zum zuvor empfangenen Commitment passt. */
 export async function verifyCommit(loadout: Loadout, nonce: string, expectedHash: string): Promise<boolean> {
   if (typeof nonce !== 'string' || nonce.length === 0 || typeof expectedHash !== 'string') return false;
-  const actual = await commitLoadout(loadout, nonce);
-  if (actual.length !== expectedHash.length) return false;
-  let diff = 0;
-  for (let i = 0; i < actual.length; i++) diff |= actual.charCodeAt(i) ^ expectedHash.charCodeAt(i);
-  return diff === 0;
+  return safeEqual(await commitLoadout(loadout, nonce), expectedHash);
+}
+
+/** Kleingeschriebener Hex-String genau dieser Länge (Nonces: 32, Hashes: 64). */
+export function isToken(x: unknown, len: number): x is string {
+  return typeof x === 'string' && x.length === len && /^[0-9a-f]+$/.test(x);
+}
+
+/**
+ * Version des Nachrichtenformats. Zusammen mit dem Hash der Spiellogik ergibt sie das
+ * Kompatibilitätskennzeichen in `hello`: nur gleiche Kennzeichen spielen miteinander.
+ */
+export const PROTOCOL_VERSION = 2;
+export const compatTag = (rulesHash: string): string => `p${PROTOCOL_VERSION}:${rulesHash}`;
+
+/** Sitz in einer Partie: Gastgeber oder Gast. */
+export type Seat = 'h' | 'g';
+
+/**
+ * Geheimer Partieschlüssel. Beide Nonces kennen nur die zwei Spieler (sie gehen beim Start
+ * direkt an den Gegner), also kann ein Dritter mit dem Raum-Link den Schlüssel nicht bilden.
+ */
+export function deriveMatchKey(matchId: string, hostNonce: string, guestNonce: string): string {
+  return sha256Sync(`s27-match|${matchId}|${hostNonce}|${guestNonce}`);
+}
+
+/** Antwort auf die Herausforderung des Gegners: beweist den Sitz, ohne den Schlüssel zu verraten. */
+export function seatProof(key: string, challenge: string, seat: Seat): string {
+  return sha256Sync(`s27-seat|${key}|${challenge}|${seat}`);
+}
+
+export function checkSeatProof(key: string, challenge: string, seat: Seat, proof: unknown): boolean {
+  return typeof proof === 'string' && challenge.length > 0 && safeEqual(seatProof(key, challenge, seat), proof);
 }
 
 function isRecord(x: unknown): x is Record<string, unknown> {
@@ -245,4 +281,40 @@ export function replaySync(rawStart: unknown, rawActions: unknown): SyncResult |
   }
 
   return { w, b, hostColor: rawStart.hostColor, state, actions };
+}
+
+/**
+ * Nachholen nach Wiederverbindung: wendet nur Aktionen des Gegners an, jede einzeln über
+ * `validateRemoteAct`. Bei der ersten unzulässigen Aktion ist Schluss; der Rest wird verworfen.
+ */
+export function applyCatchup(state: State, myColor: Color, rawActions: unknown): { state: State; actions: Action[] } {
+  let cur = state;
+  const actions: Action[] = [];
+  if (!Array.isArray(rawActions) || rawActions.length > MAX_SYNC_ACTIONS) return { state, actions };
+  for (const raw of rawActions) {
+    const res = validateRemoteAct(cur, myColor, raw, cur.ply);
+    if (!res.ok) break;
+    cur = res.next;
+    actions.push(res.action);
+  }
+  return { state: cur, actions };
+}
+
+/** Lokal gespeicherte Online-Partie, damit ein Neuladen sie nicht beendet. */
+export interface MatchRecord {
+  id: string;
+  key: string;
+  start: MatchStart;
+  actions: Action[];
+  at: number;
+}
+
+/** Liest eine gespeicherte Partie und spielt sie zur Prüfung komplett über `play()` nach. */
+export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State }) | null {
+  if (!isRecord(raw) || !isToken(raw.id, 32) || !isToken(raw.key, 64)) return null;
+  const at = typeof raw.at === 'number' && Number.isFinite(raw.at) ? raw.at : 0;
+  const synced = replaySync(raw.start, raw.actions);
+  if (!synced) return null;
+  const start: MatchStart = { w: synced.w, b: synced.b, hostColor: synced.hostColor };
+  return { id: raw.id, key: raw.key, start, actions: synced.actions, at, state: synced.state };
 }

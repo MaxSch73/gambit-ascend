@@ -20,6 +20,7 @@
     onleave,
     leaveLabel,
     peerGone = false,
+    notice = null,
     onrematch,
     onshowresult,
   }: {
@@ -33,6 +34,8 @@
     onleave: () => void;
     leaveLabel: string;
     peerGone?: boolean;
+    /** Netzhinweis (z. B. abgewiesener Fremder), wird unter dem Status gezeigt. */
+    notice?: string | null;
     onrematch?: () => void;
     onshowresult?: () => void;
   } = $props();
@@ -242,6 +245,7 @@
         {#if hintMsg}<p class="ab-hint">{hintMsg}</p>{/if}
       {/if}
       {#if peerGone}<p class="warn">{tr.peerDisconnected}</p>{/if}
+      {#if notice}<p class="warn" role="alert">{notice}</p>{/if}
     </div>
 
     <div class="ctl">
