@@ -18,6 +18,7 @@
     preview = null,
     lastKind = null,
     viewingHistory = false,
+    spot = null,
   }: {
     s: State;
     legal: Action[];
@@ -30,6 +31,8 @@
     preview?: { kind: 'hero' | 'champ'; squares: number[] } | null;
     lastKind?: 'move' | 'hero' | 'champ' | null;
     viewingHistory?: boolean;
+    /** Von der Kartenleiste hervorgehobene Felder (Hover/Fokus auf eine Karte). */
+    spot?: { slot: 'evo' | 'hero' | 'champ'; squares: number[] } | null;
   } = $props();
 
   type Drag = {
@@ -322,6 +325,9 @@
         class:t-champ={abil === 'champ' && abilTo.has(sq)}
         class:p-hero={!abil && preview?.kind === 'hero' && !!previewSet?.has(sq)}
         class:p-champ={!abil && preview?.kind === 'champ' && !!previewSet?.has(sq)}
+        class:spot-evo={spot?.slot === 'evo' && spot.squares.includes(sq)}
+        class:spot-hero={spot?.slot === 'hero' && spot.squares.includes(sq)}
+        class:spot-champ={spot?.slot === 'champ' && spot.squares.includes(sq)}
         aria-label={label(sq)}
         onfocus={() => (focusSq = sq)}
         onkeydown={(e) => sqKey(e, sq)}
@@ -462,6 +468,9 @@
   .sq.p-champ::before { border-color: var(--champ); background: rgb(178 42 64 / .15); }
 
   .coord { position: absolute; font: 600 max(9px, 1.75cqw)/1 var(--ui); color: var(--coord-dark, var(--sq-light)); pointer-events: none; }
+  .sq.spot-evo { box-shadow: inset 0 0 0 max(3px, .7cqw) var(--evo); }
+  .sq.spot-hero { box-shadow: inset 0 0 0 max(3px, .7cqw) var(--hero); }
+  .sq.spot-champ { box-shadow: inset 0 0 0 max(3px, .7cqw) var(--champ); }
   .sq.light .coord { color: var(--coord-light, var(--sq-dark)); }
   .coord.rank { bottom: 3%; left: 4.5%; }
   .coord.file { bottom: 3%; right: 4.5%; }

@@ -31,6 +31,8 @@ export const prefs = $state({
   sound: readText('s27:sound', 'on') !== 'off',
   motion: readText('s27:motion', 'on') !== 'off',
   lang: initialLang,
+  /** Regeltexte in der Kartenleiste während der Partie (aus = nur Name und Zustand). */
+  cardText: readText('s27:cardText', 'on') !== 'off',
   pieces: (PIECE_SETS.some((p) => p.id === storedPieces) ? storedPieces : null) as PieceSet | null,
 });
 
@@ -39,6 +41,7 @@ export const pieceSet = (): PieceSet => prefs.pieces ?? THEME_PIECES[prefs.board
 export function setPieces(p: PieceSet) { prefs.pieces = p; writeText('s27:pieces', p); }
 export function toggleSound() { prefs.sound = !prefs.sound; writeText('s27:sound', prefs.sound ? 'on' : 'off'); }
 export function toggleMotion() { prefs.motion = !prefs.motion; writeText('s27:motion', prefs.motion ? 'on' : 'off'); }
+export function toggleCardText() { prefs.cardText = !prefs.cardText; writeText('s27:cardText', prefs.cardText ? 'on' : 'off'); }
 export function setLang(l: Lang) { prefs.lang = l; writeText('s27:lang', l); }
 export function toggleLang() { setLang(prefs.lang === 'de' ? 'en' : 'de'); }
 

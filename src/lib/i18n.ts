@@ -407,11 +407,11 @@ const DE = {
   emptySlot: 'leer',
   leaveEmpty: 'Leer lassen',
 
-  // Spielerleiste & Popover
+  // Spielerleiste & Kartenleiste
   toMoveBadge: 'am Zug',
   capturedAria: 'Geschlagene Figuren',
-  heroUsedShort: 'verbraucht',
-  champReadyShort: 'bereit',
+  showCardText: 'Regeltexte einblenden',
+  hideCardText: 'Regeltexte ausblenden',
   classical: 'Klassisch',
   close: 'Schließen',
   evoNoneLeft: 'Keine Figur dieser Art mehr auf dem Brett',
@@ -689,11 +689,11 @@ const EN: Dict = {
   emptySlot: 'empty',
   leaveEmpty: 'Leave empty',
 
-  // PlayerStrip & Popover
+  // PlayerStrip & CardRail
   toMoveBadge: 'to move',
   capturedAria: 'Captured pieces',
-  heroUsedShort: 'used',
-  champReadyShort: 'ready',
+  showCardText: 'Show rule texts',
+  hideCardText: 'Hide rule texts',
   classical: 'Classical',
   close: 'Close',
   evoNoneLeft: 'No pieces of this type left on the board',
@@ -869,11 +869,6 @@ export const champMetaText = (piece: string, cd: number, lang: Lang) =>
 export const matAdvAriaText = (adv: number, lang: Lang) =>
   lang === 'de' ? `Materialvorteil +${adv}` : `Material advantage +${adv}`;
 
-export const chipInspectAriaText = (slotLabel: string, cardName: string, piece: string, lang: Lang) =>
-  lang === 'de'
-    ? `${slotLabel} ${cardName} (${piece}) anzeigen`
-    : `Inspect ${slotLabel} ${cardName} (${piece})`;
-
 export const evoProgressText = (evCount: number, total: number, need: number, lang: Lang) =>
   lang === 'de'
     ? `${evCount} von ${total} entwickelt · ${need} Ladungen`
@@ -883,6 +878,9 @@ export const evoChargingText = (cur: number, need: number, lang: Lang) =>
   lang === 'de'
     ? `Höchste Ladung ${cur}/${need} · durch Gegnerhälfte, Schlagen oder Schach`
     : `Highest charge ${cur}/${need} · from enemy half, captures or checks`;
+
+export const evoChargeShortText = (cur: number, need: number, lang: Lang) =>
+  lang === 'de' ? `Ladung ${cur}/${need}` : `Charge ${cur}/${need}`;
 
 export const champWaitStatusText = (wait: number, lang: Lang) =>
   lang === 'de'

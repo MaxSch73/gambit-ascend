@@ -17,6 +17,7 @@
 <script lang="ts">
   import Board from './Board.svelte';
   import PlayerStrip from './PlayerStrip.svelte';
+  import CardRail from './CardRail.svelte';
   import MoveList from './MoveList.svelte';
   import EmoteBar from './EmoteBar.svelte';
   import Icon from './lib/Icon.svelte';
@@ -83,6 +84,7 @@
   let sel = $state<number | null>(null);
   let abil = $state<'hero' | 'champ' | null>(null);
   let hoverAbil = $state<'hero' | 'champ' | null>(null);
+  let spot = $state<{ slot: 'evo' | 'hero' | 'champ'; squares: number[] } | null>(null);
   let viewPly = $state<number | null>(null);
   let confirmResign = $state(false);
   let resignTimer: ReturnType<typeof setTimeout> | undefined;
@@ -294,7 +296,6 @@
       c={top}
       name={names[top]}
       active={!display.result && display.turn === top}
-      popover="below"
       clockMs={clock ? clock.ms[top] : null}
       clockRunning={!!clock?.running && clock.active === top && !s.result}
       reaction={reactions[top] ?? null}
@@ -316,6 +317,7 @@
       {preview}
       {lastKind}
       {viewingHistory}
+      {spot}
     />
   </div>
   <div class="a-me">
@@ -324,11 +326,15 @@
       c={bottom}
       name={names[bottom]}
       active={!display.result && display.turn === bottom}
-      popover="above"
       clockMs={clock ? clock.ms[bottom] : null}
       clockRunning={!!clock?.running && clock.active === bottom && !s.result}
       reaction={reactions[bottom] ?? null}
     />
+  </div>
+
+  <div class="a-cards">
+    <div class="a-ocards"><CardRail s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>
+    <div class="a-mcards"><CardRail s={display} c={bottom} name={names[bottom]} onspot={(x) => (spot = x)} /></div>
   </div>
 
   <div class="a-actions">
@@ -467,11 +473,15 @@
     display: grid; justify-content: center; align-content: start; gap: 6px; padding: 8px 0 14px;
     min-height: calc(100dvh - var(--bar));
     grid-template-columns: var(--bs);
-    grid-template-areas: 'opp' 'moves' 'board' 'me' 'actions';
+    grid-template-areas: 'opp' 'moves' 'board' 'me' 'actions' 'cards';
   }
   .a-opp { grid-area: opp; } .a-moves { grid-area: moves; } .a-board { grid-area: board; }
   .a-me { grid-area: me; } .a-actions { grid-area: actions; }
-  .a-opp, .a-me, .a-moves, .a-actions { padding: 0 8px; min-width: 0; }
+  .a-opp, .a-me, .a-moves, .a-actions, .a-cards { padding: 0 8px; min-width: 0; }
+  /* Kartenleisten: mobil unter den Knöpfen (eigene zuerst), sonst je nach Breite in der Seitenspalte oder links vom Brett */
+  .a-cards { grid-area: cards; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .a-mcards { order: -1; }
+  .a-ocards, .a-mcards { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; min-width: 0; }
   .a-board { width: var(--bs); }
 
   .a-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
@@ -581,12 +591,29 @@
       gap: 10px 18px; padding: 16px;
       align-content: center;
       grid-template-columns: var(--bs) var(--side);
-      grid-template-rows: auto minmax(0, 1fr) auto auto;
-      grid-template-areas: 'board opp' 'board moves' 'board actions' 'board me';
+      grid-template-rows: auto minmax(0, auto) minmax(48px, 1fr) auto minmax(0, auto) auto;
+      grid-template-areas: 'board opp' 'board ocards' 'board moves' 'board actions' 'board mcards' 'board me';
       height: calc(var(--bs) + 32px); min-height: 0;
     }
     .a-opp, .a-me, .a-moves, .a-actions { padding: 0; }
     .a-moves { min-height: 0; height: 100%; }
+    .a-cards { display: contents; }
+    .a-ocards { grid-area: ocards; } .a-mcards { grid-area: mcards; }
+  }
+
+  /* Breite Querformate (Laptop 1366×768, 1440×900, Full HD): Karten als eigene Spalte links vom Brett.
+     Die Spalte nimmt nur den freien Platz neben dem Brett; das Brett schrumpft erst, wenn weniger als 220px frei sind. */
+  @media (min-width: 1200px) and (min-aspect-ratio: 7/4) {
+    .game {
+      --side: 300px;
+      --cards: clamp(220px, calc(100vw - 100dvh - 292px), 400px);
+      --bs: min(calc(100dvh - var(--bar) - 32px), calc(100vw - var(--side) - var(--cards) - 68px));
+      grid-template-columns: var(--cards) var(--bs) var(--side);
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      grid-template-areas: 'cards board opp' 'cards board moves' 'cards board actions' 'cards board me';
+    }
+    .a-cards { display: flex; justify-content: space-between; padding: 0; }
+    .a-mcards { order: 0; }
   }
 
   /* Sehr flaches Querformat (z. B. 844×390): kompaktere Abstände */
