@@ -1,7 +1,7 @@
 <script lang="ts">
   import { inCheck, sqName, fileOf, rankOf, type State, type Action, type Kind } from './core/chess';
   import { pieceUrl } from './lib/pieces';
-  import { pieceStatus } from './lib/ui';
+  import { pieceStatus, squareAt, drawColor, toggleDrawing, type Drawing } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
   import { pieceName, pieceWithColor, t } from './lib/i18n';
   import PieceView from './lib/PieceView.svelte';
@@ -39,6 +39,9 @@
   let promo = $state<Action[] | null>(null);
   let snapId = $state<number | null>(null);
   let drag = $state<Drag | null>(null);
+  /** Pfeile und Feldmarkierungen per Rechtsklick: rein lokal, nie übers Netz, nicht gespeichert. */
+  let drawings = $state<Drawing[]>([]);
+  let drawing = $state<Drawing | null>(null);
   let focusSq = $state(12); // e2 als ruhiger Tastatur-Startpunkt
   let boardEl: HTMLDivElement;
   let snapTimer: ReturnType<typeof setTimeout> | undefined;
@@ -137,7 +140,19 @@
     };
   });
 
-  $effect(() => { void s; sel = null; abil = null; promo = null; drag = null; });
+  $effect(() => { void s; sel = null; abil = null; promo = null; drag = null; drawings = []; drawing = null; });
+
+  /** Pfeil als Fläche (Schaft + Spitze) in Brett-Einheiten (Feld = 100). */
+  function arrowShape(a: number, b: number): string {
+    const x1 = col(a) * 100 + 50, y1 = row(a) * 100 + 50;
+    const x2 = col(b) * 100 + 50, y2 = row(b) * 100 + 50;
+    const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+    const nx = -uy, ny = ux, w = 8, hw = 21, hl = 36, start = 22, end = len - 6;
+    const pt = (along: number, side: number) =>
+      `${(x1 + ux * along + nx * side).toFixed(1)} ${(y1 + uy * along + ny * side).toFixed(1)}`;
+    return `M${pt(start, w)} L${pt(end - hl, w)} L${pt(end - hl, hw)} L${pt(end, 0)} L${pt(end - hl, -hw)} L${pt(end - hl, -w)} L${pt(start, -w)}Z`;
+  }
+  const shown = $derived(drawing && drawing.to >= 0 ? toggleDrawing(drawings, drawing) : drawings);
   $effect(() => { if (sel !== null) focusSq = sel; });
   $effect(() => () => clearTimeout(snapTimer));
 
@@ -178,13 +193,17 @@
 
   function sqAt(x: number, y: number): number {
     const r = boardEl.getBoundingClientRect();
-    const c = Math.floor(((x - r.left) / r.width) * 8), rw = Math.floor(((y - r.top) / r.height) * 8);
-    if (c < 0 || c > 7 || rw < 0 || rw > 7) return -1;
-    return sqOf(c, rw);
+    return squareAt((x - r.left) / r.width, (y - r.top) / r.height, flipped);
   }
   function down(e: PointerEvent) {
-    if (e.button !== 0) return;
     const sq = sqAt(e.clientX, e.clientY);
+    if (e.button === 2 && e.pointerType === 'mouse' && sq >= 0) {
+      boardEl.setPointerCapture(e.pointerId);
+      drawing = { from: sq, to: sq, color: drawColor(e) };
+      return;
+    }
+    if (e.button !== 0) return;
+    drawings = [];
     if (sq < 0) return;
     focusSq = sq;
     const mode = press(sq, true);
@@ -198,12 +217,18 @@
     };
   }
   function move(e: PointerEvent) {
+    if (drawing) drawing.to = sqAt(e.clientX, e.clientY);
     if (!drag) return;
     drag.x = e.clientX; drag.y = e.clientY;
     if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved = true;
     drag.over = sqAt(e.clientX, visualY(e.clientY, drag.size, drag.isTouch));
   }
   function up(e: PointerEvent) {
+    if (drawing && e.button === 2) {
+      const to = sqAt(e.clientX, e.clientY);
+      if (to >= 0) drawings = toggleDrawing(drawings, { ...drawing, to });
+      drawing = null;
+    }
     if (!drag) return;
     const d = drag;
     drag = null;
@@ -222,8 +247,8 @@
     }
   }
   function cancelContext(e: MouseEvent) {
+    e.preventDefault(); // Rechtsklick zeichnet, kein Kontextmenü auf dem Brett
     if (!promo && !abil && sel === null && !drag) return;
-    e.preventDefault();
     drag = null;
     if (promo) promo = null;
     else if (abil) abil = null;
@@ -269,7 +294,7 @@
   class="board" data-board={prefs.board} bind:this={boardEl}
   class:can={canAct} class:aim-hero={abil === 'hero'} class:aim-champ={abil === 'champ'}
   class:dragging={drag?.moved} class:history={viewingHistory}
-  onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)}
+  onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => { drag = null; drawing = null; }}
   oncontextmenu={cancelContext}
   role="grid" tabindex="-1" aria-label={tr.boardAria}
 >
@@ -329,6 +354,18 @@
       </div>
     {/each}
   </div>
+
+  {#if shown.length}
+    <svg class="draw-layer" viewBox="0 0 800 800" aria-hidden="true">
+      {#each shown as d (d.from * 64 + d.to)}
+        {#if d.from === d.to}
+          <circle class="draw {d.color}" cx={col(d.from) * 100 + 50} cy={row(d.from) * 100 + 50} r="45" />
+        {:else}
+          <path class="draw {d.color}" d={arrowShape(d.from, d.to)} />
+        {/if}
+      {/each}
+    </svg>
+  {/if}
 
   {#if promo}
     {@const to = (promo[0] as { to: number }).to}
@@ -438,6 +475,15 @@
   .fx-dot { fill: var(--fx); stroke: rgb(241 233 218 / .75); stroke-width: 3; }
 
   .layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+
+  /* Eigene Zeichnungen (Rechtsklick): Töne weg von Evo-Gold, Held-Blau, Champion-Rot */
+  .draw-layer { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; }
+  .draw { --d: #3d9b3a; opacity: .78; }
+  .draw.red { --d: #e5581e; }
+  .draw.blue { --d: #14a3b8; }
+  .draw.violet { --d: #9a55d4; }
+  path.draw { fill: var(--d); }
+  circle.draw { fill: none; stroke: var(--d); stroke-width: 7; }
   .pc { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; transition: transform 140ms var(--ease); }
   .pc.snap { transition: none; }
   .promo-back { position: absolute; inset: 0; border: 0; padding: 0; background: rgb(27 23 20 / .55); cursor: default; z-index: 3; }

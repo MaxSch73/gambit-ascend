@@ -238,3 +238,29 @@ export function gameEvents(prev: State, next: State): GameEvent[] {
   else if (last.endsWith('+')) out.push('check');
   return out;
 }
+
+/** Feld unter einem Punkt, relativ zum Brett in [0, 1) je Achse; -1 außerhalb. Gedreht: Schwarz unten. */
+export function squareAt(fx: number, fy: number, flipped: boolean): number {
+  const c = Math.floor(fx * 8), r = Math.floor(fy * 8);
+  if (c < 0 || c > 7 || r < 0 || r > 7) return -1;
+  return flipped ? r * 8 + (7 - c) : (7 - r) * 8 + c;
+}
+
+/** Zeichenfarben, bewusst weg von Evo-Gold, Held-Blau und Champion-Rot. */
+export type DrawColor = 'green' | 'red' | 'blue' | 'violet';
+/** Pfeil von `from` nach `to`; `from === to` ist eine Feldmarkierung. Rein lokal, nie im Netz. */
+export type Drawing = { from: number; to: number; color: DrawColor };
+
+/** Modifier wie auf lichess: ohne grün, Shift rot, Alt/Strg blau, Shift+Alt/Strg violett. */
+export function drawColor(e: { shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }): DrawColor {
+  const alt = e.altKey || e.ctrlKey || e.metaKey;
+  return e.shiftKey ? (alt ? 'violet' : 'red') : alt ? 'blue' : 'green';
+}
+
+/** Gleiche Zeichnung nochmal: weg. Gleiche Felder, andere Farbe: Farbe wechseln. Sonst dazu. */
+export function toggleDrawing(list: Drawing[], d: Drawing): Drawing[] {
+  const i = list.findIndex((x) => x.from === d.from && x.to === d.to);
+  if (i < 0) return [...list, d];
+  if (list[i].color === d.color) return list.filter((_, j) => j !== i);
+  return list.map((x, j) => (j === i ? d : x));
+}

@@ -8,6 +8,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, replayStates, lastActionKind,
+  squareAt, drawColor, toggleDrawing, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -388,6 +389,33 @@ test('Ereignisse für Klänge (inkl. Rochade, Umwandlung, Evo, Remis)', () => {
   assert.deepEqual(gameEvents(s1, res), ['end']);
   f = mv(mv(s0, 'e2', 'e4'), 'f7', 'f6');
   assert.deepEqual(gameEvents(f, mv(f, 'd1', 'h5')), ['move', 'check']);
+});
+
+test('Zeichnen: Feld aus Koordinate, Farbe aus Modifier, Umschalten', () => {
+  assert.equal(squareAt(0.01, 0.99, false), sq('a1'));
+  assert.equal(squareAt(0.99, 0.01, false), sq('h8'));
+  assert.equal(squareAt(0.01, 0.99, true), sq('h8'));
+  assert.equal(squareAt(0.99, 0.01, true), sq('a1'));
+  assert.equal(squareAt(0.3, 0.6, false), sq('c4'));
+  assert.equal(squareAt(1, 0.5, false), -1);
+  assert.equal(squareAt(-0.01, 0.5, true), -1);
+
+  const no = { shiftKey: false, altKey: false, ctrlKey: false, metaKey: false };
+  assert.equal(drawColor(no), 'green');
+  assert.equal(drawColor({ ...no, shiftKey: true }), 'red');
+  assert.equal(drawColor({ ...no, ctrlKey: true }), 'blue');
+  assert.equal(drawColor({ ...no, altKey: true, shiftKey: true }), 'violet');
+
+  const arrow: Drawing = { from: sq('e2'), to: sq('e4'), color: 'green' };
+  let l = toggleDrawing([], arrow);
+  assert.deepEqual(l, [arrow]);
+  l = toggleDrawing(l, { ...arrow, color: 'red' });
+  assert.deepEqual(l, [{ ...arrow, color: 'red' }]);
+  l = toggleDrawing(l, { from: sq('e4'), to: sq('e4'), color: 'green' });
+  assert.equal(l.length, 2);
+  l = toggleDrawing(l, { ...arrow, color: 'red' });
+  assert.deepEqual(l, [{ from: sq('e4'), to: sq('e4'), color: 'green' }]);
+  assert.deepEqual(toggleDrawing(l, l[0]), []);
 });
 
 test('jedes Figuren-Set hat alle 12 Figuren und eine Lizenz', () => {
