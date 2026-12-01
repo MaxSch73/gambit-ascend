@@ -2,7 +2,7 @@
 
 Schach mit **Evolutionen**, **Helden** und **Champions**. Vor der Partie belegst du bis zu drei Slots, danach gelten die normalen Schachregeln, nur deine Figuren können mehr.
 
-Spielen: lokal zu zweit an einem Gerät oder online. Online erstellt einer einen Raum und schickt den Link, der andere öffnet ihn.
+Spielen: lokal zu zweit an einem Gerät, gegen den Bot oder online. Online erstellt einer einen Raum und schickt den Link, der andere öffnet ihn.
 
 ## Regeln
 
@@ -12,9 +12,19 @@ Normales Schach: Schachmatt gewinnt, Patt ist Remis, mit Rochade, en passant und
 |---|---|---|
 | Evolution | passiv | gilt für alle eigenen Figuren einer Art (Bauer, Springer, Läufer, Turm). Jede lädt sich durch ihre eigenen Züge auf, Schlagen zählt doppelt. Ist sie voll, leuchtet sie golden. |
 | Held | aktiv | einmal pro Partie setzt eine Figur dieser Art statt eines Zugs ihre Fähigkeit ein. |
-| Champion | aktiv | König oder Dame. Fähigkeit statt eines Zugs, erstmals im 6. Zug, danach mit Abklingzeit, dafür mit Nachteil. |
+| Champion | aktiv | König oder Dame. Fähigkeit statt eines Zugs, erst ab einem festen Zug, danach mit Abklingzeit, dafür mit Nachteil. |
 
 Eine Fähigkeit darf den eigenen König nie im Schach lassen. Die einzelnen Karten mit Werten stehen in `src/core/chess.ts` (`EVOS`, `HEROES`, `CHAMPS`) und im Spiel unter „Regeln“.
+
+## Spielformate und Extras
+
+- **Spiegel-Match** (Standard): beide Seiten spielen dasselbe ausgewürfelte Loadout. Online würfeln beide gemeinsam, keiner kann den Wurf allein bestimmen.
+- **Offener Draft**: abwechselnd bannen und wählen, jede Figurenart bekommt höchstens eine Karte.
+- **Freie Wahl**: jeder wählt verdeckt, aufgedeckt wird erst beim Start.
+- **Bot** in drei Stärken, läuft im Web Worker und blockiert die Oberfläche nicht.
+- **Puzzles**: zu jeder Karte ein kurzes Rätsel.
+- **Schachuhr** mit mehreren Bedenkzeiten, **Remis-Angebot** und kurze **Reaktionen** (online stummschaltbar).
+- **Replay-Link** (`#replay=…`) und PGN-Export. Nach der Partie markiert eine Analyse die Wendepunkte.
 
 ## Technik
 
@@ -22,6 +32,7 @@ Eine Fähigkeit darf den eigenen König nie im Schach lassen. Die einzelnen Kart
 - Online über [trystero](https://github.com/dmotz/trystero): WebRTC direkt zwischen den beiden Spielern, vermittelt über öffentliche Nostr-Relays. Es gibt keinen eigenen Server, gehostet wird statisch auf GitHub Pages.
 - Beide Seiten rechnen dieselbe Partie. Übers Netz gehen nur Aktionen (`{ ply, a }`), jede Seite prüft sie mit `play()`, bevor sie sie übernimmt.
 - Jede Seite speichert ihre Partie lokal. Lädt ein Spieler neu oder öffnet den Link wieder, weisen sich beide gegenseitig aus und holen fehlende Züge nach (`resume`, `catchup`). Fremde mit dem Link kommen in eine laufende Partie nicht hinein.
+- Draft-Züge, Uhr-Ablauf, Remis und Reaktionen gehen ebenfalls übers Netz und werden vor der Übernahme geprüft. Eine Zeitüberschreitung des Gegners zählt nur, wenn auch die eigene Uhr sie bestätigt.
 - `?net=local` verbindet Tabs desselben Browsers über `BroadcastChannel`, zum Testen ohne Internet.
 
 ## Entwickeln
@@ -30,7 +41,8 @@ Eine Fähigkeit darf den eigenen König nie im Schach lassen. Die einzelnen Kart
 npm install
 npm run dev               # Entwicklungsserver
 npx tsc --noEmit -p .     # Typprüfung
-npm test                  # Tests der Spiellogik
+npm test                  # Tests (Spiellogik, Netz, Bot, Formate, Puzzles)
+npm run sim               # Balance-Simulation der Karten (scripts/balance-sim.ts)
 npm run build             # Produktions-Build nach dist/
 ```
 

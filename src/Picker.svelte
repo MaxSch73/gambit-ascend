@@ -69,6 +69,8 @@
     if (readonly) return;
     loadout = { ...loadout, [slot]: k } as Loadout;
   }
+  /** „Eine Karte pro Figur“: In der Freien Wahl nur ein sanfter Hinweis, Spiegel-Match und Draft erzwingen es. */
+  const clash = $derived(!readonly && loadout.evo !== null && loadout.evo === loadout.hero);
   const chosen = (slot: Slot) => slots.find((x) => x.id === slot)!.opts.find((o) => o.k === loadout[slot]);
 </script>
 
@@ -83,6 +85,13 @@
         {/each}
       </div>
     </div>
+  {/if}
+
+  {#if clash}
+    <p class="clash-note" role="status">
+      <span class="clash-ic"><Icon name="diamond" /></span>
+      <span><b>{tr.oneCardPerPiece}</b> · {tr.evoHeroConflict}</span>
+    </p>
   {/if}
 
   {#if !readonly}
@@ -121,6 +130,7 @@
                 role="radio"
                 aria-checked={loadout[sl.id] === o.k}
                 class:on={loadout[sl.id] === o.k}
+                class:clash={clash && sl.id !== 'champ' && loadout[sl.id] === o.k}
                 onclick={() => pick(sl.id, o.k)}
               >
                 <CardDiagram slot={sl.id} kind={o.k} {color} size={56} />
@@ -163,6 +173,14 @@
   }
   .preset:hover { background: var(--panel); }
   .preset.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
+
+  .clash-note {
+    margin: 0; display: flex; gap: 8px; align-items: flex-start; padding: 8px 11px; border-radius: 6px;
+    font-size: 13px; line-height: 1.4; color: #e9dcc6; background: rgb(217 162 58 / .08); border: 1px solid rgb(217 162 58 / .45);
+  }
+  .clash-note b { font-weight: 600; color: var(--evo-hi); }
+  .clash-ic { width: 12px; height: 12px; flex: none; margin-top: 3px; color: var(--evo-hi); --icon-rim: var(--evo-hi); }
+  .opt.clash { box-shadow: inset 0 0 0 1px rgb(217 162 58 / .55); }
 
   .tabs { display: none; }
   .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }

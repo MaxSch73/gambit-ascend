@@ -1,0 +1,69 @@
+// Pure Web Worker entry point for non-blocking Schach-2027 bot play & post-game analysis.
+
+import type { State } from '../core/chess.ts';
+import {
+  pickBotMove,
+  findKeyMoments,
+  type BotLevel,
+  type BotResult,
+  type KeyMoment,
+} from './bot.ts';
+
+export type BotWorkerRequest =
+  | {
+      id: number;
+      type: 'move';
+      state: State;
+      level: BotLevel;
+      timeBudgetMs?: number;
+      seed?: number;
+    }
+  | {
+      id: number;
+      type: 'analyze';
+      states: State[];
+      maxMoments?: number;
+    };
+
+export type BotWorkerResponse =
+  | {
+      id: number;
+      type: 'move';
+      result: BotResult | null;
+    }
+  | {
+      id: number;
+      type: 'analyze';
+      moments: KeyMoment[];
+    };
+
+/** Pure message handler (also directly unit-testable without spawning a browser Worker). */
+export function handleBotWorkerRequest(req: BotWorkerRequest): BotWorkerResponse {
+  if (req.type === 'move') {
+    const result = pickBotMove(req.state, req.level, {
+      timeBudgetMs: req.timeBudgetMs,
+      seed: req.seed,
+    });
+    return { id: req.id, type: 'move', result };
+  }
+  const moments = findKeyMoments(req.states, req.maxMoments);
+  return { id: req.id, type: 'analyze', moments };
+}
+
+// Minimal WorkerGlobalScope shape compatible with both DOM and WebWorker TypeScript libs.
+interface WorkerScope {
+  onmessage: ((ev: MessageEvent<BotWorkerRequest>) => void) | null;
+  postMessage(message: BotWorkerResponse): void;
+}
+
+const scope = globalThis as unknown as Partial<WorkerScope>;
+
+// Register listener only inside an actual Worker context (never in Window or Node imports).
+if (typeof window === 'undefined' && typeof scope.postMessage === 'function') {
+  const post = scope.postMessage.bind(globalThis);
+  scope.onmessage = (ev: MessageEvent<BotWorkerRequest>) => {
+    const req = ev.data;
+    if (!req || typeof req.id !== 'number') return;
+    post(handleBotWorkerRequest(req));
+  };
+}

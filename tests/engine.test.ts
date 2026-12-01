@@ -1,7 +1,8 @@
-// Tests der Spiellogik: node tests/engine.test.ts
+// Tests der Spiellogik: node --no-warnings tests/engine.test.ts
 import assert from 'node:assert/strict';
 import {
-  newGame, play, legalActions, evolved, inCheck, isShielded, isFrozen,
+  CHAMP_FIRST_PLY, CHAMPS, EVOS, HEROES,
+  cloneState, createPosition, newGame, play, legalActions, evolved, inCheck, isShielded, isFrozen,
   type State, type Loadout, type Action,
 } from '../src/core/chess.ts';
 
@@ -20,11 +21,22 @@ function run(s: State, ...steps: (string | Action)[]): State {
   return s;
 }
 const illegal = (s: State, a: Action) => assert.equal(play(s, a), null, 'sollte verboten sein: ' + JSON.stringify(a));
-const empty = (s: State, keep: string[]) => { for (let i = 0; i < 64; i++) if (!keep.includes('abcdefgh'[i & 7] + ((i >> 3) + 1))) s.board[i] = null; return s; };
+
 let count = 0;
 const test = (name: string, fn: () => void) => { fn(); count++; console.log('ok', name); };
 
-test('Startstellung: 20 Züge', () => assert.equal(legalActions(newGame(NONE, NONE)).length, 20));
+test('Startstellung & Balance-Konstanten', () => {
+  assert.equal(legalActions(newGame(NONE, NONE)).length, 20);
+  assert.equal(CHAMP_FIRST_PLY, 16);
+  assert.equal(EVOS.p!.need, 2);
+  assert.equal(EVOS.n!.need, 3);
+  assert.equal(EVOS.b!.need, 3);
+  assert.equal(EVOS.r!.need, 2);
+  assert.equal(CHAMPS.k.cooldown, 10);
+  assert.equal(CHAMPS.q.cooldown, 8);
+  assert.ok(HEROES.n!.text.includes('Turm, Läufer oder Springer'));
+  assert.ok(HEROES.b!.text.includes('Versteinert'));
+});
 
 test('Schäfermatt', () => {
   const s = run(newGame(NONE, NONE), 'e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7');
@@ -42,121 +54,269 @@ test('Rochade, en passant, Umwandlung', () => {
 });
 
 test('Patt', () => {
-  const s = empty(newGame(NONE, NONE), ['a1', 'h8', 'b1']);
-  s.board[sq('a1')] = { id: 90, c: 'w', k: 'k', charge: 0 };
-  s.board[sq('h8')] = { id: 91, c: 'b', k: 'k', charge: 0 };
-  s.board[sq('b1')] = { id: 92, c: 'w', k: 'q', charge: 0 };
-  s.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+  const s = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('b1'), c: 'w', k: 'q' },
+    ],
+  });
   const n = run(s, 'b1g6');
   assert.deepEqual(n.result, { winner: null, reason: 'Patt' });
 });
 
-test('Evo-Bauer: seitwärts, kein Seitwärtsschlag, Fesselung, en passant', () => {
-  let s = newGame({ ...NONE, evo: 'p' }, { ...NONE, evo: 'p' });
-  illegal(s, { t: 'move', from: sq('e2'), to: sq('f2') });
-  s = run(s, 'e2e3', 'a7a6', 'e3e4', 'a6a5');
-  assert.ok(evolved(s, s.board[sq('e4')]!));
-  // Seitwärts auf leeres Feld erlaubt und setzt ep zurück
-  s = run(s, 'e4f4');
-  assert.equal(s.board[sq('f4')]?.k, 'p');
-  assert.equal(s.ep, -1);
+test('createPosition: saubere Defaults, Optionen und sofort spielbar', () => {
+  const s = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+      { sq: sq('d4'), c: 'w', k: 'n', charge: 3 },
+      { sq: sq('g5'), c: 'b', k: 'p' },
+    ],
+    loadout: { w: { evo: 'n', hero: null, champ: 'k' } },
+    ply: 16,
+  });
+  assert.equal(s.turn, 'w');
+  assert.equal(s.ply, 16);
+  assert.deepEqual(s.castle, { w: { k: false, q: false }, b: { k: false, q: false } });
+  assert.equal(s.champReady.w, CHAMP_FIRST_PLY);
+  assert.equal(s.loadout.b.evo, null);
+  assert.ok(evolved(s, s.board[sq('d4')]!));
+  assert.equal(s.board[sq('d4')]!.visited, undefined);
+  assert.equal(Object.keys(s.posCounts).length, 1);
+
+  const sb = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    turn: 'b',
+  });
+  assert.equal(sb.turn, 'b');
+  assert.equal(sb.ply, 1);
+});
+
+test('Kampfladung: kein Grundreihen-Shuffling, Petroff 3. Nxe5 nur 1/3, neues Feld/Schlagen/Schach max +1', () => {
+  // Grundreihen-Shuffling auf eigener Hälfte gibt 0 Ladung!
+  let sh = newGame({ ...NONE, evo: 'n' }, NONE);
+  sh = run(sh, 'g1f3', 'a7a6', 'f3g1', 'a6a5', 'g1f3', 'h7h6', 'f3g1', 'h6h5');
+  assert.equal(sh.board[sq('g1')]!.charge, 0, 'Pendeln in eigener Hälfte lädt nicht');
+  assert.equal(sh.board[sq('g1')]!.visited, undefined, 'visited bleibt undefined ohne Feindhälfte');
+
+  // Petroff: 1. e4 e5 2. Nf3 Nf6 3. Nxe5 -> e5 ist Feindhälfte UND Schlagzug, aber max +1 (NICHT 2 oder 3!)
+  let pet = newGame({ ...NONE, evo: 'n' }, NONE);
+  pet = run(pet, 'e2e4', 'e7e5', 'g1f3', 'g8f6', 'f3e5');
+  const knight = pet.board[sq('e5')]!;
+  assert.equal(knight.charge, 1, 'Petroff 3. Nxe5 gibt genau 1/3 Ladung');
+  assert.deepEqual(knight.visited, [sq('e5')]);
+  assert.equal(evolved(pet, knight), false, 'Springer nach 3. Nxe5 noch NICHT entwickelt');
+  assert.equal(pet.board[sq('e4')]!.visited, undefined, 'Nicht-Evo-Bauer bekommt kein visited');
+
+  // Rückkehr auf bereits besuchtes Feld in Feindhälfte ohne Schlag/Schach -> +0
+  pet = run(pet, 'd7d6', 'e5f3', 'a7a6', 'f3e5', 'a6a5');
+  assert.equal(pet.board[sq('e5')]!.charge, 1, 'erneuter Besuch von e5 ohne Schlag/Schach gibt 0');
+
+  // Neues Feld in Feindhälfte (c6) -> +1 (charge=2), Schach in eigener Hälfte -> +1 (charge=3 -> entwickelt!)
+  let chk = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('e5'), c: 'b', k: 'k' },
+      { sq: sq('f2'), c: 'w', k: 'n', charge: 1, visited: [sq('c6')] },
+    ],
+    loadout: { w: { ...NONE, evo: 'n' } },
+  });
+  // f2 -> d3 ist eigene Hälfte (rank 2), kein Schlag, aber Schach auf e5 -> +1!
+  chk = run(chk, 'f2d3');
+  assert.equal(chk.board[sq('d3')]!.charge, 2, 'Schach in eigener Hälfte gibt +1 Ladung');
+  assert.deepEqual(chk.board[sq('d3')]!.visited, [sq('c6')], 'eigene Hälfte verändert visited nicht');
+
+  // Schwarze Feindhälfte (rank <= 3): symmetrische Prüfung
+  let blk = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('e5'), c: 'b', k: 'n', charge: 0 },
+    ],
+    loadout: { b: { ...NONE, evo: 'n' } },
+    turn: 'b',
+    ply: 1,
+  });
+  blk = run(blk, 'e5d3'); // d3 = rank 2 <= 3 (Feindhälfte für Schwarz)
+  assert.equal(blk.board[sq('d3')]!.charge, 1);
+  assert.deepEqual(blk.board[sq('d3')]!.visited, [sq('d3')]);
+  blk = run(blk, 'a1b1', 'd3e5', 'b1a1', 'e5d3'); // Rückkehr auf d3 -> 0
+  assert.equal(blk.board[sq('d3')]!.charge, 1);
+});
+
+test('Evo-Bauer (Veteran): 1x Seitwärtsschritt setzt Ladung zurück, verboten auf 7. Reihe, Fesselung & ep', () => {
+  // Aufladung über 2 neue Felder in Feindhälfte (e5, e6) -> Veteran entwickelt
+  let s = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('e4'), c: 'w', k: 'p', charge: 0 },
+    ],
+    loadout: { w: { ...NONE, evo: 'p' } },
+  });
+  illegal(s, { t: 'move', from: sq('e4'), to: sq('f4') });
+  s = run(s, 'e4e5', 'h8g8', 'e5e6', 'g8h8');
+  assert.equal(s.board[sq('e6')]!.charge, 2);
+  assert.ok(evolved(s, s.board[sq('e6')]!));
+  // Seitwärtsschritt e6-f6 erlaubt, setzt Ladung auf 0 und leert visited!
+  s = run(s, 'e6f6');
+  assert.equal(s.board[sq('f6')]!.charge, 0, 'Veteran-Seitwärtsschritt verbraucht Ladung');
+  assert.equal(s.board[sq('f6')]!.visited, undefined, 'Veteran-Seitwärtsschritt leert visited');
+  assert.equal(evolved(s, s.board[sq('f6')]!), false);
+  // Kein sofortiger zweiter Seitwärtsschritt
+  s = run(s, 'h8g8');
+  illegal(s, { t: 'move', from: sq('f6'), to: sq('e6') });
+
+  // Verboten auf der 7. Reihe (Weiß Reihe 7, Schwarz Reihe 2)
+  const w7 = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('e7'), c: 'w', k: 'p', charge: 2 },
+    ],
+    loadout: { w: { ...NONE, evo: 'p' } },
+  });
+  illegal(w7, { t: 'move', from: sq('e7'), to: sq('d7') });
+  illegal(w7, { t: 'move', from: sq('e7'), to: sq('f7') });
+
+  const b2 = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('e2'), c: 'b', k: 'p', charge: 2 },
+    ],
+    loadout: { b: { ...NONE, evo: 'p' } },
+    turn: 'b',
+    ply: 1,
+  });
+  illegal(b2, { t: 'move', from: sq('e2'), to: sq('d2') });
+  illegal(b2, { t: 'move', from: sq('e2'), to: sq('f2') });
+
   // Kein Seitwärtsschlag auf besetztes Feld
-  s.board[sq('g4')] = { id: 95, c: 'b', k: 'p', charge: 0 };
-  s.turn = 'w';
-  illegal(s, { t: 'move', from: sq('f4'), to: sq('g4') });
+  const occ = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('e4'), c: 'w', k: 'p', charge: 2 },
+      { sq: sq('f4'), c: 'b', k: 'p' },
+    ],
+    loadout: { w: { ...NONE, evo: 'p' } },
+  });
+  illegal(occ, { t: 'move', from: sq('e4'), to: sq('f4') });
 
   // Fesselung: Seitwärtszug darf eigenen König nicht ins Schach stellen
-  const pin = empty(newGame({ ...NONE, evo: 'p' }, NONE), []);
-  pin.board[sq('e1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  pin.board[sq('e4')] = { id: 2, c: 'w', k: 'p', charge: 2 };
-  pin.board[sq('e8')] = { id: 3, c: 'b', k: 'r', charge: 0 };
-  pin.board[sq('a8')] = { id: 4, c: 'b', k: 'k', charge: 0 };
-  pin.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+  const pin = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('e4'), c: 'w', k: 'p', charge: 2 },
+      { sq: sq('e8'), c: 'b', k: 'r' },
+      { sq: sq('a8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, evo: 'p' } },
+  });
   illegal(pin, { t: 'move', from: sq('e4'), to: sq('f4') });
 
-  // Seitwärtszug auf s.ep darf KEIN en passant auslösen und kein 'x' in der Notation schreiben
-  let epCase = empty(newGame(NONE, { ...NONE, evo: 'p' }), []);
-  epCase.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  epCase.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  epCase.board[sq('e2')] = { id: 3, c: 'w', k: 'p', charge: 0 };
-  epCase.board[sq('d3')] = { id: 4, c: 'b', k: 'p', charge: 2 };
-  epCase.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+  // Seitwärtszug auf s.ep darf KEIN en passant auslösen und kein 'x' schreiben
+  let epCase = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('e2'), c: 'w', k: 'p' },
+      { sq: sq('d3'), c: 'b', k: 'p', charge: 2 },
+    ],
+    loadout: { b: { ...NONE, evo: 'p' } },
+  });
   epCase = run(epCase, 'e2e4');
   assert.equal(epCase.ep, sq('e3'));
   epCase = run(epCase, 'd3e3');
   assert.equal(epCase.board[sq('e4')]?.k, 'p', 'weißer Bauer auf e4 bleibt stehen');
   assert.equal(epCase.history.at(-1), 'd3-e3', 'kein Schlagzeichen bei Seitwärtszug auf ep-Feld');
+  assert.equal(epCase.board[sq('e3')]!.charge, 0, 'Ladung nach Seitwärtsschritt zurückgesetzt');
 });
 
-test('Evo-Springer: 3+1 Kamelsprung, Schach, Schlagen und Schild-Sperre', () => {
-  let s = newGame({ ...NONE, evo: 'n' }, { ...NONE, hero: 'p' });
-  s = run(s, 'g1f3', 'a7a6', 'f3g1', 'a6a5', 'g1f3', 'h7h6');
-  assert.ok(evolved(s, s.board[sq('f3')]!));
-  s = run(s, 'f3g6'); // (+1, +3)
-
-  // Schach und Schlagen via Kamel + Schild blockiert
-  let t = empty(newGame({ ...NONE, evo: 'n' }, { ...NONE, hero: 'p' }), []);
-  t.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  t.board[sq('e8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  t.board[sq('d5')] = { id: 3, c: 'w', k: 'n', charge: 3 };
-  t.board[sq('g6')] = { id: 4, c: 'b', k: 'p', charge: 0 };
-  t.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+test('Evo-Springer (Wilder Sprung): 3+1 Kamelsprung, Schach, Schlagen und Schild-Sperre', () => {
+  let t = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+      { sq: sq('d5'), c: 'w', k: 'n', charge: 3 },
+      { sq: sq('g6'), c: 'b', k: 'p' },
+    ],
+    loadout: { w: { ...NONE, evo: 'n' }, b: { ...NONE, hero: 'p' } },
+  });
   assert.ok(inCheck(t, 'b'), 'Evo-Springer d5 gibt Schach auf e8 (+1, +3)');
-  t.board[sq('e8')] = null;
-  t.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  t.shield = [{ id: 4, until: 10 }];
-  illegal(t, { t: 'move', from: sq('d5'), to: sq('g6') }); // geschützter Bauer
-  t.shield = [];
-  t = run(t, 'd5g6'); // ungeschützt schlagbar (+3, +1)
-  assert.equal(t.board[sq('g6')]?.c, 'w');
+
+  let cap = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('d5'), c: 'w', k: 'n', charge: 3 },
+      { sq: sq('g6'), c: 'b', k: 'p', id: 4 },
+    ],
+    loadout: { w: { ...NONE, evo: 'n' } },
+    shield: [{ id: 4, until: 10 }],
+  });
+  illegal(cap, { t: 'move', from: sq('d5'), to: sq('g6') }); // geschützter Bauer
+  cap.shield = [];
+  cap = run(cap, 'd5g6'); // (+3, +1)
+  assert.equal(cap.board[sq('g6')]?.c, 'w');
 });
 
-test('Evo-Turm: Sprung über genau 1 eigene Figur, nicht über Gegner, gibt Schach', () => {
-  let s = newGame({ ...NONE, evo: 'r' }, NONE);
-  illegal(s, { t: 'move', from: sq('a1'), to: sq('a3') });
-  s.board[sq('a1')]!.charge = 4;
-  s = run(s, 'a1a3');
-  const s2 = newGame({ ...NONE, evo: 'r' }, NONE);
-  s2.board[sq('a1')]!.charge = 4;
-  s2.board[sq('a3')] = { id: 99, c: 'w', k: 'n', charge: 0 };
-  illegal(s2, { t: 'move', from: sq('a1'), to: sq('a4') }); // über zwei eigene Figuren nicht
-
-  // Nicht über gegnerische Figur, aber Schach durch 1 eigene Figur
-  const s3 = empty(newGame({ ...NONE, evo: 'r' }, NONE), []);
-  s3.board[sq('h1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  s3.board[sq('e8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  s3.board[sq('e1')] = { id: 3, c: 'w', k: 'r', charge: 4 };
-  s3.board[sq('e3')] = { id: 4, c: 'w', k: 'p', charge: 0 };
-  s3.board[sq('c1')] = { id: 5, c: 'b', k: 'p', charge: 0 };
-  s3.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
-  assert.ok(inCheck(s3, 'b'), 'Rammbock gibt Schach durch 1 eigene Figur');
-  illegal(s3, { t: 'move', from: sq('e1'), to: sq('a1') }); // kann nicht über gegnerischen Bauern c1 springen
+test('Evo-Läufer (Farbwechsler): 1 Feld gerade NUR auf leeres Feld, kein Schlagen, kein orthogonales Schach', () => {
+  let s = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('e5'), c: 'b', k: 'k' },
+      { sq: sq('e4'), c: 'w', k: 'b', charge: 3 },
+      { sq: sq('d4'), c: 'b', k: 'n' },
+      { sq: sq('e3'), c: 'w', k: 'p' },
+    ],
+    loadout: { w: { ...NONE, evo: 'b' } },
+  });
+  assert.equal(inCheck(s, 'b'), false, 'Farbwechsler gibt KEIN orthogonales Schach (e4 -> e5)');
+  illegal(s, { t: 'move', from: sq('e4'), to: sq('d4') }); // kein orthogonales Schlagen!
+  illegal(s, { t: 'move', from: sq('e4'), to: sq('e3') }); // nicht auf eigene Figur
+  // Leeres orthogonales Feld f4 ist legal und wechselt die Feldfarbe!
+  s = run(s, 'e4f4');
+  assert.equal(s.board[sq('f4')]?.k, 'b');
 });
 
-test('Evo-Läufer: 1 Feld gerade, Schach, Schlagen und Schild-Sperre', () => {
-  let s = newGame({ ...NONE, evo: 'b' }, NONE);
-  s = run(s, 'e2e3', 'a7a6');
-  s.board[sq('f1')]!.charge = 3;
-  s = run(s, 'f1e2');
-  assert.equal(s.board[sq('e2')]?.k, 'b');
+test('Evo-Turm (Rammbock): Schwelle 2, Sprung über genau 1 eigene Figur, nicht über Gegner, gibt Schach', () => {
+  let s = createPosition({
+    pieces: [
+      { sq: sq('h1'), c: 'w', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+      { sq: sq('e1'), c: 'w', k: 'r', charge: 2 },
+      { sq: sq('e3'), c: 'w', k: 'p' },
+      { sq: sq('c1'), c: 'b', k: 'p' },
+    ],
+    loadout: { w: { ...NONE, evo: 'r' } },
+  });
+  assert.ok(evolved(s, s.board[sq('e1')]!), 'Rammbock bei Ladung 2 entwickelt');
+  assert.ok(inCheck(s, 'b'), 'Rammbock gibt Schach durch 1 eigene Figur');
+  illegal(s, { t: 'move', from: sq('e1'), to: sq('a1') }); // kann nicht über gegnerischen Bauern c1 springen
 
-  let t = empty(newGame({ ...NONE, evo: 'b' }, NONE), []);
-  t.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  t.board[sq('e5')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  t.board[sq('e4')] = { id: 3, c: 'w', k: 'b', charge: 3 };
-  t.board[sq('d4')] = { id: 4, c: 'b', k: 'n', charge: 0 };
-  t.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
-  assert.ok(inCheck(t, 'b'), 'Farbwechsler gibt 1 Feld gerade Schach');
-  t.board[sq('e5')] = null;
-  t.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  t.shield = [{ id: 4, until: 10 }];
-  illegal(t, { t: 'move', from: sq('e4'), to: sq('d4') }); // geschützt
-  t.shield = [];
-  t = run(t, 'e4d4');
-  assert.equal(t.board[sq('d4')]?.k, 'b');
+  // Über 1 eigene Figur legal, über 2 eigene verboten
+  const s2 = createPosition({
+    pieces: [
+      { sq: sq('h1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('a1'), c: 'w', k: 'r', charge: 2 },
+      { sq: sq('a2'), c: 'w', k: 'p' },
+      { sq: sq('a4'), c: 'w', k: 'n' },
+    ],
+    loadout: { w: { ...NONE, evo: 'r' } },
+  });
+  const after = run(s2, 'a1a3');
+  assert.equal(after.board[sq('a3')]?.k, 'r');
+  illegal(s2, { t: 'move', from: sq('a1'), to: sq('a5') }); // über zwei eigene Figuren verboten
 });
 
-test('Schildträger: schützt links/rechts, aber nie den König', () => {
+test('Schildträger: schützt links/rechts (nie König), verboten im Schach', () => {
   let s = run(newGame({ ...NONE, hero: 'p' }, NONE), 'e2e4', 'd7d5');
   s = run(s, { t: 'hero', from: sq('e4') });
   illegal(s, { t: 'move', from: sq('d5'), to: sq('e4') });
@@ -164,371 +324,593 @@ test('Schildträger: schützt links/rechts, aber nie den König', () => {
   illegal(s, { t: 'hero', from: sq('d2') }); // nur einmal pro Partie
   s = run(s, 'a2a3', 'd5e4'); // Schutz ist abgelaufen
 
-  // König direkt neben dem Bauern darf keinen Schild bekommen, Springer schon
-  let k = empty(newGame({ ...NONE, hero: 'p' }, NONE), []);
-  k.board[sq('e2')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  k.board[sq('d2')] = { id: 2, c: 'w', k: 'p', charge: 0 };
-  k.board[sq('c2')] = { id: 3, c: 'w', k: 'n', charge: 0 };
-  k.board[sq('h8')] = { id: 4, c: 'b', k: 'k', charge: 0 };
-  k.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+  let k = createPosition({
+    pieces: [
+      { sq: sq('e2'), c: 'w', k: 'k' },
+      { sq: sq('d2'), c: 'w', k: 'p' },
+      { sq: sq('c2'), c: 'w', k: 'n' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, hero: 'p' } },
+  });
   k = run(k, { t: 'hero', from: sq('d2') });
   assert.equal(isShielded(k, k.board[sq('d2')]!), true);
   assert.equal(isShielded(k, k.board[sq('c2')]!), true);
   assert.equal(isShielded(k, k.board[sq('e2')]!), false, 'König erhält keinen Schild');
+
+  // Im Schach verboten
+  const ch = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('a2'), c: 'w', k: 'p' },
+      { sq: sq('e8'), c: 'b', k: 'r' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, hero: 'p' } },
+  });
+  illegal(ch, { t: 'hero', from: sq('a2') });
 });
 
-test('Kundschafter: Tauschregeln, Rochaderecht, eingefrorener Partner, Schach', () => {
-  let s = newGame({ ...NONE, hero: 'n' }, NONE);
-  illegal(s, { t: 'hero', from: sq('g1'), target: sq('f3') }); // leeres Feld
-  assert.ok(!legalActions(s).some((a) => a.t === 'hero' && a.from === sq('g1') && a.target === sq('e2')), 'Bauer nicht auf Grundreihe');
-  s = run(s, 'd2d4', 'a7a6', 'c1d2', 'a6a5');
-  s = run(s, { t: 'hero', from: sq('b1'), target: sq('d2') });
-  assert.equal(s.board[sq('b1')]?.k, 'b'); assert.equal(s.board[sq('d2')]?.k, 'n');
-  assert.ok(s.heroUsed.w);
+test('Kundschafter: nur Turm/Läufer/Springer (keine Dame/Bauer/König), kein Schach, verboten im Schach', () => {
+  const s = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('a8'), c: 'b', k: 'k' },
+      { sq: sq('d4'), c: 'w', k: 'n' },
+      { sq: sq('c2'), c: 'w', k: 'q' }, // Dame -> verboten!
+      { sq: sq('e2'), c: 'w', k: 'p' }, // Bauer -> verboten!
+      { sq: sq('f3'), c: 'w', k: 'r' }, // Turm -> erlaubt
+      { sq: sq('b5'), c: 'w', k: 'b' }, // Läufer -> erlaubt
+      { sq: sq('f5'), c: 'w', k: 'n' }, // Springer -> erlaubt
+    ],
+    loadout: { w: { ...NONE, hero: 'n' } },
+  });
+  illegal(s, { t: 'hero', from: sq('d4'), target: sq('c2') }); // keine Dame
+  illegal(s, { t: 'hero', from: sq('d4'), target: sq('e2') }); // kein Bauer
+  assert.ok(play(s, { t: 'hero', from: sq('d4'), target: sq('f3') }), 'Tausch mit Turm legal');
+  assert.ok(play(s, { t: 'hero', from: sq('d4'), target: sq('b5') }), 'Tausch mit Läufer legal');
+  assert.ok(play(s, { t: 'hero', from: sq('d4'), target: sq('f5') }), 'Tausch mit Springer legal');
 
-  // Tausch mit Eckturm entfernt Rochaderecht; König nie tauschbar
-  let c = newGame({ ...NONE, hero: 'n' }, NONE);
-  c = run(c, 'g1f3', 'a7a6');
-  c = run(c, 'f3g1', 'a6a5');
-  // f2-Springer -> h1-Turm
-  let r = empty(newGame({ ...NONE, hero: 'n' }, NONE), []);
-  r.board[sq('e1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  r.board[sq('h1')] = { id: 2, c: 'w', k: 'r', charge: 0 };
-  r.board[sq('f2')] = { id: 3, c: 'w', k: 'n', charge: 0 };
-  r.board[sq('g3')] = { id: 4, c: 'w', k: 'q', charge: 0 };
-  r.board[sq('h8')] = { id: 5, c: 'b', k: 'k', charge: 0 };
-  r.castle = { w: { k: true, q: false }, b: { k: false, q: false } };
-  // Eingefrorener Turm auf h1 behält Frost nach Tausch (ID wandert mit)
-  r.frozen = [{ id: 2, until: 5 }];
+  // Darf kein Schach geben (weder direkt noch Abzugsschach)!
+  const noCheck = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+      { sq: sq('e4'), c: 'w', k: 'n' },
+      { sq: sq('c5'), c: 'w', k: 'r' }, // Tausch setzt Turm auf e4 -> Schach auf e8!
+    ],
+    loadout: { w: { ...NONE, hero: 'n' } },
+  });
+  illegal(noCheck, { t: 'hero', from: sq('e4'), target: sq('c5') });
+
+  // Verboten im Schach, SELBST wenn Tausch das Schach theoretisch blocken würde!
+  const inCh = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'r' },
+      { sq: sq('c4'), c: 'w', k: 'n' },
+      { sq: sq('d2'), c: 'w', k: 'r' },
+    ],
+    loadout: { w: { ...NONE, hero: 'n' } },
+  });
+  assert.ok(inCheck(inCh, 'w'));
+  illegal(inCh, { t: 'hero', from: sq('c4'), target: sq('d2') });
+
+  // Rochaderecht verfällt bei Eckturm-Tausch & Frost wandert mit Partner
+  let r = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k', id: 1 },
+      { sq: sq('h1'), c: 'w', k: 'r', id: 2 },
+      { sq: sq('f2'), c: 'w', k: 'n', id: 3 },
+      { sq: sq('h8'), c: 'b', k: 'k', id: 4 },
+    ],
+    loadout: { w: { ...NONE, hero: 'n' } },
+    castle: { w: { k: true, q: false }, b: { k: false, q: false } },
+    frozen: [{ id: 2, until: 5 }],
+  });
   r = run(r, { t: 'hero', from: sq('f2'), target: sq('h1') });
-  assert.equal(r.castle.w.k, false, 'Rochaderecht verfällt bei Turmtausch');
+  assert.equal(r.castle.w.k, false);
   assert.equal(r.board[sq('f2')]?.k, 'r');
-  assert.equal(isFrozen(r, r.board[sq('f2')]!), true, 'Frost wandert mit Figur');
-
-  // König niemals tauschbar
-  const nk = empty(newGame({ ...NONE, hero: 'n' }, NONE), []);
-  nk.board[sq('e1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  nk.board[sq('f3')] = { id: 2, c: 'w', k: 'n', charge: 0 };
-  nk.board[sq('h8')] = { id: 3, c: 'b', k: 'k', charge: 0 };
-  nk.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
-  illegal(nk, { t: 'hero', from: sq('f3'), target: sq('e1') });
-
-  // Schwarzer Bauer darf nicht auf Reihe 8 getauscht werden
-  const bp = empty(newGame(NONE, { ...NONE, hero: 'n' }), []);
-  bp.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  bp.board[sq('e8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  bp.board[sq('g8')] = { id: 3, c: 'b', k: 'n', charge: 0 };
-  bp.board[sq('e7')] = { id: 4, c: 'b', k: 'p', charge: 0 };
-  bp.turn = 'b'; bp.ply = 1;
-  bp.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
-  illegal(bp, { t: 'hero', from: sq('g8'), target: sq('e7') });
+  assert.equal(isFrozen(r, r.board[sq('f2')]!), true);
 });
 
-test('Seher: friert 1 Gegnerzug ein, friert auch Schild-Ziele, befreit nicht aus Schach, blockiert Rochade', () => {
-  let s = run(newGame(NONE, { ...NONE, hero: 'b' }), 'd2d4', 'e7e6');
-  s = run(s, 'b2b3', 'a7a6', 'c1a3');
-  s = run(s, { t: 'hero', from: sq('f8'), target: sq('a3') });
-  illegal(s, { t: 'move', from: sq('a3'), to: sq('b4') });
-  s = run(s, 'h2h3', 'h7h6', 'a3b4'); // danach wieder frei
-
-  // Kann geschützte gegnerische Figur einfrieren, aber nicht den König
-  let f = empty(newGame({ ...NONE, hero: 'b' }, NONE), []);
-  f.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  f.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  f.board[sq('c1')] = { id: 3, c: 'w', k: 'b', charge: 0 };
-  f.board[sq('f4')] = { id: 4, c: 'b', k: 'p', charge: 0 };
-  f.shield = [{ id: 4, until: 10 }];
-  f.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
-  f = run(f, { t: 'hero', from: sq('c1'), target: sq('f4') });
-  assert.ok(isFrozen(f, f.board[sq('f4')]!));
+test('Seher (Versteinerung / Stasis): ply+4 eingefroren UND unschlagbar (2 Gegnerzüge), verboten im Schach', () => {
+  let s = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('c1'), c: 'w', k: 'b' },
+      { sq: sq('f4'), c: 'b', k: 'r' },
+      { sq: sq('f1'), c: 'w', k: 'r' },
+    ],
+    loadout: { w: { ...NONE, hero: 'b' } },
+  });
+  // Weiß versteinert f4 bei ply 0 -> frozen & shield until = 4
+  s = run(s, { t: 'hero', from: sq('c1'), target: sq('f4') }); // ply 0 -> 1
+  const target = s.board[sq('f4')]!;
+  assert.equal(isFrozen(s, target), true);
+  assert.equal(isShielded(s, target), true);
+  // Gegnerzug 1 (ply 1): f4 kann nicht ziehen
+  illegal(s, { t: 'move', from: sq('f4'), to: sq('f5') });
+  s = run(s, 'h8g8'); // ply 1 -> 2
+  // Weiß Zug (ply 2): f4 ist unschlagbar!
+  illegal(s, { t: 'move', from: sq('f1'), to: sq('f4') });
+  illegal(s, { t: 'move', from: sq('c1'), to: sq('f4') });
+  s = run(s, 'a1b1'); // ply 2 -> 3
+  // Gegnerzug 2 (ply 3): f4 ist IMMER NOCH eingefroren!
+  assert.equal(isFrozen(s, s.board[sq('f4')]!), true);
+  illegal(s, { t: 'move', from: sq('f4'), to: sq('f5') });
+  s = run(s, 'g8h8'); // ply 3 -> 4
+  // Ab ply 4: Stasis vorbei (weder eingefroren noch geschützt) -> jetzt schlagbar!
+  assert.equal(isFrozen(s, s.board[sq('f4')]!), false);
+  assert.equal(isShielded(s, s.board[sq('f4')]!), false);
+  s = run(s, 'f1f4');
+  assert.equal(s.board[sq('f4')]?.c, 'w');
 
   // Eingefrorener Turm darf nicht rochieren
-  let c = empty(newGame(NONE, { ...NONE, hero: 'b' }), []);
-  c.board[sq('e1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  c.board[sq('h1')] = { id: 2, c: 'w', k: 'r', charge: 0 };
-  c.board[sq('a8')] = { id: 3, c: 'b', k: 'b', charge: 0 };
-  c.board[sq('e8')] = { id: 4, c: 'b', k: 'k', charge: 0 };
-  c.castle = { w: { k: true, q: false }, b: { k: false, q: false } };
-  c.turn = 'b'; c.ply = 1;
+  let c = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('h1'), c: 'w', k: 'r' },
+      { sq: sq('a8'), c: 'b', k: 'b' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+    ],
+    loadout: { b: { ...NONE, hero: 'b' } },
+    castle: { w: { k: true, q: false }, b: { k: false, q: false } },
+    turn: 'b',
+    ply: 1,
+  });
   c = run(c, { t: 'hero', from: sq('a8'), target: sq('h1') });
-  assert.ok(isFrozen(c, c.board[sq('h1')]!));
-  illegal(c, { t: 'move', from: sq('e1'), to: sq('g1') }); // keine Rochade mit eingefrorenem Turm
+  illegal(c, { t: 'move', from: sq('e1'), to: sq('g1') });
 
-  // Seher kann schachgebende Figur nicht einfrieren, um aus dem Schach zu kommen
-  const ch = empty(newGame({ ...NONE, hero: 'b' }, NONE), []);
-  ch.board[sq('e1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  ch.board[sq('e8')] = { id: 2, c: 'b', k: 'r', charge: 0 };
-  ch.board[sq('a4')] = { id: 3, c: 'w', k: 'b', charge: 0 };
-  ch.board[sq('h8')] = { id: 4, c: 'b', k: 'k', charge: 0 };
-  ch.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
-  assert.ok(inCheck(ch, 'w'));
+  // Im Schach verboten
+  const ch = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'r' },
+      { sq: sq('a4'), c: 'w', k: 'b' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, hero: 'b' } },
+  });
   illegal(ch, { t: 'hero', from: sq('a4'), target: sq('e8') });
 });
 
-test('Bollwerk: exakte Ply-Dauer für Weiß und Schwarz, keine Rochade im Frost', () => {
-  // Weiß
-  let s = empty(newGame({ ...NONE, hero: 'r' }, NONE), ['e1', 'e8']);
-  s.board[sq('d4')] = { id: 99, c: 'w', k: 'r', charge: 0 };
-  s.board[sq('d8')] = { id: 98, c: 'b', k: 'r', charge: 0 };
-  s.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+test('Bollwerk: exakte Ply-Dauer für Weiß und Schwarz, keine Rochade im Frost, verboten im Schach', () => {
+  let s = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+      { sq: sq('d4'), c: 'w', k: 'r' },
+      { sq: sq('d8'), c: 'b', k: 'r' },
+    ],
+    loadout: { w: { ...NONE, hero: 'r' } },
+  });
   s = run(s, { t: 'hero', from: sq('d4') }); // ply 0 -> 1
-  illegal(s, { t: 'move', from: sq('d8'), to: sq('d4') }); // Gegnerzug 1: geschützt
+  illegal(s, { t: 'move', from: sq('d8'), to: sq('d4') });
   s = run(s, 'e8f8'); // ply 1 -> 2
-  illegal(s, { t: 'move', from: sq('d4'), to: sq('d5') }); // eigener Zug 1: eingefroren
+  illegal(s, { t: 'move', from: sq('d4'), to: sq('d5') });
   s = run(s, 'e1f1'); // ply 2 -> 3
-  assert.equal(isFrozen(s, s.board[sq('d4')]!), false, 'Frost nach 1 eigenem Zug vorbei');
-  illegal(s, { t: 'move', from: sq('d8'), to: sq('d4') }); // Gegnerzug 2: noch geschützt
+  assert.equal(isFrozen(s, s.board[sq('d4')]!), false);
+  illegal(s, { t: 'move', from: sq('d8'), to: sq('d4') });
   s = run(s, 'f8e8'); // ply 3 -> 4
-  assert.equal(isShielded(s, s.board[sq('d4')]!), false, 'Schild nach 2 Gegnerzügen vorbei');
-  s = run(s, 'f1e1', 'd8d4'); // jetzt fällt er
+  assert.equal(isShielded(s, s.board[sq('d4')]!), false);
+  s = run(s, 'f1e1', 'd8d4');
 
-  // Schwarz (ungerade Ply-Parität)
-  let b = empty(newGame(NONE, { ...NONE, hero: 'r' }), ['e1', 'e8']);
-  b.board[sq('d5')] = { id: 99, c: 'b', k: 'r', charge: 0 };
-  b.board[sq('d1')] = { id: 98, c: 'w', k: 'r', charge: 0 };
-  b.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
-  b.turn = 'b'; b.ply = 1;
-  b = run(b, { t: 'hero', from: sq('d5') }); // ply 1 -> 2
-  illegal(b, { t: 'move', from: sq('d1'), to: sq('d5') }); // Weiß Zug 1: geschützt
-  b = run(b, 'e1f1'); // ply 2 -> 3
-  illegal(b, { t: 'move', from: sq('d5'), to: sq('d4') }); // Schwarz eigener Zug 1: eingefroren
-  b = run(b, 'e8f8'); // ply 3 -> 4
-  illegal(b, { t: 'move', from: sq('d1'), to: sq('d5') }); // Weiß Zug 2: noch geschützt
-  b = run(b, 'f1e1', 'f8e8', 'd1d5'); // danach schlagbar
-
-  // Bollwerk-Turm auf h1 darf während Frost nicht rochieren
-  let c = empty(newGame({ ...NONE, hero: 'r' }, NONE), []);
-  c.board[sq('e1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  c.board[sq('h1')] = { id: 2, c: 'w', k: 'r', charge: 0 };
-  c.board[sq('e8')] = { id: 3, c: 'b', k: 'k', charge: 0 };
-  c.castle = { w: { k: true, q: false }, b: { k: false, q: false } };
-  c = run(c, { t: 'hero', from: sq('h1') }, 'e8f8');
-  illegal(c, { t: 'move', from: sq('e1'), to: sq('g1') });
+  // Schwarz (ungerade Parität)
+  let b = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+      { sq: sq('d5'), c: 'b', k: 'r' },
+      { sq: sq('d1'), c: 'w', k: 'r' },
+    ],
+    loadout: { b: { ...NONE, hero: 'r' } },
+    turn: 'b',
+    ply: 1,
+  });
+  b = run(b, { t: 'hero', from: sq('d5') });
+  illegal(b, { t: 'move', from: sq('d1'), to: sq('d5') });
+  b = run(b, 'e1f1');
+  illegal(b, { t: 'move', from: sq('d5'), to: sq('d4') });
+  b = run(b, 'e8f8');
+  illegal(b, { t: 'move', from: sq('d1'), to: sq('d5') });
+  b = run(b, 'f1e1', 'f8e8', 'd1d5');
 });
 
-test('Monarch: Teleport aus Matt-Drohung, keine Rochade, Abklingzeit für beide Farben', () => {
-  let s = newGame({ ...NONE, champ: 'k' }, { ...NONE, champ: 'k' });
-  assert.deepEqual(s.castle.w, { k: false, q: false });
-  assert.deepEqual(s.castle.b, { k: false, q: false });
-  // Grundreihenmatt-Stellung, aber Monarch rettet sich per Teleport!
-  s = empty(s, []);
-  s.board[sq('g1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  s.board[sq('f2')] = { id: 2, c: 'w', k: 'p', charge: 0 };
-  s.board[sq('g2')] = { id: 3, c: 'w', k: 'p', charge: 0 };
-  s.board[sq('h2')] = { id: 4, c: 'w', k: 'p', charge: 0 };
-  s.board[sq('a8')] = { id: 5, c: 'b', k: 'r', charge: 0 };
-  s.board[sq('h8')] = { id: 6, c: 'b', k: 'k', charge: 0 };
-  s.turn = 'b'; s.ply = 9;
-  s = run(s, 'a8a1'); // ply 9 -> 10: Monarch jetzt bereit!
-  assert.equal(s.result, null, 'kein Schachmatt, weil Monarch teleportieren kann');
-  illegal(s, { t: 'champ', from: sq('g1'), to: sq('e1') }); // angegriffen
-  illegal(s, { t: 'champ', from: sq('g1'), to: sq('g2') }); // besetzt
-  s = run(s, { t: 'champ', from: sq('g1'), to: sq('g3') }); // ply 10 -> 11, champReady.w = 26
-  assert.equal(s.champReady.w, 26);
-  // Schwarz nutzt Monarch bei ply = 11 -> champReady.b = 27
-  s = run(s, { t: 'champ', from: sq('h8'), to: sq('f6') });
-  assert.equal(s.champReady.b, 27);
-  illegal(s, { t: 'champ', from: sq('g3'), to: sq('e3') }); // abklingend
+test('Monarch: freies 2-Feld-Gleiten (blockiert durch eigene & gegnerische Figuren), Rettung aus Schach, CD 10, Ply 16', () => {
+  const start = newGame({ ...NONE, champ: 'k' }, { ...NONE, champ: 'k' });
+  assert.deepEqual(start.castle.w, { k: false, q: false });
+  assert.deepEqual(start.castle.b, { k: false, q: false });
+  assert.equal(start.champReady.w, 16);
+
+  // Vor ply 16 gesperrt
+  const early = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, champ: 'k' } },
+    ply: 14,
+  });
+  illegal(early, { t: 'champ', from: sq('e1'), to: sq('e3') });
+
+  // Blockiert durch eigene (e2) und gegnerische (f2) Figur; keine Springer-Sprünge (f3)!
+  const blk = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('e2'), c: 'w', k: 'p' }, // blockiert e3
+      { sq: sq('f2'), c: 'b', k: 'p' }, // blockiert g3
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, champ: 'k' } },
+    ply: 16,
+  });
+  illegal(blk, { t: 'champ', from: sq('e1'), to: sq('e3') }); // blockiert durch eigene Figur
+  illegal(blk, { t: 'champ', from: sq('e1'), to: sq('g3') }); // blockiert durch gegnerische Figur
+  illegal(blk, { t: 'champ', from: sq('e1'), to: sq('f3') }); // keine Linie/Diagonale!
+  // Offene 2-Feld-Diagonale e1 -> c3 und offene Reihe e1 -> c1 sind legal!
+  assert.ok(play(blk, { t: 'champ', from: sq('e1'), to: sq('c3') }));
+  assert.ok(play(blk, { t: 'champ', from: sq('e1'), to: sq('c1') }));
+
+  // Flucht aus Schach auf freier 2-Feld-Bahn + Abklingzeit 10 (ply + 20)
+  let esc = createPosition({
+    pieces: [
+      { sq: sq('g1'), c: 'w', k: 'k' },
+      { sq: sq('f2'), c: 'w', k: 'p' }, // blockiert e3
+      { sq: sq('h2'), c: 'w', k: 'p' }, // blockiert h2
+      // g2 ist FREI -> g1 -> g3 ist eine freie 2-Feld-Bahn aus dem Grundreihenschach!
+      { sq: sq('a8'), c: 'b', k: 'r' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, champ: 'k' }, b: { ...NONE, champ: 'k' } },
+    turn: 'b',
+    ply: 15,
+  });
+  esc = run(esc, 'a8a1'); // ply 15 -> 16: Monarch bereit!
+  assert.equal(esc.result, null, 'kein Schachmatt, Monarch gleitet über freies g2 nach g3');
+  illegal(esc, { t: 'champ', from: sq('g1'), to: sq('e1') }); // angegriffen
+  illegal(esc, { t: 'champ', from: sq('g1'), to: sq('e3') }); // f2 blockiert Diagonale
+  esc = run(esc, { t: 'champ', from: sq('g1'), to: sq('g3') }); // ply 16 -> 17, champReady.w = 36
+  assert.equal(esc.champReady.w, 36, 'Monarch CD = 10 -> 16 + 20 = 36');
+  esc = run(esc, { t: 'champ', from: sq('h8'), to: sq('f6') }); // ply 17 -> 18, champReady.b = 37
+  assert.equal(esc.champReady.b, 37);
+  illegal(esc, { t: 'champ', from: sq('g3'), to: sq('e3') }); // abklingend
 });
 
-test('Kaiserin: exakte 2 Königszüge für Weiß und Schwarz + kein Königsschlag-Bug', () => {
-  // Weiß nutzt Kaiserin bei ply = 10 -> queenLimit.w = 15
-  let s = empty(newGame({ ...NONE, champ: 'q' }, NONE), []);
-  s.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  s.board[sq('f8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  s.board[sq('e2')] = { id: 3, c: 'w', k: 'q', charge: 0 };
-  s.board[sq('a7')] = { id: 4, c: 'b', k: 'p', charge: 0 };
-  s.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
-  s.ply = 10; s.turn = 'w';
-  s = run(s, { t: 'champ', from: sq('e2'), to: sq('d4') }); // ply 10 -> 11, queenLimit.w = 15
-  assert.equal(s.queenLimit.w, 15);
-  // ply 11 (Schwarz): Dame auf d4 greift e8/d8 nicht an (nur Königsschritt)
-  s = run(s, 'f8e8'); // ply 11 -> 12
-  // ply 12 (Weiß, 1. eingeschränkter Zug): kein weiter Damenzug erlaubt
-  illegal(s, { t: 'move', from: sq('d4'), to: sq('d7') });
-  s = run(s, 'd4d5'); // 1 Feld (Königsschritt), ply 12 -> 13
-  // ply 13 (Schwarz): König darf auf d8, da Dame bei ply 14 noch eingeschränkt ist
-  s = run(s, 'e8d8'); // ply 13 -> 14
+test('Goldene Regel: Keine Fähigkeit darf direkt mattsetzen (z. B. Monarch-Abzugsmatt)', () => {
+  // Weißer Monarch auf e5 verdeckt Turm e1 gegen Schwarzen König auf e8 (Fluchtfelder d8/f8/d7/e7/f7 kontrolliert)
+  const matePos = createPosition({
+    pieces: [
+      { sq: sq('e5'), c: 'w', k: 'k' },
+      { sq: sq('e1'), c: 'w', k: 'r' },
+      { sq: sq('d1'), c: 'w', k: 'r' },
+      { sq: sq('f1'), c: 'w', k: 'r' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, champ: 'k' } },
+    ply: 16,
+  });
+  // Normales Wegziehen Ke5-c5 ist kein legaler Zug, Ke5-d5/f5 geht nicht (Wait: Ke5-d5 blockt d1, normaler Zug Ke5-d5? Nein, prüfen wir Monarch-Gleiten e5->c5 vs normalen Zug!)
+  // Wenn Weiß e5->c5 per Monarch gleitet, deckt Turm e1 Schach auf e8 auf; d1 & f1 decken d8/d7/f8/f7, e1 deckt e7 -> MATT!
+  illegal(matePos, { t: 'champ', from: sq('e5'), to: sq('c5') });
+  illegal(matePos, { t: 'champ', from: sq('e5'), to: sq('g5') });
+
+  // Sobald Schwarz ein Fluchtfeld hat (f1-Turm fehlt -> f8/f7 frei), ist Monarch-Abzugsschach erlaubt!
+  const checkOnlyPos = createPosition({
+    pieces: [
+      { sq: sq('e5'), c: 'w', k: 'k' },
+      { sq: sq('e1'), c: 'w', k: 'r' },
+      { sq: sq('d1'), c: 'w', k: 'r' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, champ: 'k' } },
+    ply: 16,
+  });
+  const after = run(checkOnlyPos, { t: 'champ', from: sq('e5'), to: sq('c5') });
+  assert.ok(inCheck(after, 'b'));
+  assert.equal(after.result, null);
+});
+
+test('Kaiserin: Ply 16, CD 8, kein Schach, verboten im Schach, exakte 2 Königszüge für Weiß und Schwarz', () => {
+  // Vor ply 16 gesperrt
+  const early = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('d4'), c: 'w', k: 'q' },
+    ],
+    loadout: { w: { ...NONE, champ: 'q' } },
+    ply: 14,
+  });
+  illegal(early, { t: 'champ', from: sq('d4'), to: sq('e6') });
+
+  // Im Schach verboten (auch wenn der Sprung das Schach blocken oder den Angreifer schlagen könnte!)
+  const inCh = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('d3'), c: 'w', k: 'q' },
+      { sq: sq('e8'), c: 'b', k: 'r' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, champ: 'q' } },
+    ply: 16,
+  });
+  assert.ok(inCheck(inCh, 'w'));
+  illegal(inCh, { t: 'champ', from: sq('d3'), to: sq('e5') });
+
+  // Darf kein Schach geben (weder direkt als Königsschritt-Nachbar noch als Abzugsschach!)
+  const noCheck = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+      { sq: sq('d5'), c: 'w', k: 'q' }, // Sprung d5->e7 würde e8 (Königsschritt!) Schach geben -> verboten!
+      { sq: sq('e1'), c: 'w', k: 'r' },
+    ],
+    loadout: { w: { ...NONE, champ: 'q' } },
+    ply: 16,
+  });
+  // e7 gibt Schach -> verboten
+  const directCheck = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+      { sq: sq('d5'), c: 'w', k: 'q' },
+    ],
+    loadout: { w: { ...NONE, champ: 'q' } },
+    ply: 16,
+  });
+  illegal(directCheck, { t: 'champ', from: sq('d5'), to: sq('e7') });
+  illegal(directCheck, { t: 'champ', from: sq('d5'), to: sq('f7') });
+  // Sprung d5 -> b6 gibt KEIN Schach -> erlaubt!
+  assert.ok(play(directCheck, { t: 'champ', from: sq('d5'), to: sq('b6') }));
+  // Abzugsschach via Turm e1 (Dame auf e4 springt weg nach c5) -> verboten!
+  const discCheck = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+      { sq: sq('e4'), c: 'w', k: 'q' },
+      { sq: sq('e1'), c: 'w', k: 'r' },
+    ],
+    loadout: { w: { ...NONE, champ: 'q' } },
+    ply: 16,
+  });
+  illegal(discCheck, { t: 'champ', from: sq('e4'), to: sq('c5') });
+  void noCheck;
+
+  // Exakte 2 Königszüge + CD 8 (16 + 16 = 32) + kein Königsschlag-Bug für Weiß
+  let s = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('f8'), c: 'b', k: 'k' },
+      { sq: sq('e2'), c: 'w', k: 'q' },
+      { sq: sq('a7'), c: 'b', k: 'p' },
+    ],
+    loadout: { w: { ...NONE, champ: 'q' } },
+    ply: 16,
+  });
+  s = run(s, { t: 'champ', from: sq('e2'), to: sq('d4') }); // ply 16 -> 17, queenLimit.w = 21, champReady.w = 32
+  assert.equal(s.queenLimit.w, 21);
+  assert.equal(s.champReady.w, 32, 'Kaiserin CD = 8 -> 16 + 16 = 32');
+  s = run(s, 'f8e8'); // ply 17 -> 18
+  illegal(s, { t: 'move', from: sq('d4'), to: sq('d7') }); // 1. eingeschränkter Zug
+  s = run(s, 'd4d5'); // ply 18 -> 19
+  s = run(s, 'e8d8'); // ply 19 -> 20
   assert.equal(inCheck(s, 'b'), false);
-  // ply 14 (Weiß, 2. eingeschränkter Zug): noch immer kein weiter Damenzug erlaubt!
-  illegal(s, { t: 'move', from: sq('d5'), to: sq('d7') });
+  illegal(s, { t: 'move', from: sq('d5'), to: sq('d7') }); // 2. eingeschränkter Zug
   illegal(s, { t: 'move', from: sq('d5'), to: sq('d8') });
-  s = run(s, 'a1b1'); // ply 14 -> 15: ab ply 15 voller Angriff, damit Schwarz vor ply 16 ausweichen MUSS
-  assert.ok(inCheck(s, 'b'), 'bei ply 15 muss Schwarz vor der vollen Dame bei ply 16 gewarnt sein');
-  illegal(s, { t: 'move', from: sq('a7'), to: sq('a6') }); // Schwarz darf König nicht auf d8 lassen
-  s = run(s, 'd8e8'); // ply 15 -> 16
-  // ply 16 (Weiß, 3. Zug nach Kaiserin): wieder volle Dame!
-  s = run(s, 'd5h5');
+  s = run(s, 'a1b1'); // ply 20 -> 21: ab ply 21 voller Angriff
+  assert.ok(inCheck(s, 'b'));
+  illegal(s, { t: 'move', from: sq('a7'), to: sq('a6') });
+  s = run(s, 'd8e8'); // ply 21 -> 22
+  s = run(s, 'd5h5'); // 3. Zug: wieder volle Dame!
   assert.equal(s.board[sq('h5')]?.k, 'q');
 
-  // Schwarz nutzt Kaiserin bei ply = 11 -> queenLimit.b = 16
-  let b = empty(newGame(NONE, { ...NONE, champ: 'q' }), []);
-  b.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  b.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  b.board[sq('e7')] = { id: 3, c: 'b', k: 'q', charge: 0 };
-  b.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
-  b.ply = 11; b.turn = 'b';
-  b = run(b, { t: 'champ', from: sq('e7'), to: sq('d5') }); // ply 11 -> 12, queenLimit.b = 16
-  b = run(b, 'a1b1'); // ply 12 -> 13 (1. eingeschränkter Zug von Schwarz)
+  // Schwarz (ungerade Parität): ply 17 -> queenLimit.b = 22, champReady.b = 33
+  let b = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('e7'), c: 'b', k: 'q' },
+    ],
+    loadout: { b: { ...NONE, champ: 'q' } },
+    turn: 'b',
+    ply: 17,
+  });
+  b = run(b, { t: 'champ', from: sq('e7'), to: sq('d5') }); // ply 17 -> 18
+  assert.equal(b.queenLimit.b, 22);
+  assert.equal(b.champReady.b, 33);
+  b = run(b, 'a1b1'); // 18 -> 19
   illegal(b, { t: 'move', from: sq('d5'), to: sq('d2') });
-  b = run(b, 'd5d4'); // ply 13 -> 14
-  b = run(b, 'b1a1'); // ply 14 -> 15 (2. eingeschränkter Zug von Schwarz)
+  b = run(b, 'd5d4', 'b1a1'); // 19 -> 21
   illegal(b, { t: 'move', from: sq('d4'), to: sq('d1') });
-  b = run(b, 'd4c4'); // ply 15 -> 16
-  b = run(b, 'a1b1'); // ply 16 -> 17 (3. Zug: wieder volle Dame)
-  b = run(b, 'c4c1');
+  b = run(b, 'd4c4', 'a1b1', 'c4c1'); // 3. Zug: wieder volle Dame
   assert.equal(b.board[sq('c1')]?.k, 'q');
 });
 
-test('Kaiserin kann Schach per Springersprung abwehren', () => {
-  let s = empty(newGame({ ...NONE, champ: 'q' }, NONE), []);
-  s.board[sq('e1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  s.board[sq('a1')] = { id: 2, c: 'w', k: 'p', charge: 0 };
-  s.board[sq('d3')] = { id: 3, c: 'w', k: 'q', charge: 0 };
-  s.board[sq('e8')] = { id: 4, c: 'b', k: 'r', charge: 0 };
-  s.board[sq('h8')] = { id: 5, c: 'b', k: 'k', charge: 0 };
-  s.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
-  s.ply = 10; s.turn = 'w';
-  assert.ok(inCheck(s, 'w'));
-  s = run(s, { t: 'champ', from: sq('d3'), to: sq('e5') }); // blockt e-Linie!
-  assert.equal(inCheck(s, 'w'), false);
-});
-
-test('Umwandlung: frische Ladung 0 und eigene Evolution erreichbar', () => {
-  let s = empty(newGame({ evo: 'n', hero: null, champ: null }, NONE), []);
-  s.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  s.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  s.board[sq('e7')] = { id: 3, c: 'w', k: 'p', charge: 0 };
-  s.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+test('Umwandlung: frische Ladung 0 und eigene Evolution per Kampfladung erreichbar', () => {
+  let s = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('e7'), c: 'w', k: 'p' },
+    ],
+    loadout: { w: { evo: 'n', hero: null, champ: null } },
+  });
   s = run(s, 'e7e8n');
   assert.equal(s.board[sq('e8')]?.k, 'n');
   assert.equal(s.board[sq('e8')]?.charge, 0);
-  s = run(s, 'h8g8', 'e8c7', 'g8h8', 'c7e8', 'h8g8', 'e8c7', 'g8h8');
-  assert.ok(evolved(s, s.board[sq('c7')]!), 'umgewandelter Springer evolviert nach 3 Zügen');
+  // 3 neue Felder in der gegnerischen Hälfte: c7, d5, f6
+  s = run(s, 'h8g8', 'e8c7', 'g8h8', 'c7d5', 'h8g8', 'd5f6', 'g8h8');
+  assert.ok(evolved(s, s.board[sq('f6')]!), 'umgewandelter Springer evolviert nach 3 Kampfladungen');
 
   // Bauern-Evo: Umwandlung löst keinen falschen ⚡-Marker aus
-  let p = empty(newGame({ evo: 'p', hero: null, champ: null }, NONE), []);
-  p.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  p.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  p.board[sq('e7')] = { id: 3, c: 'w', k: 'p', charge: 1 };
-  p.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+  let p = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('e7'), c: 'w', k: 'p', charge: 1 },
+    ],
+    loadout: { w: { evo: 'p', hero: null, champ: null } },
+  });
   p = run(p, 'e7e8q');
   assert.equal(p.history.at(-1), 'e7-e8=D+');
 });
 
-test('Remis: Ungenügendes Material nur bei K vs K (Evo-Leichtfigur bleibt spielbar)', () => {
-  // K + B vs K: KEIN Remis (Farbwechsler kann mattsetzen)
-  let b = empty(newGame({ evo: 'b', hero: null, champ: null }, NONE), []);
-  b.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  b.board[sq('c3')] = { id: 2, c: 'w', k: 'b', charge: 3 };
-  b.board[sq('h8')] = { id: 3, c: 'b', k: 'k', charge: 0 };
-  b.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+test('Remis: Ungenügendes Material nur bei K vs K', () => {
+  let b = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('c3'), c: 'w', k: 'b', charge: 3 },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { evo: 'b', hero: null, champ: null } },
+  });
   b = run(b, 'c3d4');
-  assert.equal(b.result, null, 'K+L vs K ist kein automatisches Remis');
+  assert.equal(b.result, null);
 
-  // Letzte Figur geschlagen -> K vs K -> sofort Remis
-  let k = empty(newGame(NONE, NONE), []);
-  k.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  k.board[sq('b2')] = { id: 2, c: 'b', k: 'b', charge: 0 };
-  k.board[sq('h8')] = { id: 3, c: 'b', k: 'k', charge: 0 };
-  k.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+  let k = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('b2'), c: 'b', k: 'b' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+  });
   k = run(k, 'a1b2');
   assert.deepEqual(k.result, { winner: null, reason: 'Ungenügendes Material' });
 });
 
-test('Remis: Dreifache Stellungswiederholung (Klassisch, Evo, Champion, en passant)', () => {
-  // Klassisch: Startstellung 3x erreicht
+test('Remis: Dreifache Stellungswiederholung (Klassisch, Kampfladung-Evo, Champion ab Ply 16, en passant)', () => {
+  // Klassisch
   let s = run(newGame(NONE, NONE), 'g1f3', 'g8f6', 'f3g1', 'f6g8', 'g1f3', 'g8f6', 'f3g1', 'f6g8');
   assert.deepEqual(s.result, { winner: null, reason: 'Dreifache Stellungswiederholung' });
 
-  // Mit Evo-Springer: während Aufladung noch keine Wiederholung; 3x identische voll geladene f3-Stellung -> Remis
+  // Evo-Springer auf eigener Hälfte: charge bleibt 0, also 3x Wiederholung sofort nach 2 Zyklen!
   let e = run(newGame({ evo: 'n', hero: null, champ: null }, NONE),
-    'g1f3', 'g8f6', 'f3g1', 'f6g8', // charge=2
-    'g1f3', 'g8f6', 'f3g1', 'f6g8'); // f3 mit charge=3 (1. Mal)
-  assert.equal(e.result, null, 'Evo-Ladung zählt zum Stellungszustand');
-  e = run(e, 'g1f3', 'g8f6', 'f3g1', 'f6g8'); // f3 voll (2. Mal)
-  assert.equal(e.result, null);
-  e = run(e, 'g1f3'); // f3 voll (3. Mal) -> Remis!
+    'g1f3', 'g8f6', 'f3g1', 'f6g8', 'g1f3', 'g8f6', 'f3g1', 'f6g8');
   assert.deepEqual(e.result, { winner: null, reason: 'Dreifache Stellungswiederholung' });
 
-  // Mit Champion: vor CHAMP_FIRST_PLY noch keine Wiederholung, danach 3x identische bereite Stellung -> Remis
-  let c = run(newGame({ evo: null, hero: null, champ: 'k' }, NONE),
-    'g1f3', 'g8f6', 'f3g1', 'f6g8', 'g1f3', 'g8f6', 'f3g1', 'f6g8'); // ply=8
-  assert.equal(c.result, null, 'Champion-Countdown unterscheidet Stellungen');
-  c = run(c, 'g1f3', 'g8f6', 'f3g1', 'f6g8'); // ply=10 (f6 mit cw=0 1. Mal), ply=12 (Start mit cw=0 1. Mal)
+  // Champion: vor CHAMP_FIRST_PLY (16) zählt Countdown mit, danach 3x identisch -> Remis
+  let c = newGame({ evo: null, hero: null, champ: 'k' }, NONE);
+  for (let i = 0; i < 4; i++) c = run(c, 'g1f3', 'g8f6', 'f3g1', 'f6g8'); // ply = 16 (Start mit cw=0 1. Mal)
+  assert.equal(c.result, null, 'vor ply 16 keine Wiederholung wegen Champion-Countdown');
+  c = run(c, 'g1f3', 'g8f6', 'f3g1', 'f6g8'); // ply = 20 (Start 2. Mal)
   assert.equal(c.result, null);
-  c = run(c, 'g1f3', 'g8f6', 'f3g1', 'f6g8'); // ply=14 (f6 2. Mal), ply=16 (Start 2. Mal)
-  assert.equal(c.result, null);
-  c = run(c, 'g1f3', 'g8f6'); // ply=18 (f6 mit cw=0 3. Mal -> Remis!)
+  c = run(c, 'g1f3', 'g8f6', 'f3g1', 'f6g8'); // ply = 24 (Start 3. Mal -> Remis!)
   assert.deepEqual(c.result, { winner: null, reason: 'Dreifache Stellungswiederholung' });
 
-  // En passant: 1. Stellung hatte legales ep -> zählt nicht als gleiche Stellung wie ohne ep
-  let ep = run(newGame(NONE, NONE), 'e2e4', 'a7a6', 'e4e5', 'd7d5'); // ep d6 legal!
-  ep = run(ep, 'g1f3', 'g8f6', 'f3g1', 'f6g8'); // 1. Mal ohne ep
+  // En passant
+  let ep = run(newGame(NONE, NONE), 'e2e4', 'a7a6', 'e4e5', 'd7d5');
+  ep = run(ep, 'g1f3', 'g8f6', 'f3g1', 'f6g8');
   assert.equal(ep.result, null);
-  ep = run(ep, 'g1f3', 'g8f6', 'f3g1', 'f6g8'); // 2. Mal ohne ep (wäre mit ep fälschlich 3x!)
+  ep = run(ep, 'g1f3', 'g8f6', 'f3g1', 'f6g8');
   assert.equal(ep.result, null, 'Stellung mit legalem en passant zählt getrennt');
-  ep = run(ep, 'g1f3'); // 3. Mal f3-Stellung -> Remis!
+  ep = run(ep, 'g1f3');
   assert.deepEqual(ep.result, { winner: null, reason: 'Dreifache Stellungswiederholung' });
 });
 
 test('Remis: 50-Züge-Regel (inkl. Reset und Matt-Vorrang)', () => {
-  let s = empty(newGame({ evo: null, hero: 'r', champ: null }, NONE), []);
-  s.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  s.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  s.board[sq('b2')] = { id: 3, c: 'w', k: 'r', charge: 0 };
-  s.board[sq('g7')] = { id: 4, c: 'b', k: 'p', charge: 0 };
-  s.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+  let s = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('b2'), c: 'w', k: 'r' },
+      { sq: sq('g7'), c: 'b', k: 'p' },
+    ],
+    loadout: { w: { evo: null, hero: 'r', champ: null } },
+  });
   s.halfmove = 98;
-  s = run(s, 'b2b3'); // halfmove = 99
+  s = run(s, 'b2b3');
   assert.equal(s.halfmove, 99);
   assert.equal(s.result, null);
-  // Bauernzug setzt halfmove zurück
-  const resetByPawn = run(s, 'g7g6');
-  assert.equal(resetByPawn.halfmove, 0);
-  // Ruhiger 100. Halbzug -> Remis
+  assert.equal(run(s, 'g7g6').halfmove, 0);
   const draw50 = run(s, 'h8g8');
   assert.equal(draw50.halfmove, 100);
   assert.deepEqual(draw50.result, { winner: null, reason: '50-Züge-Regel' });
 
-  // Fähigkeit setzt halfmove ebenfalls zurück
-  let h = empty(newGame({ evo: null, hero: 'r', champ: null }, NONE), []);
-  h.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  h.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  h.board[sq('b2')] = { id: 3, c: 'w', k: 'r', charge: 0 };
-  h.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+  let h = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('b2'), c: 'w', k: 'r' },
+    ],
+    loadout: { w: { evo: null, hero: 'r', champ: null } },
+  });
   h.halfmove = 99;
   h = run(h, { t: 'hero', from: sq('b2') });
   assert.equal(h.halfmove, 0);
   assert.equal(h.result, null);
 
-  // Schachmatt am 100. Halbzug hat Vorrang vor 50-Züge-Regel
-  let m = empty(newGame(NONE, NONE), []);
-  m.board[sq('g6')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  m.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  m.board[sq('a1')] = { id: 3, c: 'w', k: 'r', charge: 0 };
-  m.castle = { w: { k: false, q: false }, b: { k: false, q: false } };
+  let m = createPosition({
+    pieces: [
+      { sq: sq('g6'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('a1'), c: 'w', k: 'r' },
+    ],
+  });
   m.halfmove = 99;
   m = run(m, 'a1a8');
   assert.deepEqual(m.result, { winner: 'w', reason: 'Schachmatt' });
 });
 
-test('Fähigkeit im Schach nur, wenn sie das Schach aufhebt', () => {
+test('Fähigkeit im Schach: Narrenmatt bleibt Matt', () => {
   let s = run(newGame({ ...NONE, hero: 'p' }, NONE), 'f2f3', 'e7e5', 'g2g4');
   s = run(s, 'd8h4');
   assert.ok(s.result, 'Narrenmatt bleibt Matt');
 });
 
-test('Müll vom Netz wird abgelehnt (inkl. ungültiges hero.target)', () => {
+test('Müll vom Netz wird abgelehnt (inkl. ungültiges hero.target & promo)', () => {
   const s = newGame({ ...NONE, hero: 'p' }, NONE);
   for (const bad of [
     null, 1, 'x', {},
     { t: 'move', from: -1, to: 3 },
     { t: 'move', from: 12, to: 99 },
-    { t: 'hero', from: sq('e2'), target: 99 }, // darf nicht als Schildträger ohne target durchgehen!
+    { t: 'move', from: sq('e2'), to: sq('e4'), promo: 'k' },
+    { t: 'hero', from: sq('e2'), target: 99 },
     { t: 'hero', from: sq('e2'), target: -1 },
     { t: 'move', from: 52, to: 36 },
   ]) assert.equal(play(s, bad), null, 'sollte abgelehnt werden: ' + JSON.stringify(bad));
+});
+
+test('cloneState: Immutabilität & Svelte-5-Proxy-Kompatibilität', () => {
+  const orig = run(newGame({ evo: 'n', hero: 'b', champ: 'q' }, { evo: 'r', hero: 'n', champ: 'k' }), 'e2e4', 'e7e5', 'g1f3', 'b8c6');
+  const snapshot = JSON.stringify(orig);
+
+  // Proxy-Wrapper (simuliert Svelte 5 $state Proxy)
+  const wrap = <T extends object>(obj: T): T =>
+    new Proxy(obj, {
+      get(target, prop, receiver) {
+        const v = Reflect.get(target, prop, receiver);
+        return v && typeof v === 'object' ? wrap(v) : v;
+      },
+    });
+  const proxied = wrap(orig);
+  const cloned = cloneState(proxied);
+  assert.equal(JSON.stringify(cloned), snapshot);
+
+  const acts = legalActions(proxied);
+  assert.ok(acts.length > 20);
+  const next = play(proxied, { t: 'move', from: sq('f3'), to: sq('e5') })!;
+  assert.equal(next.board[sq('e5')]!.charge, 1);
+  assert.equal(JSON.stringify(orig), snapshot, 'Eingabezustand darf niemals mutiert werden');
+});
+
+test('Performance: 500x legalActions() in < 150ms', () => {
+  let s = run(
+    newGame({ evo: 'n', hero: 'b', champ: 'q' }, { evo: 'r', hero: 'n', champ: 'k' }),
+    'e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'd2d3', 'f8c5',
+    'b1c3', 'd7d6', 'c1g5', 'h7h6', 'g5h4', 'c8e6', 'd1d2', 'd8d7',
+  ); // ply = 16: Champions aktiv, reiche Mittelspielstellung!
+  assert.equal(s.ply, 16);
+  // Warmup
+  for (let i = 0; i < 20; i++) legalActions(s);
+  const t0 = performance.now();
+  let total = 0;
+  for (let i = 0; i < 500; i++) total += legalActions(s).length;
+  const elapsed = performance.now() - t0;
+  console.log(`  perf: 500x legalActions (${total / 500} moves/call) in ${elapsed.toFixed(1)}ms`);
+  assert.ok(elapsed < 150, `zu langsam: ${elapsed.toFixed(1)}ms (Ziel < 150ms)`);
 });
 
 console.log(count + ' Tests bestanden');

@@ -1,0 +1,175 @@
+// Reine Schachuhr-Logik mit Inkrement, Zeitüberschreitung, P2P-Toleranz und 60s-Abbruchtimer.
+// Vollständig deterministisch über explizite `now`-Zeitstempel (kein DOM, kein Date.now()).
+import { other, type Color } from '../core/chess.ts';
+
+export type TimeControlId = 'none' | '5+3' | '10+5' | '15+10';
+
+export interface TimeControl {
+  readonly id: TimeControlId;
+  readonly initialMs: number;
+  readonly incrementMs: number;
+  readonly label: string;
+}
+
+export const TIME_CONTROLS: TimeControl[] = [
+  { id: 'none', initialMs: 0, incrementMs: 0, label: '∞' },
+  { id: '5+3', initialMs: 5 * 60_000, incrementMs: 3_000, label: '5+3' },
+  { id: '10+5', initialMs: 10 * 60_000, incrementMs: 5_000, label: '10+5' },
+  { id: '15+10', initialMs: 15 * 60_000, incrementMs: 10_000, label: '15+10' },
+];
+
+/** Maximale Abweichung bei P2P-Uhrensynchronisation (fängt Netzlatenz ab, verhindert Manipulation). */
+export const P2P_CLOCK_TOLERANCE_MS = 4_000;
+
+/** Nach 60 Sekunden ohne Verbindung gilt eine Online-Partie als aufgegeben. */
+export const ABANDON_TIMEOUT_MS = 60_000;
+
+export interface ClockState {
+  tc: TimeControlId;
+  ms: Record<Color, number>;
+  running: boolean;
+  active: Color;
+  lastTick: number;
+  flagged: Color | null;
+}
+
+const TC_MAP = new Map<TimeControlId, TimeControl>(TIME_CONTROLS.map((tc) => [tc.id, tc]));
+
+export function isTimeControlId(x: unknown): x is TimeControlId {
+  return typeof x === 'string' && TC_MAP.has(x as TimeControlId);
+}
+
+export function getTimeControl(id: TimeControlId): TimeControl {
+  return TC_MAP.get(id) ?? TIME_CONTROLS[0];
+}
+
+/** Erzeugt eine neue Schachuhr. Bei Zeitkontrolle läuft sie sofort für Weiß; bei `'none'` ruht sie. */
+export function createClock(tc: TimeControlId, now: number): ClockState {
+  const def = getTimeControl(tc);
+  return {
+    tc: def.id,
+    ms: { w: def.initialMs, b: def.initialMs },
+    running: def.id !== 'none',
+    active: 'w',
+    lastTick: now,
+    flagged: null,
+  };
+}
+
+/** Aktuelle Restzeit einer Farbe in Millisekunden (immer >= 0). */
+export function clockRemaining(c: ClockState, color: Color, now: number): number {
+  if (c.tc === 'none') return 0;
+  if (c.flagged === color) return 0;
+  if (!c.running || c.flagged !== null || c.active !== color) {
+    return Math.max(0, c.ms[color]);
+  }
+  const elapsed = Math.max(0, now - c.lastTick);
+  return Math.max(0, c.ms[color] - elapsed);
+}
+
+/** Prüft, ob die aktive Uhr zum Zeitpunkt `now` abgelaufen ist. */
+export function clockCheckFlag(c: ClockState, now: number): Color | null {
+  if (c.tc === 'none') return null;
+  if (c.flagged !== null) return c.flagged;
+  if (!c.running) return null;
+  return clockRemaining(c, c.active, now) <= 0 ? c.active : null;
+}
+
+/**
+ * Schließt den Zug von `mover` ab:
+ * 1. Zieht verstrichene Zeit ab.
+ * 2. Prüft Zeitüberschreitung VOR dem Inkrement.
+ * 3. Addiert Inkrement (falls nicht gefallen) und klemmt optional `remoteRemainingMs` auf ±4000 ms.
+ * 4. Schaltet die Uhr auf den Gegner um.
+ */
+export function clockAdvanceMove(
+  c: ClockState,
+  mover: Color,
+  now: number,
+  remoteRemainingMs?: number,
+): ClockState {
+  if (c.tc === 'none') {
+    return {
+      tc: c.tc,
+      ms: { ...c.ms },
+      running: false,
+      active: other(mover),
+      lastTick: now,
+      flagged: null,
+    };
+  }
+  if (c.flagged !== null || !c.running || mover !== c.active) {
+    return { ...c, ms: { ...c.ms } };
+  }
+
+  const def = getTimeControl(c.tc);
+  const elapsed = Math.max(0, now - c.lastTick);
+  const beforeIncrement = c.ms[mover] - elapsed;
+
+  // Zeitüberschreitung wird streng vor dem Inkrement geprüft.
+  if (beforeIncrement <= 0) {
+    return {
+      tc: c.tc,
+      ms: { ...c.ms, [mover]: 0 },
+      running: false,
+      active: c.active,
+      lastTick: now,
+      flagged: mover,
+    };
+  }
+
+  let nextMs = beforeIncrement + def.incrementMs;
+  if (typeof remoteRemainingMs === 'number' && Number.isFinite(remoteRemainingMs)) {
+    const lo = Math.max(0, nextMs - P2P_CLOCK_TOLERANCE_MS);
+    const hi = nextMs + P2P_CLOCK_TOLERANCE_MS;
+    nextMs = Math.round(Math.min(hi, Math.max(lo, remoteRemainingMs)));
+  }
+
+  return {
+    tc: c.tc,
+    ms: { ...c.ms, [mover]: nextMs },
+    running: true,
+    active: other(mover),
+    lastTick: now,
+    flagged: null,
+  };
+}
+
+/** Hält die Uhr an (z. B. bei Partieende durch Matt, Remis oder Aufgabe) und friert die Restzeit ein. */
+export function clockStop(c: ClockState, now: number): ClockState {
+  if (!c.running) return { ...c, ms: { ...c.ms } };
+  const rem = clockRemaining(c, c.active, now);
+  return {
+    ...c,
+    ms: { ...c.ms, [c.active]: rem },
+    running: false,
+    lastTick: now,
+  };
+}
+
+/** Formatiert Restzeit: `MM:SS` ab 10 Sekunden, darunter mit Zehntelsekunden `0:08.4`. */
+export function formatClock(ms: number): string {
+  const clamped = Number.isFinite(ms) ? Math.max(0, ms) : 0;
+  if (clamped < 10_000) {
+    const tenthsTotal = Math.floor(clamped / 100);
+    const secs = Math.floor(tenthsTotal / 10);
+    const tenths = tenthsTotal % 10;
+    return `0:${String(secs).padStart(2, '0')}.${tenths}`;
+  }
+  const totalSecs = Math.floor(clamped / 1000);
+  const mins = Math.floor(totalSecs / 60);
+  const secs = totalSecs % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+/** Verbleibende Millisekunden bis zum automatischen Verbindungsabbruch-Verlust (60 s). */
+export function abandonRemaining(disconnectedAt: number | null, now: number): number {
+  if (disconnectedAt === null || !Number.isFinite(disconnectedAt)) return ABANDON_TIMEOUT_MS;
+  const elapsed = Math.max(0, now - disconnectedAt);
+  return Math.max(0, ABANDON_TIMEOUT_MS - elapsed);
+}
+
+/** Prüft, ob die 60-Sekunden-Abbruchfrist abgelaufen ist. */
+export function isAbandoned(disconnectedAt: number | null, now: number): boolean {
+  return disconnectedAt !== null && abandonRemaining(disconnectedAt, now) <= 0;
+}

@@ -1,0 +1,266 @@
+// Spielformate für Schach 2027: Spiegel-Match (deterministisch), Offener Draft (Bans + Snake-Picks) und Freie Wahl.
+// Rein, unveränderlich und deterministisch (kein DOM, kein Zufall).
+import { sanitizeLoadout, type Color, type Kind, type Loadout } from '../core/chess.ts';
+import { sha256Sync } from './protocol.ts';
+
+export type GameFormat = 'mirror' | 'draft' | 'free';
+export type DraftSlot = 'evo' | 'hero' | 'champ';
+
+const PIECE_SLOTS: readonly ('p' | 'n' | 'b' | 'r')[] = ['p', 'n', 'b', 'r'];
+const CHAMP_SLOTS: readonly ('k' | 'q')[] = ['k', 'q'];
+
+function isValidSlotKind(slot: DraftSlot, kind: unknown): kind is Kind {
+  if (typeof kind !== 'string') return false;
+  if (slot === 'champ') return kind === 'k' || kind === 'q';
+  return kind === 'p' || kind === 'n' || kind === 'b' || kind === 'r';
+}
+
+// ---------- Spiegel-Match ----------
+
+/**
+ * Kommutative Kombination zweier Seeds (z. B. Nonces beider P2P-Spieler),
+ * damit Gastgeber und Gast unabhängig von der Reihenfolge denselben Seed erhalten.
+ */
+export function combineMirrorSeed(seedA: string, seedB: string): string {
+  const [first, second] = seedA <= seedB ? [seedA, seedB] : [seedB, seedA];
+  return sha256Sync(`s27-mirror-seed|${first.length}:${first}|${second.length}:${second}`);
+}
+
+/**
+ * Deterministischer Loadout-Würfel für Spiegel-Matches aus beliebigem Seed.
+ * Garantiert eine gültige Evolution, einen anderen Helden (`evo !== hero`) und einen Champion.
+ */
+export function rollMirrorLoadout(seed: string): Loadout {
+  const hex = sha256Sync(`s27-mirror-loadout|${seed}`);
+  const r0 = parseInt(hex.slice(0, 8), 16) >>> 0;
+  const r1 = parseInt(hex.slice(8, 16), 16) >>> 0;
+  const r2 = parseInt(hex.slice(16, 24), 16) >>> 0;
+
+  const evo = PIECE_SLOTS[r0 % PIECE_SLOTS.length];
+  const heroPool = PIECE_SLOTS.filter((k) => k !== evo);
+  const hero = heroPool[r1 % heroPool.length];
+  const champ = CHAMP_SLOTS[r2 % CHAMP_SLOTS.length];
+
+  return { evo, hero, champ };
+}
+
+// ---------- Offener Draft ----------
+
+export interface DraftStep {
+  readonly phase: 'ban' | 'pick';
+  readonly actor: Color;
+}
+
+export interface DraftBan {
+  readonly by: Color;
+  readonly slot: DraftSlot;
+  readonly kind: Kind;
+}
+
+export interface DraftPick {
+  readonly by: Color;
+  readonly slot: DraftSlot;
+  readonly kind: Kind | null;
+  readonly auto?: boolean;
+}
+
+export interface DraftState {
+  readonly steps: readonly DraftStep[];
+  readonly step: number;
+  readonly bans: readonly DraftBan[];
+  readonly picks: readonly DraftPick[];
+  readonly loadouts: Readonly<Record<Color, Readonly<Loadout>>>;
+  readonly picked: Readonly<Record<Color, Readonly<Record<DraftSlot, boolean>>>>;
+}
+
+export interface DraftProgress {
+  phase: 'ban' | 'pick' | 'done';
+  actor: Color | null;
+  step: number;
+  total: number;
+  remainingForActor: number;
+}
+
+const BASE_STEPS: readonly DraftStep[] = [
+  { phase: 'ban', actor: 'w' },
+  { phase: 'ban', actor: 'b' },
+  // Reverse-Snake: W1 → B2 → W2 → B1
+  { phase: 'pick', actor: 'w' },
+  { phase: 'pick', actor: 'b' },
+  { phase: 'pick', actor: 'b' },
+  { phase: 'pick', actor: 'w' },
+  { phase: 'pick', actor: 'w' },
+  { phase: 'pick', actor: 'b' },
+];
+
+const NO_CHAMP_STEPS: readonly DraftStep[] = [
+  { phase: 'ban', actor: 'w' },
+  { phase: 'ban', actor: 'b' },
+  // Wenn beide Champions gebannt wurden: W1 → B2 → W1 (je 2 offene Slots)
+  { phase: 'pick', actor: 'w' },
+  { phase: 'pick', actor: 'b' },
+  { phase: 'pick', actor: 'b' },
+  { phase: 'pick', actor: 'w' },
+];
+
+/** Erzeugt einen neuen Offenen Draft (2 Bans + Reverse-Snake-Picks). */
+export function createDraft(): DraftState {
+  return {
+    steps: BASE_STEPS,
+    step: 0,
+    bans: [],
+    picks: [],
+    loadouts: {
+      w: { evo: null, hero: null, champ: null },
+      b: { evo: null, hero: null, champ: null },
+    },
+    picked: {
+      w: { evo: false, hero: false, champ: false },
+      b: { evo: false, hero: false, champ: false },
+    },
+  };
+}
+
+/** Prüft, ob eine Karte im Draft global gebannt wurde. */
+export function isCardBanned(d: DraftState, slot: DraftSlot, kind: Kind): boolean {
+  return d.bans.some((b) => b.slot === slot && b.kind === kind);
+}
+
+/** Prüft, ob der Draft vollständig abgeschlossen ist. */
+export function isDraftComplete(d: DraftState): boolean {
+  return d.step >= d.steps.length;
+}
+
+/** Liefert Phase, aktuellen Spieler, Schrittzähler und verbleibende direkte Züge des aktuellen Spielers. */
+export function draftProgress(d: DraftState): DraftProgress {
+  const total = d.steps.length;
+  if (d.step >= total) {
+    return { phase: 'done', actor: null, step: total, total, remainingForActor: 0 };
+  }
+  const cur = d.steps[d.step];
+  let remainingForActor = 0;
+  for (let i = d.step; i < total; i++) {
+    const s = d.steps[i];
+    if (s.phase !== cur.phase || s.actor !== cur.actor) break;
+    remainingForActor++;
+  }
+  return {
+    phase: cur.phase,
+    actor: cur.actor,
+    step: d.step,
+    total,
+    remainingForActor,
+  };
+}
+
+/** Prüft, ob im aktuellen Schritt diese Karte gebannt werden darf. */
+export function canDraftBan(d: DraftState, slot: DraftSlot, kind: Kind): boolean {
+  if (isDraftComplete(d)) return false;
+  const cur = d.steps[d.step];
+  if (cur.phase !== 'ban') return false;
+  if (!isValidSlotKind(slot, kind)) return false;
+  return !isCardBanned(d, slot, kind);
+}
+
+/** Führt einen globalen Ban aus. Bei Doppel-Champion-Ban wird der Champion-Slot automatisch übersprungen. */
+export function draftBan(d: DraftState, slot: DraftSlot, kind: Kind): DraftState | null {
+  if (!canDraftBan(d, slot, kind)) return null;
+  const cur = d.steps[d.step];
+  const bans: DraftBan[] = [...d.bans, { by: cur.actor, slot, kind }];
+  const nextStep = d.step + 1;
+
+  const bothChampsBanned =
+    bans.some((b) => b.slot === 'champ' && b.kind === 'k') &&
+    bans.some((b) => b.slot === 'champ' && b.kind === 'q');
+
+  if (nextStep === 2 && bothChampsBanned) {
+    return {
+      steps: NO_CHAMP_STEPS,
+      step: nextStep,
+      bans,
+      picks: [
+        ...d.picks,
+        { by: 'w', slot: 'champ', kind: null, auto: true },
+        { by: 'b', slot: 'champ', kind: null, auto: true },
+      ],
+      loadouts: {
+        w: { ...d.loadouts.w, champ: null },
+        b: { ...d.loadouts.b, champ: null },
+      },
+      picked: {
+        w: { ...d.picked.w, champ: true },
+        b: { ...d.picked.b, champ: true },
+      },
+    };
+  }
+
+  return {
+    steps: d.steps,
+    step: nextStep,
+    bans,
+    picks: [...d.picks],
+    loadouts: {
+      w: { ...d.loadouts.w },
+      b: { ...d.loadouts.b },
+    },
+    picked: {
+      w: { ...d.picked.w },
+      b: { ...d.picked.b },
+    },
+  };
+}
+
+/** Prüft, ob der aktuelle Spieler in `slot` die Karte `kind` (oder `null` für leer) wählen darf. */
+export function canDraftPick(d: DraftState, slot: DraftSlot, kind: Kind | null): boolean {
+  if (isDraftComplete(d)) return false;
+  const cur = d.steps[d.step];
+  if (cur.phase !== 'pick') return false;
+  if (slot !== 'evo' && slot !== 'hero' && slot !== 'champ') return false;
+  if (d.picked[cur.actor][slot]) return false;
+
+  if (kind === null) return true;
+  if (!isValidSlotKind(slot, kind)) return false;
+  if (isCardBanned(d, slot, kind)) return false;
+
+  // Eine Karte pro Figur: Evolution und Held dürfen nicht dieselbe Figurenart belegen.
+  const own = d.loadouts[cur.actor];
+  if (slot === 'evo' && own.hero === kind) return false;
+  if (slot === 'hero' && own.evo === kind) return false;
+
+  return true;
+}
+
+/** Führt einen offenen Pick im aktuellen Schritt aus und gibt den neuen unveränderlichen Zustand zurück. */
+export function draftPick(d: DraftState, slot: DraftSlot, kind: Kind | null): DraftState | null {
+  if (!canDraftPick(d, slot, kind)) return null;
+  const cur = d.steps[d.step];
+  const actor = cur.actor;
+
+  const updatedOwn: Loadout =
+    slot === 'champ'
+      ? { ...d.loadouts[actor], champ: kind as 'k' | 'q' | null }
+      : { ...d.loadouts[actor], [slot]: kind };
+
+  return {
+    steps: d.steps,
+    step: d.step + 1,
+    bans: [...d.bans],
+    picks: [...d.picks, { by: actor, slot, kind }],
+    loadouts: {
+      w: actor === 'w' ? updatedOwn : { ...d.loadouts.w },
+      b: actor === 'b' ? updatedOwn : { ...d.loadouts.b },
+    },
+    picked: {
+      w: actor === 'w' ? { ...d.picked.w, [slot]: true } : { ...d.picked.w },
+      b: actor === 'b' ? { ...d.picked.b, [slot]: true } : { ...d.picked.b },
+    },
+  };
+}
+
+/** Gibt bereinigte Kopien beider gedrafteten Loadouts zurück. */
+export function draftLoadouts(d: DraftState): Record<Color, Loadout> {
+  return {
+    w: sanitizeLoadout(d.loadouts.w),
+    b: sanitizeLoadout(d.loadouts.b),
+  };
+}

@@ -1,15 +1,20 @@
-// Tests der Lokalisierung (DE / EN): node tests/i18n.test.ts
+// Tests der Lokalisierung (DE / EN): node --no-warnings tests/i18n.test.ts
 import assert from 'node:assert/strict';
 import {
-  CHAMPS, EVOS, HEROES, newGame, play, legalActions,
+  CHAMPS, CHAMP_FIRST_PLY, EVOS, HEROES, newGame, play, legalActions,
   type Kind, type Loadout, type State,
 } from '../src/core/chess.ts';
 import {
-  DICT, champCopy, detectLang, evoCopy, formatNotation, formatResultReason,
-  heroCopy, netErrorText, pieceName, pieceWithColor, presetName, themeName,
+  DICT, botLevelName, champCopy, detectLang, draftRemainingPicksText, draftStepOfText,
+  evoCopy, forfeitCountdownText, formatDesc, formatName, formatNotation, formatResultReason,
+  heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, presetName,
+  puzzleProgressText, slotChampRuleText, themeName, timeControlName,
   type Lang, type NetErrorKey, type PresetId, type ThemeId,
 } from '../src/lib/i18n.ts';
 import { abilityHint, parseNotation } from '../src/lib/ui.ts';
+import type { GameFormat } from '../src/lib/modes.ts';
+import type { TimeControlId } from '../src/lib/clock.ts';
+import type { BotLevel, KeyMoment } from '../src/lib/bot.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
 const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
@@ -35,7 +40,7 @@ test('DE und EN Wörterbücher haben identische, nicht-leere Schlüssel', () => 
   }
 });
 
-test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert', () => {
+test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert und spiegeln die GM-Regeln', () => {
   const kinds: Kind[] = ['p', 'n', 'b', 'r', 'q', 'k'];
   const expectedEnPieces: Record<Kind, string> = {
     p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King',
@@ -53,6 +58,11 @@ test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert', () =
     assert.equal(evoCopy(k, 'en')?.name, expectedEnEvos[k]);
     assert.ok((evoCopy(k, 'en')?.text.length ?? 0) > 10);
   }
+  // Stichproben der rebalancierten Kartentexte
+  assert.match(evoCopy('p', 'de')!.text, /7\.\s*Reihe/);
+  assert.match(evoCopy('p', 'en')!.text, /7th rank/);
+  assert.match(evoCopy('b', 'de')!.text, /leeres Feld/);
+  assert.match(evoCopy('b', 'en')!.text, /empty square/);
 
   const expectedEnHeroes: Record<'p' | 'n' | 'b' | 'r', string> = {
     p: 'Shieldbearer', n: 'Scout', b: 'Seer', r: 'Bulwark',
@@ -62,6 +72,10 @@ test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert', () =
     assert.equal(heroCopy(k, 'en')?.name, expectedEnHeroes[k]);
     assert.ok((heroCopy(k, 'en')?.text.length ?? 0) > 10);
   }
+  assert.match(heroCopy('n', 'de')!.text, /Turm, Läufer oder Springer/);
+  assert.match(heroCopy('n', 'en')!.text, /Rook, Bishop, or Knight/);
+  assert.match(heroCopy('b', 'de')!.text, /Versteinert.*2/);
+  assert.match(heroCopy('b', 'en')!.text, /Petrifies.*2/);
 
   const expectedEnChamps: Record<'k' | 'q', string> = { k: 'Monarch', q: 'Empress' };
   for (const k of Object.keys(CHAMPS) as ('k' | 'q')[]) {
@@ -70,6 +84,16 @@ test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert', () =
     assert.ok(champCopy(k, 'en').text.length > 10);
     assert.ok(champCopy(k, 'en').cost.length > 5);
   }
+  assert.match(champCopy('k', 'de').text, /Gleitet/);
+  assert.match(champCopy('k', 'en').text, /Slides/);
+  assert.match(champCopy('q', 'de').text, /ohne Schach/);
+  assert.match(champCopy('q', 'en').text, /without giving check/);
+
+  // CHAMP_FIRST_PLY = 16 -> Move 9 / 9. Zug
+  const firstMove = CHAMP_FIRST_PLY / 2 + 1;
+  assert.equal(firstMove, 9);
+  assert.match(slotChampRuleText(firstMove, 'de'), /9\. Zug/);
+  assert.match(slotChampRuleText(firstMove, 'en'), /move 9/);
 
   for (const id of ['walnut', 'slate', 'tournament'] as ThemeId[]) {
     assert.ok(themeName(id, 'de').length > 0);
@@ -143,7 +167,7 @@ test('formatNotation übersetzt Züge, Umwandlungen, Fähigkeiten und Evo-Blitz 
   assert.deepEqual(parseNotation(formatNotation('♛ Kaiserin d1→e3+', 'en')), { icon: 'champ', text: 'Empress d1→e3+', evo: false });
 });
 
-test('formatResultReason übersetzt alle 7 Engine-Ergebnisgründe', () => {
+test('formatResultReason übersetzt alle Engine- & v2-Ergebnisgründe', () => {
   const cases: [string, string][] = [
     ['Schachmatt', 'Checkmate'],
     ['Patt', 'Stalemate'],
@@ -152,6 +176,9 @@ test('formatResultReason übersetzt alle 7 Engine-Ergebnisgründe', () => {
     ['50-Züge-Regel', 'Fifty-move rule'],
     ['Weiß gibt auf', 'White resigned'],
     ['Schwarz gibt auf', 'Black resigned'],
+    ['Zeit abgelaufen', 'Time out'],
+    ['Remis nach Vereinbarung', 'Draw by agreement'],
+    ['Gegner getrennt', 'Opponent disconnected'],
   ];
   for (const [de, en] of cases) {
     assert.equal(formatResultReason(de, 'de'), de);
@@ -160,15 +187,15 @@ test('formatResultReason übersetzt alle 7 Engine-Ergebnisgründe', () => {
   assert.equal(formatResultReason('Unbekannt', 'en'), 'Unbekannt');
 });
 
-test('abilityHint liefert DE und EN Hinweise für alle Zustände', () => {
+test('abilityHint liefert DE und EN Hinweise für alle Zustände (inkl. CHAMP_FIRST_PLY = 16)', () => {
   const s0 = newGame(NONE, NONE);
   assert.equal(abilityHint(s0, sq('e2'), legalActions(s0), 'en'), null);
 
-  // Champion Abklingzeit (5 Züge & 1 Zug)
+  // Champion Abklingzeit (8 Züge & 1 Zug bei CHAMP_FIRST_PLY = 16)
   const mc = newGame({ ...NONE, champ: 'k' }, NONE);
-  assert.equal(abilityHint(mc, sq('e1'), legalActions(mc), 'de'), 'Monarch bereit in 5 Zügen');
-  assert.equal(abilityHint(mc, sq('e1'), legalActions(mc), 'en'), 'Monarch ready in 5 turns');
-  mc.ply = 8;
+  assert.equal(abilityHint(mc, sq('e1'), legalActions(mc), 'de'), 'Monarch bereit in 8 Zügen');
+  assert.equal(abilityHint(mc, sq('e1'), legalActions(mc), 'en'), 'Monarch ready in 8 turns');
+  mc.ply = CHAMP_FIRST_PLY - 2;
   assert.equal(abilityHint(mc, sq('e1'), legalActions(mc), 'de'), 'Monarch bereit in 1 Zug');
   assert.equal(abilityHint(mc, sq('e1'), legalActions(mc), 'en'), 'Monarch ready in 1 turn');
 
@@ -185,9 +212,9 @@ test('abilityHint liefert DE und EN Hinweise für alle Zustände', () => {
   ql.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
   ql.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
   ql.board[sq('d4')] = { id: 3, c: 'w', k: 'q', charge: 0 };
-  ql.ply = 12; ql.queenLimit.w = 15; ql.champReady.w = 22;
+  ql.ply = 18; ql.queenLimit.w = 21; ql.champReady.w = 32;
   assert.equal(abilityHint(ql, sq('d4'), legalActions(ql), 'en'), 'Empress moves like a king for 2 more turns');
-  ql.ply = 14;
+  ql.ply = 20;
   assert.equal(abilityHint(ql, sq('d4'), legalActions(ql), 'en'), 'Empress moves like a king for 1 more turn');
 
   // Held verbraucht
@@ -209,13 +236,13 @@ test('abilityHint liefert DE und EN Hinweise für alle Zustände', () => {
   const ku = newGame({ ...NONE, hero: 'n' }, NONE);
   assert.equal(abilityHint(ku, sq('g1'), legalActions(ku), 'en'), 'No friendly piece within knight’s reach');
 
-  // Champion ohne legales Ziel
+  // Champion ohne legales Ziel (ab CHAMP_FIRST_PLY = 16)
   const noT = empty(newGame({ ...NONE, champ: 'k' }, NONE));
   noT.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
   noT.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
   let id = 10;
-  for (const f of ['a2', 'a3', 'b1', 'b2', 'b3', 'c1', 'c2', 'c3']) noT.board[sq(f)] = { id: id++, c: 'w', k: 'p', charge: 0 };
-  noT.ply = 10;
+  for (const f of ['a2', 'b1', 'b2']) noT.board[sq(f)] = { id: id++, c: 'w', k: 'p', charge: 0 };
+  noT.ply = CHAMP_FIRST_PLY;
   assert.equal(abilityHint(noT, sq('a1'), legalActions(noT), 'en'), 'No legal target');
 });
 
@@ -245,6 +272,41 @@ test('Alle Netzfehler-Schlüssel sind in DE und EN hinterlegt', () => {
     assert.ok(netErrorText(k, 'en').length > 10);
     assert.notEqual(netErrorText(k, 'de'), netErrorText(k, 'en'));
   }
+});
+
+test('v2-Helfer für Formate, Bot, Uhr, Draft, Analyse & Puzzles funktionieren in DE und EN', () => {
+  for (const fmt of ['mirror', 'draft', 'free'] as GameFormat[]) {
+    assert.ok(formatName(fmt, 'de').length > 2);
+    assert.ok(formatName(fmt, 'en').length > 2);
+    assert.ok(formatDesc(fmt, 'de').length > 10);
+    assert.ok(formatDesc(fmt, 'en').length > 10);
+  }
+  for (const lvl of [1, 2, 3] as BotLevel[]) {
+    assert.ok(botLevelName(lvl, 'de').length > 2);
+    assert.ok(botLevelName(lvl, 'en').length > 2);
+  }
+  for (const tc of ['none', '5+3', '10+5', '15+10'] as TimeControlId[]) {
+    assert.ok(timeControlName(tc, 'de').length > 0);
+    assert.ok(timeControlName(tc, 'en').length > 0);
+  }
+  assert.equal(timeControlName('none', 'de'), 'Unbegrenzt');
+  assert.equal(timeControlName('none', 'en'), 'Unlimited');
+
+  for (const kind of ['blunder', 'mistake', 'brilliant', 'turning'] as KeyMoment['kind'][]) {
+    assert.ok(keyMomentLabel(kind, 'de').length > 3);
+    assert.ok(keyMomentLabel(kind, 'en').length > 3);
+  }
+
+  assert.equal(forfeitCountdownText(42, 'de'), 'Gegner getrennt — Aufgabe in 42s');
+  assert.equal(forfeitCountdownText(42, 'en'), 'Opponent disconnected — forfeit in 42s');
+  assert.equal(draftRemainingPicksText(1, 'de'), 'noch 1 Wahl');
+  assert.equal(draftRemainingPicksText(2, 'de'), 'noch 2 Wahlen');
+  assert.equal(draftRemainingPicksText(1, 'en'), '1 pick left');
+  assert.equal(draftRemainingPicksText(2, 'en'), '2 picks left');
+  assert.equal(draftStepOfText(3, 8, 'de'), 'Schritt 3 von 8');
+  assert.equal(draftStepOfText(3, 8, 'en'), 'Step 3 of 8');
+  assert.equal(puzzleProgressText(4, 10, 'de'), '4 von 10 gelöst');
+  assert.equal(puzzleProgressText(4, 10, 'en'), '4 of 10 solved');
 });
 
 console.log(count + ' i18n-Tests bestanden');

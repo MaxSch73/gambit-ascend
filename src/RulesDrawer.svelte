@@ -5,10 +5,12 @@
   import { CHAMP_FIRST_PLY, type Loadout, type Kind } from './core/chess';
   import type { PieceStatus } from './lib/ui';
   import { prefs, THEMES, setBoard, setLang, toggleMotion, toggleSound } from './lib/prefs.svelte';
-  import { rulesChampDescText, t, themeName } from './lib/i18n';
+  import { formatDesc, formatName, rulesChampDescText, t, themeName } from './lib/i18n';
+  import type { GameFormat } from './lib/modes';
 
   let { onclose }: { onclose: () => void } = $props();
   const NONE: Loadout = { evo: null, hero: null, champ: null };
+  const FORMATS: GameFormat[] = ['mirror', 'draft', 'free'];
   const firstMove = CHAMP_FIRST_PLY / 2 + 1;
   const tr = $derived(t(prefs.lang));
   let sheet: HTMLDivElement | undefined = $state();
@@ -84,6 +86,16 @@
   </section>
 
   <section>
+    <h3>{tr.formatLabel}</h3>
+    <dl class="formats">
+      {#each FORMATS as f}
+        <div><dt>{formatName(f, prefs.lang)}</dt><dd>{formatDesc(f, prefs.lang)}</dd></div>
+      {/each}
+    </dl>
+    <p class="muted">{tr.evoHeroConflict}</p>
+  </section>
+
+  <section>
     <h3>{tr.legendHeading}</h3>
     <ul class="legend">
       {#each legend as l}
@@ -140,6 +152,12 @@
   .slots { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
   .slots b { font-weight: 600; margin-right: 4px; }
   .evo { color: var(--evo-hi); } .hero { color: var(--hero-hi); } .champ { color: var(--champ-hi); }
+
+  .formats { margin: 0 0 10px; display: grid; gap: 6px; }
+  .formats div { display: grid; grid-template-columns: 9.5em 1fr; gap: 10px; align-items: baseline; font-size: 14.5px; line-height: 1.4; }
+  .formats dt { font-weight: 600; }
+  .formats dd { margin: 0; color: var(--muted); }
+  @media (max-width: 420px) { .formats div { grid-template-columns: 1fr; gap: 0; } }
 
   .legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
   .legend li { display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.35; }

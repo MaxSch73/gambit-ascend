@@ -1,8 +1,11 @@
-// Tests der UI-Helfer: node tests/ui.test.ts
+// Tests der UI-Helfer: node --no-warnings tests/ui.test.ts
 import assert from 'node:assert/strict';
-import { newGame, play, legalActions, type Action, type Loadout, type State } from '../src/core/chess.ts';
 import {
-  ownTurnsUntil, pieceStatus, parseNotation, gameEvents,
+  CHAMP_FIRST_PLY, createPosition, newGame, play, legalActions,
+  type Action, type Loadout, type State,
+} from '../src/core/chess.ts';
+import {
+  ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, replayStates, lastActionKind,
 } from '../src/lib/ui.ts';
 
@@ -10,32 +13,54 @@ const NONE: Loadout = { evo: null, hero: null, champ: null };
 const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
 const mv = (s: State, a: string, b: string, promo?: 'q' | 'r' | 'b' | 'n') =>
   play(s, { t: 'move', from: sq(a), to: sq(b), ...(promo ? { promo } : {}) })!;
-const empty = (s: State) => { s.board.fill(null); s.castle = { w: { k: false, q: false }, b: { k: false, q: false } }; return s; };
 
 let count = 0;
-const test = (name: string, fn: () => void) => { fn(); count++; void name; };
+const test = (name: string, fn: () => void) => { fn(); count++; console.log('ok', name); };
 
-test('eigene Züge bis zur Bereitschaft', () => {
-  assert.equal(ownTurnsUntil(0, 10, 'w'), 5);
-  assert.equal(ownTurnsUntil(0, 10, 'b'), 5);
-  assert.equal(ownTurnsUntil(2, 10, 'b'), 4);
-  assert.equal(ownTurnsUntil(10, 10, 'w'), 0);
+test('eigene Züge bis zur Bereitschaft & champUnlockingSoon-Telegraph', () => {
+  assert.equal(ownTurnsUntil(0, CHAMP_FIRST_PLY, 'w'), 8);
+  assert.equal(ownTurnsUntil(0, CHAMP_FIRST_PLY, 'b'), 8);
+  assert.equal(ownTurnsUntil(2, CHAMP_FIRST_PLY, 'b'), 7);
+  assert.equal(ownTurnsUntil(16, CHAMP_FIRST_PLY, 'w'), 0);
+
+  const none = newGame(NONE, NONE);
+  none.ply = 14;
+  assert.equal(champUnlockingSoon(none, 'w'), false);
+
+  const s = newGame({ ...NONE, champ: 'k' }, { ...NONE, champ: 'q' });
+  assert.equal(champUnlockingSoon(s, 'w'), false);
+  s.ply = 12;
+  assert.equal(champUnlockingSoon(s, 'w'), false, 'noch 2 Züge entfernt');
+  s.ply = 14;
+  assert.equal(champUnlockingSoon(s, 'w'), true, 'Weiß 1 Zug vor Freischaltung');
+  assert.equal(champUnlockingSoon(s, 'b'), true, 'Schwarz 1 Zug vor Freischaltung');
+  s.ply = 15;
+  assert.equal(champUnlockingSoon(s, 'w'), false, 'Weiß bereits bereit (wait=0)');
+  assert.equal(champUnlockingSoon(s, 'b'), true, 'Schwarz noch 1 Zug');
+  s.ply = 16;
+  assert.equal(champUnlockingSoon(s, 'w'), false);
+  assert.equal(champUnlockingSoon(s, 'b'), false);
 });
 
-test('Status zeigt Evo, Held und Champion für beide Seiten', () => {
+test('Status zeigt Evo, Held und Champion für beide Seiten (inkl. Kampfladung)', () => {
   let s = newGame({ evo: 'n', hero: 'b', champ: 'k' }, { evo: null, hero: null, champ: 'q' });
   const knight = s.board[6]!;
   assert.deepEqual(pieceStatus(s, knight).evo, { need: 3, charge: 0, full: false });
   assert.equal(pieceStatus(s, s.board[2]!).hero, true);
-  assert.deepEqual(pieceStatus(s, s.board[4]!).champ, { ready: false, wait: 5 });
-  assert.deepEqual(pieceStatus(s, s.board[59]!).champ, { ready: false, wait: 5 });
-  s = play(s, { t: 'move', from: 6, to: 21 })!;
-  assert.equal(pieceStatus(s, s.board[21]!).evo!.charge, 1);
+  assert.deepEqual(pieceStatus(s, s.board[4]!).champ, { ready: false, wait: 8 });
+  assert.deepEqual(pieceStatus(s, s.board[59]!).champ, { ready: false, wait: 8 });
+  // Zug auf eigene Hälfte (g1-f3) lädt NICHT auf
+  s = play(s, { t: 'move', from: sq('g1'), to: sq('f3') })!;
+  assert.equal(pieceStatus(s, s.board[sq('f3')]!).evo!.charge, 0);
+  // Vorstoß in gegnerische Hälfte (f3-g5) gibt +1 Kampfladung
+  s = play(s, { t: 'move', from: sq('a7'), to: sq('a6') })!;
+  s = play(s, { t: 'move', from: sq('f3'), to: sq('g5') })!;
+  assert.equal(pieceStatus(s, s.board[sq('g5')]!).evo!.charge, 1);
 });
 
 test('Champion gilt als bereit, wenn kein eigener Zug mehr dazwischen liegt', () => {
   const s = newGame({ ...NONE, champ: 'k' }, NONE);
-  s.ply = 9; s.turn = 'b';
+  s.ply = 15; s.turn = 'b';
   assert.deepEqual(pieceStatus(s, s.board[4]!).champ, { ready: true, wait: 0 });
 });
 
@@ -46,107 +71,196 @@ test('Notation wird für die Anzeige zerlegt', () => {
   assert.deepEqual(parseNotation('e2-e4'), { icon: null, text: 'e2-e4', evo: false });
 });
 
-test('isEvoMove erkennt nur reine Evolutionszüge', () => {
-  // Veteran (Bauer)
-  const sp = empty(newGame({ ...NONE, evo: 'p' }, NONE));
-  sp.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  sp.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  sp.board[sq('e4')] = { id: 3, c: 'w', k: 'p', charge: 2 };
+test('isEvoMove erkennt nur reine Evolutionszüge (inkl. Veteran-7.-Reihe & Farbwechsler leer)', () => {
+  // Veteran (Bauer): seitwärts auf leeres Feld, nicht auf 7. Reihe, nicht auf besetztes Feld
+  const sp = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('e4'), c: 'w', k: 'p', charge: 2 },
+      { sq: sq('d4'), c: 'b', k: 'p' },
+      { sq: sq('e7'), c: 'w', k: 'p', charge: 2 },
+    ],
+    loadout: { w: { ...NONE, evo: 'p' } },
+  });
   assert.equal(isEvoMove(sp, { t: 'move', from: sq('e4'), to: sq('f4') }), true);
+  assert.equal(isEvoMove(sp, { t: 'move', from: sq('e4'), to: sq('d4') }), false, 'besetztes Feld kein Veteran-Zug');
   assert.equal(isEvoMove(sp, { t: 'move', from: sq('e4'), to: sq('e5') }), false);
+  assert.equal(isEvoMove(sp, { t: 'move', from: sq('e7'), to: sq('f7') }), false, '7. Reihe kein Veteran-Zug');
   sp.board[sq('e4')]!.charge = 1;
   assert.equal(isEvoMove(sp, { t: 'move', from: sq('e4'), to: sq('f4') }), false);
 
   // Wilder Sprung (Springer)
-  const sn = empty(newGame({ ...NONE, evo: 'n' }, NONE));
-  sn.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  sn.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  sn.board[sq('d4')] = { id: 3, c: 'w', k: 'n', charge: 3 };
+  const sn = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('d4'), c: 'w', k: 'n', charge: 3 },
+    ],
+    loadout: { w: { ...NONE, evo: 'n' } },
+  });
   assert.equal(isEvoMove(sn, { t: 'move', from: sq('d4'), to: sq('e7') }), true);
   assert.equal(isEvoMove(sn, { t: 'move', from: sq('d4'), to: sq('g5') }), true);
   assert.equal(isEvoMove(sn, { t: 'move', from: sq('d4'), to: sq('e6') }), false);
 
-  // Farbwechsler (Läufer)
-  const sb = empty(newGame({ ...NONE, evo: 'b' }, NONE));
-  sb.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  sb.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  sb.board[sq('d4')] = { id: 3, c: 'w', k: 'b', charge: 3 };
+  // Farbwechsler (Läufer): 1 Feld gerade NUR auf leeres Feld
+  const sb = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('d4'), c: 'w', k: 'b', charge: 3 },
+      { sq: sq('c4'), c: 'b', k: 'p' },
+    ],
+    loadout: { w: { ...NONE, evo: 'b' } },
+  });
   assert.equal(isEvoMove(sb, { t: 'move', from: sq('d4'), to: sq('d5') }), true);
+  assert.equal(isEvoMove(sb, { t: 'move', from: sq('d4'), to: sq('c4') }), false, 'besetztes Feld kein Farbwechsler-Zug');
   assert.equal(isEvoMove(sb, { t: 'move', from: sq('d4'), to: sq('f6') }), false);
 
-  // Rammbock (Turm)
-  const sr = empty(newGame({ ...NONE, evo: 'r' }, NONE));
-  sr.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  sr.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  sr.board[sq('d1')] = { id: 3, c: 'w', k: 'r', charge: 4 };
-  sr.board[sq('d3')] = { id: 4, c: 'w', k: 'p', charge: 0 };
+  // Rammbock (Turm, Schwelle 2)
+  const sr = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('d1'), c: 'w', k: 'r', charge: 2 },
+      { sq: sq('d3'), c: 'w', k: 'p' },
+    ],
+    loadout: { w: { ...NONE, evo: 'r' } },
+  });
   assert.equal(isEvoMove(sr, { t: 'move', from: sq('d1'), to: sq('d2') }), false);
   assert.equal(isEvoMove(sr, { t: 'move', from: sq('d1'), to: sq('d5') }), true);
   assert.equal(isEvoMove(sr, { t: 'hero', from: sq('d1') }), false);
 });
 
-test('abilityPreview liefert Vorschaufelder für alle Helden und Champions', () => {
-  // Schildträger: Bauer + linke/rechte Nicht-Königs-Verbündete
-  const sp = empty(newGame({ ...NONE, hero: 'p' }, NONE));
-  sp.board[sq('e2')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  sp.board[sq('d2')] = { id: 2, c: 'w', k: 'p', charge: 0 };
-  sp.board[sq('c2')] = { id: 3, c: 'w', k: 'n', charge: 0 };
-  sp.board[sq('h8')] = { id: 4, c: 'b', k: 'k', charge: 0 };
+test('abilityPreview liefert Vorschaufelder für alle Helden und Champions (inkl. neue Regeln)', () => {
+  // Schildträger
+  const sp = createPosition({
+    pieces: [
+      { sq: sq('e2'), c: 'w', k: 'k' },
+      { sq: sq('d2'), c: 'w', k: 'p' },
+      { sq: sq('c2'), c: 'w', k: 'n' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, hero: 'p' } },
+  });
   assert.deepEqual(abilityPreview(sp, sq('d2'), 'hero', legalActions(sp)), [sq('c2'), sq('d2')]);
 
-  // Bollwerk: nur eigenes Feld
-  const sr = empty(newGame({ ...NONE, hero: 'r' }, NONE));
-  sr.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  sr.board[sq('d4')] = { id: 2, c: 'w', k: 'r', charge: 0 };
-  sr.board[sq('h8')] = { id: 3, c: 'b', k: 'k', charge: 0 };
+  // Bollwerk
+  const sr = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('d4'), c: 'w', k: 'r' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, hero: 'r' } },
+  });
   assert.deepEqual(abilityPreview(sr, sq('d4'), 'hero', legalActions(sr)), [sq('d4')]);
 
-  // Seher: gegnerische Diagonalziele
-  const sb = empty(newGame({ ...NONE, hero: 'b' }, NONE));
-  sb.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  sb.board[sq('c1')] = { id: 2, c: 'w', k: 'b', charge: 0 };
-  sb.board[sq('f4')] = { id: 3, c: 'b', k: 'p', charge: 0 };
-  sb.board[sq('h8')] = { id: 4, c: 'b', k: 'k', charge: 0 };
+  // Kundschafter: nur R/B/N, nicht Dame oder Bauer
+  const sn = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('d4'), c: 'w', k: 'n' },
+      { sq: sq('c2'), c: 'w', k: 'q' },
+      { sq: sq('e2'), c: 'w', k: 'p' },
+      { sq: sq('f3'), c: 'w', k: 'r' },
+    ],
+    loadout: { w: { ...NONE, hero: 'n' } },
+  });
+  assert.deepEqual(abilityPreview(sn, sq('d4'), 'hero', legalActions(sn)), [sq('f3')]);
+
+  // Seher
+  const sb = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('c1'), c: 'w', k: 'b' },
+      { sq: sq('f4'), c: 'b', k: 'p' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, hero: 'b' } },
+  });
   assert.deepEqual(abilityPreview(sb, sq('c1'), 'hero', legalActions(sb)), [sq('f4')]);
 
-  // Kaiserin: legale Springersprung-Felder
-  const sqc = empty(newGame({ ...NONE, champ: 'q' }, NONE));
-  sqc.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  sqc.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  sqc.board[sq('a8')] = { id: 3, c: 'w', k: 'q', charge: 0 };
-  sqc.ply = 10;
+  // Monarch: nur freie 1-2-Feld-Gleitzüge (keine Sprünge über Figuren!)
+  const sm = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('a2'), c: 'w', k: 'p' }, // blockiert a3
+      { sq: sq('b2'), c: 'w', k: 'p' }, // blockiert c3
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, champ: 'k' } },
+    ply: 16,
+  });
+  assert.deepEqual(abilityPreview(sm, sq('a1'), 'champ', legalActions(sm)).sort((a, b) => a - b), [sq('b1'), sq('c1')]);
+
+  // Kaiserin: legale Springersprung-Felder ohne Schach
+  const sqc = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('a8'), c: 'w', k: 'q' },
+    ],
+    loadout: { w: { ...NONE, champ: 'q' } },
+    ply: 16,
+  });
   const targets = abilityPreview(sqc, sq('a8'), 'champ', legalActions(sqc)).sort((a, b) => a - b);
   assert.deepEqual(targets, [sq('b6'), sq('c7')].sort((a, b) => a - b));
 });
 
-test('abilityHint erklärt präzise, warum keine Fähigkeit nutzbar ist', () => {
-  // Gewöhnliche Figur -> null
+test('abilityHint erklärt präzise alle neuen Regeln (DE & EN)', () => {
   const s0 = newGame(NONE, NONE);
   assert.equal(abilityHint(s0, sq('e2'), legalActions(s0)), null);
 
-  // Champion noch in Abklingzeit (5 Züge und 1 Zug)
+  // Champion noch in Abklingzeit (8 Züge und 1 Zug)
   const mc = newGame({ ...NONE, champ: 'k' }, NONE);
-  assert.equal(abilityHint(mc, sq('e1'), legalActions(mc)), 'Monarch bereit in 5 Zügen');
-  mc.ply = 8;
+  assert.equal(abilityHint(mc, sq('e1'), legalActions(mc)), 'Monarch bereit in 8 Zügen');
+  assert.equal(abilityHint(mc, sq('e1'), legalActions(mc), 'en'), 'Monarch ready in 8 turns');
+  mc.ply = 14;
   assert.equal(abilityHint(mc, sq('e1'), legalActions(mc)), 'Monarch bereit in 1 Zug');
 
   // Eingefrorene Figur
-  const fr = empty(newGame({ ...NONE, hero: 'r' }, NONE));
-  fr.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  fr.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  fr.board[sq('d4')] = { id: 3, c: 'w', k: 'r', charge: 0 };
-  fr.frozen = [{ id: 3, until: 5 }];
+  const fr = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k', id: 1 },
+      { sq: sq('h8'), c: 'b', k: 'k', id: 2 },
+      { sq: sq('d4'), c: 'w', k: 'r', id: 3 },
+    ],
+    loadout: { w: { ...NONE, hero: 'r' } },
+    frozen: [{ id: 3, until: 5 }],
+  });
   assert.equal(abilityHint(fr, sq('d4'), legalActions(fr)), 'Eingefroren — kann diesen Zug nicht handeln');
 
-  // Kaiserin mit Königsschritt-Beschränkung (2 Züge und 1 Zug)
-  const ql = empty(newGame({ ...NONE, champ: 'q' }, NONE));
-  ql.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  ql.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  ql.board[sq('d4')] = { id: 3, c: 'w', k: 'q', charge: 0 };
-  ql.ply = 12; ql.queenLimit.w = 15; ql.champReady.w = 22;
+  // Kaiserin mit Königsschritt-Beschränkung
+  const ql = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('d4'), c: 'w', k: 'q' },
+    ],
+    loadout: { w: { ...NONE, champ: 'q' } },
+    ply: 18,
+    queenLimit: { w: 21, b: 0 },
+    champReady: { w: 32, b: 16 },
+  });
   assert.equal(abilityHint(ql, sq('d4'), legalActions(ql)), 'Kaiserin zieht noch 2 Züge wie ein König');
-  ql.ply = 14;
+  ql.ply = 20;
   assert.equal(abilityHint(ql, sq('d4'), legalActions(ql)), 'Kaiserin zieht noch 1 Zug wie ein König');
+
+  // Kaiserin im Schach -> gesperrt!
+  const qCheck = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('d3'), c: 'w', k: 'q' },
+      { sq: sq('e8'), c: 'b', k: 'r' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, champ: 'q' } },
+    ply: 16,
+  });
+  assert.equal(abilityHint(qCheck, sq('d3'), legalActions(qCheck)), 'Im Schach — Fähigkeit hebt das Schach nicht auf');
+  assert.equal(abilityHint(qCheck, sq('d3'), legalActions(qCheck), 'en'), 'In check — ability does not resolve check');
 
   // Held bereits eingesetzt
   const hu = newGame({ ...NONE, hero: 'p' }, NONE);
@@ -154,49 +268,75 @@ test('abilityHint erklärt präzise, warum keine Fähigkeit nutzbar ist', () => 
   assert.equal(abilityHint(hu, sq('e2'), legalActions(hu)), 'Held-Fähigkeit bereits eingesetzt');
 
   // Held im Schach
-  const hc = empty(newGame({ ...NONE, hero: 'p' }, NONE));
-  hc.board[sq('e1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  hc.board[sq('a2')] = { id: 2, c: 'w', k: 'p', charge: 0 };
-  hc.board[sq('e8')] = { id: 3, c: 'b', k: 'r', charge: 0 };
-  hc.board[sq('h8')] = { id: 4, c: 'b', k: 'k', charge: 0 };
+  const hc = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('a2'), c: 'w', k: 'p' },
+      { sq: sq('e8'), c: 'b', k: 'r' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, hero: 'p' } },
+  });
   assert.equal(abilityHint(hc, sq('a2'), legalActions(hc)), 'Im Schach — Fähigkeit hebt das Schach nicht auf');
 
-  // Seher ohne Ziel / Kundschafter ohne Ziel
+  // Seher ohne Ziel / Kundschafter ohne R/B/N-Partner (Dame zählt nicht!)
   const se = newGame({ ...NONE, hero: 'b' }, NONE);
   assert.equal(abilityHint(se, sq('c1'), legalActions(se)), 'Kein gegnerisches Ziel auf den Diagonalen');
-  const ku = newGame({ ...NONE, hero: 'n' }, NONE);
-  assert.equal(abilityHint(ku, sq('g1'), legalActions(ku)), 'Keine eigene Figur in Springer-Reichweite');
+  const kuOnlyQ = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq('d4'), c: 'w', k: 'n' },
+      { sq: sq('c2'), c: 'w', k: 'q' },
+    ],
+    loadout: { w: { ...NONE, hero: 'n' } },
+  });
+  assert.equal(abilityHint(kuOnlyQ, sq('d4'), legalActions(kuOnlyQ)), 'Keine eigene Figur in Springer-Reichweite');
+
+  // Kundschafter hat eigenen Turm, aber einziger Tausch gäbe Schach -> 'Kein legales Ziel'
+  const kuCheck = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+      { sq: sq('e4'), c: 'w', k: 'n' },
+      { sq: sq('c5'), c: 'w', k: 'r' },
+    ],
+    loadout: { w: { ...NONE, hero: 'n' } },
+  });
+  assert.equal(abilityHint(kuCheck, sq('e4'), legalActions(kuCheck)), 'Kein legales Ziel');
+
+  // Monarch blockiert durch nur 3 Nachbarfiguren (Gleiten kann nicht springen!) -> 'Kein legales Ziel'
+  const noT = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('a2'), c: 'w', k: 'p' },
+      { sq: sq('b1'), c: 'w', k: 'p' },
+      { sq: sq('b2'), c: 'w', k: 'p' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, champ: 'k' } },
+    ply: 16,
+  });
+  assert.equal(abilityHint(noT, sq('a1'), legalActions(noT)), 'Kein legales Ziel');
 
   // Bereits nutzbare Fähigkeit -> null
   const ok = newGame({ ...NONE, hero: 'p' }, NONE);
   assert.equal(abilityHint(ok, sq('e2'), legalActions(ok)), null);
-
-  // Champion bereit aber ohne legales Ziel
-  const noT = empty(newGame({ ...NONE, champ: 'k' }, NONE));
-  noT.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  noT.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  // Alle Felder im Abstand <=2 von a1 blockieren
-  let id = 10;
-  for (const f of ['a2', 'a3', 'b1', 'b2', 'b3', 'c1', 'c2', 'c3']) noT.board[sq(f)] = { id: id++, c: 'w', k: 'p', charge: 0 };
-  noT.ply = 10;
-  assert.equal(abilityHint(noT, sq('a1'), legalActions(noT)), 'Kein legales Ziel');
 });
 
 test('materialSummary berechnet geschlagene Figuren, Ordnung und Umwandlungen korrekt', () => {
   const s0 = newGame(NONE, NONE);
   assert.deepEqual(materialSummary(s0), { captured: { w: [], b: [] }, diff: { w: 0, b: 0 } });
 
-  // Weiß schlägt Dame und Bauern, Schwarz schlägt Springer
   const s1 = newGame(NONE, NONE);
-  s1.board[sq('d8')] = null; // schwarze Dame weg
-  s1.board[sq('e7')] = null; // schwarzer Bauer weg
-  s1.board[sq('g1')] = null; // weißer Springer weg
+  s1.board[sq('d8')] = null;
+  s1.board[sq('e7')] = null;
+  s1.board[sq('g1')] = null;
   assert.deepEqual(materialSummary(s1), { captured: { w: ['q', 'p'], b: ['n'] }, diff: { w: 7, b: 0 } });
 
-  // Umwandlung erzeugt keine negativen Werte und keinen falschen geschlagenen Bauern
   const sp = newGame(NONE, NONE);
   sp.board[sq('a2')] = null;
-  sp.board[sq('a3')] = { id: 99, c: 'w', k: 'q', charge: 0 }; // 2. weiße Dame statt a2-Bauer
+  sp.board[sq('a3')] = { id: 99, c: 'w', k: 'q', charge: 0 };
   assert.deepEqual(materialSummary(sp), { captured: { w: [], b: [] }, diff: { w: 8, b: 0 } });
 });
 
@@ -223,23 +363,23 @@ test('Ereignisse für Klänge (inkl. Rochade, Umwandlung, Evo, Remis)', () => {
   const s2 = mv(s1, 'd7', 'd5');
   const s3 = mv(s2, 'e4', 'd5');
   assert.deepEqual(gameEvents(s2, s3), ['capture']);
-  assert.deepEqual(gameEvents(s0, s3), [], 'Sprung über mehrere Züge');
+  assert.deepEqual(gameEvents(s0, s3), []);
 
-  // Rochade -> 'castle'
-  let c = mv(mv(mv(mv(mv(mv(s0, 'e2', 'e4'), 'a7', 'a6'), 'g1', 'f3'), 'a6', 'a5'), 'f1', 'e2'), 'a5', 'a4');
+  const c = mv(mv(mv(mv(mv(mv(s0, 'e2', 'e4'), 'a7', 'a6'), 'g1', 'f3'), 'a6', 'a5'), 'f1', 'e2'), 'a5', 'a4');
   assert.deepEqual(gameEvents(c, mv(c, 'e1', 'g1')), ['castle']);
 
-  // Stille Umwandlung -> 'promote', Schlag-Umwandlung -> ['capture', 'promote'] (+ 'check' bei Schach)
-  const pr = empty(newGame(NONE, NONE));
-  pr.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
-  pr.board[sq('h6')] = { id: 2, c: 'b', k: 'k', charge: 0 };
-  pr.board[sq('e7')] = { id: 3, c: 'w', k: 'p', charge: 0 };
-  pr.board[sq('f8')] = { id: 4, c: 'b', k: 'r', charge: 0 };
+  const pr = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h6'), c: 'b', k: 'k' },
+      { sq: sq('e7'), c: 'w', k: 'p' },
+      { sq: sq('f8'), c: 'b', k: 'r' },
+    ],
+  });
   assert.deepEqual(gameEvents(pr, mv(pr, 'e7', 'e8', 'q')), ['promote']);
   assert.deepEqual(gameEvents(pr, mv(pr, 'e7', 'f8', 'r')), ['capture', 'promote']);
   assert.deepEqual(gameEvents(pr, mv(pr, 'e7', 'f8', 'q')), ['capture', 'promote', 'check']);
 
-  // Matt, Aufgabe, Schach
   let f = mv(mv(mv(s0, 'f2', 'f3'), 'e7', 'e5'), 'g2', 'g4');
   const mate = mv(f, 'd8', 'h4');
   assert.deepEqual(gameEvents(f, mate), ['move', 'end']);
