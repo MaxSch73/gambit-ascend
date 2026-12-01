@@ -42,7 +42,7 @@
     leaveLabel,
     peerGone = false,
     notice = null,
-    onrematch,
+    onnewgame,
     onshowresult,
     clock = null,
     botThinking = false,
@@ -65,7 +65,8 @@
     peerGone?: boolean;
     /** Netzhinweis (z. B. abgewiesener Fremder), wird unter dem Status gezeigt. */
     notice?: string | null;
-    onrematch?: () => void;
+    /** Neue Partie mit denselben Einstellungen. */
+    onnewgame?: () => void;
     onshowresult?: () => void;
     /** Schachuhr (null = ohne Bedenkzeit). */
     clock?: ClockView | null;
@@ -264,6 +265,11 @@
     else if (e.key === 'ArrowDown' || e.key === 'End') { e.preventDefault(); selectPly(s.history.length); }
   }
 
+  /** Rückblick wie „Game Review“: ab dem ersten Schlüsselmoment, sonst ab Partiebeginn. */
+  export function review() {
+    selectPly(moments[0]?.idx ?? 0);
+  }
+
   function useAbility(list: Action[], kind: 'hero' | 'champ') {
     hoverAbil = null;
     if (list.length === 1 && list[0].t === 'hero' && list[0].target === undefined) {
@@ -441,7 +447,7 @@
       {#if replay}
         <span class="replay-tag"><i></i>{tr.replayMode}</span>
       {:else if s.result}
-        {#if onrematch}<button type="button" class="btn primary" disabled={peerGone} onclick={onrematch}>{tr.rematch}</button>{/if}
+        {#if onnewgame}<button type="button" class="btn primary" disabled={peerGone} onclick={onnewgame}>{tr.newGame}</button>{/if}
         {#if onshowresult}<button type="button" class="btn" onclick={onshowresult}>{tr.resultBtn}</button>{/if}
       {:else}
         <button type="button" class="btn" class:danger={confirmResign} onclick={resign}>

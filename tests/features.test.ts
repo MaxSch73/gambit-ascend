@@ -21,6 +21,7 @@ import {
   canDraftBan,
   canDraftPick,
   rollMirrorLoadout,
+  restartPlan,
   type GameFormat,
 } from '../src/lib/modes.ts';
 import {
@@ -634,6 +635,25 @@ await test('emotes: 8 Schachclub-Reaktionen, strenge ID-Prüfung und 3s-Cooldown
   assert.equal(canSendEmote(10_000, 9_000), false); // Rückwärtssprung blockiert
   assert.equal(canSendEmote(Number.NaN, 20_000), false);
   assert.equal(canSendEmote(10_000, Number.NaN), false);
+});
+
+await test('modes: restartPlan startet mit denselben Einstellungen neu, Revanche tauscht Farben', () => {
+  const A: Loadout = { evo: 'n', hero: 'b', champ: 'q' };
+  const B: Loadout = { evo: 'r', hero: 'p', champ: 'k' };
+  const lo = { w: A, b: B };
+  const bot = rollMirrorLoadout('x');
+  // Bot, Freie Wahl: eigene Karten bleiben, Farbe bleibt bzw. tauscht
+  assert.deepEqual(restartPlan({ format: 'free', me: 'w', loadout: lo }, false, 'x'), { kind: 'start', w: A, b: bot, me: 'w' });
+  assert.deepEqual(restartPlan({ format: 'free', me: 'w', loadout: lo }, true, 'x'), { kind: 'start', w: bot, b: A, me: 'b' });
+  // Lokal, Freie Wahl: gleiche Plätze oder Plätze samt Karten getauscht
+  assert.deepEqual(restartPlan({ format: 'free', me: null, loadout: lo }, false, 'x'), { kind: 'start', w: A, b: B, me: null });
+  assert.deepEqual(restartPlan({ format: 'free', me: null, loadout: lo }, true, 'x'), { kind: 'start', w: B, b: A, me: null });
+  // Spiegel würfelt aus dem Seed neu, beide Seiten gleich
+  const m = rollMirrorLoadout('seed');
+  assert.deepEqual(restartPlan({ format: 'mirror', me: 'b', loadout: lo }, false, 'seed'), { kind: 'start', w: m, b: m, me: 'b' });
+  // Draft beginnt neu
+  assert.deepEqual(restartPlan({ format: 'draft', me: 'b', loadout: lo }, true, 'x'), { kind: 'draft', me: 'w' });
+  assert.deepEqual(restartPlan({ format: 'draft', me: null, loadout: lo }, true, 'x'), { kind: 'draft', me: null });
 });
 
 console.log(`\nAlle ${count} Feature-Tests bestanden.`);

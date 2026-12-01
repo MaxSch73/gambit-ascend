@@ -1,6 +1,6 @@
 // Spielformate für Gambit Ascend: Spiegel-Match (deterministisch), Offener Draft (Bans + Snake-Picks) und Freie Wahl.
 // Rein, unveränderlich und deterministisch (kein DOM, kein Zufall).
-import { sanitizeLoadout, type Color, type Kind, type Loadout } from '../core/chess.ts';
+import { other, sanitizeLoadout, type Color, type Kind, type Loadout } from '../core/chess.ts';
 import { sha256Sync } from './protocol.ts';
 
 export type GameFormat = 'mirror' | 'draft' | 'free';
@@ -263,4 +263,37 @@ export function draftLoadouts(d: DraftState): Record<Color, Loadout> {
     w: sanitizeLoadout(d.loadouts.w),
     b: sanitizeLoadout(d.loadouts.b),
   };
+}
+
+// ---------- Neue Partie / Revanche ----------
+
+export type RestartPlan =
+  | { kind: 'draft'; me: Color | null }
+  | { kind: 'start'; w: Loadout; b: Loadout; me: Color | null };
+
+/**
+ * Nächste Partie mit denselben Einstellungen (Format, Bedenkzeit, Gegner kommen vom Aufrufer).
+ * `swap` = Revanche mit getauschten Farben. `me` null = lokal am selben Gerät.
+ * Spiegel würfelt neu, Draft beginnt neu, Freie Wahl behält die eigenen Karten
+ * (gegen den Bot bekommt der Bot einen neuen Wurf aus `seed`).
+ */
+export function restartPlan(
+  prev: { format: GameFormat; me: Color | null; loadout: Record<Color, Loadout> },
+  swap: boolean,
+  seed: string,
+): RestartPlan {
+  const me = prev.me && swap ? other(prev.me) : prev.me;
+  if (prev.format === 'draft') return { kind: 'draft', me };
+  if (prev.format === 'mirror') {
+    const lo = rollMirrorLoadout(seed);
+    return { kind: 'start', w: lo, b: lo, me };
+  }
+  if (prev.me && me) {
+    const mine = sanitizeLoadout(prev.loadout[prev.me]);
+    const bot = rollMirrorLoadout(seed);
+    return { kind: 'start', w: me === 'w' ? mine : bot, b: me === 'b' ? mine : bot, me };
+  }
+  // Lokal: bei Revanche tauschen die Spieler die Plätze samt Karten
+  const { w, b } = prev.loadout;
+  return swap ? { kind: 'start', w: b, b: w, me: null } : { kind: 'start', w, b, me: null };
 }

@@ -363,10 +363,11 @@ const DE = {
   // Ergebnisdialog & Spiel-Kopf
   resultAria: 'Partieergebnis',
   draw: 'Remis',
-  rematch: 'Revanche',
   rematchSwap: 'Revanche mit getauschten Farben',
-  hostCanRematch: 'Der Gastgeber kann eine Revanche starten.',
-  viewBoard: 'Brett ansehen',
+  hostCanRematch: 'Der Gastgeber kann eine neue Partie oder Revanche starten.',
+  newGame: 'Neue Partie',
+  reviewGame: 'Partie ansehen',
+  mainMenu: 'Hauptmenü',
   leaveRoom: 'Raum verlassen',
   menu: 'Menü',
 
@@ -645,10 +646,11 @@ const EN: Dict = {
   // Result dialog & game chrome
   resultAria: 'Game result',
   draw: 'Draw',
-  rematch: 'Rematch',
   rematchSwap: 'Rematch with colors swapped',
-  hostCanRematch: 'The host can start a rematch.',
-  viewBoard: 'View board',
+  hostCanRematch: 'The host can start a new game or a rematch.',
+  newGame: 'New game',
+  reviewGame: 'Review game',
+  mainMenu: 'Main menu',
   leaveRoom: 'Leave room',
   menu: 'Menu',
 

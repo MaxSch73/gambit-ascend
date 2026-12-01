@@ -46,6 +46,7 @@
     draftProgress,
     isDraftComplete,
     rollMirrorLoadout,
+    restartPlan,
     type DraftSlot,
     type DraftState,
     type GameFormat,
@@ -152,6 +153,7 @@
   let loadoutB = $state<Loadout>({ evo: 'p', hero: 'r', champ: 'q' });
   let game = $state.raw<GameSession | null>(null);
   let hideResult = $state(false);
+  let gameView = $state<ReturnType<typeof Game>>();
   let flipped = $state(false);
   let joinInput = $state('');
   let showRules = $state(false);
@@ -1158,46 +1160,40 @@
     void sendHello();
   }
 
-  function rematch() {
+  /** Neue Partie mit denselben Einstellungen; `swap` = Revanche mit getauschten Farben. */
+  function restart(swap: boolean) {
     const g = game;
     if (!g) return;
     cancelBot();
     if (g.start) {
-      const next = other(g.start.hostColor);
       if (isHost) {
         onlineFormat = g.format;
         onlineTc = g.tc;
-        hostStart(next);
+        hostStart(swap ? other(g.start.hostColor) : g.start.hostColor);
       } else {
         game = null;
         screen = 'lobby';
       }
       return;
     }
-    if (g.bot && g.me) {
-      const nextColor = other(g.me);
-      if (g.format === 'mirror') {
-        const fresh = rollMirrorLoadout(makeNonce());
-        startBotGame(fresh, fresh, nextColor, g.bot.level, 'mirror', g.tc);
-      } else if (g.format === 'draft') {
-        draftSession = { mode: 'bot', state: createDraft(), tc: g.tc, botLevel: g.bot.level, myColor: nextColor };
-        screen = 'draft';
-      } else {
-        const myLo = sanitizeLoadout(g.s.loadout[g.me]);
-        const botLo = rollMirrorLoadout(makeNonce());
-        startBotGame(nextColor === 'w' ? myLo : botLo, nextColor === 'b' ? myLo : botLo, nextColor, g.bot.level, 'free', g.tc);
-      }
-      return;
-    }
-    if (g.format === 'mirror') {
-      const fresh = rollMirrorLoadout(makeNonce());
-      startLocalGame(fresh, fresh, 'mirror', g.tc);
-    } else if (g.format === 'draft') {
-      draftSession = { mode: 'local', state: createDraft(), tc: g.tc };
+    const plan = restartPlan({ format: g.format, me: g.me, loadout: g.s.loadout }, swap, makeNonce());
+    if (plan.kind === 'draft') {
+      draftSession = g.bot && plan.me
+        ? { mode: 'bot', state: createDraft(), tc: g.tc, botLevel: g.bot.level, myColor: plan.me }
+        : { mode: 'local', state: createDraft(), tc: g.tc };
       screen = 'draft';
+    } else if (g.bot && plan.me) {
+      startBotGame(plan.w, plan.b, plan.me, g.bot.level, g.format, g.tc);
     } else {
-      startLocalGame(g.s.loadout.w, g.s.loadout.b, 'free', g.tc);
+      startLocalGame(plan.w, plan.b, g.format, g.tc);
     }
+  }
+
+  function toMenu() {
+    if (game?.start) return leave();
+    cancelBot();
+    game = null;
+    screen = 'home';
   }
 
   function leave() {
@@ -1858,25 +1854,34 @@
       {forfeitSecs}
       analyze={(states) => botClient.analyzeGame(states, 3)}
       onflip={screen === 'replay' || !game.me ? () => (flipped = !flipped) : undefined}
-      onleave={screen === 'replay' ? leaveReplay : game.start ? leave : () => { cancelBot(); game = null; screen = 'home'; }}
+      onleave={screen === 'replay' ? leaveReplay : toMenu}
       leaveLabel={game.start ? tr.leaveRoom : tr.menu}
-      onrematch={screen === 'replay' ? undefined : !game.start || isHost ? rematch : undefined}
+      onnewgame={screen === 'replay' ? undefined : !game.start || isHost ? () => restart(false) : undefined}
       onshowresult={screen === 'game' && hideResult ? () => (hideResult = false) : undefined}
+      bind:this={gameView}
     />
     {#if screen === 'game' && game.s.result && !hideResult}
+      {@const canRestart = !game.start || isHost}
+      {@const busy = !!game.start && (peerGone || starting)}
       <div class="result" role="dialog" aria-label={tr.resultAria}>
+        <button type="button" class="result-x" aria-label={tr.close} title={tr.close} onclick={() => (hideResult = true)}>×</button>
         <h2>{game.s.result.winner ? winsText(game.s.result.winner === 'w' ? gameNames.w : gameNames.b, prefs.lang) : tr.draw}</h2>
         <p>{formatResultReason(game.s.result.reason, prefs.lang)}</p>
         {#if netError}<p class="neterr small" role="alert">{netError}</p>{/if}
+        {#if canRestart}
+          <button type="button" class="primary result-main" disabled={busy} onclick={() => restart(false)}>
+            <b>{starting ? tr.starting : tr.newGame}</b>
+            <small>{[formatName(game.format, prefs.lang), timeControlName(game.tc, prefs.lang), game.bot ? `Bot ${botLevelName(game.bot.level, prefs.lang)}` : null].filter(Boolean).join(' · ')}</small>
+          </button>
+        {:else}
+          <p class="muted">{tr.hostCanRematch}</p>
+        {/if}
         <div class="row">
-          {#if !game.start || isHost}
-            <button type="button" class="primary" disabled={!!game.start && (peerGone || starting)} onclick={rematch}>
-              {starting ? tr.starting : game.start || game.bot ? tr.rematchSwap : tr.rematch}
-            </button>
-          {:else}
-            <span class="muted">{tr.hostCanRematch}</span>
+          {#if canRestart}
+            <button type="button" class="ghost" disabled={busy} onclick={() => restart(true)}>{tr.rematchSwap}</button>
           {/if}
-          <button type="button" class="ghost" onclick={() => (hideResult = true)}>{tr.viewBoard}</button>
+          <button type="button" class="ghost" onclick={() => { hideResult = true; gameView?.review(); }}>{tr.reviewGame}</button>
+          <button type="button" class="ghost" onclick={toMenu}>{game.start ? tr.leaveRoom : tr.mainMenu}</button>
         </div>
       </div>
     {/if}
@@ -2095,9 +2100,17 @@
     box-shadow: 0 16px 40px rgb(0 0 0 / .55); text-align: center; z-index: 5;
     width: max-content; max-width: calc(100vw - 32px);
   }
-  .result h2 { margin: 0; font-size: 26px; }
+  .result h2 { margin: 0; font-size: 26px; padding: 0 22px; }
   .result p { margin: 4px 0 0; color: var(--muted); }
-  .result .row { justify-content: center; margin-top: 14px; }
+  .result .row { justify-content: center; margin-top: 10px; gap: 8px; }
+  .result-main { display: grid; gap: 2px; width: 100%; margin-top: 14px; padding: 10px 16px; }
+  .result-main b { font-size: 17px; }
+  .result-main small { font-size: 12.5px; font-weight: 500; opacity: .75; }
+  .result-x {
+    position: absolute; top: 6px; right: 8px; width: 30px; height: 30px; border: 0; background: none;
+    color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; border-radius: 4px;
+  }
+  .result-x:hover { color: var(--ink); background: var(--panel-2); }
 
   @media (max-width: 760px) {
     .seg-grid, .mirror-grid { grid-template-columns: 1fr; }
