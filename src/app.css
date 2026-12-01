@@ -38,6 +38,10 @@
 [data-board='slate'] { --sq-light: #e6e2d6; --sq-dark: #61717a; --coord-light: #36454d; --coord-dark: #f8f6f0; }
 [data-board='tournament'] { --sq-light: #efede4; --sq-dark: #56745e; --coord-light: #2e4635; --coord-dark: #f7f6f0; }
 
+/* Tischfarben pro Theme (an <html data-board>); Nussbaum = Vorgabe aus :root */
+html[data-board='slate'] { --table: #141e25; --panel: #1c2a33; --panel-2: #24353f; --line: #34495a; --muted: #9aa9b3; --ink-dark: #141e25; }
+html[data-board='tournament'] { --table: #13201a; --panel: #1a2b22; --panel-2: #22372b; --line: #33503e; --muted: #9db0a1; --ink-dark: #13201a; }
+
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--table); color: var(--ink); font: 16px/1.5 var(--ui); -webkit-font-smoothing: antialiased; }

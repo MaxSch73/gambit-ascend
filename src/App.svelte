@@ -1311,6 +1311,13 @@
     document.documentElement.classList.toggle('no-motion', !prefs.motion);
   });
 
+  // Tischfarbe folgt dem Brett-Theme (Variablen in app.css)
+  $effect(() => {
+    document.documentElement.dataset.board = prefs.board;
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--table').trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
+  });
+
   // Gespeicherte Online-Partien nach einigen Tagen aufräumen
   for (const k of keysWithPrefix(MATCH_PREFIX)) {
     const at = readJson(k, 0, (r) => (r && typeof r === 'object' && typeof (r as { at?: unknown }).at === 'number' ? (r as { at: number }).at : 0));
