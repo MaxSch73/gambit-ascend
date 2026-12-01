@@ -4,7 +4,8 @@
   import Icon from './lib/Icon.svelte';
   import { CHAMP_FIRST_PLY, type Loadout, type Kind } from './core/chess';
   import type { PieceStatus } from './lib/ui';
-  import { prefs, THEMES, setBoard, setLang, toggleMotion, toggleSound } from './lib/prefs.svelte';
+  import { pieceUrl } from './lib/pieces';
+  import { prefs, THEMES, PIECE_SETS, pieceSet, setPieces, setBoard, setLang, toggleMotion, toggleSound } from './lib/prefs.svelte';
   import { formatDesc, formatName, rulesChampDescText, t, themeName } from './lib/i18n';
   import type { GameFormat } from './lib/modes';
 
@@ -128,6 +129,12 @@
         {#each THEMES as th}<button type="button" class:on={prefs.board === th.id} onclick={() => setBoard(th.id)}><i class="sw" data-board={th.id}></i>{themeName(th.id, prefs.lang)}</button>{/each}
       </div>
     </div>
+    <div class="set">
+      <span>{tr.settingPieces}</span>
+      <div class="seg" role="group" aria-label={tr.settingPieces}>
+        {#each PIECE_SETS as ps}<button type="button" class:on={pieceSet() === ps.id} aria-pressed={pieceSet() === ps.id} onclick={() => setPieces(ps.id)}><img class="pc" src={pieceUrl('w', 'n', ps.id)} alt="" />{ps.name}</button>{/each}
+      </div>
+    </div>
     <div class="set"><span>{tr.settingSound}</span><button type="button" class="toggle" role="switch" aria-checked={prefs.sound} onclick={toggleSound}>{prefs.sound ? tr.on : tr.off}</button></div>
     <div class="set"><span>{tr.settingMotion}</span><button type="button" class="toggle" role="switch" aria-checked={prefs.motion} onclick={toggleMotion}>{prefs.motion ? tr.on : tr.off}</button></div>
   </section>
@@ -186,6 +193,7 @@
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }
   .seg button, .toggle { height: 34px; padding: 0 10px; border-radius: 5px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
   .seg button.on, .toggle[aria-checked='true'] { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
+  .pc { width: 20px; height: 20px; }
   .sw { width: 12px; height: 12px; border-radius: 2px; background: conic-gradient(var(--sq-light) 0 25%, var(--sq-dark) 0 50%, var(--sq-light) 0 75%, var(--sq-dark) 0); box-shadow: 0 0 0 1px rgb(0 0 0 / .4); }
 
   @media (max-width: 640px) {

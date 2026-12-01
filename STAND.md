@@ -26,7 +26,7 @@
   - Partie übersteht Neuladen und Tab-Schließen auf beiden Seiten (`s27:match:<raum>:h|g`, nach 3 Tagen gelöscht, beim Laden komplett über `play()` geprüft) mit Challenge-Response-Sitznachweis (`resume`), Nachholen fehlender Züge (`catchup`) und Abweisung fremder Peers (`busy` + `Net.skip()`). Abgedeckt durch `tests/net.test.ts`.
 - **Oberfläche, Zweisprachigkeit (DE/EN) & Brett-Handwerk**:
   - Vollständig zweisprachige Oberfläche (`src/lib/i18n.ts`, getestet in `tests/i18n.test.ts`).
-  - Brett (`src/Board.svelte`) mit cburnett-Figuren (BSD-3, `src/assets/pieces/LICENSE`), drei Themes (`Nussbaum`, `Schiefer`, `Turnier`), Evo-Gold-Zugmarkern, Hover-Vorschau, Vektor-Verbindern, Zustands-Badges und Tastatursteuerung.
+  - Brett (`src/Board.svelte`) mit drei Figuren-Sets (merida, chessnut, cburnett; Lizenz je Set in `src/assets/pieces/<set>/LICENSE`), drei Themes (`Nussbaum`, `Schiefer`, `Turnier`), Evo-Gold-Zugmarkern, Hover-Vorschau, Vektor-Verbindern, Zustands-Badges und Tastatursteuerung.
   - Schachbuch-Miniaturdiagramme (`src/lib/CardDiagram.svelte`), interaktiver Zugverlauf (`src/MoveList.svelte`), Spielerleisten (`src/PlayerStrip.svelte`) mit 1-Zug-Champion-Vorwarnung, Uhren und Popovers, Regelblatt (`src/RulesDrawer.svelte`) und Web-Audio-Töne (`src/lib/sound.ts`). UI-Helfer getestet in `tests/ui.test.ts`.
 
 ## Offen

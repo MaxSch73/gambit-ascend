@@ -54,5 +54,8 @@ Jeder Push auf `main` baut und veröffentlicht über `.github/workflows/deploy.y
 
 ## Credits
 
-- Figuren: Set „cburnett“ von Colin M. L. Burnett ([Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces)), verwendet unter der BSD-3-Clause-Lizenz, siehe `src/assets/pieces/LICENSE`.
+- Figuren (Lizenz je Set in `src/assets/pieces/<set>/LICENSE`):
+  - „cburnett“ von Colin M. L. Burnett ([Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces)), BSD-3-Clause.
+  - „merida“ von Armando Hernandez Marroquin, GPLv2+, SVGs aus [lichess](https://github.com/lichess-org/lila/tree/master/public/piece/merida).
+  - „chessnut“ von [Alexis Luengas](https://github.com/LexLuengas/chessnut-pieces), Apache 2.0, SVGs aus [lichess](https://github.com/lichess-org/lila/tree/master/public/piece/chessnut).
 - Schriften: [Source Serif 4](https://github.com/adobe-fonts/source-serif) und [IBM Plex Sans](https://github.com/IBM/plex), beide SIL Open Font License, lokal eingebunden über Fontsource.

@@ -9,7 +9,17 @@ export const THEMES: { id: BoardTheme; name: string }[] = [
   { id: 'tournament', name: 'Turnier' },
 ];
 
+// Figuren-Sets, Vorgabe folgt dem Brett-Theme, solange nichts gewählt ist.
+export type PieceSet = 'merida' | 'chessnut' | 'cburnett';
+export const PIECE_SETS: { id: PieceSet; name: string }[] = [
+  { id: 'merida', name: 'Merida' },
+  { id: 'chessnut', name: 'Chessnut' },
+  { id: 'cburnett', name: 'Cburnett' },
+];
+export const THEME_PIECES: Record<BoardTheme, PieceSet> = { walnut: 'merida', slate: 'chessnut', tournament: 'cburnett' };
+
 const storedTheme = readText('s27:board', '');
+const storedPieces = readText('s27:pieces', '');
 const storedLang = readText('s27:lang', '');
 const initialLang: Lang =
   storedLang === 'de' || storedLang === 'en'
@@ -21,9 +31,12 @@ export const prefs = $state({
   sound: readText('s27:sound', 'on') !== 'off',
   motion: readText('s27:motion', 'on') !== 'off',
   lang: initialLang,
+  pieces: (PIECE_SETS.some((p) => p.id === storedPieces) ? storedPieces : null) as PieceSet | null,
 });
 
 export function setBoard(t: BoardTheme) { prefs.board = t; writeText('s27:board', t); }
+export const pieceSet = (): PieceSet => prefs.pieces ?? THEME_PIECES[prefs.board];
+export function setPieces(p: PieceSet) { prefs.pieces = p; writeText('s27:pieces', p); }
 export function toggleSound() { prefs.sound = !prefs.sound; writeText('s27:sound', prefs.sound ? 'on' : 'off'); }
 export function toggleMotion() { prefs.motion = !prefs.motion; writeText('s27:motion', prefs.motion ? 'on' : 'off'); }
 export function setLang(l: Lang) { prefs.lang = l; writeText('s27:lang', l); }

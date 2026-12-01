@@ -1,5 +1,6 @@
 // Tests der UI-Helfer: node --no-warnings tests/ui.test.ts
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
 import {
   CHAMP_FIRST_PLY, createPosition, newGame, play, legalActions,
   type Action, type Loadout, type State,
@@ -387,6 +388,16 @@ test('Ereignisse für Klänge (inkl. Rochade, Umwandlung, Evo, Remis)', () => {
   assert.deepEqual(gameEvents(s1, res), ['end']);
   f = mv(mv(s0, 'e2', 'e4'), 'f7', 'f6');
   assert.deepEqual(gameEvents(f, mv(f, 'd1', 'h5')), ['move', 'check']);
+});
+
+test('jedes Figuren-Set hat alle 12 Figuren und eine Lizenz', () => {
+  // ponytail: Liste gespiegelt aus PIECE_SETS (prefs.svelte.ts nutzt Runes, in node nicht ladbar)
+  for (const set of ['merida', 'chessnut', 'cburnett']) {
+    const dir = new URL(`../src/assets/pieces/${set}/`, import.meta.url);
+    const files = readdirSync(dir);
+    for (const c of 'wb') for (const k of 'KQRBNP') assert.ok(files.includes(`${c}${k}.svg`), `${set}/${c}${k}.svg`);
+    assert.ok(existsSync(new URL('LICENSE', dir)), `${set}/LICENSE`);
+  }
 });
 
 console.log(count + ' UI-Tests bestanden');
