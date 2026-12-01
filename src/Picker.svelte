@@ -1,6 +1,11 @@
 <script lang="ts">
-  import { EVOS, HEROES, CHAMPS, NAMES, CHAMP_FIRST_PLY, type Loadout, type Kind, type Color } from './core/chess';
-  import { pieceUrl } from './lib/pieces';
+  import { EVOS, HEROES, CHAMPS, CHAMP_FIRST_PLY, type Loadout, type Kind, type Color } from './core/chess';
+  import { prefs } from './lib/prefs.svelte';
+  import {
+    champCopy, champMetaText, evoCopy, evoMetaText, heroCopy, heroMetaText,
+    pieceName, presetName, slotChampRuleText, t, type PresetId,
+  } from './lib/i18n';
+  import CardDiagram from './lib/CardDiagram.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
 
   let { loadout = $bindable(), color = 'w', readonly = false }: { loadout: Loadout; color?: Color; readonly?: boolean } = $props();
@@ -8,26 +13,55 @@
   type Slot = 'evo' | 'hero' | 'champ';
   type Opt = { k: Kind; name: string; meta: string; text: string; cost?: string };
   const firstMove = CHAMP_FIRST_PLY / 2 + 1;
-  const SLOTS: { id: Slot; title: string; icon: IconName; rule: string; opts: Opt[] }[] = [
-    {
-      id: 'evo', title: 'Evolution', icon: 'chevron', rule: 'Passiv. Lädt sich durch eigene Züge auf, Schlagen zählt doppelt.',
-      opts: Object.entries(EVOS).map(([k, e]) => ({ k: k as Kind, name: e!.name, meta: NAMES[k as Kind] + ' · ab ' + e!.need + ' Zügen', text: e!.text })),
-    },
-    {
-      id: 'hero', title: 'Held', icon: 'diamond', rule: 'Aktiv, einmal pro Partie, statt eines Zugs.',
-      opts: Object.entries(HEROES).map(([k, h]) => ({ k: k as Kind, name: h!.name, meta: NAMES[k as Kind] + ' · 1×', text: h!.text })),
-    },
-    {
-      id: 'champ', title: 'Champion', icon: 'crown', rule: `Aktiv, ab dem ${firstMove}. Zug, danach mit Abklingzeit.`,
-      opts: Object.entries(CHAMPS).map(([k, c]) => ({ k: k as Kind, name: c.name, meta: NAMES[k as Kind] + ' · alle ' + c.cooldown + ' Züge', text: c.text, cost: c.cost })),
-    },
+  const PRESET_DEFS: { id: PresetId; l: Loadout }[] = [
+    { id: 'balanced', l: { evo: 'n', hero: 'b', champ: 'k' } },
+    { id: 'attack', l: { evo: 'b', hero: 'n', champ: 'q' } },
+    { id: 'fortress', l: { evo: 'r', hero: 'p', champ: 'k' } },
+    { id: 'classical', l: { evo: null, hero: null, champ: null } },
   ];
-  const PRESETS: { name: string; l: Loadout }[] = [
-    { name: 'Ausgewogen', l: { evo: 'n', hero: 'b', champ: 'k' } },
-    { name: 'Angriff', l: { evo: 'b', hero: 'n', champ: 'q' } },
-    { name: 'Festung', l: { evo: 'r', hero: 'p', champ: 'k' } },
-    { name: 'Klassisch', l: { evo: null, hero: null, champ: null } },
-  ];
+
+  const tr = $derived(t(prefs.lang));
+  const slots = $derived<{ id: Slot; title: string; icon: IconName; rule: string; opts: Opt[] }[]>([
+    {
+      id: 'evo',
+      title: tr.slotEvo,
+      icon: 'chevron',
+      rule: tr.slotEvoRule,
+      opts: Object.entries(EVOS).map(([k, e]) => {
+        const kind = k as Kind;
+        const copy = evoCopy(kind, prefs.lang)!;
+        return { k: kind, name: copy.name, meta: evoMetaText(pieceName(kind, prefs.lang), e!.need, prefs.lang), text: copy.text };
+      }),
+    },
+    {
+      id: 'hero',
+      title: tr.slotHero,
+      icon: 'diamond',
+      rule: tr.slotHeroRule,
+      opts: Object.keys(HEROES).map((k) => {
+        const kind = k as Kind;
+        const copy = heroCopy(kind, prefs.lang)!;
+        return { k: kind, name: copy.name, meta: heroMetaText(pieceName(kind, prefs.lang)), text: copy.text };
+      }),
+    },
+    {
+      id: 'champ',
+      title: tr.slotChamp,
+      icon: 'crown',
+      rule: slotChampRuleText(firstMove, prefs.lang),
+      opts: (Object.entries(CHAMPS) as ['k' | 'q', { cooldown: number }][]).map(([k, c]) => {
+        const copy = champCopy(k, prefs.lang);
+        return {
+          k,
+          name: copy.name,
+          meta: champMetaText(pieceName(k, prefs.lang), c.cooldown, prefs.lang),
+          text: copy.text,
+          cost: copy.cost,
+        };
+      }),
+    },
+  ]);
+  const presets = $derived(PRESET_DEFS.map((p) => ({ name: presetName(p.id, prefs.lang), l: p.l })));
   const same = (a: Loadout, b: Loadout) => a.evo === b.evo && a.hero === b.hero && a.champ === b.champ;
 
   let tab = $state<Slot>('evo');
@@ -35,49 +69,79 @@
     if (readonly) return;
     loadout = { ...loadout, [slot]: k } as Loadout;
   }
-  const chosen = (slot: Slot) => SLOTS.find((x) => x.id === slot)!.opts.find((o) => o.k === loadout[slot]);
+  const chosen = (slot: Slot) => slots.find((x) => x.id === slot)!.opts.find((o) => o.k === loadout[slot]);
 </script>
 
+<div class="picker-wrap">
 <div class="picker" class:readonly>
   {#if !readonly}
-    <div class="presets" role="group" aria-label="Vorlagen">
-      <span class="lbl">Vorlage</span>
-      {#each PRESETS as p}
-        <button class="preset" class:on={same(p.l, loadout)} onclick={() => (loadout = { ...p.l })}>{p.name}</button>
+    <div class="presets" role="group" aria-label={tr.presetsAria}>
+      <span class="lbl">{tr.presetLabel}</span>
+      <div class="preset-row">
+        {#each presets as p}
+          <button type="button" class="preset" class:on={same(p.l, loadout)} onclick={() => (loadout = { ...p.l })}>{p.name}</button>
+        {/each}
+      </div>
+    </div>
+  {/if}
+
+  {#if !readonly}
+    <div class="tabs" role="tablist">
+      {#each slots as sl}
+        {@const c = chosen(sl.id)}
+        <button type="button" class="tab {sl.id}" role="tab" aria-selected={tab === sl.id} class:on={tab === sl.id} onclick={() => (tab = sl.id)}>
+          <span class="ic"><Icon name={sl.icon} /></span>
+          <span class="tt">{sl.title}</span>
+          <span class="cv">{c ? c.name : tr.emptySlot}</span>
+        </button>
       {/each}
     </div>
   {/if}
 
-  <div class="tabs" role="tablist">
-    {#each SLOTS as sl}
-      {@const c = chosen(sl.id)}
-      <button class="tab {sl.id}" role="tab" aria-selected={tab === sl.id} class:on={tab === sl.id} onclick={() => (tab = sl.id)}>
-        <span class="ic"><Icon name={sl.icon} /></span>
-        <span class="tt">{sl.title}</span>
-        {#if !readonly}<span class="cv">{c ? c.name : 'leer'}</span>{/if}
-      </button>
-    {/each}
-  </div>
-
   <div class="cols">
-    {#each SLOTS as sl}
+    {#each slots as sl}
       <section class="col {sl.id}" class:show={tab === sl.id} aria-label={sl.title}>
         <header><span class="ic"><Icon name={sl.icon} /></span><h3>{sl.title}</h3></header>
         <p class="rule">{sl.rule}</p>
-        <div class="opts" role="radiogroup" aria-label={sl.title}>
+        <div class="opts" role={readonly ? undefined : 'radiogroup'} aria-label={readonly ? undefined : sl.title}>
           {#each sl.opts as o}
-            <button class="opt" role="radio" aria-checked={loadout[sl.id] === o.k} class:on={!readonly && loadout[sl.id] === o.k} disabled={readonly} onclick={() => pick(sl.id, o.k)}>
-              <img src={pieceUrl(color, o.k)} alt="" />
-              <span class="body">
-                <span class="top"><b>{o.name}</b><span class="meta tnum">{o.meta}</span></span>
-                <span class="text">{o.text}</span>
-                {#if o.cost}<span class="cost"><b>Nachteil</b> {o.cost}</span>{/if}
-              </span>
-            </button>
+            {#if readonly}
+              <div class="opt card">
+                <CardDiagram slot={sl.id} kind={o.k} {color} size={56} />
+                <span class="body">
+                  <span class="top"><b>{o.name}</b><span class="meta tnum">{o.meta}</span></span>
+                  <span class="text">{o.text}</span>
+                  {#if o.cost}<span class="cost"><b>{tr.drawback}</b> {o.cost}</span>{/if}
+                </span>
+              </div>
+            {:else}
+              <button
+                type="button"
+                class="opt"
+                role="radio"
+                aria-checked={loadout[sl.id] === o.k}
+                class:on={loadout[sl.id] === o.k}
+                onclick={() => pick(sl.id, o.k)}
+              >
+                <CardDiagram slot={sl.id} kind={o.k} {color} size={56} />
+                <span class="body">
+                  <span class="top"><b>{o.name}</b><span class="meta tnum">{o.meta}</span></span>
+                  <span class="text">{o.text}</span>
+                  {#if o.cost}<span class="cost"><b>{tr.drawback}</b> {o.cost}</span>{/if}
+                </span>
+              </button>
+            {/if}
           {/each}
           {#if !readonly}
-            <button class="opt empty" role="radio" aria-checked={loadout[sl.id] === null} class:on={loadout[sl.id] === null} onclick={() => pick(sl.id, null)}>
-              <span class="body"><b>Leer lassen</b></span>
+            <button
+              type="button"
+              class="opt empty"
+              role="radio"
+              aria-checked={loadout[sl.id] === null}
+              class:on={loadout[sl.id] === null}
+              onclick={() => pick(sl.id, null)}
+            >
+              <span class="body"><b>{tr.leaveEmpty}</b></span>
             </button>
           {/if}
         </div>
@@ -85,62 +149,84 @@
     {/each}
   </div>
 </div>
+</div>
 
 <style>
-  .picker { display: grid; gap: 14px; }
-  .presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .lbl { color: var(--muted); font-size: 13px; margin-right: 4px; }
-  .preset { height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 14px; }
+  .picker-wrap { container-type: inline-size; }
+  .picker { display: grid; gap: 14px; padding-bottom: 12px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  .lbl { color: var(--muted); font-size: 13px; }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .preset {
+    height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line);
+    background: transparent; cursor: pointer; font-size: 14px; white-space: nowrap;
+  }
   .preset:hover { background: var(--panel); }
   .preset.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
 
   .tabs { display: none; }
-  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: start; }
+  .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
   .col header { display: flex; align-items: center; gap: 8px; }
   .col h3 { margin: 0; font: 600 18px/1.2 var(--display); }
   .col .ic, .tab .ic { width: 13px; height: 13px; flex: none; }
   .evo .ic { color: var(--evo-hi); }
   .hero .ic { color: var(--hero); --icon-rim: var(--ink); }
   .champ .ic { color: var(--champ); --icon-rim: var(--ink); }
-  .rule { margin: 4px 0 10px; color: var(--muted); font-size: 13px; line-height: 1.4; }
-  .opts { display: grid; gap: 6px; }
+  .rule { margin: 4px 0 10px; color: var(--muted); font-size: 13px; line-height: 1.4; min-height: 2.8em; }
+  .opts { display: grid; gap: 7px; }
 
   .opt {
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
-    padding: 10px 12px 10px 10px; border-radius: 6px; border: 1px solid var(--line); border-left-width: 3px;
-    background: var(--panel); cursor: pointer;
+    padding: 9px 11px 9px 9px; border-radius: 6px; border: 1px solid var(--line); border-left-width: 3px;
+    background: var(--panel); cursor: pointer; transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
   }
-  .opt:hover:not(:disabled) { background: var(--panel-2); }
-  .opt:disabled { cursor: default; color: inherit; }
-  .opt img { width: 34px; height: 34px; flex: none; }
-  .body { display: grid; gap: 2px; min-width: 0; }
+  .opt.card { cursor: default; }
+  .opt:not(.card):hover { background: var(--panel-2); }
+  .body { display: grid; gap: 2px; min-width: 0; flex: 1; }
   .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-  .top b { font-weight: 600; font-size: 15px; }
+  .top b { font-weight: 600; font-size: 15px; line-height: 1.25; }
   .meta { color: var(--muted); font-size: 12px; }
-  .text { font-size: 13px; line-height: 1.4; color: #d7ccbb; }
-  .cost { font-size: 13px; line-height: 1.4; color: var(--champ-hi); }
+  .text { font-size: 13px; line-height: 1.38; color: #d7ccbb; }
+  .cost { font-size: 12.5px; line-height: 1.38; color: var(--champ-hi); }
   .cost b { font-weight: 600; margin-right: 2px; }
-  .opt.empty { padding: 8px 12px; color: var(--muted); }
+  .opt.empty { padding: 9px 12px; color: var(--muted); }
   .opt.empty b { font-weight: 500; font-size: 14px; }
+
   .evo .opt.on { border-color: var(--evo); background: rgb(217 162 58 / .1); }
   .hero .opt.on { border-color: var(--hero); background: rgb(47 107 216 / .12); }
   .champ .opt.on { border-color: var(--champ); background: rgb(178 42 64 / .14); }
   .opt.empty.on { border-color: var(--muted); background: var(--panel-2); color: var(--ink); }
 
-  /* Schmal: Slots als Tabs, eine Spalte sichtbar */
-  @media (max-width: 760px) {
-    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .tab { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 6px; padding: 8px 10px; text-align: left; border-radius: 6px; border: 1px solid var(--line); border-bottom-width: 3px; background: var(--panel); cursor: pointer; min-width: 0; }
+  /* Readonly (z. B. im Regelblatt): immer sauber einspaltig, nie gequetscht */
+  .readonly { padding-bottom: 0; }
+  .readonly .cols { grid-template-columns: 1fr; gap: 18px; }
+  .readonly .rule { min-height: 0; }
+
+  /* Container-Query: bei schmalem Container Slots als Tabs, eine Spalte sichtbar */
+  @container (max-width: 720px) {
+    .picker:not(.readonly) .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .tab {
+      display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 6px;
+      padding: 8px 10px; text-align: left; border-radius: 6px; border: 1px solid var(--line);
+      border-bottom-width: 3px; background: var(--panel); cursor: pointer; min-width: 0;
+    }
     .tab .tt { font-weight: 600; font-size: 14px; }
     .tab .cv { grid-column: 1 / -1; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tab.on.evo { border-bottom-color: var(--evo); } .tab.on.hero { border-bottom-color: var(--hero); } .tab.on.champ { border-bottom-color: var(--champ); }
+    .tab.on.evo { border-bottom-color: var(--evo); }
+    .tab.on.hero { border-bottom-color: var(--hero); }
+    .tab.on.champ { border-bottom-color: var(--champ); }
     .tab:not(.on) { opacity: .75; }
     .cols { grid-template-columns: 1fr; }
-    .col { display: none; } .col.show { display: block; }
-    .col header { display: none; }
-    .rule { margin-top: 0; }
-    .readonly .tabs { display: none; }
-    .readonly .col { display: block; }
-    .readonly .col header { display: flex; margin-top: 8px; }
+    .picker:not(.readonly) .col { display: none; }
+    .picker:not(.readonly) .col.show { display: block; }
+    .picker:not(.readonly) .col header { display: none; }
+    .rule { min-height: 0; margin-top: 0; }
+  }
+
+  /* Schmale Ansicht (z. B. 390px): ausgewogenes 2×2-Raster statt einsamer "Klassisch"-Zeile */
+  @container (max-width: 460px) {
+    .presets { display: grid; gap: 6px; }
+    .preset-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .preset { text-align: center; }
   }
 </style>

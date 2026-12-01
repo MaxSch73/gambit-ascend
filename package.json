@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --no-warnings tests/engine.test.ts && node --no-warnings tests/ui.test.ts"
+    "test": "node --no-warnings tests/engine.test.ts && node --no-warnings tests/ui.test.ts && node --no-warnings tests/net.test.ts && node --no-warnings tests/i18n.test.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.2",

@@ -1,5 +1,9 @@
 // Reine, lesende Helfer für die Oberfläche. Kein DOM, damit sie testbar bleiben.
-import { EVOS, evolved, isFrozen, isShielded, type Color, type Piece, type State } from '../core/chess.ts';
+import {
+  EVOS, evolved, fileOf, inCheck, isFrozen, isShielded, newGame, play, rankOf,
+  type Action, type Color, type Kind, type Loadout, type Piece, type State,
+} from '../core/chess.ts';
+import { champCopy, hintChampWaitText, hintKingOnlyText, t, type Lang } from './i18n.ts';
 
 /** Anzahl eigener Züge von c, die ab Halbzug `ply` noch vor Halbzug `until` liegen. */
 export function ownTurnsUntil(ply: number, until: number, c: Color): number {
@@ -46,7 +50,135 @@ export function parseNotation(h: string): { icon: MoveIcon; text: string; evo: b
   return { icon, text: text.replace(' ⚡', ''), evo };
 }
 
-export type GameEvent = 'move' | 'capture' | 'hero' | 'champ' | 'evo' | 'check' | 'end';
+/** Art der letzten Aktion aus `s.history` (null vor dem ersten Zug). */
+export function lastActionKind(s: State): 'move' | 'hero' | 'champ' | null {
+  const last = s.history[s.history.length - 1];
+  if (!last) return null;
+  return parseNotation(last).icon ?? 'move';
+}
+
+/** Ist `a` ein Zug, der nur durch die freigeschaltete Evolution der Figur möglich ist? */
+export function isEvoMove(s: State, a: Action): boolean {
+  if (a.t !== 'move') return false;
+  const p = s.board[a.from];
+  if (!p || !evolved(s, p)) return false;
+  const f1 = fileOf(a.from), r1 = rankOf(a.from), f2 = fileOf(a.to), r2 = rankOf(a.to);
+  const df = Math.abs(f2 - f1), dr = Math.abs(r2 - r1);
+  if (p.k === 'p') return dr === 0 && df === 1;
+  if (p.k === 'n') return (df === 1 && dr === 3) || (df === 3 && dr === 1);
+  if (p.k === 'b') return (df === 1 && dr === 0) || (df === 0 && dr === 1);
+  if (p.k === 'r' && (df === 0 || dr === 0)) {
+    const sf = Math.sign(f2 - f1), sr = Math.sign(r2 - r1);
+    for (let f = f1 + sf, r = r1 + sr; f !== f2 || r !== r2; f += sf, r += sr) {
+      if (s.board[r * 8 + f]?.c === p.c) return true;
+    }
+  }
+  return false;
+}
+
+/** Felder, die beim Überfahren des Fähigkeits-Knopfs für `sq` als Vorschau markiert werden. */
+export function abilityPreview(s: State, sq: number, kind: 'hero' | 'champ', legal: Action[]): number[] {
+  const p = s.board[sq];
+  if (!p) return [];
+  const acts = legal.filter((a) => a.t === kind && a.from === sq);
+  if (!acts.length) return [];
+  if (kind === 'hero') {
+    if (p.k === 'p') {
+      const f = fileOf(sq), r = rankOf(sq), out: number[] = [];
+      for (const df of [-1, 0, 1]) {
+        const nf = f + df;
+        if (nf < 0 || nf > 7) continue;
+        const t = r * 8 + nf, q = s.board[t];
+        if (q && q.c === p.c && q.k !== 'k') out.push(t);
+      }
+      return out;
+    }
+    if (p.k === 'r') return [sq];
+    return acts.flatMap((a) => (a.t === 'hero' && a.target !== undefined ? [a.target] : []));
+  }
+  return acts.flatMap((a) => (a.t === 'champ' ? [a.to] : []));
+}
+
+/** Kurzer Hinweis, wenn eine gewählte eigene Figur gerade keine Fähigkeit einsetzen kann. */
+export function abilityHint(s: State, sq: number, legal: Action[], lang: Lang = 'de'): string | null {
+  if (s.result) return null;
+  const p = s.board[sq];
+  if (!p || p.c !== s.turn) return null;
+  if (legal.some((a) => (a.t === 'hero' || a.t === 'champ') && a.from === sq)) return null;
+  const tr = t(lang);
+  if (isFrozen(s, p)) return tr.hintFrozen;
+  if (p.k === 'q' && s.ply < s.queenLimit[p.c]) {
+    const left = ownTurnsUntil(s.ply, s.queenLimit[p.c], p.c);
+    if (left > 0) return hintKingOnlyText(left, lang);
+  }
+  const lo = s.loadout[p.c];
+  if (lo.hero === p.k) {
+    if (s.heroUsed[p.c]) return tr.hintHeroUsed;
+    if (inCheck(s, p.c)) return tr.hintInCheck;
+    if (p.k === 'b') return tr.hintSeerNoTarget;
+    if (p.k === 'n') return tr.hintScoutNoTarget;
+    return tr.hintNoTarget;
+  }
+  if (lo.champ === p.k) {
+    const wait = ownTurnsUntil(s.ply, s.champReady[p.c], p.c);
+    if (wait > 0) {
+      const name = champCopy(p.k as 'k' | 'q', lang).name;
+      return hintChampWaitText(name, wait, lang);
+    }
+    return tr.hintNoTarget;
+  }
+  return null;
+}
+
+const START_COUNT: Record<Exclude<Kind, 'k'>, number> = { q: 1, r: 2, b: 2, n: 2, p: 8 };
+const PIECE_VAL: Record<Kind, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const CAPTURE_ORDER: Exclude<Kind, 'k'>[] = ['q', 'r', 'b', 'n', 'p'];
+
+/** Geschlagene gegnerische Figuren pro Spieler (D, T, L, S, B) und materieller Vorsprung. */
+export function materialSummary(s: State): { captured: Record<Color, Kind[]>; diff: Record<Color, number> } {
+  const onBoard: Record<Color, Record<Kind, number>> = {
+    w: { p: 0, n: 0, b: 0, r: 0, q: 0, k: 0 },
+    b: { p: 0, n: 0, b: 0, r: 0, q: 0, k: 0 },
+  };
+  const mat: Record<Color, number> = { w: 0, b: 0 };
+  for (const p of s.board) {
+    if (!p) continue;
+    onBoard[p.c][p.k]++;
+    mat[p.c] += PIECE_VAL[p.k];
+  }
+  const missingOf = (victim: Color): Kind[] => {
+    const cur = onBoard[victim];
+    let extraPromos = 0;
+    for (const k of ['q', 'r', 'b', 'n'] as const) extraPromos += Math.max(0, cur[k] - START_COUNT[k]);
+    const list: Kind[] = [];
+    for (const k of CAPTURE_ORDER) {
+      const miss = k === 'p'
+        ? Math.max(0, START_COUNT.p - cur.p - extraPromos)
+        : Math.max(0, START_COUNT[k] - cur[k]);
+      for (let i = 0; i < miss; i++) list.push(k);
+    }
+    return list;
+  };
+  return {
+    captured: { w: missingOf('b'), b: missingOf('w') },
+    diff: { w: Math.max(0, mat.w - mat.b), b: Math.max(0, mat.b - mat.w) },
+  };
+}
+
+/** Spielt alle Aktionen ab der Startstellung durch: `[Start, nach Aktion 1, ...]`. */
+export function replayStates(w: Loadout, b: Loadout, actions: Action[]): State[] {
+  let cur = newGame(w, b);
+  const out: State[] = [cur];
+  for (const a of actions) {
+    const next = play(cur, a);
+    if (!next) break;
+    out.push(next);
+    cur = next;
+  }
+  return out;
+}
+
+export type GameEvent = 'move' | 'capture' | 'castle' | 'promote' | 'hero' | 'champ' | 'evo' | 'check' | 'end';
 /** Was ist zwischen zwei aufeinanderfolgenden Zuständen passiert? Leer bei Sprüngen (neue Partie, Nachladen). */
 export function gameEvents(prev: State, next: State): GameEvent[] {
   if (next.result && !prev.result && next.ply === prev.ply) return ['end']; // Aufgabe
@@ -55,9 +187,14 @@ export function gameEvents(prev: State, next: State): GameEvent[] {
   const n = parseNotation(last);
   const out: GameEvent[] = [];
   if (n.icon) out.push(n.icon);
+  else if (n.text.startsWith('O-O')) out.push('castle');
   else {
     const count = (s: State) => s.board.filter((p) => p && p.c === next.turn).length;
-    out.push(count(next) < count(prev) ? 'capture' : 'move');
+    const cap = count(next) < count(prev);
+    const promo = n.text.includes('=');
+    if (cap) out.push('capture');
+    if (promo) out.push('promote');
+    if (!cap && !promo) out.push('move');
   }
   if (n.evo) out.push('evo');
   if (next.result) out.push('end');
