@@ -1,6 +1,9 @@
 <script lang="ts" module>
   // Kleine geometrische Status-Icons (16er-Raster). Keine Schachfiguren, keine Emojis.
-  export type IconName = 'diamond' | 'crown' | 'shield' | 'lock' | 'dots' | 'chevron' | 'sound' | 'mute' | 'close' | 'link' | 'share';
+  export type IconName =
+    | 'diamond' | 'crown' | 'shield' | 'lock' | 'dots' | 'chevron'
+    | 'sound' | 'mute' | 'close' | 'link' | 'share'
+    | 'prev' | 'next' | 'first' | 'last' | 'flip' | 'eye' | 'info' | 'swap' | 'check';
 </script>
 
 <script lang="ts">
@@ -31,6 +34,27 @@
     <path class="line thin" d="M6.8 9.2l2.4-2.4M7.6 4.6l1-1a2.6 2.6 0 0 1 3.7 3.7l-1 1M8.4 11.4l-1 1a2.6 2.6 0 0 1-3.7-3.7l1-1" />
   {:else if name === 'share'}
     <path class="line thin" d="M8 10V2.5M5 5.2 8 2.3l3 2.9M3.5 8.5v4.5h9V8.5" />
+  {:else if name === 'prev'}
+    <path class="line thin" d="M10 3.5 5.5 8 10 12.5" />
+  {:else if name === 'next'}
+    <path class="line thin" d="M6 3.5 10.5 8 6 12.5" />
+  {:else if name === 'first'}
+    <path class="line thin" d="M4.2 3.5v9M11.6 3.5 7.1 8l4.5 4.5" />
+  {:else if name === 'last'}
+    <path class="line thin" d="M4.4 3.5 8.9 8l-4.5 4.5M11.8 3.5v9" />
+  {:else if name === 'flip'}
+    <path class="line thin" d="M5 12.5v-9M2.8 5.7 5 3.5l2.2 2.2M11 3.5v9M8.8 10.3 11 12.5l2.2-2.2" />
+  {:else if name === 'eye'}
+    <path class="line thin" d="M1.8 8s2.4-4 6.2-4 6.2 4 6.2 4-2.4 4-6.2 4-6.2-4-6.2-4Z" />
+    <circle class="flat" cx="8" cy="8" r="1.8" />
+  {:else if name === 'info'}
+    <circle class="line thin" cx="8" cy="8" r="6" />
+    <path class="line thin" d="M8 7.5v3.3" />
+    <circle class="flat" cx="8" cy="4.9" r="0.9" />
+  {:else if name === 'swap'}
+    <path class="line thin" d="M3 5.5h10M10.6 3.2 13 5.5l-2.4 2.3M13 10.5H3M5.4 8.2 3 10.5l2.4 2.3" />
+  {:else if name === 'check'}
+    <path class="line thin" d="M3.2 8.4 6.4 11.6 12.8 4.6" />
   {/if}
 </svg>
 

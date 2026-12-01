@@ -1,22 +1,47 @@
 <script lang="ts">
-  import { inCheck, NAMES, sqName, fileOf, rankOf, type State, type Action, type Kind } from './core/chess';
+  import { inCheck, sqName, fileOf, rankOf, type State, type Action, type Kind } from './core/chess';
   import { pieceUrl } from './lib/pieces';
   import { pieceStatus } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
+  import { pieceName, pieceWithColor, t } from './lib/i18n';
   import PieceView from './lib/PieceView.svelte';
 
   let {
-    s, legal, canAct, flipped = false, sel = $bindable(null), abil = $bindable(null), onact,
+    s,
+    legal,
+    canAct,
+    flipped = false,
+    sel = $bindable(null),
+    abil = $bindable(null),
+    onact,
+    evoMoves = undefined,
+    preview = null,
+    lastKind = null,
+    viewingHistory = false,
   }: {
-    s: State; legal: Action[]; canAct: boolean; flipped?: boolean;
-    sel?: number | null; abil?: 'hero' | 'champ' | null; onact: (a: Action) => void;
+    s: State;
+    legal: Action[];
+    canAct: boolean;
+    flipped?: boolean;
+    sel?: number | null;
+    abil?: 'hero' | 'champ' | null;
+    onact: (a: Action) => void;
+    evoMoves?: Set<number>;
+    preview?: { kind: 'hero' | 'champ'; squares: number[] } | null;
+    lastKind?: 'move' | 'hero' | 'champ' | null;
+    viewingHistory?: boolean;
   } = $props();
 
-  type Drag = { from: number; sx: number; sy: number; x: number; y: number; size: number; moved: boolean; over: number };
+  type Drag = {
+    from: number; sx: number; sy: number; x: number; y: number;
+    size: number; moved: boolean; over: number; isTouch: boolean; mode: 'move' | 'champ';
+  };
   let promo = $state<Action[] | null>(null);
   let snapId = $state<number | null>(null);
   let drag = $state<Drag | null>(null);
+  let focusSq = $state(12); // e2 als ruhiger Tastatur-Startpunkt
   let boardEl: HTMLDivElement;
+  let snapTimer: ReturnType<typeof setTimeout> | undefined;
   /** War die Figur schon gewählt, bevor sie gedrückt wurde? Dann hebt ein Klick die Wahl auf. */
   let reselect = false;
 
@@ -24,6 +49,7 @@
   const moveTo = $derived(new Set(fromSel.flatMap((a) => (a.t === 'move' ? [a.to] : []))));
   const abilTo = $derived(new Map(fromSel.flatMap((a): [number, Action][] =>
     abil && a.t === abil ? [[a.t === 'hero' ? a.target! : a.to, a]] : [])));
+  const previewSet = $derived(preview ? new Set(preview.squares) : null);
   const checkSq = $derived(inCheck(s, s.turn) ? s.board.findIndex((p) => p?.c === s.turn && p.k === 'k') : -1);
   const order = $derived(Array.from({ length: 64 }, (_, i) => {
     const r = i >> 3, c = i & 7;
@@ -33,14 +59,95 @@
 
   const col = (sq: number) => (flipped ? 7 - fileOf(sq) : fileOf(sq));
   const row = (sq: number) => (flipped ? rankOf(sq) : 7 - rankOf(sq));
+  const sqOf = (c: number, r: number) => (flipped ? r * 8 + (7 - c) : (7 - r) * 8 + c);
   const isCapture = (to: number) => !!s.board[to] || (sel !== null && s.board[sel]?.k === 'p' && to === s.ep);
+  const visualY = (y: number, size: number, isTouch: boolean) => (isTouch ? y - size * 0.45 : y);
+
+  /** Pfeilspitze als offener Winkel an (tx, ty) in Richtung (dx, dy) (Einheitsvektor). */
+  function chevron(tx: number, ty: number, dx: number, dy: number, len = 15): string {
+    const wx = -dy * (len * 0.58), wy = dx * (len * 0.58);
+    const bx = tx - dx * len, by = ty - dy * len;
+    return `M${(bx + wx).toFixed(1)} ${(by + wy).toFixed(1)} L${tx.toFixed(1)} ${ty.toFixed(1)} L${(bx - wx).toFixed(1)} ${(by - wy).toFixed(1)}`;
+  }
+
+  /** Dezenter Vektor-Verbinder für die letzte Helden-/Champion-Aktion (Tausch, Froststrahl, Teleport). */
+  const fx = $derived.by(() => {
+    if (s.last.length !== 2 || (lastKind !== 'hero' && lastKind !== 'champ')) return null;
+    const [a, b] = s.last;
+    const x1 = col(a) * 100 + 50, y1 = row(a) * 100 + 50;
+    const x2 = col(b) * 100 + 50, y2 = row(b) * 100 + 50;
+    const dx = x2 - x1, dy = y2 - y1, dist = Math.hypot(dx, dy);
+    if (dist < 1) return null;
+    const ux = dx / dist, uy = dy / dist;
+    const nx = -uy, ny = ux;
+    const df = Math.abs(fileOf(b) - fileOf(a)), dr = Math.abs(rankOf(b) - rankOf(a));
+    const isKnight = (df === 1 && dr === 2) || (df === 2 && dr === 1);
+    const pad = Math.min(30, dist * 0.28);
+
+    if (lastKind === 'hero' && isKnight) {
+      // Kundschafter: zwei gegenläufige Tauschbögen
+      const lift = 30;
+      const sx1 = x1 + ux * pad + nx * 10, sy1 = y1 + uy * pad + ny * 10;
+      const ex1 = x2 - ux * pad + nx * 10, ey1 = y2 - uy * pad + ny * 10;
+      const cx1 = (x1 + x2) / 2 + nx * lift, cy1 = (y1 + y2) / 2 + ny * lift;
+      const td1x = ex1 - cx1, td1y = ey1 - cy1, td1l = Math.hypot(td1x, td1y) || 1;
+
+      const sx2 = x2 - ux * pad - nx * 10, sy2 = y2 - uy * pad - ny * 10;
+      const ex2 = x1 + ux * pad - nx * 10, ey2 = y1 + uy * pad - ny * 10;
+      const cx2 = (x1 + x2) / 2 - nx * lift, cy2 = (y1 + y2) / 2 - ny * lift;
+      const td2x = ex2 - cx2, td2y = ey2 - cy2, td2l = Math.hypot(td2x, td2y) || 1;
+
+      return {
+        kind: 'hero' as const,
+        dashed: false,
+        paths: [
+          `M${sx1.toFixed(1)} ${sy1.toFixed(1)} Q${cx1.toFixed(1)} ${cy1.toFixed(1)} ${ex1.toFixed(1)} ${ey1.toFixed(1)}`,
+          `M${sx2.toFixed(1)} ${sy2.toFixed(1)} Q${cx2.toFixed(1)} ${cy2.toFixed(1)} ${ex2.toFixed(1)} ${ey2.toFixed(1)}`,
+        ],
+        heads: [
+          chevron(ex1, ey1, td1x / td1l, td1y / td1l, 13),
+          chevron(ex2, ey2, td2x / td2l, td2y / td2l, 13),
+        ],
+        origin: null as { x: number; y: number } | null,
+      };
+    }
+
+    const sx = x1 + ux * pad, sy = y1 + uy * pad;
+    const ex = x2 - ux * pad, ey = y2 - uy * pad;
+    if (lastKind === 'champ' && isKnight) {
+      // Kaiserin: geschwungener gestrichelter Sprungbogen
+      const mx = (x1 + x2) / 2 + nx * 28, my = (y1 + y2) / 2 + ny * 28;
+      const tdx = ex - mx, tdy = ey - my, tdl = Math.hypot(tdx, tdy) || 1;
+      return {
+        kind: 'champ' as const,
+        dashed: true,
+        paths: [`M${sx.toFixed(1)} ${sy.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`],
+        heads: [chevron(ex, ey, tdx / tdl, tdy / tdl, 15)],
+        origin: { x: x1, y: y1 },
+      };
+    }
+
+    // Seher (Froststrahl) oder Monarch (Teleport): gerade gestrichelte Verbindung
+    return {
+      kind: lastKind,
+      dashed: true,
+      paths: [`M${sx.toFixed(1)} ${sy.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}`],
+      heads: [chevron(ex, ey, ux, uy, 15)],
+      origin: { x: x1, y: y1 },
+    };
+  });
 
   $effect(() => { void s; sel = null; abil = null; promo = null; drag = null; });
+  $effect(() => { if (sel !== null) focusSq = sel; });
+  $effect(() => () => clearTimeout(snapTimer));
 
   function act(a: Action, snap = false) {
-    if (snap && a.t === 'move') {
-      snapId = s.board[a.from]!.id;
-      setTimeout(() => (snapId = null), 80);
+    clearTimeout(snapTimer);
+    if (snap && (a.t === 'move' || a.t === 'champ')) {
+      snapId = s.board[a.from]?.id ?? null;
+      snapTimer = setTimeout(() => { snapId = null; }, 80);
+    } else {
+      snapId = null;
     }
     sel = null; abil = null; promo = null;
     onact(a);
@@ -52,61 +159,106 @@
     act(opts[0], snap);
     return true;
   }
-  /** Druck auf ein Feld (Maus, Finger oder Tastatur). Gibt zurück, ob die Figur gezogen werden darf. */
-  function press(sq: number): boolean {
-    if (!canAct || promo) return false;
+  /** Druck auf ein Feld (Maus, Finger oder Tastatur). Gibt den Drag-Modus zurück oder null. */
+  function press(sq: number, fromPointer = false): 'move' | 'champ' | null {
+    if (!canAct || promo) return null;
     if (abil) {
       const a = abilTo.get(sq);
-      if (a) { act(a); return false; }
+      if (a) { act(a); return null; }
+      if (abil === 'champ' && sq === sel && fromPointer) { reselect = true; return 'champ'; }
       // Daneben geklickt: nur abbrechen, nie versehentlich normal ziehen. Eigene Figur wählt neu.
       abil = null;
-      if (s.board[sq]?.c !== s.turn || sq === sel) return false;
+      if (s.board[sq]?.c !== s.turn || sq === sel) return null;
     }
-    if (sel !== null && moveTo.has(sq)) { tryMove(sel, sq, false); return false; }
-    if (s.board[sq]?.c === s.turn) { reselect = sel === sq; sel = sq; return true; }
+    if (sel !== null && moveTo.has(sq)) { tryMove(sel, sq, false); return null; }
+    if (s.board[sq]?.c === s.turn) { reselect = sel === sq; sel = sq; return 'move'; }
     sel = null;
-    return false;
+    return null;
   }
 
   function sqAt(x: number, y: number): number {
     const r = boardEl.getBoundingClientRect();
     const c = Math.floor(((x - r.left) / r.width) * 8), rw = Math.floor(((y - r.top) / r.height) * 8);
     if (c < 0 || c > 7 || rw < 0 || rw > 7) return -1;
-    return flipped ? rw * 8 + (7 - c) : (7 - rw) * 8 + c;
+    return sqOf(c, rw);
   }
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
     const sq = sqAt(e.clientX, e.clientY);
-    if (sq < 0 || !press(sq)) return;
+    if (sq < 0) return;
+    focusSq = sq;
+    const mode = press(sq, true);
+    if (!mode) return;
     e.preventDefault();
     boardEl.setPointerCapture(e.pointerId);
     const size = boardEl.getBoundingClientRect().width / 8;
-    drag = { from: sq, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, size, moved: false, over: sq };
+    drag = {
+      from: sq, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY,
+      size, moved: false, over: sq, isTouch: e.pointerType === 'touch', mode,
+    };
   }
   function move(e: PointerEvent) {
     if (!drag) return;
     drag.x = e.clientX; drag.y = e.clientY;
     if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved = true;
-    drag.over = sqAt(e.clientX, e.clientY);
+    drag.over = sqAt(e.clientX, visualY(e.clientY, drag.size, drag.isTouch));
   }
   function up(e: PointerEvent) {
     if (!drag) return;
     const d = drag;
     drag = null;
-    const to = sqAt(e.clientX, e.clientY);
-    if (d.moved) { if (to >= 0 && to !== d.from) tryMove(d.from, to, true); }
-    else if (to === d.from && reselect) sel = null;
+    if (d.moved) {
+      const to = sqAt(e.clientX, visualY(e.clientY, d.size, d.isTouch));
+      if (d.mode === 'champ') {
+        const a = abilTo.get(to);
+        if (a) act(a, true);
+      } else if (to >= 0 && to !== d.from) {
+        tryMove(d.from, to, true);
+      }
+    } else {
+      const to = sqAt(e.clientX, e.clientY);
+      if (d.mode === 'champ') abil = null;
+      else if (to === d.from && reselect) sel = null;
+    }
   }
-  function key(e: KeyboardEvent) {
-    if (e.key !== 'Escape') return;
+  function cancelContext(e: MouseEvent) {
+    if (!promo && !abil && sel === null && !drag) return;
+    e.preventDefault();
+    drag = null;
     if (promo) promo = null;
     else if (abil) abil = null;
     else sel = null;
   }
+  function key(e: KeyboardEvent) {
+    if (e.key !== 'Escape') return;
+    drag = null;
+    if (promo) promo = null;
+    else if (abil) abil = null;
+    else sel = null;
+  }
+  function sqKey(e: KeyboardEvent, sq: number) {
+    let dc = 0, dr = 0;
+    if (e.key === 'ArrowLeft') dc = -1;
+    else if (e.key === 'ArrowRight') dc = 1;
+    else if (e.key === 'ArrowUp') dr = -1;
+    else if (e.key === 'ArrowDown') dr = 1;
+    else if (e.key === 'Home') dc = -col(sq);
+    else if (e.key === 'End') dc = 7 - col(sq);
+    else return;
+    e.preventDefault();
+    const nc = Math.max(0, Math.min(7, col(sq) + dc));
+    const nr = Math.max(0, Math.min(7, row(sq) + dr));
+    const next = sqOf(nc, nr);
+    if (next !== sq) {
+      focusSq = next;
+      boardEl?.querySelector<HTMLButtonElement>(`[data-sq="${next}"]`)?.focus();
+    }
+  }
 
+  const tr = $derived(t(prefs.lang));
   const label = (sq: number) => {
     const p = s.board[sq];
-    return sqName(sq) + (p ? ', ' + (p.c === 'w' ? 'weißer ' : 'schwarzer ') + NAMES[p.k] : '');
+    return sqName(sq) + (p ? ', ' + pieceWithColor(p.c, p.k, prefs.lang) : '');
   };
   const promoKind = (a: Action) => (a as { promo: Kind }).promo;
 </script>
@@ -115,21 +267,37 @@
 
 <div
   class="board" data-board={prefs.board} bind:this={boardEl}
-  class:can={canAct} class:aim-hero={abil === 'hero'} class:aim-champ={abil === 'champ'} class:dragging={drag?.moved}
+  class:can={canAct} class:aim-hero={abil === 'hero'} class:aim-champ={abil === 'champ'}
+  class:dragging={drag?.moved} class:history={viewingHistory}
   onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)}
-  role="grid" tabindex="-1" aria-label="Schachbrett"
+  oncontextmenu={cancelContext}
+  role="grid" tabindex="-1" aria-label={tr.boardAria}
 >
   <div class="squares">
     {#each order as sq (sq)}
       {@const light = (rankOf(sq) + fileOf(sq)) % 2 === 1}
       {@const target = moveTo.has(sq) && !abil}
+      {@const isEvo = target && !!evoMoves?.has(sq)}
+      {@const isLast = s.last.includes(sq)}
+      {@const overValid = drag?.moved && drag.over === sq && (drag.mode === 'champ' ? abilTo.has(sq) : moveTo.has(sq))}
       <button
-        class="sq" class:light class:last={s.last.includes(sq)} class:sel={sel === sq} class:check={checkSq === sq}
+        class="sq" data-sq={sq} tabindex={focusSq === sq ? 0 : -1}
+        class:light
+        class:last={isLast && lastKind !== 'hero' && lastKind !== 'champ'}
+        class:last-hero={isLast && lastKind === 'hero'}
+        class:last-champ={isLast && lastKind === 'champ'}
+        class:sel={sel === sq} class:check={checkSq === sq}
         class:own={canAct && s.board[sq]?.c === s.turn}
         class:move={target && !isCapture(sq)} class:cap={target && isCapture(sq)}
-        class:over={drag?.moved && drag.over === sq && moveTo.has(sq)}
-        class:t-hero={abil === 'hero' && abilTo.has(sq)} class:t-champ={abil === 'champ' && abilTo.has(sq)}
+        class:evo={isEvo}
+        class:over={overValid}
+        class:t-hero={abil === 'hero' && abilTo.has(sq)}
+        class:t-champ={abil === 'champ' && abilTo.has(sq)}
+        class:p-hero={!abil && preview?.kind === 'hero' && !!previewSet?.has(sq)}
+        class:p-champ={!abil && preview?.kind === 'champ' && !!previewSet?.has(sq)}
         aria-label={label(sq)}
+        onfocus={() => (focusSq = sq)}
+        onkeydown={(e) => sqKey(e, sq)}
         onclick={(e) => e.detail === 0 && press(sq)}
       >
         {#if col(sq) === 0}<span class="coord rank">{rankOf(sq) + 1}</span>{/if}
@@ -137,6 +305,22 @@
       </button>
     {/each}
   </div>
+
+  {#if fx}
+    <svg class="fx-layer {fx.kind}" viewBox="0 0 800 800" aria-hidden="true">
+      {#if fx.origin}
+        <circle cx={fx.origin.x} cy={fx.origin.y} r="9" class="fx-dot" />
+      {/if}
+      {#each fx.paths as d}
+        <path {d} class="fx-halo" class:dashed={fx.dashed} />
+        <path {d} class="fx-line" class:dashed={fx.dashed} />
+      {/each}
+      {#each fx.heads as d}
+        <path {d} class="fx-halo" />
+        <path {d} class="fx-head" />
+      {/each}
+    </svg>
+  {/if}
 
   <div class="layer">
     {#each pieces as { p, sq } (p.id)}
@@ -149,10 +333,10 @@
   {#if promo}
     {@const to = (promo[0] as { to: number }).to}
     {@const top = row(to) === 0}
-    <button class="promo-back" aria-label="Umwandlung abbrechen" onpointerdown={(e) => e.stopPropagation()} onclick={() => (promo = null)}></button>
+    <button class="promo-back" aria-label={tr.cancelPromoAria} onpointerdown={(e) => e.stopPropagation()} onclick={() => (promo = null)}></button>
     <div class="promo" style="left: {col(to) * 12.5}%; {top ? 'top: 0' : 'bottom: 0'}; flex-direction: {top ? 'column' : 'column-reverse'}" onpointerdown={(e) => e.stopPropagation()} role="menu" tabindex="-1">
       {#each promo as a}
-        <button role="menuitem" aria-label={NAMES[promoKind(a)]} onclick={() => act(a)}><img src={pieceUrl(s.turn, promoKind(a))} alt="" /></button>
+        <button role="menuitem" aria-label={pieceName(promoKind(a), prefs.lang)} onclick={() => act(a)}><img src={pieceUrl(s.turn, promoKind(a))} alt="" /></button>
       {/each}
     </div>
   {/if}
@@ -160,7 +344,12 @@
 
 {#if drag?.moved && s.board[drag.from]}
   {@const p = s.board[drag.from]!}
-  <img class="ghost" src={pieceUrl(p.c, p.k)} alt="" style="left: {drag.x}px; top: {drag.y}px; width: {drag.size}px; height: {drag.size}px" />
+  <img
+    class="ghost"
+    src={pieceUrl(p.c, p.k)}
+    alt=""
+    style="left: {drag.x}px; top: {visualY(drag.y, drag.size, drag.isTouch)}px; width: {drag.size}px; height: {drag.size}px"
+  />
 {/if}
 
 <style>
@@ -171,20 +360,35 @@
     box-shadow: 0 0 0 1px rgb(0 0 0 / .5), 0 14px 34px rgb(0 0 0 / .4);
     transition: box-shadow 120ms var(--ease);
   }
+  .board.history {
+    box-shadow: 0 0 0 2px rgb(163 150 138 / .55), 0 8px 22px rgb(0 0 0 / .32);
+  }
+  .board.history::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 5;
+    box-shadow: inset 0 0 0 max(3px, .65cqw) rgb(27 23 20 / .35);
+    background: rgb(27 23 20 / .06);
+  }
   .board.aim-hero { box-shadow: 0 0 0 3px var(--hero), 0 14px 34px rgb(0 0 0 / .4); }
   .board.aim-champ { box-shadow: 0 0 0 3px var(--champ), 0 14px 34px rgb(0 0 0 / .4); }
   .board.dragging, .board.dragging .sq { cursor: grabbing; }
 
-  .squares { position: absolute; inset: 0; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); }
+  .squares { position: absolute; inset: 0; z-index: 0; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); }
   .sq { position: relative; border: 0; margin: 0; padding: 0; border-radius: 0; background: var(--sq-dark); cursor: default; }
   .sq.light { background: var(--sq-light); }
   .board.can .sq.own { cursor: grab; }
-  .board.can .sq:is(.move, .cap) { cursor: pointer; }
+  .board.can .sq:is(.move, .cap, .t-hero, .t-champ) { cursor: pointer; }
   .sq.last { background-image: linear-gradient(var(--mk-last), var(--mk-last)); }
+  .sq.last-hero { background-image: linear-gradient(var(--mk-last-hero, rgb(47 107 216 / .32)), var(--mk-last-hero, rgb(47 107 216 / .32))); }
+  .sq.last-champ { background-image: linear-gradient(var(--mk-last-champ, rgb(178 42 64 / .32)), var(--mk-last-champ, rgb(178 42 64 / .32))); }
   .sq.sel { background-image: linear-gradient(var(--mk-sel), var(--mk-sel)); }
   .sq.check { background-image: radial-gradient(circle, rgb(216 67 47) 0, rgb(216 67 47 / .85) 38%, rgb(216 67 47 / .25) 62%, rgb(216 67 47 / 0) 74%); }
   .sq:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink-dark), inset 0 0 0 4px var(--ink); }
+
   .sq.move::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--mk-move); }
+  .sq.move.evo::after {
+    inset: 31%; background: var(--evo);
+    box-shadow: inset 0 0 0 max(1.5px, .32cqw) var(--evo-hi), 0 0 0 max(1.5px, .32cqw) rgb(27 23 20 / .65);
+  }
   .sq.cap::after {
     content: ''; position: absolute; inset: 0;
     background:
@@ -193,28 +397,58 @@
       linear-gradient(315deg, var(--mk-move) 17%, transparent 17%),
       linear-gradient(45deg, var(--mk-move) 17%, transparent 17%);
   }
+  .sq.cap.evo::after {
+    background:
+      linear-gradient(135deg, var(--evo) 16%, rgb(27 23 20 / .55) 16% 18.5%, transparent 18.5%),
+      linear-gradient(225deg, var(--evo) 16%, rgb(27 23 20 / .55) 16% 18.5%, transparent 18.5%),
+      linear-gradient(315deg, var(--evo) 16%, rgb(27 23 20 / .55) 16% 18.5%, transparent 18.5%),
+      linear-gradient(45deg, var(--evo) 16%, rgb(27 23 20 / .55) 16% 18.5%, transparent 18.5%);
+  }
   .sq.over, .board.can:not(.dragging) .sq:is(.move, .cap):hover { box-shadow: inset 0 0 0 max(2px, .5cqw) rgb(28 24 20 / .45); }
+  .sq.evo.over, .board.can:not(.dragging) .sq.evo:hover { box-shadow: inset 0 0 0 max(2px, .5cqw) var(--evo); }
+
   .sq:is(.t-hero, .t-champ)::after {
     content: ''; position: absolute; inset: 21%; transform: rotate(45deg); border-radius: 2px;
     border: max(2px, .45cqw) solid var(--hero); background: rgb(47 107 216 / .2);
   }
   .sq.t-champ::after { border-color: var(--champ); background: rgb(178 42 64 / .2); }
-  .coord { position: absolute; font: 600 max(9px, 1.8cqw)/1 var(--ui); color: var(--sq-light); pointer-events: none; }
-  .sq.light .coord { color: var(--sq-dark); }
-  .coord.rank { bottom: 4%; left: 6%; }
-  .coord.file { bottom: 4%; right: 6%; }
+  .sq.t-champ.over, .board.can:not(.dragging) .sq.t-champ:hover { box-shadow: inset 0 0 0 max(2px, .5cqw) var(--champ); }
+  .board.can:not(.dragging) .sq.t-hero:hover { box-shadow: inset 0 0 0 max(2px, .5cqw) var(--hero); }
 
-  .layer { position: absolute; inset: 0; pointer-events: none; }
+  /* Vorschau beim Überfahren eines Fähigkeits-Knopfs */
+  .sq.p-hero::before, .sq.p-champ::before {
+    content: ''; position: absolute; inset: 8%; border-radius: 3px; pointer-events: none;
+    border: max(1.5px, .35cqw) dashed var(--hero); background: rgb(47 107 216 / .14);
+  }
+  .sq.p-champ::before { border-color: var(--champ); background: rgb(178 42 64 / .15); }
+
+  .coord { position: absolute; font: 600 max(9px, 1.75cqw)/1 var(--ui); color: var(--coord-dark, var(--sq-light)); pointer-events: none; }
+  .sq.light .coord { color: var(--coord-light, var(--sq-dark)); }
+  .coord.rank { bottom: 3%; left: 4.5%; }
+  .coord.file { bottom: 3%; right: 4.5%; }
+
+  /* Dezenter SVG-Vektor für letzte Helden-/Champion-Aktion */
+  .fx-layer { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; animation: fx-in 200ms var(--ease); }
+  @keyframes fx-in { from { opacity: 0; } }
+  .fx-layer.hero { --fx: var(--hero); }
+  .fx-layer.champ { --fx: var(--champ); }
+  .fx-halo { fill: none; stroke: rgb(241 233 218 / .65); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+  .fx-line, .fx-head { fill: none; stroke: var(--fx); stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+  .fx-halo.dashed, .fx-line.dashed { stroke-dasharray: 18 14; }
+  .fx-dot { fill: var(--fx); stroke: rgb(241 233 218 / .75); stroke-width: 3; }
+
+  .layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
   .pc { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; transition: transform 140ms var(--ease); }
   .pc.snap { transition: none; }
-  .promo-back { position: absolute; inset: 0; border: 0; padding: 0; background: rgb(27 23 20 / .55); cursor: default; }
-  .promo { position: absolute; width: 12.5%; height: 50%; display: flex; background: var(--ink); border-radius: 3px; box-shadow: 0 8px 24px rgb(0 0 0 / .45); overflow: hidden; }
+  .promo-back { position: absolute; inset: 0; border: 0; padding: 0; background: rgb(27 23 20 / .55); cursor: default; z-index: 3; }
+  .promo { position: absolute; width: 12.5%; height: 50%; display: flex; background: var(--ink); border-radius: 3px; box-shadow: 0 8px 24px rgb(0 0 0 / .45); overflow: hidden; z-index: 4; }
   .promo button { flex: 1; border: 0; padding: 6%; background: transparent; cursor: pointer; }
   .promo button:hover, .promo button:focus-visible { background: var(--sq-light); }
   .promo img { width: 100%; height: 100%; display: block; }
 
   .ghost { position: fixed; z-index: 50; pointer-events: none; transform: translate(-50%, -50%) scale(1.08); filter: drop-shadow(0 6px 8px rgb(0 0 0 / .35)); }
 
-  @media (prefers-reduced-motion: reduce) { .pc, .board { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .pc, .board { transition: none; } .fx-layer { animation: none; } }
   :global(.no-motion) :is(.pc, .board) { transition: none; }
+  :global(.no-motion) .fx-layer { animation: none; }
 </style>

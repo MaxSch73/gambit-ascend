@@ -28,6 +28,10 @@ export interface State {
   history: string[];
   /** Felder der letzten Aktion, zum Hervorheben. */
   last: number[];
+  /** Halbzüge seit letztem Bauernzug, Schlagzug oder Fähigkeit (50-Züge-Regel). */
+  halfmove: number;
+  /** Häufigkeit jeder normalisierten Stellung (dreifache Wiederholung). */
+  posCounts: Record<string, number>;
   result: null | { winner: Color | null; reason: string };
 }
 
@@ -92,13 +96,50 @@ export function newGame(white: Loadout, black: Loadout): State {
     board[56 + f] = { id: id++, c: 'b', k: back[f], charge: 0 };
   }
   const w = sanitizeLoadout(white), b = sanitizeLoadout(black);
-  return {
+  const s: State = {
     board, turn: 'w', ply: 0, ep: -1,
     castle: { w: { k: w.champ !== 'k', q: w.champ !== 'k' }, b: { k: b.champ !== 'k', q: b.champ !== 'k' } },
     loadout: { w, b }, heroUsed: { w: false, b: false },
     champReady: { w: CHAMP_FIRST_PLY, b: CHAMP_FIRST_PLY }, queenLimit: { w: 0, b: 0 },
-    shield: [], frozen: [], nextId: id, history: [], last: [], result: null,
+    shield: [], frozen: [], nextId: id, history: [], last: [], halfmove: 0, posCounts: {}, result: null,
   };
+  s.posCounts[positionKey(s, false)] = 1;
+  return s;
+}
+
+function remaining(list: Timed[], id: number, ply: number): number {
+  let max = 0;
+  for (const x of list) if (x.id === id && x.until > ply && x.until - ply > max) max = x.until - ply;
+  return max;
+}
+
+/** Normalisierter Stellungsschlüssel für dreifache Wiederholung (ohne interne Figuren-IDs). */
+function positionKey(s: State, epLegal: boolean): string {
+  const cells: string[] = Array(64);
+  for (let i = 0; i < 64; i++) {
+    const p = s.board[i];
+    if (!p) { cells[i] = '.'; continue; }
+    let tag = p.c + p.k;
+    const e = s.loadout[p.c].evo === p.k ? EVOS[p.k] : undefined;
+    if (e) tag += Math.min(p.charge, e.need);
+    const sh = remaining(s.shield, p.id, s.ply);
+    const fr = remaining(s.frozen, p.id, s.ply);
+    if (sh) tag += 'S' + sh;
+    if (fr) tag += 'F' + fr;
+    cells[i] = tag;
+  }
+  const ca = (s.castle.w.k ? 'K' : '') + (s.castle.w.q ? 'Q' : '') + (s.castle.b.k ? 'k' : '') + (s.castle.b.q ? 'q' : '');
+  const hu = (s.heroUsed.w ? '1' : '0') + (s.heroUsed.b ? '1' : '0');
+  const cw = s.loadout.w.champ ? Math.max(0, s.champReady.w - s.ply) : 0;
+  const cb = s.loadout.b.champ ? Math.max(0, s.champReady.b - s.ply) : 0;
+  const qw = Math.max(0, s.queenLimit.w - s.ply);
+  const qb = Math.max(0, s.queenLimit.b - s.ply);
+  return `${cells.join(',')}|${s.turn}|${ca}|${epLegal ? s.ep : '-'}|${hu}|${cw},${cb}|${qw},${qb}`;
+}
+
+/** Nur König gegen König ist bei allen Evolutionen garantiert nicht mattsetzbar. */
+function insufficientMaterial(s: State): boolean {
+  return s.board.every((p) => !p || p.k === 'k');
 }
 
 /** Hat diese Figur ihre Evolution freigeschaltet? */
@@ -191,9 +232,9 @@ function pseudoMoves(s: State, sq: number): Action[] {
       const home = p.c === 'w' ? 0 : 56, enemy = other(p.c);
       if (sq === home + 4) {
         const rk = s.board[home + 7], rq = s.board[home];
-        if (s.castle[p.c].k && rk?.k === 'r' && rk.c === p.c && !s.board[home + 5] && !s.board[home + 6] &&
+        if (s.castle[p.c].k && rk?.k === 'r' && rk.c === p.c && !isFrozen(s, rk) && !s.board[home + 5] && !s.board[home + 6] &&
             !isAttacked(s, home + 5, enemy) && !isAttacked(s, home + 6, enemy)) out.push({ t: 'move', from: sq, to: home + 6 });
-        if (s.castle[p.c].q && rq?.k === 'r' && rq.c === p.c && !s.board[home + 1] && !s.board[home + 2] && !s.board[home + 3] &&
+        if (s.castle[p.c].q && rq?.k === 'r' && rq.c === p.c && !isFrozen(s, rq) && !s.board[home + 1] && !s.board[home + 2] && !s.board[home + 3] &&
             !isAttacked(s, home + 3, enemy) && !isAttacked(s, home + 2, enemy)) out.push({ t: 'move', from: sq, to: home + 2 });
       }
     }
@@ -255,7 +296,10 @@ const norm = (a: any): Action | null => {
   const sq = (v: any) => (Number.isInteger(v) && v >= 0 && v < 64 ? v : undefined);
   if (a?.t === 'resign' && (a.c === 'w' || a.c === 'b')) return { t: 'resign', c: a.c };
   if (a?.t === 'move' && sq(a.from) !== undefined && sq(a.to) !== undefined) return a.promo ? { t: 'move', from: a.from, to: a.to, promo: a.promo } : { t: 'move', from: a.from, to: a.to };
-  if (a?.t === 'hero' && sq(a.from) !== undefined) return sq(a.target) !== undefined ? { t: 'hero', from: a.from, target: a.target } : { t: 'hero', from: a.from };
+  if (a?.t === 'hero' && sq(a.from) !== undefined) {
+    if (a.target === undefined) return { t: 'hero', from: a.from };
+    return sq(a.target) !== undefined ? { t: 'hero', from: a.from, target: a.target } : null;
+  }
   if (a?.t === 'champ' && sq(a.from) !== undefined && sq(a.to) !== undefined) return { t: 'champ', from: a.from, to: a.to };
   return null;
 };
@@ -272,18 +316,32 @@ export function play(s: State, raw: unknown): State | null {
   }
   if (!legalActions(s).some((b) => same(a, b))) return null;
   const n = perform(s, a);
+  const moved = s.board[a.from]!;
+  const isEp = a.t === 'move' && moved.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to);
+  const captured = a.t === 'move' ? !!s.board[a.to] || isEp : a.t === 'champ' && !!s.board[a.to];
+  n.halfmove = a.t !== 'move' || moved.k === 'p' || captured ? 0 : (s.halfmove ?? 0) + 1;
   n.history.push(notation(s, a, n));
   n.last = a.t === 'hero' ? [a.from, ...(a.target !== undefined ? [a.target] : [])] : [a.from, a.to];
   n.turn = other(s.turn);
   n.ply = s.ply + 1;
   n.shield = n.shield.filter((x) => n.ply < x.until);
   n.frozen = n.frozen.filter((x) => n.ply < x.until);
-  if (!legalActions(n).length) {
-    n.result = inCheck(n, n.turn)
-      ? { winner: s.turn, reason: 'Schachmatt' }
-      : { winner: null, reason: 'Patt' };
-    n.history[n.history.length - 1] += inCheck(n, n.turn) ? '#' : '';
-  } else if (inCheck(n, n.turn)) n.history[n.history.length - 1] += '+';
+  const nextLegal = legalActions(n);
+  const epLegal = n.ep >= 0 && nextLegal.some((act) =>
+    act.t === 'move' && act.to === n.ep && n.board[act.from]?.k === 'p' && rankOf(act.from) !== rankOf(act.to));
+  const key = positionKey(n, epLegal);
+  n.posCounts = n.posCounts ?? {};
+  n.posCounts[key] = (n.posCounts[key] ?? 0) + 1;
+  if (!nextLegal.length) {
+    const check = inCheck(n, n.turn);
+    n.result = check ? { winner: s.turn, reason: 'Schachmatt' } : { winner: null, reason: 'Patt' };
+    if (check) n.history[n.history.length - 1] += '#';
+  } else {
+    if (inCheck(n, n.turn)) n.history[n.history.length - 1] += '+';
+    if (insufficientMaterial(n)) n.result = { winner: null, reason: 'Ungenügendes Material' };
+    else if (n.posCounts[key] >= 3) n.result = { winner: null, reason: 'Dreifache Stellungswiederholung' };
+    else if (n.halfmove >= 100) n.result = { winner: null, reason: '50-Züge-Regel' };
+  }
   return n;
 }
 
@@ -305,7 +363,7 @@ function perform(s: State, a: Action): State {
     const p = b[a.from]!;
     let captured = b[a.to];
     touch(a.from); touch(a.to);
-    if (p.k === 'p' && a.to === s.ep && !captured) {
+    if (p.k === 'p' && a.to === s.ep && !captured && rankOf(a.from) !== rankOf(a.to)) {
       const vsq = rankOf(a.from) * 8 + fileOf(a.to);
       captured = b[vsq]; b[vsq] = null;
     }
@@ -323,7 +381,7 @@ function perform(s: State, a: Action): State {
     n.heroUsed[c] = true;
     if (p.k === 'p') for (const df of [-1, 0, 1]) {
       const t = at(fileOf(a.from) + df, rankOf(a.from)), q = t >= 0 ? b[t] : null;
-      if (q && q.c === c) n.shield.push({ id: q.id, until: ply + 2 });
+      if (q && q.c === c && q.k !== 'k') n.shield.push({ id: q.id, until: ply + 2 });
     }
     if (p.k === 'r') { n.shield.push({ id: p.id, until: ply + 4 }); n.frozen.push({ id: p.id, until: ply + 3 }); }
     if (p.k === 'n') { touch(a.from); touch(a.target!); [b[a.from], b[a.target!]] = [b[a.target!], b[a.from]]; }
@@ -333,6 +391,8 @@ function perform(s: State, a: Action): State {
     touch(a.from); touch(a.to);
     b[a.to] = p; b[a.from] = null;
     n.champReady[c] = ply + 2 * CHAMPS[p.k as 'k' | 'q'].cooldown;
+    // Exakt 2 eigene Züge (ply+2, ply+4) Königsschritte; ab ply+5 (Gegnerzug vor ply+6) wieder voller Angriff,
+    // damit der Gegner gewarnt ist und der gegnerische König bei ply+6 nie schlagbar auf einer Damenlinie bleibt.
     if (p.k === 'q') n.queenLimit[c] = ply + 5;
   }
   return n;
@@ -344,7 +404,7 @@ function notation(s: State, a: Action, n: State): string {
   if (a.t === 'hero') return '★ ' + HEROES[p.k]!.name + ' ' + sqName(a.from) + (a.target !== undefined ? '→' + sqName(a.target) : '');
   if (a.t === 'champ') return (p.k === 'k' ? '♚ ' : '♛ ') + CHAMPS[p.k as 'k' | 'q'].name + ' ' + sqName(a.from) + '→' + sqName(a.to);
   if (p.k === 'k' && Math.abs(a.to - a.from) === 2) return a.to > a.from ? 'O-O' : 'O-O-O';
-  const took = !!s.board[a.to] || (p.k === 'p' && a.to === s.ep);
+  const took = !!s.board[a.to] || (p.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to));
   const evoNow = !evolved(s, p) && n.board[a.to] && n.board[a.to]!.id === p.id && evolved(n, n.board[a.to]!);
   return LETTER[p.k] + sqName(a.from) + (took ? 'x' : '-') + sqName(a.to) + (a.promo ? '=' + LETTER[a.promo] : '') + (evoNow ? ' ⚡' : '');
 }
