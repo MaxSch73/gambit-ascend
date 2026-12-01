@@ -1,6 +1,7 @@
 # Stand des Prototyps
 
 ## Fertig
+- **Name**: Das Spiel heißt seit Dezember 2026 „Gambit Ascend“, Repo `MaxSch73/gambit-ascend`, live unter https://maxsch73.github.io/gambit-ascend/. Intern bleiben die Speicherschlüssel `s27:`, die Hash-Präfixe im Protokoll und die Raum-ID `schach-2027` (`src/net.ts`), damit gespeicherte Partien, Rätsel-Fortschritt und Online-Räume weiter funktionieren.
 - **Spiellogik (`src/core/chess.ts`)**: vollständige Schachregeln (Schach, Matt, Patt, Rochade, en passant, Umwandlung sowie automatisches Remis bei ungenügendem Material, dreifacher Stellungswiederholung und 50-Züge-Regel) plus Großmeister-balancierte 4 Evolutionen (Kampfladung: neues Feld in gegnerischer Hälfte, Schlagen oder Schach), 4 Helden und 2 Champions (ab dem 9. Zug, `CHAMP_FIRST_PLY = 16`). Abgedeckt durch Unit-Tests in `tests/engine.test.ts` und Balance-Simulation (`npm run sim`).
 - **Drei Spielformate (`src/lib/modes.ts`, `src/DraftBoard.svelte`, `src/Picker.svelte`)**:
   - **Spiegelpartie** (Standard): beide Seiten spielen dasselbe ausgewürfelte Loadout (`evo !== hero`) mit 1-Klick-„Neu würfeln“ lokal/gegen Bot bzw. kryptografisch gemeinsamem Seed (`combineMirrorSeed`) im Online-P2P.
