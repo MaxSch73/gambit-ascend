@@ -1,4 +1,4 @@
-// Schach-2027 Chess Bot: Negamax + Alpha-Beta + Iterative Deepening + Quiescence
+// Gambit-Ascend Chess Bot: Negamax + Alpha-Beta + Iterative Deepening + Quiescence
 // + Ability-Aware Evaluation + Fast Post-Game Key-Moment Review.
 // Pure TypeScript, zero DOM dependencies, deterministic when seeded.
 
@@ -171,7 +171,7 @@ const flipSq = (sq: number): number => ((7 - rankOf(sq)) << 3) | fileOf(sq);
 
 /**
  * Evaluates a position in centipawns from White's perspective (+100 = +1 pawn for White).
- * Includes tapered PSTs, pawn structure, king safety, and full Schach-2027 ability awareness.
+ * Includes tapered PSTs, pawn structure, king safety, and full Gambit-Ascend ability awareness.
  */
 export function evaluate(s: State): number {
   if (s.result) {
@@ -338,7 +338,7 @@ export function evaluate(s: State): number {
       }
     }
 
-    // Schach-2027 Evolution awareness (progress ramp + full evolved bonus).
+    // Gambit-Ascend Evolution awareness (progress ramp + full evolved bonus).
     const evoDef = s.loadout[p.c].evo === p.k ? EVOS[p.k] : undefined;
     if (evoDef) {
       const fullBonus = EVO_BONUS[p.k] ?? 40;
@@ -361,7 +361,7 @@ export function evaluate(s: State): number {
       }
     }
 
-    // Schach-2027 Active Status Effects: Shield, Frozen, Stasis (Shield + Frozen).
+    // Gambit-Ascend Active Status Effects: Shield, Frozen, Stasis (Shield + Frozen).
     const shielded = isShielded(s, p);
     const frozen = isFrozen(s, p);
     if (frozen && shielded) {

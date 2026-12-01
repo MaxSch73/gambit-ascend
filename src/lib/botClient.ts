@@ -1,4 +1,4 @@
-// Typed browser client for the Schach-2027 bot Web Worker.
+// Typed browser client for the Gambit-Ascend bot Web Worker.
 // Safely clones Svelte 5 $state proxies before postMessage, terminates busy workers
 // on cancel/dispose, and falls back gracefully when Web Workers are unavailable.
 

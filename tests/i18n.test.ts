@@ -205,7 +205,7 @@ test('abilityHint liefert DE und EN Hinweise für alle Zustände (inkl. CHAMP_FI
   fr.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
   fr.board[sq('d4')] = { id: 3, c: 'w', k: 'r', charge: 0 };
   fr.frozen = [{ id: 3, until: 5 }];
-  assert.equal(abilityHint(fr, sq('d4'), legalActions(fr), 'en'), 'Frozen — cannot act this turn');
+  assert.equal(abilityHint(fr, sq('d4'), legalActions(fr), 'en'), 'Frozen, can’t move this turn');
 
   // Kaiserin / Empress Königsschritt
   const ql = empty(newGame({ ...NONE, champ: 'q' }, NONE));
@@ -228,11 +228,11 @@ test('abilityHint liefert DE und EN Hinweise für alle Zustände (inkl. CHAMP_FI
   hc.board[sq('a2')] = { id: 2, c: 'w', k: 'p', charge: 0 };
   hc.board[sq('e8')] = { id: 3, c: 'b', k: 'r', charge: 0 };
   hc.board[sq('h8')] = { id: 4, c: 'b', k: 'k', charge: 0 };
-  assert.equal(abilityHint(hc, sq('a2'), legalActions(hc), 'en'), 'In check — ability does not resolve check');
+  assert.equal(abilityHint(hc, sq('a2'), legalActions(hc), 'en'), 'You’re in check, and this ability doesn’t help');
 
   // Seher / Kundschafter ohne Ziel
   const se = newGame({ ...NONE, hero: 'b' }, NONE);
-  assert.equal(abilityHint(se, sq('c1'), legalActions(se), 'en'), 'No enemy target on any diagonal');
+  assert.equal(abilityHint(se, sq('c1'), legalActions(se), 'en'), 'No enemy piece on the diagonals');
   const ku = newGame({ ...NONE, hero: 'n' }, NONE);
   assert.equal(abilityHint(ku, sq('g1'), legalActions(ku), 'en'), 'No friendly piece within knight’s reach');
 
@@ -297,8 +297,8 @@ test('v2-Helfer für Formate, Bot, Uhr, Draft, Analyse & Puzzles funktionieren i
     assert.ok(keyMomentLabel(kind, 'en').length > 3);
   }
 
-  assert.equal(forfeitCountdownText(42, 'de'), 'Gegner getrennt — Aufgabe in 42s');
-  assert.equal(forfeitCountdownText(42, 'en'), 'Opponent disconnected — forfeit in 42s');
+  assert.equal(forfeitCountdownText(42, 'de'), 'Gegner nicht verbunden · verliert in 42 s');
+  assert.equal(forfeitCountdownText(42, 'en'), 'Opponent not connected · loses in 42 s');
   assert.equal(draftRemainingPicksText(1, 'de'), 'noch 1 Wahl');
   assert.equal(draftRemainingPicksText(2, 'de'), 'noch 2 Wahlen');
   assert.equal(draftRemainingPicksText(1, 'en'), '1 pick left');

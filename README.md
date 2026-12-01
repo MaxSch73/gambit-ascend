@@ -1,8 +1,8 @@
-# Schach 2027
+# Gambit Ascend
 
 Schach mit **Evolutionen**, **Helden** und **Champions**. Vor der Partie belegst du bis zu drei Slots, danach gelten die normalen Schachregeln, nur deine Figuren können mehr.
 
-Spielen: lokal zu zweit an einem Gerät, gegen den Bot oder online. Online erstellt einer einen Raum und schickt den Link, der andere öffnet ihn.
+Spielen: lokal zu zweit an einem Gerät, gegen den Computer oder online. Online erstellt einer einen Raum und schickt den Link, der andere öffnet ihn.
 
 ## Regeln
 
@@ -18,11 +18,11 @@ Eine Fähigkeit darf den eigenen König nie im Schach lassen. Die einzelnen Kart
 
 ## Spielformate und Extras
 
-- **Spiegel-Match** (Standard): beide Seiten spielen dasselbe ausgewürfelte Loadout. Online würfeln beide gemeinsam, keiner kann den Wurf allein bestimmen.
-- **Offener Draft**: abwechselnd bannen und wählen, jede Figurenart bekommt höchstens eine Karte.
+- **Spiegelpartie** (Standard): beide spielen mit denselben zufälligen Karten. Online würfeln beide gemeinsam, keiner kann den Wurf allein bestimmen.
+- **Abwechselnd wählen**: jeder sperrt eine Karte, dann wählt ihr abwechselnd offen, jede Figurenart bekommt höchstens eine Karte.
 - **Freie Wahl**: jeder wählt verdeckt, aufgedeckt wird erst beim Start.
-- **Bot** in drei Stärken, läuft im Web Worker und blockiert die Oberfläche nicht.
-- **Puzzles**: zu jeder Karte ein kurzes Rätsel.
+- **Computergegner** in drei Stärken, läuft im Web Worker und blockiert die Oberfläche nicht.
+- **Rätsel**: zu jeder Karte eine kurze Aufgabe.
 - **Schachuhr** mit mehreren Bedenkzeiten, **Remis-Angebot** und kurze **Reaktionen** (online stummschaltbar).
 - **Replay-Link** (`#replay=…`) und PGN-Export. Nach der Partie markiert eine Analyse die Wendepunkte.
 

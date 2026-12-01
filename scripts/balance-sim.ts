@@ -1,4 +1,4 @@
-// Headless deterministic Bot-vs-Bot round-robin balance simulator for Schach 2027.
+// Headless deterministic Bot-vs-Bot round-robin balance simulator for Gambit Ascend.
 // Usage:
 //   node --no-warnings scripts/balance-sim.ts [gamesPerPair] [--level=1|2|3] [--depth=N] [--budget=N] [--max-plies=N] [--seed=N] [--compact]
 
@@ -282,7 +282,7 @@ function main(): void {
     .map(([r, n]) => `${r}: ${n}`)
     .join(', ');
 
-  console.log('# Schach 2027 — Balance Simulation Report\n');
+  console.log('# Gambit Ascend — Balance Simulation Report\n');
   console.log(
     `- **Games:** ${totalGames} (${roster.length} loadouts, ${cfg.gamesPerPair} games/pair, color-swapped)`,
   );

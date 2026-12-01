@@ -1,4 +1,4 @@
-// Spiellogik von Schach 2027: normales Schach plus Evolutionen, Helden und Champions.
+// Spiellogik von Gambit Ascend: normales Schach plus Evolutionen, Helden und Champions.
 // Rein und deterministisch (kein DOM, kein Zufall), damit beide Spieler online dasselbe rechnen.
 // Felder: sq = rank * 8 + file, a1 = 0, h8 = 63.
 

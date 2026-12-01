@@ -1423,7 +1423,7 @@
 
 <header class="top">
   {#if screen === 'game' || screen === 'lobby' || screen === 'draft'}
-    <span class="logo static">{tr.brand} <span>2027</span></span>
+    <span class="logo static">{tr.brand} <span>Ascend</span></span>
   {:else}
     <button
       type="button"
@@ -1436,7 +1436,7 @@
         }
       }}
     >
-      {tr.brand} <span>2027</span>
+      {tr.brand} <span>Ascend</span>
     </button>
   {/if}
   <nav>

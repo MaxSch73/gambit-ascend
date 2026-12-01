@@ -1,4 +1,4 @@
-// Pure Web Worker entry point for non-blocking Schach-2027 bot play & post-game analysis.
+// Pure Web Worker entry point for non-blocking Gambit-Ascend bot play & post-game analysis.
 
 import type { State } from '../core/chess.ts';
 import {

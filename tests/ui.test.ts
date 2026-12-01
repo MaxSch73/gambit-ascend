@@ -230,7 +230,7 @@ test('abilityHint erklärt präzise alle neuen Regeln (DE & EN)', () => {
     loadout: { w: { ...NONE, hero: 'r' } },
     frozen: [{ id: 3, until: 5 }],
   });
-  assert.equal(abilityHint(fr, sq('d4'), legalActions(fr)), 'Eingefroren — kann diesen Zug nicht handeln');
+  assert.equal(abilityHint(fr, sq('d4'), legalActions(fr)), 'Eingefroren, kann in diesem Zug nicht ziehen');
 
   // Kaiserin mit Königsschritt-Beschränkung
   const ql = createPosition({
@@ -259,13 +259,13 @@ test('abilityHint erklärt präzise alle neuen Regeln (DE & EN)', () => {
     loadout: { w: { ...NONE, champ: 'q' } },
     ply: 16,
   });
-  assert.equal(abilityHint(qCheck, sq('d3'), legalActions(qCheck)), 'Im Schach — Fähigkeit hebt das Schach nicht auf');
-  assert.equal(abilityHint(qCheck, sq('d3'), legalActions(qCheck), 'en'), 'In check — ability does not resolve check');
+  assert.equal(abilityHint(qCheck, sq('d3'), legalActions(qCheck)), 'Du stehst im Schach, und die Fähigkeit hilft nicht dagegen');
+  assert.equal(abilityHint(qCheck, sq('d3'), legalActions(qCheck), 'en'), 'You’re in check, and this ability doesn’t help');
 
   // Held bereits eingesetzt
   const hu = newGame({ ...NONE, hero: 'p' }, NONE);
   hu.heroUsed.w = true;
-  assert.equal(abilityHint(hu, sq('e2'), legalActions(hu)), 'Held-Fähigkeit bereits eingesetzt');
+  assert.equal(abilityHint(hu, sq('e2'), legalActions(hu)), 'Heldenfähigkeit schon eingesetzt');
 
   // Held im Schach
   const hc = createPosition({
@@ -277,11 +277,11 @@ test('abilityHint erklärt präzise alle neuen Regeln (DE & EN)', () => {
     ],
     loadout: { w: { ...NONE, hero: 'p' } },
   });
-  assert.equal(abilityHint(hc, sq('a2'), legalActions(hc)), 'Im Schach — Fähigkeit hebt das Schach nicht auf');
+  assert.equal(abilityHint(hc, sq('a2'), legalActions(hc)), 'Du stehst im Schach, und die Fähigkeit hilft nicht dagegen');
 
   // Seher ohne Ziel / Kundschafter ohne R/B/N-Partner (Dame zählt nicht!)
   const se = newGame({ ...NONE, hero: 'b' }, NONE);
-  assert.equal(abilityHint(se, sq('c1'), legalActions(se)), 'Kein gegnerisches Ziel auf den Diagonalen');
+  assert.equal(abilityHint(se, sq('c1'), legalActions(se)), 'Keine gegnerische Figur auf den Diagonalen');
   const kuOnlyQ = createPosition({
     pieces: [
       { sq: sq('a1'), c: 'w', k: 'k' },

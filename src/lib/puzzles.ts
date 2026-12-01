@@ -1,5 +1,5 @@
 // 10 handgefertigte, schachauthentische Taktik-Puzzles — eines pro Karte.
-// Abgestimmt auf die ausbalancierten Schach-2027-Regeln (ohne DOM, rein und deterministisch).
+// Abgestimmt auf die ausbalancierten Gambit-Ascend-Regeln (ohne DOM, rein und deterministisch).
 import {
   sanitizeLoadout,
   type Action,
@@ -84,20 +84,20 @@ export const PUZZLES: readonly Puzzle[] = [
     slot: 'evo',
     kind: 'p',
     title: {
-      de: 'Veteran — Der Seitenschritt',
-      en: 'Veteran — The Sidestep Pin',
+      de: 'Veteran: Der Seitenschritt',
+      en: 'Veteran: The Sidestep',
     },
     prompt: {
-      de: 'Dein Bauer auf e5 steckt fest. Nutze den Veteran-Seitenschritt, um die e-Linie zu öffnen und einen unaufhaltsamen Freibauern zu schaffen.',
-      en: 'Your e5 pawn is blockaded. Use Veteran’s sideways step to open the e-file and create an unstoppable passed pawn.',
+      de: 'Dein Bauer auf e5 kommt nicht weiter. Mach mit dem Veteran einen Schritt zur Seite, öffne die e-Linie und schaff dir einen Freibauern, den keiner mehr aufhält.',
+      en: 'Your pawn on e5 is blocked. Use the Veteran’s sideways step to open the e-file and get a passed pawn nobody can stop.',
     },
     hint: {
-      de: 'Vorsicht vor g6×f5! Gehst du stattdessen nach d5, fesselt Te1 den Bauern e6 an den König auf e7.',
-      en: 'Watch out for g6×f5! Stepping to d5 instead lets Re1 pin Black’s e6 pawn to the King on e7.',
+      de: 'Auf f5 schlägt g6×f5. Gehst du stattdessen nach d5, fesselt dein Te1 den Bauern e6 an den König auf e7.',
+      en: 'On f5 the pawn falls to g6×f5. Step to d5 instead, and your Re1 pins the e6 pawn to the King on e7.',
     },
     success: {
-      de: 'Stark! Nach e5-d5 ist e6 gefesselt und darf nicht schlagen — dein neuer Freibauer entscheidet die Partie.',
-      en: 'Brilliant! After e5-d5, e6 is pinned to the King and cannot capture — your new passed pawn wins on the spot.',
+      de: 'Richtig. Nach e5-d5 ist e6 gefesselt und darf nicht schlagen, und dein neuer Freibauer entscheidet die Partie.',
+      en: 'Correct. After e5-d5 the e6 pawn is pinned and can’t capture, and your new passed pawn decides the game.',
     },
     setup: {
       pieces: [
@@ -123,20 +123,20 @@ export const PUZZLES: readonly Puzzle[] = [
     slot: 'evo',
     kind: 'n',
     title: {
-      de: 'Wilder Sprung — Die Kamel-Gabel',
-      en: 'Wild Leap — The Camel Fork',
+      de: 'Wilder Sprung: Die Kamel-Gabel',
+      en: 'Wild Leap: The Camel Fork',
     },
     prompt: {
-      de: 'Die schwarze Dame greift deinen Springer auf c5 an. Schlage mit dem 3+1-Kamel-Sprung zurück und gewinne die Dame!',
-      en: 'Black’s Queen attacks your c5 Knight. Counter with a 3+1 camel leap and win the Queen!',
+      de: 'Die schwarze Dame greift deinen Springer auf c5 an. Antworte mit dem langen Kamelsprung (3+1) und gewinne die Dame.',
+      en: 'Black’s Queen attacks your Knight on c5. Answer with the long camel leap (3+1) and win the Queen.',
     },
     hint: {
-      de: 'Von c5 erreicht der entwickelte Springer das Feld f6 (3 nach rechts, 1 nach oben) mit Königsgabel auf g8 und d5.',
-      en: 'From c5, your evolved Knight reaches f6 (3 right, 1 up) for a royal fork on g8 and d5.',
+      de: 'Von c5 erreicht der Springer mit dem Kamelsprung f6 (3 nach rechts, 1 nach oben). Dort greift er König g8 und Dame d5 zugleich an.',
+      en: 'From c5 the camel leap reaches f6 (3 right, 1 up). From there the Knight attacks the King on g8 and the Queen on d5.',
     },
     success: {
-      de: 'Sauber! Der Kamel-Sprung Sc5-f6+ gabelt König und Dame — auf dem Rückweg räumt Sf6×d5 die Dame ab.',
-      en: 'Clinical! The camel leap Nc5-f6+ forks King and Queen, and Nf6×d5 collects the Queen.',
+      de: 'Richtig. Sc5-f6+ gabelt König und Dame, danach holt Sf6×d5 die Dame.',
+      en: 'Correct. Nc5-f6+ forks King and Queen, then Nf6×d5 takes the Queen.',
     },
     setup: {
       pieces: [
@@ -165,20 +165,20 @@ export const PUZZLES: readonly Puzzle[] = [
     slot: 'evo',
     kind: 'b',
     title: {
-      de: 'Farbwechsler — Die helle Gabel',
-      en: 'Colorchanger — The Light-Square Fork',
+      de: 'Farbwechsler: Die Gabel auf Hell',
+      en: 'Colorchanger: The Light-Square Fork',
     },
     prompt: {
-      de: 'Dein Läufer auf e5 läuft auf dunklen Feldern, doch König g8 und Turm a8 stehen auf hellen! Wechsle die Feldfarbe und gewinne den Turm.',
-      en: 'Your e5 Bishop is bound to dark squares, while Black’s King on g8 and Rook on a8 stand on light squares! Switch colors and win the Rook.',
+      de: 'Dein Läufer auf e5 steht auf einem dunklen Feld, König g8 und Turm a8 stehen auf hellen. Wechsle die Feldfarbe und gewinne den Turm.',
+      en: 'Your Bishop on e5 is on a dark square, while Black’s King on g8 and Rook on a8 are on light squares. Switch colors and win the Rook.',
     },
     hint: {
-      de: 'Ein gerader Schritt auf das leere helle Feld d5 gibt Schach auf g8 und greift gleichzeitig Ta8 an.',
-      en: 'A 1-square orthogonal step onto the empty light square d5 checks g8 and attacks Ra8 at the same time.',
+      de: 'Ein gerader Schritt auf das freie helle Feld d5 gibt Schach auf g8 und greift zugleich Ta8 an.',
+      en: 'One straight step to the empty light square d5 checks the King on g8 and attacks the Rook on a8.',
     },
     success: {
-      de: 'Meisterhaft! Le5-d5+ wechselt auf ein freies helles Feld, gabelt König und Turm und erobert danach Ta8.',
-      en: 'Masterful! Be5-d5+ steps onto the empty light square, forks King and Rook, and wins Ra8.',
+      de: 'Richtig. Le5-d5+ wechselt auf ein helles Feld, gabelt König und Turm und gewinnt danach Ta8.',
+      en: 'Correct. Be5-d5+ steps to a light square, forks King and Rook, and then wins Ra8.',
     },
     setup: {
       pieces: [
@@ -205,20 +205,20 @@ export const PUZZLES: readonly Puzzle[] = [
     slot: 'evo',
     kind: 'r',
     title: {
-      de: 'Rammbock — Durch die eigene Linie',
-      en: 'Battering Ram — Through Your Own Pawn',
+      de: 'Rammbock: Durch den eigenen Bauern',
+      en: 'Battering Ram: Through Your Own Pawn',
     },
     prompt: {
-      de: 'Dein eigener Bauer auf e5 blockiert die e-Linie — doch dein Rammbock-Turm ist geladen. Setze in einem Zug Matt!',
-      en: 'Your own e5 pawn blocks the e-file — but your Battering Ram Rook is charged. Deliver checkmate in one!',
+      de: 'Dein eigener Bauer auf e5 sperrt die e-Linie, aber dein Turm hat den Rammbock schon freigeschaltet. Setz in einem Zug matt.',
+      en: 'Your own pawn on e5 blocks the e-file, but your Rook has already unlocked Battering Ram. Mate in one.',
     },
     hint: {
-      de: 'Der entwickelte Turm darf über genau eine eigene Figur hinwegziehen: Te1 überspringt e5 direkt nach e8.',
-      en: 'Your evolved Rook can leap over exactly one friendly piece: Re1 jumps over e5 straight to e8.',
+      de: 'Der Turm darf über genau eine eigene Figur ziehen: Te1 zieht über e5 hinweg direkt nach e8.',
+      en: 'The Rook may move over exactly one of your own pieces: Re1 goes over e5 straight to e8.',
     },
     success: {
-      de: 'Grundreihenmatt! Te1-e8# stürmt über den eigenen Bauern hinweg und lässt dem schwarzen König keinen Ausweg.',
-      en: 'Back-rank mate! Re1-e8# crashes right over your own pawn, leaving Black’s King with no escape.',
+      de: 'Grundreihenmatt. Te1-e8# zieht über den eigenen Bauern, und der schwarze König hat kein Feld mehr.',
+      en: 'Back-rank mate. Re1-e8# passes over your own pawn, and Black’s King has no square left.',
     },
     setup: {
       pieces: [
@@ -246,20 +246,20 @@ export const PUZZLES: readonly Puzzle[] = [
     slot: 'hero',
     kind: 'p',
     title: {
-      de: 'Schildträger — Die gerettete Dame',
-      en: 'Shieldbearer — Saving the Pinned Queen',
+      de: 'Schildträger: Die Dame retten',
+      en: 'Shieldbearer: Save the Queen',
     },
     prompt: {
-      de: 'Deine Dame auf e5 ist an den König auf e1 gefesselt und droht gegen den gedeckten Turm auf e8 verloren zu gehen. Rette sie!',
-      en: 'Your e5 Queen is pinned to your King on e1 and threatened by Black’s defended Rook on e8. Save her!',
+      de: 'Deine Dame auf e5 ist an deinen König auf e1 gefesselt, und der gedeckte Turm auf e8 greift sie an. Rette sie.',
+      en: 'Your Queen on e5 is pinned to your King on e1 and attacked by Black’s defended Rook on e8. Save her.',
     },
     hint: {
-      de: 'Aktiviere den Schildträger auf d5 — er schützt sich selbst und die eigene Dame direkt rechts daneben auf e5.',
-      en: 'Activate Shieldbearer on d5 — it shields both itself and your Queen directly to its right on e5.',
+      de: 'Setz den Schildträger auf d5 ein. Er schützt sich selbst und die Dame direkt rechts neben ihm auf e5.',
+      en: 'Use Shieldbearer on d5. It protects itself and your Queen right next to it on e5.',
     },
     success: {
-      de: 'Gerettet! Durch den Schild auf d5 und e5 darf Te8 die Dame im nächsten Zug nicht schlagen — dein König kann sich in Ruhe entfesseln.',
-      en: 'Saved! With both d5 and e5 shielded, Re8 cannot capture your Queen next turn — leaving you time to unpin cleanly.',
+      de: 'Gerettet. d5 und e5 sind geschützt, Te8 darf die Dame im nächsten Zug nicht schlagen, und du hast Zeit, die Fesselung aufzulösen.',
+      en: 'Saved. With d5 and e5 shielded, Re8 can’t take your Queen next turn, and you have time to break the pin.',
     },
     setup: {
       pieces: [
@@ -287,20 +287,20 @@ export const PUZZLES: readonly Puzzle[] = [
     slot: 'hero',
     kind: 'n',
     title: {
-      de: 'Kundschafter — Der Turm-Tausch',
-      en: 'Scout — The Rook Invasion',
+      de: 'Kundschafter: Der Platztausch',
+      en: 'Scout: The Swap',
     },
     prompt: {
-      de: 'Dein Turm auf b6 ist hinter dem Bauern b7 blockiert, doch dein Springer steht auf d7. Tausche die Plätze und erzwinge das Matt in 2!',
-      en: 'Your b6 Rook is blocked behind b7, while your Knight commands d7. Swap them and force mate in 2!',
+      de: 'Dein Turm auf b6 steckt hinter dem Bauern b7 fest, dein Springer steht auf d7. Tausch die beiden und setz in 2 Zügen matt.',
+      en: 'Your Rook on b6 is stuck behind the b7 pawn, and your Knight is on d7. Swap them and mate in 2.',
     },
     hint: {
-      de: 'Kundschafter tauscht Sd7 mit deinem Turm Tb6 (ohne Schach!) — im nächsten Zug landet der Turm auf d8 Matt.',
-      en: 'Use Scout to swap Nd7 with your Rook on b6 (without giving check!) — next turn Rd7-d8# is unstoppable.',
+      de: 'Der Kundschafter tauscht Sd7 mit Tb6, ohne Schach zu geben. Im nächsten Zug setzt der Turm auf d8 matt.',
+      en: 'Scout swaps Nd7 with your Rook on b6 without giving check. Next turn, Rd7-d8 is mate.',
     },
     success: {
-      de: 'Genial! Der Platztausch Sd7↔Tb6 bringt den Turm ohne Schach auf die offene d-Linie, und Td7-d8# setzt Matt.',
-      en: 'Brilliant! Swapping Nd7↔Rb6 plants the Rook on the open d-file without giving check, and Rd7-d8# delivers checkmate.',
+      de: 'Richtig. Der Tausch Sd7↔Tb6 bringt den Turm ohne Schach auf die offene d-Linie, und Td7-d8# setzt matt.',
+      en: 'Correct. The swap Nd7↔Rb6 puts the Rook on the open d-file without check, and Rd7-d8# is mate.',
     },
     setup: {
       pieces: [
@@ -332,20 +332,20 @@ export const PUZZLES: readonly Puzzle[] = [
     slot: 'hero',
     kind: 'b',
     title: {
-      de: 'Seher — Die Versteinerung',
-      en: 'Seer — Petrifying the Battery',
+      de: 'Seher: Die Versteinerung',
+      en: 'Seer: Petrify the Defender',
     },
     prompt: {
-      de: 'Schwarz verdoppelt seine Türme auf der 8. Reihe — Lf5×c8 scheitert an Ta8×c8. Versteinere den vorderen Verteidiger und setze Matt in 2!',
-      en: 'Black’s Rooks form a battery on the 8th rank — Bf5×c8 fails to Ra8×c8. Petrify the front defender and mate in 2!',
+      de: 'Schwarz hat beide Türme auf der 8. Reihe, deshalb scheitert Lf5×c8 an Ta8×c8. Versteinere den vorderen Turm und setz in 2 Zügen matt.',
+      en: 'Black has both Rooks on the 8th rank, so Bf5×c8 fails to Ra8×c8. Petrify the front Rook and mate in 2.',
     },
     hint: {
-      de: 'Nutze den Seher auf Lf5 gegen Tc8: Versteinert bleibt Tc8 zwei gegnerische Züge lang unbeweglich und blockiert gleichzeitig Ta8!',
-      en: 'Use Seer from Bf5 on Rc8: petrified for 2 enemy turns, Rc8 cannot defend e8 and physically blocks Ra8!',
+      de: 'Setz den Seher vom Lf5 auf Tc8 ein. Versteinert kann Tc8 zwei gegnerische Züge lang nicht ziehen und versperrt Ta8 den Weg.',
+      en: 'Use Seer from Bf5 on Rc8. Petrified for 2 enemy turns, Rc8 can’t defend e8 and blocks Ra8.',
     },
     success: {
-      de: 'Großmeisterlich! Der versteinerte Tc8 blockiert Ta8 wie eine Statue — nach Te1-e8# kann Schwarz nichts mehr tun.',
-      en: 'Grandmaster class! The petrified Rc8 turns into a statue blocking Ra8, and Re1-e8# is unstoppable checkmate.',
+      de: 'Richtig. Der versteinerte Tc8 versperrt Ta8, und nach Te1-e8# hat Schwarz keine Verteidigung.',
+      en: 'Correct. The petrified Rc8 blocks Ra8, and after Re1-e8# Black has no defense.',
     },
     setup: {
       pieces: [
@@ -376,20 +376,20 @@ export const PUZZLES: readonly Puzzle[] = [
     slot: 'hero',
     kind: 'r',
     title: {
-      de: 'Bollwerk — Die unerschütterliche Festung',
-      en: 'Bulwark — The Unbreakable Pin',
+      de: 'Bollwerk: Die Fesselung überstehen',
+      en: 'Bulwark: Survive the Pin',
     },
     prompt: {
-      de: 'Dein Turm auf e4 ist durch Lg6 an deinen König auf b1 gefesselt. Aktiviere das Bollwerk und befreie danach deinen König aus der Fesselung!',
-      en: 'Your e4 Rook is pinned to your b1 King by Bg6. Anchor Bulwark first, then step your King off the diagonal!',
+      de: 'Dein Turm auf e4 ist durch Lg6 an deinen König auf b1 gefesselt. Setz das Bollwerk ein und zieh danach den König aus der Fesselung.',
+      en: 'Your Rook on e4 is pinned to your King on b1 by Bg6. Use Bulwark first, then step your King off the diagonal.',
     },
     hint: {
-      de: 'Aktiviere Bollwerk auf Te4 (2 gegnerische Züge unschlagbar, 1 eigener Zug unbeweglich) und ziehe im nächsten Zug Kb1 nach a1 oder c1.',
-      en: 'Activate Bulwark on Re4 (invulnerable for 2 enemy turns, frozen 1 own turn), then unpin with Kb1-a1 or Kb1-c1.',
+      de: 'Setz das Bollwerk auf Te4 ein: 2 gegnerische Züge unschlagbar, 1 eigenen Zug unbeweglich. Danach zieh Kb1 nach a1 oder c1.',
+      en: 'Use Bulwark on Re4: it can’t be captured for 2 enemy turns and can’t move for 1 of yours. Then play Kb1-a1 or Kb1-c1.',
     },
     success: {
-      de: 'Perfekt geplant! Weil das Bollwerk zwei gegnerische Züge hält, bleibt Te4 auch nach dem Königszug geschützt und entkommt danach frei.',
-      en: 'Textbook timing! Because Bulwark lasts 2 enemy turns, Re4 stays invulnerable while your King steps off the pin, then escapes safely.',
+      de: 'Richtig. Das Bollwerk hält zwei gegnerische Züge, also ist Te4 auch nach dem Königszug noch geschützt und kommt danach frei.',
+      en: 'Correct. Bulwark lasts 2 enemy turns, so Re4 is still protected after your King moves, and then it gets away.',
     },
     setup: {
       pieces: [
@@ -421,20 +421,20 @@ export const PUZZLES: readonly Puzzle[] = [
     slot: 'champ',
     kind: 'k',
     title: {
-      de: 'Monarch — Die einzige Fluchtlinie',
-      en: 'Monarch — The Open Escape Lane',
+      de: 'Monarch: Der einzige Ausweg',
+      en: 'Monarch: The Only Way Out',
     },
     prompt: {
-      de: 'Dein König auf e1 steht im Schach und hätte im normalen Schach verloren! Finde das einzige freie 2-Felder-Gleitfeld für den Monarchen.',
-      en: 'Your e1 King is in check and mated in standard chess! Find the only unobstructed 2-square slide for Monarch.',
+      de: 'Dein König auf e1 steht im Schach, und im normalen Schach wäre das matt. Finde das einzige freie Feld, auf das der Monarch 2 Felder weit gleiten kann.',
+      en: 'Your King on e1 is in check, and in normal chess this would be mate. Find the only free square Monarch can slide 2 squares to.',
     },
     hint: {
-      de: 'Der Monarch darf nicht über eigene Bauern (d2, e2) springen — doch über das freie Feld f2 gleitet er sicher bis nach g3!',
-      en: 'Monarch cannot jump over your d2 or e2 pawns — but through the empty f2 square it slides safely to g3!',
+      de: 'Der Monarch kann nicht über deine Bauern auf d2 und e2. Über das freie Feld f2 gleitet er aber bis g3.',
+      en: 'Monarch can’t pass over your pawns on d2 and e2. Through the empty square f2, though, it slides to g3.',
     },
     success: {
-      de: 'Entkommen! Über die offene Diagonale e1-f2-g3 entzieht sich der Monarch dem Grundreihenschach auf ein sicheres Feld.',
-      en: 'Escaped! Sliding along the open e1-f2-g3 diagonal carries Monarch cleanly out of check onto a safe square.',
+      de: 'Entkommen. Über die freie Diagonale e1-f2-g3 kommt der Monarch aus dem Schach auf ein sicheres Feld.',
+      en: 'Escaped. Along the open diagonal e1-f2-g3, Monarch gets out of check to a safe square.',
     },
     setup: {
       pieces: [
@@ -461,20 +461,20 @@ export const PUZZLES: readonly Puzzle[] = [
     slot: 'champ',
     kind: 'q',
     title: {
-      de: 'Kaiserin — Sprung über den Bauernwall',
-      en: 'Empress — Over the Pawn Wall',
+      de: 'Kaiserin: Über den Bauernwall',
+      en: 'Empress: Over the Pawn Wall',
     },
     prompt: {
-      de: 'Der schwarze Bauer auf f5 bedroht deine Dame auf e4, doch die gegnerische Dame auf g5 steht ungedeckt hinter dem Wall. Schlag zu!',
-      en: 'Black’s f5 pawn threatens your e4 Queen, but Black’s Queen on g5 stands undefended behind the pawn wall. Strike!',
+      de: 'Der schwarze Bauer auf f5 greift deine Dame auf e4 an. Hinter den Bauern steht die schwarze Dame auf g5, ungedeckt. Hol sie dir.',
+      en: 'Black’s pawn on f5 attacks your Queen on e4. Behind the pawns, Black’s Queen on g5 is undefended. Take it.',
     },
     hint: {
-      de: 'Aktiviere die Kaiserin auf De4 und springe im Rösselsprung nach g5 — kein Schach, aber die schwarze Dame ist weg!',
-      en: 'Activate Empress on Qe4 and knight-leap to g5 — no check given, and Black’s Queen vanishes!',
+      de: 'Setz die Kaiserin auf e4 ein und spring wie ein Springer nach g5. Das gibt kein Schach, und die schwarze Dame ist weg.',
+      en: 'Use Empress on e4 and leap like a knight to g5. It gives no check, and Black’s Queen is gone.',
     },
     success: {
-      de: 'Volltreffer! De4×g5 überspringt die Bauernkette ohne Schach und kassiert die ungedeckte schwarze Dame.',
-      en: 'Bullseye! Qe4×g5 leaps straight over the pawn chain without giving check and wins Black’s undefended Queen.',
+      de: 'Richtig. De4×g5 springt ohne Schach über die Bauern und schlägt die ungedeckte Dame.',
+      en: 'Correct. Qe4×g5 leaps over the pawns without check and takes the undefended Queen.',
     },
     setup: {
       pieces: [
