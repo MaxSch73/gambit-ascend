@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --no-warnings tests/engine.test.ts"
+    "test": "node --no-warnings tests/engine.test.ts && node --no-warnings tests/ui.test.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
@@ -17,6 +17,8 @@
     "vite": "^8.4.0"
   },
   "dependencies": {
+    "@fontsource-variable/source-serif-4": "^5.3.1",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
     "trystero": "^0.27.0"
   }
 }

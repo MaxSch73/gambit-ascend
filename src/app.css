@@ -1,9 +1,45 @@
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+
+/* Source Serif 4 nur mit lateinischen Zeichen (Variable, wght + opsz) */
+@font-face {
+  font-family: 'Source Serif 4 Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2') format('woff2-variations');
+}
+
 :root {
-  --bg: #13101b; --card: #1d1828; --text: #f3ecdf; --muted: #a79fb4;
-  --gold: #e2b04a; --violet: #8b6cff; --light: #eadcc0; --dark: #8a6449;
-  --ui: system-ui, 'Segoe UI', sans-serif; --display: Georgia, 'Times New Roman', serif; --mono: ui-monospace, Consolas, monospace;
+  /* Tisch */
+  --table: #1b1714; --panel: #251f1a; --panel-2: #2e2620; --line: #3a312a;
+  --ink: #f1e9da; --muted: #a3968a; --ink-dark: #1b1714;
+
+  /* Mechaniken: nur für Spielzustand */
+  --evo: #d9a23a; --evo-hi: #f4c860; --evo-lo: #2b2117;
+  --hero: #2f6bd8; --hero-hi: #9dbdf6; --hero-lo: #14284d;
+  --champ: #b22a40; --champ-hi: #ee7183; --champ-lo: #4a0f1a;
+  --danger: #d8432f;
+
+  /* Marker auf dem Brett */
+  --mk-last: rgb(201 211 90 / .45); --mk-sel: rgb(201 211 90 / .7); --mk-move: rgb(28 24 20 / .3);
+
+  --ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --display: 'Source Serif 4 Variable', Georgia, serif;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --bar: 44px;
   color-scheme: dark;
 }
+
+/* Brett-Themes */
+[data-board='walnut'] { --sq-light: #ead8b3; --sq-dark: #a97b52; }
+[data-board='slate'] { --sq-light: #e6e2d6; --sq-dark: #6e7e86; }
+[data-board='tournament'] { --sq-light: #efede4; --sq-dark: #5c7a64; }
+
 * { box-sizing: border-box; }
-body { margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #2a1f45 0%, var(--bg) 60%) fixed; color: var(--text); font: 16px/1.5 var(--ui); min-height: 100vh; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--table); color: var(--ink); font: 16px/1.5 var(--ui); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tnum { font-variant-numeric: tabular-nums; }
