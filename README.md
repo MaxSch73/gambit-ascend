@@ -1,8 +1,12 @@
 # Gambit Ascend
 
-Schach mit **Evolutionen**, **Helden** und **Champions**. Vor der Partie belegst du bis zu drei Slots, danach gelten die normalen Schachregeln, nur deine Figuren können mehr.
+Schach mit **Evolutionen**, **Helden** und **Champions**. Vor der Partie wählst du bis zu drei Karten, danach gelten die normalen Schachregeln, nur deine Figuren können mehr.
 
 Spielen: lokal zu zweit an einem Gerät, gegen den Computer oder online. Online erstellt einer einen Raum und schickt den Link, der andere öffnet ihn.
+
+Live: https://maxsch73.github.io/gambit-ascend/
+
+Bis Dezember 2026 hieß das Projekt „Schach 2027“ (Repo `schach-2027`). Die alte Adresse `maxsch73.github.io/schach-2027` funktioniert nicht mehr.
 
 ## Regeln
 

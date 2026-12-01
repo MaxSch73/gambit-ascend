@@ -17,6 +17,7 @@ export interface Net {
   leave(): void;
 }
 
+// Alter Projektname bleibt absichtlich: eine neue ID trennt Räume von älteren Builds.
 const APP_ID = 'schach-2027';
 const ROOM_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
 
