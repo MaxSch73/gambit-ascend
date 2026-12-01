@@ -347,6 +347,18 @@ await test('parseMatchRecord prüft gespeicherte Partien vollständig', () => {
   assert.deepEqual(parseMatchRecord({ id, key, start, actions, end })?.state.result, end);
   assert.equal(parseMatchRecord({ id, key, start, actions, end: { winner: 'x', reason: 'r' } })?.state.result, null);
   assert.equal(parseMatchRecord({ id, key, start, actions, end: { winner: null, reason: 'x'.repeat(61) } })?.state.result, null);
+
+  // Bedenkzeit, Format und Uhrenstand überstehen Neuladen
+  const clock = { ms: { w: 250_000, b: 290_000 }, active: 'w', lastTick: 1_000, running: true };
+  const timed = parseMatchRecord({ id, key, start, actions, format: 'mirror', tc: '5+3', clock });
+  assert.equal(timed?.format, 'mirror');
+  assert.equal(timed?.tc, '5+3');
+  assert.deepEqual(timed?.clock, clock);
+  const bad = parseMatchRecord({ id, key, start, actions, format: 'x', tc: '99+0', clock });
+  assert.equal(bad?.format, undefined);
+  assert.equal(bad?.tc, undefined);
+  assert.equal(bad?.clock, undefined);
+  assert.equal(parseMatchRecord({ id, key, start, actions, tc: '5+3', clock: { ...clock, ms: { w: -1, b: 0 } } })?.clock, undefined);
 });
 
 // ---------- local() Transport-Lebenszyklus & 3.-Peer-Isolation ----------

@@ -764,7 +764,8 @@
     // Eigene gespeicherte Partie in diesem Raum fortsetzen (komplett über play() geprüft).
     const rec = readJson(recKey(code, host), null, parseMatchRecord);
     if (rec) {
-      applyStart(rec.start, rec.state, rec.actions, rec.id, rec.key);
+      applyStart(rec.start, rec.state, rec.actions, rec.id, rec.key, rec.format, rec.tc);
+      if (clock && rec.clock) clock = { ...clock, ...rec.clock, flagged: null };
       peerGone = true;
       if (!rec.state.result) disconnectedAt = Date.now();
     }
@@ -1267,7 +1268,11 @@
   $effect(() => {
     const g = game;
     if (!g?.id || !g.key || !g.start || !room) return;
-    const rec: MatchRecord = { id: g.id, key: g.key, start: g.start, actions: g.actions, at: Date.now(), end: g.s.result };
+    const c = clock;
+    const rec: MatchRecord = {
+      id: g.id, key: g.key, start: g.start, actions: g.actions, at: Date.now(), end: g.s.result, format: g.format, tc: g.tc,
+      ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running } } : {}),
+    };
     writeJson(recKey(room, isHost), rec);
   });
 

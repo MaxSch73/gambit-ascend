@@ -16,13 +16,13 @@ Noch offen (Ideen):
 7. **Einstellungen-Zahnrad am Brett.** Zugpunkte an/aus, Auto-Dame, Animationen, Klänge an einer Stelle statt verstreut.
 8. **Fokus-Modus.** Alles außer Brett, Uhren und Zugliste ausblenden.
 
-## Priorisierte Liste (Review, Dezember 2026)
+## Priorisierte Liste (Review)
 
 Nur ein Vorschlag, nichts davon ist gebaut. Vorrang haben weiter Stabilität, Balance und Rätsel. Ziel ist mehr Spannung ohne Chaos: wenige neue Regeln, eher mehr Gründe zum Wiederkommen und bessere Lernhilfen.
 
 Bewertung: **Nutzen** (für Spieler), **Aufwand** (S = Stunden, M = 1–2 Tage, L = länger), **Risiko** (für Balance und Komplexität der Regeln).
 
-### Priorisierte Liste
+### Tabelle
 
 | # | Idee | Nutzen | Aufwand | Risiko | Warum |
 |---|------|--------|---------|--------|-------|

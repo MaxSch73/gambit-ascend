@@ -11,6 +11,8 @@ import {
   type Loadout,
   type State,
 } from '../core/chess.ts';
+import { isTimeControlId, type TimeControlId } from './clock.ts';
+import type { GameFormat } from './modes.ts';
 
 export interface PlayerSide {
   name: string;
@@ -309,6 +311,25 @@ export interface MatchRecord {
   at: number;
   /** Ende ohne Zug (Zeit, Remis-Einigung, Abbruch): steht nicht in `actions`, darum extra. */
   end?: State['result'];
+  format?: GameFormat;
+  tc?: TimeControlId;
+  /** Uhrenstand beim letzten Speichern; `lastTick` ist absolut, die Zeit während des Neuladens zählt also mit. */
+  clock?: SavedClock;
+}
+
+export interface SavedClock {
+  ms: Record<Color, number>;
+  active: Color;
+  lastTick: number;
+  running: boolean;
+}
+
+function parseSavedClock(x: unknown): SavedClock | undefined {
+  if (!isRecord(x) || !isRecord(x.ms)) return undefined;
+  const okMs = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  if (!okMs(x.ms.w) || !okMs(x.ms.b) || (x.active !== 'w' && x.active !== 'b')) return undefined;
+  if (typeof x.lastTick !== 'number' || !Number.isFinite(x.lastTick) || typeof x.running !== 'boolean') return undefined;
+  return { ms: { w: x.ms.w as number, b: x.ms.b as number }, active: x.active, lastTick: x.lastTick, running: x.running };
 }
 
 /** Liest eine gespeicherte Partie und spielt sie zur Prüfung komplett über `play()` nach. */
@@ -324,5 +345,14 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
       typeof end.reason === 'string' && end.reason.length <= 60) {
     state = { ...state, result: { winner: end.winner, reason: end.reason } };
   }
-  return { id: raw.id, key: raw.key, start, actions: synced.actions, at, state, ...(state.result ? { end: state.result } : {}) };
+  const format: GameFormat | undefined = raw.format === 'mirror' || raw.format === 'draft' || raw.format === 'free' ? raw.format : undefined;
+  const tc = isTimeControlId(raw.tc) ? raw.tc : undefined;
+  const clock = tc && tc !== 'none' ? parseSavedClock(raw.clock) : undefined;
+  return {
+    id: raw.id, key: raw.key, start, actions: synced.actions, at, state,
+    ...(state.result ? { end: state.result } : {}),
+    ...(format ? { format } : {}),
+    ...(tc ? { tc } : {}),
+    ...(clock ? { clock } : {}),
+  };
 }
