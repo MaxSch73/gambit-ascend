@@ -391,7 +391,7 @@
 
 <style>
   .pz-page {
-    max-width: 1040px; margin: 0 auto; padding: 12px 14px 24px;
+    max-width: 1360px; margin: 0 auto; padding: 12px 14px 24px;
     display: grid; gap: 12px;
   }
 
@@ -430,7 +430,7 @@
   .chk { width: 13px; height: 13px; color: var(--evo-hi); flex: none; }
 
   .workspace {
-    --bs: min(calc(100vw - 28px), 540px);
+    --bs: min(calc(100vw - 28px), 720px);
     display: grid; gap: 14px; justify-content: center;
     grid-template-columns: var(--bs);
   }
@@ -536,12 +536,12 @@
   @media (min-width: 780px) {
     .workspace {
       --side: clamp(300px, 36vw, 370px);
-      --bs: min(calc(100dvh - var(--bar) - 140px), calc(100vw - var(--side) - 56px), 580px);
+      --bs: min(calc(100dvh - var(--bar) - 150px), calc(100vw - var(--side) - 56px), 900px);
       grid-template-columns: var(--bs) var(--side);
       gap: 18px;
       align-items: start;
     }
-    .strip { flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; }
+    /* Rätselleiste bleibt einzeilig (scrollt), damit die Brett-Höhe stimmt */
   }
 
   @media (max-width: 480px) {
