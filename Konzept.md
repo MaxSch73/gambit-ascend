@@ -1,4 +1,4 @@
-# Schach 2027 – Evolutionen, Helden, Champions
+# Gambit Ascend – Evolutionen, Helden, Champions
 
 > Das ist das ursprüngliche Ideenpapier. Was tatsächlich gilt, steht im Spiel unter „Regeln“ und in `src/core/chess.ts`. Abweichungen im Prototyp: Helden sind alle einmal pro Partie einsetzbar (auch der Seher), ein Punktebudget gibt es noch nicht, und beide wählen ihr Loadout gleichzeitig und verdeckt statt im Draft.
 
@@ -79,7 +79,7 @@ Die Champion-Nachteile sind bewusst eingebaut. In Clash Royale sind Champions eb
 ## Meta-Progression (optional, für eine App)
 - **Meisterschaften** wie in Clash Royale: Wer oft mit dem Evo-Springer spielt, schaltet Skins, Titel und Animationen frei.
 - **Saisonale Rotation:** Pro Saison sind z. B. 4 Evos und 4 Helden im gewerteten Modus erlaubt. Das hält die Meta frisch.
-- **Gewertete Partien weiterhin auch klassisch.** Schach 2027 wäre ein eigener Modus.
+- **Gewertete Partien weiterhin auch klassisch.** Gambit Ascend wäre ein eigener Modus.
 
 ## Offene Risiken
 - **Balance:** Schach ist extrem empfindlich, schon ein zusätzliches Feld Bewegung kann eine Eröffnung zerstören. Deshalb Partien testen und mitzählen, wie oft welches Loadout gewinnt.

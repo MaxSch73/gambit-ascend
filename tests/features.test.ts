@@ -1,4 +1,4 @@
-// Tests für Modi, Schachuhr, Replay-Links/S27-PGN und Emotes: node --no-warnings tests/features.test.ts
+// Tests für Modi, Schachuhr, Replay-Links/PGN und Emotes: node --no-warnings tests/features.test.ts
 import assert from 'node:assert/strict';
 import {
   legalActions,
@@ -439,7 +439,7 @@ await test('clock: 60-Sekunden-Abbruchtimer bei Verbindungsverlust', () => {
 });
 
 // ============================================================
-// 3. replay.ts — URL-Kodierung, Validierung & S27-PGN-Export
+// 3. replay.ts — URL-Kodierung, Validierung & PGN-Export
 // ============================================================
 
 await test('replay: Round-Trip mit Zügen, Umwandlung, Helden, Champions und Aufgabe', () => {
@@ -486,8 +486,8 @@ await test('replay: Round-Trip mit Zügen, Umwandlung, Helden, Champions und Auf
   for (const input of [
     token,
     `${REPLAY_HASH_PREFIX}${token}`,
-    `https://schach2027.example/#replay=${token}`,
-    `https://schach2027.example/?replay=${token}`,
+    `https://gambit-ascend.example/#replay=${token}`,
+    `https://gambit-ascend.example/?replay=${token}`,
   ]) {
     assert.equal(extractReplayToken(input), token);
     const decoded = decodeReplay(input);
@@ -578,7 +578,7 @@ await test('replay: formatS27Pgn erzeugt sauberen DE- und EN-Export', () => {
   assert.equal(s.result?.winner, 'b');
 
   const pgnDe = formatS27Pgn({ w, b, names: { w: 'Max "M"', b: 'Clara' }, finalState: s, lang: 'de' });
-  assert.ok(pgnDe.includes('[Event "Schach 2027"]'));
+  assert.ok(pgnDe.includes('[Event "Gambit Ascend"]'));
   assert.ok(pgnDe.includes('[White "Max \\"M\\""]'));
   assert.ok(pgnDe.includes('[Black "Clara"]'));
   assert.ok(pgnDe.includes('[WhiteLoadout "Evo: Wilder Sprung | Held: Seher | Champion: Monarch"]'));

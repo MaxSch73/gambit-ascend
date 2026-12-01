@@ -3,19 +3,20 @@
 ## Fertig
 - **Spiellogik (`src/core/chess.ts`)**: vollständige Schachregeln (Schach, Matt, Patt, Rochade, en passant, Umwandlung sowie automatisches Remis bei ungenügendem Material, dreifacher Stellungswiederholung und 50-Züge-Regel) plus Großmeister-balancierte 4 Evolutionen (Kampfladung: neues Feld in gegnerischer Hälfte, Schlagen oder Schach), 4 Helden und 2 Champions (ab dem 9. Zug, `CHAMP_FIRST_PLY = 16`). Abgedeckt durch Unit-Tests in `tests/engine.test.ts` und Balance-Simulation (`npm run sim`).
 - **Drei Spielformate (`src/lib/modes.ts`, `src/DraftBoard.svelte`, `src/Picker.svelte`)**:
-  - **Spiegel-Match** (Standard): beide Seiten spielen dasselbe ausgewürfelte Loadout (`evo !== hero`) mit 1-Klick-„Neu würfeln“ lokal/gegen Bot bzw. kryptografisch gemeinsamem Seed (`combineMirrorSeed`) im Online-P2P.
-  - **Offener Draft**: je 1 globaler Bann und Reverse-Snake-Picks (`W1 → B2 → W2 → B1`) mit „Eine Karte pro Figur“-Regel — spielbar lokal, gegen den Bot und live über Online-P2P.
+  - **Spiegelpartie** (Standard): beide Seiten spielen dasselbe ausgewürfelte Loadout (`evo !== hero`) mit 1-Klick-„Neu würfeln“ lokal/gegen Bot bzw. kryptografisch gemeinsamem Seed (`combineMirrorSeed`) im Online-P2P.
+  - **Abwechselnd wählen** (intern „Draft“): je 1 globaler Bann und Reverse-Snake-Picks (`W1 → B2 → W2 → B1`) mit „Eine Karte pro Figur“-Regel — spielbar lokal, gegen den Bot und live über Online-P2P.
   - **Freie Wahl**: verdeckte Loadout-Wahl mit lokaler Übergabe-Ansicht bzw. gehärtetem Online-Commit-Reveal sowie sanftem Konflikt-Hinweis bei gleicher Figur für Evolution und Held.
 - **KI-Bot im Web Worker (`src/lib/bot.ts`, `src/lib/botWorker.ts`, `src/lib/botClient.ts`)**: drei Spielstärken (`Einsteiger`, `Verein`, `Meister`), Farbwahl (`Weiß`, `Schwarz`, `Zufall`), alle drei Formate und Bedenkzeiten. Abgedeckt durch `tests/bot.test.ts`.
-- **10 Karten-Taktik-Puzzles (`src/lib/puzzles.ts`, `src/PuzzleView.svelte`)**: jede der 10 Karten in einem kurzen, interaktiven Rätsel auf Deutsch und Englisch mit Fortschrittsspeicherung (`s27:puzzles`). Abgedeckt durch `tests/puzzles.test.ts`.
+- **10 Karten-Rätsel (`src/lib/puzzles.ts`, `src/PuzzleView.svelte`)**: jede der 10 Karten in einem kurzen, interaktiven Rätsel auf Deutsch und Englisch mit Fortschrittsspeicherung (`s27:puzzles`). Abgedeckt durch `tests/puzzles.test.ts`.
 - **Schachuhren, Abbruch-Timer, Remis-Angebot & Reaktionen (`src/lib/clock.ts`, `src/lib/emotes.ts`, `src/EmoteBar.svelte`)**:
   - Bedenkzeiten `Unbegrenzt`, `5+3`, `10+5` und `15+10` mit Zehntelsekunden unter 10 s, P2P-Uhrensynchronisation (±4 s Toleranz) und Zeitüberschreitung.
   - 60-Sekunden-Abbruch-Timer im Online-P2P bei getrenntem Gegner.
   - Freiwilliges Remis-Angebot (`Remis anbieten` mit Bestätigung lokal und über P2P).
   - Zurückhaltende Schachclub-Kurzreaktionen (Emotes) mit 3-Sekunden-Sperre und Stummschalten im Online-P2P.
-- **Replay-Links, S27-PGN & Schlüsselmoment-Analyse (`src/lib/replay.ts`, `src/Game.svelte`)**:
+- **Texte**: alle sichtbaren Texte (DE/EN) in `src/lib/i18n.ts` und `src/lib/puzzles.ts` sind auf klare Alltagssprache umgeschrieben, ohne Fachbegriffe wie Loadout, Commitment oder Draft.
+- **Replay-Links, PGN & Schlüsselmoment-Analyse (`src/lib/replay.ts`, `src/Game.svelte`)**:
   - Teilbare `#replay=...`-URLs (ohne Backend, komplett über `play()` verifiziert) mit direktem Start im schreibgeschützten Replay-Modus.
-  - S27-PGN-Export (DE/EN) per Klick in die Zwischenablage.
+  - PGN-Export (DE/EN) per Klick in die Zwischenablage.
   - Asynchrone Schlüsselmoment-Analyse im Web Worker nach Partieende (ab 6 Halbzügen) und im Replay-Modus mit Klick-Sprüngen zu Wendepunkten.
   - Alle v2-Features abgedeckt durch `tests/features.test.ts`.
 - **Online über trystero (P2P) & `?net=local`**:

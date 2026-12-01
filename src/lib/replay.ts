@@ -1,4 +1,4 @@
-// Kompakte, backend-freie Replay-Links (#replay=...) und S27-PGN-Export für Schach 2027.
+// Kompakte, backend-freie Replay-Links (#replay=...) und PGN-Export für Gambit Ascend.
 // Rein, deterministisch, ohne externe Abhängigkeiten; jede geladene Partie wird streng über `play()` geprüft.
 import {
   CHAMPS,
@@ -260,7 +260,7 @@ export function decodeReplay(hashOrToken: string): ReplayData | null {
   return { w, b, names, actions, states };
 }
 
-// ---------- S27-PGN-Export ----------
+// ---------- PGN-Export ----------
 
 const EVO_NAMES_EN: Partial<Record<Kind, string>> = {
   p: 'Veteran',
@@ -353,7 +353,7 @@ function pgnResultToken(state: State): string {
   return '1/2-1/2';
 }
 
-/** Erzeugt einen lesbaren S27-PGN-Export mit Kopfzeilen, Loadouts, Ergebnis und nummerierten Zügen. */
+/** Erzeugt einen lesbaren PGN-Export mit Kopfzeilen, Loadouts, Ergebnis und nummerierten Zügen. */
 export function formatS27Pgn(data: {
   w: Loadout;
   b: Loadout;
@@ -369,7 +369,7 @@ export function formatS27Pgn(data: {
   const bLo = escapePgnTag(formatLoadoutTag(data.b, lang));
 
   const headers = [
-    '[Event "Schach 2027"]',
+    '[Event "Gambit Ascend"]',
     `[White "${wName}"]`,
     `[Black "${bName}"]`,
     `[WhiteLoadout "${wLo}"]`,

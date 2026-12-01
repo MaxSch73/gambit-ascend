@@ -1,4 +1,4 @@
-// Spielformate für Schach 2027: Spiegel-Match (deterministisch), Offener Draft (Bans + Snake-Picks) und Freie Wahl.
+// Spielformate für Gambit Ascend: Spiegel-Match (deterministisch), Offener Draft (Bans + Snake-Picks) und Freie Wahl.
 // Rein, unveränderlich und deterministisch (kein DOM, kein Zufall).
 import { sanitizeLoadout, type Color, type Kind, type Loadout } from '../core/chess.ts';
 import { sha256Sync } from './protocol.ts';

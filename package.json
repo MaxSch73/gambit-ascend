@@ -1,9 +1,9 @@
 {
-  "name": "schach-2027",
+  "name": "gambit-ascend",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Schach mit Evolutionen, Helden und Champions. Lokal oder online gegeneinander.",
+  "description": "Gambit Ascend: Schach mit Evolutionen, Helden und Champions. Lokal oder online gegeneinander.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

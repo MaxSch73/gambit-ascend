@@ -1,4 +1,4 @@
-# Schach 2027
+# Gambit Ascend
 
 Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. Vite + TypeScript + Svelte 5, Deploy auf GitHub Pages bei Push auf `main`.
 

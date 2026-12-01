@@ -75,7 +75,7 @@ test('evaluate: Materialvorteil und Terminalzustände (Matt / Remis)', () => {
   assert.equal(evaluate(drawn), 0);
 });
 
-test('evaluate: Schach-2027 Fähigkeiten (Evo, Hero, Shield, Frozen, Stasis, QueenLimit, Champ)', () => {
+test('evaluate: Gambit-Ascend Fähigkeiten (Evo, Hero, Shield, Frozen, Stasis, QueenLimit, Champ)', () => {
   // Evo bonus: evolved Knight vs unevolved Knight
   const sUnevo = emptyBoard({ evo: 'n', hero: null, champ: null }, NONE);
   sUnevo.board[sq('e1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
