@@ -1,0 +1,192 @@
+<script lang="ts">
+  import { EMOTES, EMOTE_COOLDOWN_MS, emoteLabel, type EmoteId } from './lib/emotes';
+  import { prefs } from './lib/prefs.svelte';
+  import { t } from './lib/i18n';
+  import Icon from './lib/Icon.svelte';
+
+  let {
+    onsend,
+    muted,
+    ontoggleMute,
+    cooldownMs = 0,
+    disabled = false,
+  }: {
+    onsend: (id: EmoteId) => void;
+    muted: boolean;
+    ontoggleMute: () => void;
+    cooldownMs?: number;
+    disabled?: boolean;
+  } = $props();
+
+  let open = $state(false);
+  let rootEl = $state<HTMLDivElement | undefined>(undefined);
+  let localRemaining = $state(0);
+  let localUntil = 0;
+  let tickTimer: ReturnType<typeof setInterval> | undefined;
+
+  const tr = $derived(t(prefs.lang));
+  const activeCooldown = $derived(Math.max(cooldownMs, localRemaining));
+  const cooling = $derived(activeCooldown > 0);
+  const cooldownSec = $derived(Math.ceil(activeCooldown / 1000));
+  const triggerDisabled = $derived(disabled || cooling);
+
+  function startLocalCooldown() {
+    localUntil = Date.now() + EMOTE_COOLDOWN_MS;
+    localRemaining = EMOTE_COOLDOWN_MS;
+    clearInterval(tickTimer);
+    tickTimer = setInterval(() => {
+      const rem = Math.max(0, localUntil - Date.now());
+      localRemaining = rem;
+      if (rem <= 0) {
+        clearInterval(tickTimer);
+        tickTimer = undefined;
+      }
+    }, 120);
+  }
+
+  $effect(() => () => clearInterval(tickTimer));
+
+  function toggleOpen() {
+    if (triggerDisabled) return;
+    open = !open;
+  }
+
+  function pickEmote(id: EmoteId) {
+    if (disabled || cooling) return;
+    onsend(id);
+    open = false;
+    startLocalCooldown();
+  }
+
+  function onWindowPointerDown(e: PointerEvent) {
+    if (!open || !rootEl) return;
+    if (e.target instanceof Node && !rootEl.contains(e.target)) {
+      open = false;
+    }
+  }
+
+  function onWindowKeyDown(e: KeyboardEvent) {
+    if (!open) return;
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      open = false;
+    }
+  }
+</script>
+
+<svelte:window onpointerdown={onWindowPointerDown} onkeydown={onWindowKeyDown} />
+
+<div class="emote-wrap" bind:this={rootEl}>
+  <button
+    type="button"
+    class="btn"
+    class:open
+    class:muted
+    disabled={triggerDisabled}
+    aria-haspopup="dialog"
+    aria-expanded={open}
+    aria-label={tr.emotesLabel}
+    title={muted ? `${tr.emotesLabel} (${tr.emotesMuted})` : tr.emotesLabel}
+    onclick={toggleOpen}
+  >
+    <span class="glyph" aria-hidden="true">{muted ? '×' : '♔'}</span>
+    <span class="lbl">
+      {#if cooling}
+        <span class="tnum">{cooldownSec}s</span>
+      {:else}
+        {tr.emotesLabel}
+      {/if}
+    </span>
+  </button>
+
+  {#if open}
+    <div class="pop" role="dialog" aria-label={tr.emotesLabel}>
+      <div class="grid">
+        {#each EMOTES as e}
+          <button
+            type="button"
+            class="item"
+            disabled={disabled || cooling}
+            onclick={() => pickEmote(e.id)}
+          >
+            <span class="ic" aria-hidden="true">{e.icon}</span>
+            <span class="tx">{emoteLabel(e.id, prefs.lang)}</span>
+          </button>
+        {/each}
+      </div>
+
+      <div class="foot">
+        <span class="mute-lbl">
+          <span class="mic"><Icon name={muted ? 'mute' : 'sound'} /></span>
+          <span>{tr.emotesMuted}</span>
+        </span>
+        <button
+          type="button"
+          class="sw"
+          role="switch"
+          aria-checked={muted}
+          aria-label={tr.emotesMuteToggle}
+          onclick={ontoggleMute}
+        >
+          {muted ? tr.on : tr.off}
+        </button>
+      </div>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .emote-wrap { position: relative; display: inline-flex; }
+
+  .btn {
+    height: 36px; padding: 0 11px; border-radius: 5px; border: 1px solid var(--line);
+    background: var(--panel); cursor: pointer; font-size: 14px; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    width: 100%;
+    transition: background-color 120ms var(--ease), border-color 120ms var(--ease), opacity 120ms var(--ease);
+  }
+  .btn:hover:not(:disabled) { background: var(--panel-2); }
+  .btn.open { border-color: var(--muted); background: var(--panel-2); }
+  .btn.muted { color: var(--muted); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .glyph { font-size: 13px; line-height: 1; color: var(--muted); }
+
+  .pop {
+    position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 16;
+    width: min(296px, calc(100vw - 24px));
+    padding: 8px; border-radius: 7px; border: 1px solid var(--line);
+    background: var(--panel); box-shadow: 0 10px 28px rgb(0 0 0 / .48);
+    display: grid; gap: 8px;
+  }
+
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .item {
+    display: flex; align-items: center; gap: 7px; text-align: left;
+    padding: 7px 8px; border-radius: 5px; border: 1px solid var(--line);
+    background: var(--table); cursor: pointer; font-size: 13px; line-height: 1.25;
+    min-width: 0;
+    transition: background-color 110ms var(--ease), border-color 110ms var(--ease);
+  }
+  .item:hover:not(:disabled) { background: var(--panel-2); border-color: var(--muted); }
+  .item:disabled { opacity: .45; cursor: default; }
+  .ic {
+    width: 18px; flex: none; text-align: center;
+    font-weight: 600; font-size: 12px; color: var(--evo-hi);
+  }
+  .tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding-top: 7px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted);
+  }
+  .mute-lbl { display: inline-flex; align-items: center; gap: 6px; }
+  .mic { width: 13px; height: 13px; display: block; }
+  .sw {
+    height: 26px; padding: 0 9px; border-radius: 4px; border: 1px solid var(--line);
+    background: transparent; cursor: pointer; font-size: 12px; color: var(--ink);
+  }
+  .sw:hover { background: var(--panel-2); }
+  .sw[aria-checked='true'] {
+    background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600;
+  }
+</style>

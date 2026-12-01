@@ -4,7 +4,7 @@
 
 export type Color = 'w' | 'b';
 export type Kind = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
-export interface Piece { id: number; c: Color; k: Kind; charge: number }
+export interface Piece { id: number; c: Color; k: Kind; charge: number; visited?: number[] }
 export interface Loadout { evo: Kind | null; hero: Kind | null; champ: 'k' | 'q' | null }
 export type Action =
   | { t: 'move'; from: number; to: number; promo?: Kind }
@@ -35,44 +35,156 @@ export interface State {
   result: null | { winner: Color | null; reason: string };
 }
 
+export interface PositionSpec {
+  pieces: { sq: number; c: Color; k: Kind; charge?: number; visited?: number[]; id?: number }[];
+  turn?: Color;
+  ply?: number;
+  loadout?: Partial<Record<Color, Loadout>>;
+  castle?: State['castle'];
+  ep?: number;
+  heroUsed?: Record<Color, boolean>;
+  champReady?: Record<Color, number>;
+  queenLimit?: Record<Color, number>;
+  shield?: Timed[];
+  frozen?: Timed[];
+}
+
 // ---------- Karten ----------
 
-/** Evolution: passiv. Jede Figur dieser Art lädt sich durch eigene Züge auf (Schlagen zählt doppelt). */
+/** Evolution: passiv. Jede Figur dieser Art lädt sich durch Kampfladung auf (neues Feld in gegnerischer Hälfte, Schlagen oder Schach — max. +1 pro Zug). */
 export const EVOS: Partial<Record<Kind, { name: string; need: number; text: string }>> = {
-  p: { name: 'Veteran', need: 2, text: 'Darf zusätzlich 1 Feld seitwärts auf ein leeres Feld ziehen.' },
+  p: { name: 'Veteran', need: 2, text: 'Darf einmal pro Aufladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).' },
   n: { name: 'Wilder Sprung', need: 3, text: 'Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).' },
-  b: { name: 'Farbwechsler', need: 3, text: 'Zieht oder schlägt zusätzlich 1 Feld gerade und wechselt so die Feldfarbe.' },
-  r: { name: 'Rammbock', need: 4, text: 'Darf beim Ziehen über genau eine eigene Figur hinweg.' },
+  b: { name: 'Farbwechsler', need: 3, text: 'Darf zusätzlich 1 Feld gerade auf ein leeres Feld ziehen und so die Feldfarbe wechseln.' },
+  r: { name: 'Rammbock', need: 2, text: 'Darf beim Ziehen über genau eine eigene Figur hinweg.' },
 };
 /** Held: aktive Fähigkeit statt eines Zugs, einmal pro Partie, nutzbar von jeder Figur dieser Art. */
 export const HEROES: Partial<Record<Kind, { name: string; text: string }>> = {
   p: { name: 'Schildträger', text: 'Er und die eigenen Figuren direkt links und rechts können im nächsten gegnerischen Zug nicht geschlagen werden.' },
-  n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einer eigenen Figur (nicht König) in Springer-Reichweite.' },
-  b: { name: 'Seher', text: 'Friert die erste gegnerische Figur (nicht König) auf einer seiner Diagonalen für einen Zug ein.' },
+  n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (ohne Schach).' },
+  b: { name: 'Seher', text: 'Versteinert die erste gegnerische Figur (nicht König) auf einer Diagonale für 2 Züge: eingefroren und unschlagbar.' },
   r: { name: 'Bollwerk', text: 'Unschlagbar für die nächsten 2 gegnerischen Züge, darf dafür im nächsten eigenen Zug nicht ziehen.' },
 };
 /** Champion: König oder Dame, Fähigkeit mit Abklingzeit, dafür ein Nachteil. */
 export const CHAMPS: Record<'k' | 'q', { name: string; cooldown: number; text: string; cost: string }> = {
-  k: { name: 'Monarch', cooldown: 8, text: 'Teleportiert sich auf ein freies, sicheres Feld im Abstand von bis zu 2, auch aus dem Schach.', cost: 'Keine Rochade.' },
-  q: { name: 'Kaiserin', cooldown: 6, text: 'Springt in diesem Zug wie ein Springer (auch schlagend).', cost: 'Danach zieht sie 2 eigene Züge lang nur wie ein König.' },
+  k: { name: 'Monarch', cooldown: 10, text: 'Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld (ohne zu springen), auch aus dem Schach.', cost: 'Keine Rochade.' },
+  q: { name: 'Kaiserin', cooldown: 8, text: 'Springt in diesem Zug wie ein Springer (auch schlagend, ohne Schach).', cost: 'Danach zieht sie 2 eigene Züge lang nur wie ein König.' },
 };
-/** Ab diesem Halbzug sind Champions erstmals bereit (beide Seiten haben dann 5 Züge gemacht). */
-export const CHAMP_FIRST_PLY = 10;
+/** Ab diesem Halbzug sind Champions erstmals bereit (beide Seiten haben dann 8 Züge gemacht). */
+export const CHAMP_FIRST_PLY = 16;
 
 export const NAMES: Record<Kind, string> = { p: 'Bauer', n: 'Springer', b: 'Läufer', r: 'Turm', q: 'Dame', k: 'König' };
 const LETTER: Record<Kind, string> = { p: '', n: 'S', b: 'L', r: 'T', q: 'D', k: 'K' };
 
 // ---------- Hilfen ----------
 
-/** Tiefe Kopie; JSON statt structuredClone, damit auch Svelte-Proxys als Eingabe gehen. */
-const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+function copyTimed(list: Timed[]): Timed[] {
+  const len = list.length;
+  const out: Timed[] = Array(len);
+  for (let i = 0; i < len; i++) {
+    const x = list[i];
+    out[i] = { id: x.id, until: x.until };
+  }
+  return out;
+}
+
+function copyNums(xs: number[]): number[] {
+  const len = xs.length;
+  const out: number[] = Array(len);
+  for (let i = 0; i < len; i++) out[i] = xs[i];
+  return out;
+}
+
+/**
+ * Schnelle, reine Strukturkopie eines Spielzustands (Proxy-sicher für Svelte 5).
+ * Das 64er-Brett wird flach kopiert; Figurenobjekte werden erst bei Mutation geklont.
+ * Mit `light = true` (für Legaliätsprüfungen) werden `history`, `last` und `posCounts` nicht kopiert.
+ */
+export function cloneState(s: State, light = false): State {
+  const board: (Piece | null)[] = Array(64);
+  for (let i = 0; i < 64; i++) board[i] = s.board[i];
+
+  const castle = {
+    w: { k: s.castle.w.k, q: s.castle.w.q },
+    b: { k: s.castle.b.k, q: s.castle.b.q },
+  };
+  const heroUsed = { w: s.heroUsed.w, b: s.heroUsed.b };
+  const champReady = { w: s.champReady.w, b: s.champReady.b };
+  const queenLimit = { w: s.queenLimit.w, b: s.queenLimit.b };
+  const shield = copyTimed(s.shield);
+  const frozen = copyTimed(s.frozen);
+
+  if (light) {
+    return {
+      board,
+      turn: s.turn,
+      ply: s.ply,
+      castle,
+      ep: s.ep,
+      loadout: s.loadout,
+      heroUsed,
+      champReady,
+      queenLimit,
+      shield,
+      frozen,
+      nextId: s.nextId,
+      history: s.history,
+      last: s.last,
+      halfmove: s.halfmove ?? 0,
+      posCounts: s.posCounts,
+      result: s.result,
+    };
+  }
+
+  const loadout = {
+    w: { evo: s.loadout.w.evo, hero: s.loadout.w.hero, champ: s.loadout.w.champ },
+    b: { evo: s.loadout.b.evo, hero: s.loadout.b.hero, champ: s.loadout.b.champ },
+  };
+  const hLen = s.history.length;
+  const history: string[] = Array(hLen);
+  for (let i = 0; i < hLen; i++) history[i] = s.history[i];
+  const lLen = s.last.length;
+  const last: number[] = Array(lLen);
+  for (let i = 0; i < lLen; i++) last[i] = s.last[i];
+  const posCounts: Record<string, number> = {};
+  if (s.posCounts) {
+    for (const k of Object.keys(s.posCounts)) posCounts[k] = s.posCounts[k];
+  }
+  const result = s.result ? { winner: s.result.winner, reason: s.result.reason } : null;
+
+  return {
+    board,
+    turn: s.turn,
+    ply: s.ply,
+    castle,
+    ep: s.ep,
+    loadout,
+    heroUsed,
+    champReady,
+    queenLimit,
+    shield,
+    frozen,
+    nextId: s.nextId,
+    history,
+    last,
+    halfmove: s.halfmove ?? 0,
+    posCounts,
+    result,
+  };
+}
 
 export const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
 export const fileOf = (sq: number) => sq & 7;
 export const rankOf = (sq: number) => sq >> 3;
 export const sqName = (sq: number) => 'abcdefgh'[fileOf(sq)] + (rankOf(sq) + 1);
 const at = (f: number, r: number) => (f >= 0 && f < 8 && r >= 0 && r < 8 ? r * 8 + f : -1);
-const active = (list: Timed[], id: number, ply: number) => list.some((x) => x.id === id && ply < x.until);
+const active = (list: Timed[], id: number, ply: number) => {
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i];
+    if (x.id === id && ply < x.until) return true;
+  }
+  return false;
+};
 
 const KNIGHT = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
 const CAMEL = [[1, 3], [3, 1], [3, -1], [1, -3], [-1, -3], [-3, -1], [-3, 1], [-1, 3]];
@@ -107,13 +219,54 @@ export function newGame(white: Loadout, black: Loadout): State {
   return s;
 }
 
+/** Reine Stellungsfabrik für Puzzles und Tests. */
+export function createPosition(opts: PositionSpec): State {
+  const board: (Piece | null)[] = Array(64).fill(null);
+  const w = sanitizeLoadout(opts.loadout?.w);
+  const b = sanitizeLoadout(opts.loadout?.b);
+  let nextId = 1;
+  for (const spec of opts.pieces) {
+    if (spec.sq < 0 || spec.sq >= 64) continue;
+    const id = spec.id ?? nextId;
+    if (id >= nextId) nextId = id + 1;
+    const piece: Piece = { id, c: spec.c, k: spec.k, charge: spec.charge ?? 0 };
+    if (spec.visited && spec.visited.length) piece.visited = copyNums(spec.visited).sort((x, y) => x - y);
+    board[spec.sq] = piece;
+  }
+  const turn: Color = opts.turn ?? 'w';
+  const ply = opts.ply ?? (turn === 'b' ? 1 : 0);
+  const castle = opts.castle
+    ? { w: { k: opts.castle.w.k, q: opts.castle.w.q }, b: { k: opts.castle.b.k, q: opts.castle.b.q } }
+    : { w: { k: false, q: false }, b: { k: false, q: false } };
+  const ep = opts.ep ?? -1;
+  const heroUsed = opts.heroUsed ? { w: opts.heroUsed.w, b: opts.heroUsed.b } : { w: false, b: false };
+  const champReady = opts.champReady
+    ? { w: opts.champReady.w, b: opts.champReady.b }
+    : { w: CHAMP_FIRST_PLY, b: CHAMP_FIRST_PLY };
+  const queenLimit = opts.queenLimit ? { w: opts.queenLimit.w, b: opts.queenLimit.b } : { w: 0, b: 0 };
+  const shield = opts.shield ? copyTimed(opts.shield) : [];
+  const frozen = opts.frozen ? copyTimed(opts.frozen) : [];
+  const s: State = {
+    board, turn, ply, castle, ep,
+    loadout: { w, b }, heroUsed, champReady, queenLimit,
+    shield, frozen, nextId, history: [], last: [], halfmove: 0, posCounts: {}, result: null,
+  };
+  const epLegal = ep >= 0 && legalActions(s).some((act) =>
+    act.t === 'move' && act.to === ep && s.board[act.from]?.k === 'p' && rankOf(act.from) !== rankOf(act.to));
+  s.posCounts[positionKey(s, epLegal)] = 1;
+  return s;
+}
+
 function remaining(list: Timed[], id: number, ply: number): number {
   let max = 0;
-  for (const x of list) if (x.id === id && x.until > ply && x.until - ply > max) max = x.until - ply;
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i];
+    if (x.id === id && x.until > ply && x.until - ply > max) max = x.until - ply;
+  }
   return max;
 }
 
-/** Normalisierter Stellungsschlüssel für dreifache Wiederholung (ohne interne Figuren-IDs). */
+/** Normalisierter Stellungsschlüssel für dreifache Wiederholung (ohne interne Figuren-IDs und ohne `visited`). */
 function positionKey(s: State, epLegal: boolean): string {
   const cells: string[] = Array(64);
   for (let i = 0; i < 64; i++) {
@@ -139,7 +292,11 @@ function positionKey(s: State, epLegal: boolean): string {
 
 /** Nur König gegen König ist bei allen Evolutionen garantiert nicht mattsetzbar. */
 function insufficientMaterial(s: State): boolean {
-  return s.board.every((p) => !p || p.k === 'k');
+  for (let i = 0; i < 64; i++) {
+    const p = s.board[i];
+    if (p && p.k !== 'k') return false;
+  }
+  return true;
 }
 
 /** Hat diese Figur ihre Evolution freigeschaltet? */
@@ -150,19 +307,20 @@ export function evolved(s: State, p: Piece): boolean {
 export const isShielded = (s: State, p: Piece) => active(s.shield, p.id, s.ply);
 export const isFrozen = (s: State, p: Piece) => active(s.frozen, p.id, s.ply);
 
-/** Felder, die die Figur auf sq angreift (für Schach und Schlagzüge), ohne Schild/Fesselung. */
+/** Felder, die die Figur auf sq angreift (für Schlagzüge), ohne Schild/Fesselung. */
 function attacks(s: State, sq: number): number[] {
   const p = s.board[sq]!;
   const f = fileOf(sq), r = rankOf(sq), out: number[] = [];
   const evo = evolved(s, p);
   const leap = (dirs: number[][]) => {
-    for (const [df, dr] of dirs) {
-      const t = at(f + df, r + dr);
+    for (let i = 0; i < dirs.length; i++) {
+      const t = at(f + dirs[i][0], r + dirs[i][1]);
       if (t >= 0 && s.board[t]?.c !== p.c) out.push(t);
     }
   };
   const slide = (dirs: number[][], ram: boolean) => {
-    for (const [df, dr] of dirs) {
+    for (let d = 0; d < dirs.length; d++) {
+      const df = dirs[d][0], dr = dirs[d][1];
       let jumped = !ram;
       for (let i = 1; ; i++) {
         const t = at(f + df * i, r + dr * i);
@@ -182,32 +340,125 @@ function attacks(s: State, sq: number): number[] {
       const t = at(f + df, r + dir);
       if (t >= 0 && s.board[t]?.c !== p.c) out.push(t);
     }
-  } else if (kind === 'n') leap(evo ? [...KNIGHT, ...CAMEL] : KNIGHT);
-  else if (kind === 'b') { slide(DIAG, false); if (evo) leap(ORTHO); }
-  else if (kind === 'r') slide(ORTHO, evo);
-  else if (kind === 'q') slide(ALL8, false);
-  else leap(ALL8);
+  } else if (kind === 'n') {
+    leap(KNIGHT);
+    if (evo) leap(CAMEL);
+  } else if (kind === 'b') {
+    slide(DIAG, false);
+  } else if (kind === 'r') {
+    slide(ORTHO, evo);
+  } else if (kind === 'q') {
+    slide(ALL8, false);
+  } else {
+    leap(ALL8);
+  }
   return out;
 }
 
+/** Allokationsfreie Prüfung, ob die Figur auf `from` das Feld `target` angreift. */
+function pieceAttacks(s: State, from: number, target: number): boolean {
+  const p = s.board[from]!;
+  if (s.board[target]?.c === p.c) return false;
+  const df = (target & 7) - (from & 7);
+  const dr = (target >> 3) - (from >> 3);
+  const adf = df < 0 ? -df : df;
+  const adr = dr < 0 ? -dr : dr;
+  if (adf === 0 && adr === 0) return false;
+
+  const kind = p.k === 'q' && s.ply < s.queenLimit[p.c] ? 'k' : p.k;
+  if (kind === 'p') return dr === (p.c === 'w' ? 1 : -1) && adf === 1;
+  if (kind === 'k') return adf <= 1 && adr <= 1;
+  if (kind === 'n') {
+    if ((adf === 1 && adr === 2) || (adf === 2 && adr === 1)) return true;
+    return evolved(s, p) && ((adf === 1 && adr === 3) || (adf === 3 && adr === 1));
+  }
+  if (kind === 'b') {
+    if (adf !== adr) return false;
+    const sf = df > 0 ? 1 : -1, sr = dr > 0 ? 1 : -1;
+    let f = (from & 7) + sf, r = (from >> 3) + sr;
+    const tf = target & 7, tr = target >> 3;
+    while (f !== tf || r !== tr) {
+      if (s.board[(r << 3) + f]) return false;
+      f += sf; r += sr;
+    }
+    return true;
+  }
+  if (kind === 'r') {
+    if (df !== 0 && dr !== 0) return false;
+    const sf = df === 0 ? 0 : (df > 0 ? 1 : -1);
+    const sr = dr === 0 ? 0 : (dr > 0 ? 1 : -1);
+    let jumped = !evolved(s, p);
+    let f = (from & 7) + sf, r = (from >> 3) + sr;
+    const tf = target & 7, tr = target >> 3;
+    while (f !== tf || r !== tr) {
+      const q = s.board[(r << 3) + f];
+      if (q) {
+        if (q.c !== p.c || jumped) return false;
+        jumped = true;
+      }
+      f += sf; r += sr;
+    }
+    return true;
+  }
+  // kind === 'q'
+  if (df !== 0 && dr !== 0 && adf !== adr) return false;
+  const sf = df === 0 ? 0 : (df > 0 ? 1 : -1);
+  const sr = dr === 0 ? 0 : (dr > 0 ? 1 : -1);
+  let f = (from & 7) + sf, r = (from >> 3) + sr;
+  const tf = target & 7, tr = target >> 3;
+  while (f !== tf || r !== tr) {
+    if (s.board[(r << 3) + f]) return false;
+    f += sf; r += sr;
+  }
+  return true;
+}
+
 export function isAttacked(s: State, sq: number, by: Color): boolean {
-  for (let i = 0; i < 64; i++) if (s.board[i]?.c === by && attacks(s, i).includes(sq)) return true;
+  if (sq < 0) return false;
+  for (let i = 0; i < 64; i++) {
+    const p = s.board[i];
+    if (p && p.c === by && pieceAttacks(s, i, sq)) return true;
+  }
   return false;
 }
-const kingSq = (s: State, c: Color) => s.board.findIndex((p) => p?.c === c && p.k === 'k');
+
+function kingSq(s: State, c: Color): number {
+  for (let i = 0; i < 64; i++) {
+    const p = s.board[i];
+    if (p && p.c === c && p.k === 'k') return i;
+  }
+  return -1;
+}
+
 export const inCheck = (s: State, c: Color) => isAttacked(s, kingSq(s, c), other(c));
 
 // ---------- Züge erzeugen ----------
 
-function pseudoMoves(s: State, sq: number): Action[] {
+function monarchSlides(s: State, sq: number): Action[] {
+  const f = fileOf(sq), r = rankOf(sq), out: Action[] = [];
+  for (let d = 0; d < ALL8.length; d++) {
+    const df = ALL8[d][0], dr = ALL8[d][1];
+    for (let i = 1; i <= 2; i++) {
+      const t = at(f + df * i, r + dr * i);
+      if (t < 0 || s.board[t]) break;
+      out.push({ t: 'champ', from: sq, to: t });
+    }
+  }
+  return out;
+}
+
+function pseudoMoves(s: State, sq: number, checked: boolean): Action[] {
   const p = s.board[sq]!;
   if (isFrozen(s, p)) return [];
   const out: Action[] = [];
   const canTake = (t: number) => { const q = s.board[t]; return !q || !isShielded(s, q); };
   const add = (to: number) => {
     const last = p.c === 'w' ? 7 : 0;
-    if (p.k === 'p' && rankOf(to) === last) for (const promo of ['q', 'r', 'b', 'n'] as Kind[]) out.push({ t: 'move', from: sq, to, promo });
-    else out.push({ t: 'move', from: sq, to });
+    if (p.k === 'p' && rankOf(to) === last) {
+      for (const promo of ['q', 'r', 'b', 'n'] as Kind[]) out.push({ t: 'move', from: sq, to, promo });
+    } else {
+      out.push({ t: 'move', from: sq, to });
+    }
   };
   const f = fileOf(sq), r = rankOf(sq);
   if (p.k === 'p') {
@@ -223,12 +474,29 @@ function pseudoMoves(s: State, sq: number): Action[] {
       if (t < 0) continue;
       const q = s.board[t];
       if (q && q.c !== p.c && canTake(t)) add(t);
-      if (t === s.ep) { const victim = s.board[at(f + df, r)]; if (victim && canTake(at(f + df, r))) add(t); }
+      if (t === s.ep) {
+        const vsq = at(f + df, r);
+        const victim = s.board[vsq];
+        if (victim && canTake(vsq)) add(t);
+      }
     }
-    if (evolved(s, p)) for (const df of [-1, 1]) { const t = at(f + df, r); if (t >= 0 && !s.board[t]) add(t); }
+    // Veteran: 1 Feld seitwärts auf ein leeres Feld, aber nicht auf der 7. Reihe
+    if (evolved(s, p) && r !== (p.c === 'w' ? 6 : 1)) {
+      for (const df of [-1, 1]) {
+        const t = at(f + df, r);
+        if (t >= 0 && !s.board[t]) add(t);
+      }
+    }
   } else {
     for (const t of attacks(s, sq)) if (canTake(t)) add(t);
-    if (p.k === 'k' && !inCheck(s, p.c)) {
+    // Farbwechsler: 1 Feld gerade NUR auf leeres Feld (kein Schlagen, kein Schach)
+    if (p.k === 'b' && evolved(s, p)) {
+      for (let d = 0; d < ORTHO.length; d++) {
+        const t = at(f + ORTHO[d][0], r + ORTHO[d][1]);
+        if (t >= 0 && !s.board[t]) add(t);
+      }
+    }
+    if (p.k === 'k' && !checked) {
       const home = p.c === 'w' ? 0 : 56, enemy = other(p.c);
       if (sq === home + 4) {
         const rk = s.board[home + 7], rq = s.board[home];
@@ -242,60 +510,158 @@ function pseudoMoves(s: State, sq: number): Action[] {
   return out;
 }
 
-function abilityActions(s: State, sq: number): Action[] {
+function abilityActions(s: State, sq: number, checked: boolean): Action[] {
   const p = s.board[sq]!;
   if (isFrozen(s, p)) return [];
-  const lo = s.loadout[p.c], out: Action[] = [];
+  const lo = s.loadout[p.c];
+
+  // Goldene Regel: Im Schach ist NUR der Monarch erlaubt (alle Helden und Kaiserin sind gesperrt).
+  if (checked) {
+    if (lo.champ === 'k' && p.k === 'k' && s.ply >= s.champReady[p.c]) {
+      return monarchSlides(s, sq);
+    }
+    return [];
+  }
+
+  const out: Action[] = [];
   const f = fileOf(sq), r = rankOf(sq);
   if (lo.hero === p.k && !s.heroUsed[p.c]) {
     if (p.k === 'p' || p.k === 'r') out.push({ t: 'hero', from: sq });
-    if (p.k === 'n') for (const [df, dr] of KNIGHT) {
-      const t = at(f + df, r + dr), q = t >= 0 ? s.board[t] : null;
-      if (!q || q.c !== p.c || q.k === 'k') continue;
-      if (q.k === 'p' && (r === 0 || r === 7)) continue; // Bauer darf nicht auf die Grundreihe
-      out.push({ t: 'hero', from: sq, target: t });
+    if (p.k === 'n') {
+      for (let i = 0; i < KNIGHT.length; i++) {
+        const t = at(f + KNIGHT[i][0], r + KNIGHT[i][1]);
+        const q = t >= 0 ? s.board[t] : null;
+        if (!q || q.c !== p.c) continue;
+        // Kundschafter tauscht nur mit eigenem Turm, Läufer oder anderem Springer
+        if (q.k !== 'r' && q.k !== 'b' && q.k !== 'n') continue;
+        out.push({ t: 'hero', from: sq, target: t });
+      }
     }
-    if (p.k === 'b') for (const [df, dr] of DIAG) for (let i = 1; ; i++) {
-      const t = at(f + df * i, r + dr * i);
-      if (t < 0) break;
-      const q = s.board[t];
-      if (!q) continue;
-      if (q.c !== p.c && q.k !== 'k') out.push({ t: 'hero', from: sq, target: t });
-      break;
+    if (p.k === 'b') {
+      for (let d = 0; d < DIAG.length; d++) {
+        const df = DIAG[d][0], dr = DIAG[d][1];
+        for (let i = 1; ; i++) {
+          const t = at(f + df * i, r + dr * i);
+          if (t < 0) break;
+          const q = s.board[t];
+          if (!q) continue;
+          if (q.c !== p.c && q.k !== 'k') out.push({ t: 'hero', from: sq, target: t });
+          break;
+        }
+      }
     }
   }
   if (lo.champ === p.k && s.ply >= s.champReady[p.c]) {
-    if (p.k === 'k') for (let dr = -2; dr <= 2; dr++) for (let df = -2; df <= 2; df++) {
-      const t = at(f + df, r + dr);
-      if (t >= 0 && (df || dr) && !s.board[t]) out.push({ t: 'champ', from: sq, to: t });
+    if (p.k === 'k') {
+      const slides = monarchSlides(s, sq);
+      for (let i = 0; i < slides.length; i++) out.push(slides[i]);
     }
-    if (p.k === 'q') for (const [df, dr] of KNIGHT) {
-      const t = at(f + df, r + dr), q = t >= 0 ? s.board[t] : null;
-      if (t >= 0 && (!q || (q.c !== p.c && !isShielded(s, q)))) out.push({ t: 'champ', from: sq, to: t });
+    if (p.k === 'q') {
+      for (let i = 0; i < KNIGHT.length; i++) {
+        const t = at(f + KNIGHT[i][0], r + KNIGHT[i][1]);
+        const q = t >= 0 ? s.board[t] : null;
+        if (t >= 0 && (!q || (q.c !== p.c && !isShielded(s, q)))) out.push({ t: 'champ', from: sq, to: t });
+      }
     }
   }
   return out;
+}
+
+/**
+ * Schnelle, nicht-rekursive Mattprüfung nach einer Helden- oder Champion-Aktion `n` (vor Ply-Weiterschaltung).
+ * Prüft im Folgezustand (`turn = other(s.turn)`, `ply = s.ply + 1`), ob der Gegner im Schach steht
+ * und keinen einzigen legalen Zug (normal oder Monarch-Gleiten) zur Rettung hat.
+ */
+function isCheckmateAfter(s: State, n: State): boolean {
+  const opp = other(s.turn);
+  const prevTurn = n.turn, prevPly = n.ply;
+  n.turn = opp;
+  n.ply = s.ply + 1;
+  if (!inCheck(n, opp)) {
+    n.turn = prevTurn;
+    n.ply = prevPly;
+    return false;
+  }
+  const lo = n.loadout[opp];
+  const canMonarch = lo.champ === 'k' && n.ply >= n.champReady[opp];
+  let escaped = false;
+  for (let sq = 0; sq < 64 && !escaped; sq++) {
+    const p = n.board[sq];
+    if (!p || p.c !== opp) continue;
+    const moves = pseudoMoves(n, sq, true);
+    for (let i = 0; i < moves.length; i++) {
+      const after = perform(n, moves[i], true);
+      if (!inCheck(after, opp)) { escaped = true; break; }
+    }
+    if (!escaped && canMonarch && p.k === 'k' && !isFrozen(n, p)) {
+      const slides = monarchSlides(n, sq);
+      for (let i = 0; i < slides.length; i++) {
+        const after = perform(n, slides[i], true);
+        if (!inCheck(after, opp)) { escaped = true; break; }
+      }
+    }
+  }
+  n.turn = prevTurn;
+  n.ply = prevPly;
+  return !escaped;
 }
 
 /** Alle erlaubten Aktionen des Spielers am Zug (ohne Aufgeben). */
 export function legalActions(s: State): Action[] {
   if (s.result) return [];
   const out: Action[] = [];
+  const checked = inCheck(s, s.turn);
+  const opp = other(s.turn);
   for (let sq = 0; sq < 64; sq++) {
-    if (s.board[sq]?.c !== s.turn) continue;
-    for (const a of [...pseudoMoves(s, sq), ...abilityActions(s, sq)]) {
-      const n = perform(s, a);
+    const p = s.board[sq];
+    if (!p || p.c !== s.turn) continue;
+    const moves = pseudoMoves(s, sq, checked);
+    for (let i = 0; i < moves.length; i++) {
+      const a = moves[i];
+      const n = perform(s, a, true);
       if (!inCheck(n, s.turn)) out.push(a);
+    }
+    const abilities = abilityActions(s, sq, checked);
+    for (let i = 0; i < abilities.length; i++) {
+      const a = abilities[i];
+      const n = perform(s, a, true);
+      if (inCheck(n, s.turn)) continue;
+      // Kundschafter & Kaiserin dürfen kein Schach geben (im Folgezustand ply + 1 geprüft)
+      if ((a.t === 'hero' && p.k === 'n') || (a.t === 'champ' && p.k === 'q')) {
+        const prevPly = n.ply;
+        n.ply = s.ply + 1;
+        const givesCheck = inCheck(n, opp);
+        n.ply = prevPly;
+        if (givesCheck) continue;
+      }
+      // Goldene Regel: Keine Helden- oder Champion-Fähigkeit darf direkt mattsetzen
+      if (isCheckmateAfter(s, n)) continue;
+      out.push(a);
     }
   }
   return out;
 }
 
-const same = (a: Action, b: Action) => JSON.stringify(a) === JSON.stringify(b);
+function sameAction(a: Action, b: Action): boolean {
+  if (a.t !== b.t) return false;
+  if (a.t === 'resign' && b.t === 'resign') return a.c === b.c;
+  if (a.t === 'move' && b.t === 'move') return a.from === b.from && a.to === b.to && a.promo === b.promo;
+  if (a.t === 'hero' && b.t === 'hero') return a.from === b.from && a.target === b.target;
+  if (a.t === 'champ' && b.t === 'champ') return a.from === b.from && a.to === b.to;
+  return false;
+}
+
 const norm = (a: any): Action | null => {
   const sq = (v: any) => (Number.isInteger(v) && v >= 0 && v < 64 ? v : undefined);
   if (a?.t === 'resign' && (a.c === 'w' || a.c === 'b')) return { t: 'resign', c: a.c };
-  if (a?.t === 'move' && sq(a.from) !== undefined && sq(a.to) !== undefined) return a.promo ? { t: 'move', from: a.from, to: a.to, promo: a.promo } : { t: 'move', from: a.from, to: a.to };
+  if (a?.t === 'move' && sq(a.from) !== undefined && sq(a.to) !== undefined) {
+    if (a.promo !== undefined) {
+      return a.promo === 'q' || a.promo === 'r' || a.promo === 'b' || a.promo === 'n'
+        ? { t: 'move', from: a.from, to: a.to, promo: a.promo }
+        : null;
+    }
+    return { t: 'move', from: a.from, to: a.to };
+  }
   if (a?.t === 'hero' && sq(a.from) !== undefined) {
     if (a.target === undefined) return { t: 'hero', from: a.from };
     return sq(a.target) !== undefined ? { t: 'hero', from: a.from, target: a.target } : null;
@@ -310,18 +676,23 @@ export function play(s: State, raw: unknown): State | null {
   if (!a) return null;
   if (a.t === 'resign') {
     if (s.result) return null;
-    const n = clone(s);
+    const n = cloneState(s, false);
     n.result = { winner: other(a.c), reason: (a.c === 'w' ? 'Weiß' : 'Schwarz') + ' gibt auf' };
     return n;
   }
-  if (!legalActions(s).some((b) => same(a, b))) return null;
-  const n = perform(s, a);
+  const legal = legalActions(s);
+  let found = false;
+  for (let i = 0; i < legal.length; i++) {
+    if (sameAction(a, legal[i])) { found = true; break; }
+  }
+  if (!found) return null;
+  const n = perform(s, a, false);
   const moved = s.board[a.from]!;
   const isEp = a.t === 'move' && moved.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to);
   const captured = a.t === 'move' ? !!s.board[a.to] || isEp : a.t === 'champ' && !!s.board[a.to];
   n.halfmove = a.t !== 'move' || moved.k === 'p' || captured ? 0 : (s.halfmove ?? 0) + 1;
   n.history.push(notation(s, a, n));
-  n.last = a.t === 'hero' ? [a.from, ...(a.target !== undefined ? [a.target] : [])] : [a.from, a.to];
+  n.last = a.t === 'hero' ? (a.target !== undefined ? [a.from, a.target] : [a.from]) : [a.from, a.to];
   n.turn = other(s.turn);
   n.ply = s.ply + 1;
   n.shield = n.shield.filter((x) => n.ply < x.until);
@@ -330,7 +701,6 @@ export function play(s: State, raw: unknown): State | null {
   const epLegal = n.ep >= 0 && nextLegal.some((act) =>
     act.t === 'move' && act.to === n.ep && n.board[act.from]?.k === 'p' && rankOf(act.from) !== rankOf(act.to));
   const key = positionKey(n, epLegal);
-  n.posCounts = n.posCounts ?? {};
   n.posCounts[key] = (n.posCounts[key] ?? 0) + 1;
   if (!nextLegal.length) {
     const check = inCheck(n, n.turn);
@@ -346,24 +716,25 @@ export function play(s: State, raw: unknown): State | null {
 }
 
 /** Wendet eine Aktion ohne Prüfung an (Zugrecht und Ply bleiben). */
-function perform(s: State, a: Action): State {
-  const n = clone(s);
+function perform(s: State, a: Action, light = false): State {
+  const n = cloneState(s, light);
   const b = n.board, c = s.turn, ply = s.ply;
   // Wer ein Eckfeld oder das Königsfeld berührt, beendet dort das Rochaderecht.
   const touch = (sq: number) => {
-    for (const col of ['w', 'b'] as Color[]) {
-      const h = col === 'w' ? 0 : 56;
-      if (sq === h) n.castle[col].q = false;
-      if (sq === h + 7) n.castle[col].k = false;
-      if (sq === h + 4) n.castle[col].k = n.castle[col].q = false;
-    }
+    if (sq === 0) n.castle.w.q = false;
+    else if (sq === 7) n.castle.w.k = false;
+    else if (sq === 4) { n.castle.w.k = false; n.castle.w.q = false; }
+    else if (sq === 56) n.castle.b.q = false;
+    else if (sq === 63) n.castle.b.k = false;
+    else if (sq === 60) { n.castle.b.k = false; n.castle.b.q = false; }
   };
   n.ep = -1;
   if (a.t === 'move') {
     const p = b[a.from]!;
     let captured = b[a.to];
     touch(a.from); touch(a.to);
-    if (p.k === 'p' && a.to === s.ep && !captured && rankOf(a.from) !== rankOf(a.to)) {
+    const isSidewaysPawn = p.k === 'p' && rankOf(a.from) === rankOf(a.to);
+    if (p.k === 'p' && a.to === s.ep && !captured && !isSidewaysPawn) {
       const vsq = rankOf(a.from) * 8 + fileOf(a.to);
       captured = b[vsq]; b[vsq] = null;
     }
@@ -374,18 +745,57 @@ function perform(s: State, a: Action): State {
     }
     if (p.k === 'p' && Math.abs(a.to - a.from) === 16) n.ep = (a.from + a.to) / 2;
     b[a.to] = p; b[a.from] = null;
-    if (s.loadout[c].evo === p.k) p.charge += captured ? 2 : 1;
-    if (a.promo) b[a.to] = { id: n.nextId++, c, k: a.promo, charge: 0 };
+
+    if (a.promo) {
+      b[a.to] = { id: n.nextId++, c, k: a.promo, charge: 0 };
+    } else if (!light && s.loadout[c].evo === p.k) {
+      if (isSidewaysPawn) {
+        // Veteran: 1× Seitwärtsschritt verbraucht die Ladung und leert besuchte Felder
+        b[a.to] = { id: p.id, c: p.c, k: p.k, charge: 0 };
+      } else {
+        // Kampfladung: neues Feld in gegnerischer Hälfte, Schlagen oder Schach (max. +1 pro Zug)
+        const inEnemyRank = c === 'w' ? rankOf(a.to) >= 4 : rankOf(a.to) <= 3;
+        const alreadyVisited = p.visited ? p.visited.includes(a.to) : false;
+        const inEnemyHalf = inEnemyRank && !alreadyVisited;
+        const didCapture = !!captured;
+        const gaveCheck = inCheck(n, other(c));
+        if (inEnemyHalf || didCapture || gaveCheck) {
+          const nextPiece: Piece = { id: p.id, c: p.c, k: p.k, charge: p.charge + 1 };
+          if (inEnemyHalf) {
+            const vis = p.visited ? copyNums(p.visited) : [];
+            vis.push(a.to);
+            vis.sort((x, y) => x - y);
+            nextPiece.visited = vis;
+          } else if (p.visited) {
+            nextPiece.visited = copyNums(p.visited);
+          }
+          b[a.to] = nextPiece;
+        }
+      }
+    }
   } else if (a.t === 'hero') {
     const p = b[a.from]!;
     n.heroUsed[c] = true;
-    if (p.k === 'p') for (const df of [-1, 0, 1]) {
-      const t = at(fileOf(a.from) + df, rankOf(a.from)), q = t >= 0 ? b[t] : null;
-      if (q && q.c === c && q.k !== 'k') n.shield.push({ id: q.id, until: ply + 2 });
+    if (p.k === 'p') {
+      for (const df of [-1, 0, 1]) {
+        const t = at(fileOf(a.from) + df, rankOf(a.from));
+        const q = t >= 0 ? b[t] : null;
+        if (q && q.c === c && q.k !== 'k') n.shield.push({ id: q.id, until: ply + 2 });
+      }
+    } else if (p.k === 'r') {
+      n.shield.push({ id: p.id, until: ply + 4 });
+      n.frozen.push({ id: p.id, until: ply + 3 });
+    } else if (p.k === 'n') {
+      touch(a.from); touch(a.target!);
+      const tmp = b[a.from];
+      b[a.from] = b[a.target!];
+      b[a.target!] = tmp;
+    } else if (p.k === 'b') {
+      // Seher (Versteinerung / Stasis): eingefroren UND unschlagbar für 2 gegnerische Züge
+      const tid = b[a.target!]!.id;
+      n.frozen.push({ id: tid, until: ply + 4 });
+      n.shield.push({ id: tid, until: ply + 4 });
     }
-    if (p.k === 'r') { n.shield.push({ id: p.id, until: ply + 4 }); n.frozen.push({ id: p.id, until: ply + 3 }); }
-    if (p.k === 'n') { touch(a.from); touch(a.target!); [b[a.from], b[a.target!]] = [b[a.target!], b[a.from]]; }
-    if (p.k === 'b') n.frozen.push({ id: b[a.target!]!.id, until: ply + 2 });
   } else if (a.t === 'champ') {
     const p = b[a.from]!;
     touch(a.from); touch(a.to);

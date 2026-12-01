@@ -13,6 +13,12 @@ export function ownTurnsUntil(ply: number, until: number, c: Color): number {
   return n;
 }
 
+/** Telegraph: Ist der Champion von `c` genau einen eigenen Zug vor der Freischaltung? */
+export function champUnlockingSoon(s: State, c: Color): boolean {
+  if (!s.loadout[c].champ) return false;
+  return ownTurnsUntil(s.ply, s.champReady[c], c) === 1;
+}
+
 export interface PieceStatus {
   /** Evolution dieser Figurenart: Ladung und Schwelle. */
   evo?: { need: number; charge: number; full: boolean };
@@ -64,9 +70,9 @@ export function isEvoMove(s: State, a: Action): boolean {
   if (!p || !evolved(s, p)) return false;
   const f1 = fileOf(a.from), r1 = rankOf(a.from), f2 = fileOf(a.to), r2 = rankOf(a.to);
   const df = Math.abs(f2 - f1), dr = Math.abs(r2 - r1);
-  if (p.k === 'p') return dr === 0 && df === 1;
+  if (p.k === 'p') return dr === 0 && df === 1 && !s.board[a.to] && r1 !== (p.c === 'w' ? 6 : 1);
   if (p.k === 'n') return (df === 1 && dr === 3) || (df === 3 && dr === 1);
-  if (p.k === 'b') return (df === 1 && dr === 0) || (df === 0 && dr === 1);
+  if (p.k === 'b') return ((df === 1 && dr === 0) || (df === 0 && dr === 1)) && !s.board[a.to];
   if (p.k === 'r' && (df === 0 || dr === 0)) {
     const sf = Math.sign(f2 - f1), sr = Math.sign(r2 - r1);
     for (let f = f1 + sf, r = r1 + sr; f !== f2 || r !== r2; f += sf, r += sr) {
@@ -99,6 +105,35 @@ export function abilityPreview(s: State, sq: number, kind: 'hero' | 'champ', leg
   return acts.flatMap((a) => (a.t === 'champ' ? [a.to] : []));
 }
 
+const KNIGHT_DIRS = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
+const DIAG_DIRS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+function hasScoutPartner(s: State, sq: number, c: Color): boolean {
+  const f = fileOf(sq), r = rankOf(sq);
+  for (const [df, dr] of KNIGHT_DIRS) {
+    const nf = f + df, nr = r + dr;
+    if (nf < 0 || nf > 7 || nr < 0 || nr > 7) continue;
+    const q = s.board[nr * 8 + nf];
+    if (q && q.c === c && (q.k === 'r' || q.k === 'b' || q.k === 'n')) return true;
+  }
+  return false;
+}
+
+function hasSeerTarget(s: State, sq: number, c: Color): boolean {
+  const f = fileOf(sq), r = rankOf(sq);
+  for (const [df, dr] of DIAG_DIRS) {
+    for (let i = 1; ; i++) {
+      const nf = f + df * i, nr = r + dr * i;
+      if (nf < 0 || nf > 7 || nr < 0 || nr > 7) break;
+      const q = s.board[nr * 8 + nf];
+      if (!q) continue;
+      if (q.c !== c && q.k !== 'k') return true;
+      break;
+    }
+  }
+  return false;
+}
+
 /** Kurzer Hinweis, wenn eine gewählte eigene Figur gerade keine Fähigkeit einsetzen kann. */
 export function abilityHint(s: State, sq: number, legal: Action[], lang: Lang = 'de'): string | null {
   if (s.result) return null;
@@ -112,11 +147,12 @@ export function abilityHint(s: State, sq: number, legal: Action[], lang: Lang = 
     if (left > 0) return hintKingOnlyText(left, lang);
   }
   const lo = s.loadout[p.c];
+  const checked = inCheck(s, p.c);
   if (lo.hero === p.k) {
     if (s.heroUsed[p.c]) return tr.hintHeroUsed;
-    if (inCheck(s, p.c)) return tr.hintInCheck;
-    if (p.k === 'b') return tr.hintSeerNoTarget;
-    if (p.k === 'n') return tr.hintScoutNoTarget;
+    if (checked) return tr.hintInCheck;
+    if (p.k === 'b') return hasSeerTarget(s, sq, p.c) ? tr.hintNoTarget : tr.hintSeerNoTarget;
+    if (p.k === 'n') return hasScoutPartner(s, sq, p.c) ? tr.hintNoTarget : tr.hintScoutNoTarget;
     return tr.hintNoTarget;
   }
   if (lo.champ === p.k) {
@@ -125,6 +161,7 @@ export function abilityHint(s: State, sq: number, legal: Action[], lang: Lang = 
       const name = champCopy(p.k as 'k' | 'q', lang).name;
       return hintChampWaitText(name, wait, lang);
     }
+    if (p.k === 'q' && checked) return tr.hintInCheck;
     return tr.hintNoTarget;
   }
   return null;

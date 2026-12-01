@@ -1,0 +1,367 @@
+// Tests für die 10 Karten-Puzzles: node --no-warnings tests/puzzles.test.ts
+import assert from 'node:assert/strict';
+import {
+  CHAMP_FIRST_PLY,
+  EVOS,
+  fileOf,
+  inCheck,
+  isFrozen,
+  isShielded,
+  legalActions,
+  other,
+  play,
+  rankOf,
+  type Action,
+  type State,
+} from '../src/core/chess.ts';
+import {
+  PUZZLES,
+  actionMatches,
+  buildPuzzleState,
+  getPuzzle,
+  parseSq,
+} from '../src/lib/puzzles.ts';
+
+let count = 0;
+const test = (name: string, fn: () => void) => {
+  fn();
+  count++;
+  console.log('ok', name);
+};
+
+const isRebalancedEngine = CHAMP_FIRST_PLY === 16 && EVOS.r?.need === 2;
+
+test('Vollständige Kartenabdeckung: alle 10 Karten (4 Evo, 4 Held, 2 Champion)', () => {
+  assert.equal(PUZZLES.length, 10);
+
+  const ids = new Set(PUZZLES.map((p) => p.id));
+  assert.equal(ids.size, 10, 'eindeutige Puzzle-IDs');
+
+  const keys = new Set(PUZZLES.map((p) => `${p.slot}:${p.kind}`));
+  const expected = [
+    'evo:p', 'evo:n', 'evo:b', 'evo:r',
+    'hero:p', 'hero:n', 'hero:b', 'hero:r',
+    'champ:k', 'champ:q',
+  ];
+  assert.deepEqual([...keys].sort(), [...expected].sort());
+
+  for (const p of PUZZLES) {
+    assert.equal(getPuzzle(p.id), p);
+    assert.equal(p.setup.loadout.w[p.slot], p.kind, `${p.id}: Loadout passt zur Karte`);
+  }
+});
+
+test('Zweisprachige Texte (de & en) vollständig und nicht leer', () => {
+  for (const p of PUZZLES) {
+    for (const field of ['title', 'prompt', 'hint', 'success'] as const) {
+      assert.ok(p[field].de.trim().length >= 8, `${p.id}.${field}.de zu kurz`);
+      assert.ok(p[field].en.trim().length >= 8, `${p.id}.${field}.en zu kurz`);
+    }
+  }
+});
+
+test('Stellungs-Integrität: gültige Felder, keine Überlappung, Könige legal, kein illegales Start-Schach', () => {
+  for (const p of PUZZLES) {
+    const seen = new Set<number>();
+    let wk = -1;
+    let bk = -1;
+    for (const piece of p.setup.pieces) {
+      assert.ok(Number.isInteger(piece.sq) && piece.sq >= 0 && piece.sq < 64, `${p.id}: Feld ${piece.sq} ungültig`);
+      assert.ok(!seen.has(piece.sq), `${p.id}: doppeltes Feld ${piece.sq}`);
+      seen.add(piece.sq);
+      if (piece.k === 'p') {
+        const r = rankOf(piece.sq);
+        assert.ok(r >= 1 && r <= 6, `${p.id}: Bauer auf Grundreihe ${piece.sq}`);
+      }
+      if (piece.k === 'k') {
+        if (piece.c === 'w') {
+          assert.equal(wk, -1, `${p.id}: doppelter weißer König`);
+          wk = piece.sq;
+        } else {
+          assert.equal(bk, -1, `${p.id}: doppelter schwarzer König`);
+          bk = piece.sq;
+        }
+      }
+    }
+    assert.ok(wk >= 0 && bk >= 0, `${p.id}: beide Könige vorhanden`);
+    const kingDist = Math.max(Math.abs(fileOf(wk) - fileOf(bk)), Math.abs(rankOf(wk) - rankOf(bk)));
+    assert.ok(kingDist >= 2, `${p.id}: Könige dürfen nicht nebeneinander stehen`);
+
+    assert.ok(p.steps.length >= 1, `${p.id}: mindestens 1 Lösungsschritt`);
+    for (let i = 0; i < p.steps.length; i++) {
+      const step = p.steps[i];
+      assert.ok(step.accept.length >= 1, `${p.id} step ${i}: mindestens eine akzeptierte Aktion`);
+      if (i < p.steps.length - 1) {
+        assert.ok(step.reply, `${p.id} step ${i}: mehrzügiges Puzzle braucht Gegnerantwort`);
+      }
+    }
+
+    const s = buildPuzzleState(p.setup);
+    assert.equal(inCheck(s, other(s.turn)), false, `${p.id}: Gegner darf nicht bereits im Schach stehen`);
+    if (p.id === 'monarch') {
+      assert.equal(inCheck(s, 'w'), true, 'monarch: Weiß muss im Schach stehen');
+    } else {
+      assert.equal(inCheck(s, 'w'), false, `${p.id}: Weiß darf zu Beginn nicht im Schach stehen`);
+    }
+  }
+});
+
+test('Regelkonformität aller 10 Puzzles gemäß Grandmaster-Rebalance', () => {
+  // 1. Veteran: 5. Reihe (nicht 7.), charge >= 2, leeres Nachbarfeld, e6 gefesselt
+  {
+    const p = getPuzzle('veteran')!;
+    const s = buildPuzzleState(p.setup);
+    const a = p.steps[0].accept[0];
+    if (a.t !== 'move') assert.fail('erwartet move');
+    assert.equal(rankOf(a.from), 4, 'Veteran steht auf der 5. Reihe (nicht 7.)');
+    assert.equal(rankOf(a.to), 4);
+    assert.equal(Math.abs(fileOf(a.to) - fileOf(a.from)), 1);
+    assert.equal(s.board[a.to], null, 'Veteran-Zielfeld leer');
+    assert.ok((s.board[a.from]?.charge ?? 0) >= 2);
+    const after = play(s, a)!;
+    assert.ok(after, 'Veteran-Zug legal');
+    // e6 darf d5 wegen Fesselung durch Te1 nicht schlagen
+    assert.equal(play(after, { t: 'move', from: parseSq('e6'), to: parseSq('d5') }), null, 'e6 ist gefesselt');
+    // Falle e5-f5 verliert gegen g6xf5
+    const trap = play(s, { t: 'move', from: parseSq('e5'), to: parseSq('f5') })!;
+    assert.ok(play(trap, { t: 'move', from: parseSq('g6'), to: parseSq('f5') }), 'e5-f5 wird von g6 geschlagen');
+  }
+
+  // 2. Wilder Sprung: 3+1 Kamel-Gabel + Damengewinn
+  {
+    const p = getPuzzle('wild-leap')!;
+    const s = buildPuzzleState(p.setup);
+    const a1 = p.steps[0].accept[0];
+    if (a1.t !== 'move') assert.fail('erwartet move');
+    const df = Math.abs(fileOf(a1.to) - fileOf(a1.from));
+    const dr = Math.abs(rankOf(a1.to) - rankOf(a1.from));
+    assert.ok((df === 3 && dr === 1) || (df === 1 && dr === 3), '3+1 Kamel-Sprung');
+    assert.ok((s.board[a1.from]?.charge ?? 0) >= 3);
+    const s1 = play(s, a1)!;
+    assert.ok(s1 && inCheck(s1, 'b'), 'Kamel-Sprung gibt Schach');
+    const s2 = play(s1, p.steps[0].reply!)!;
+    assert.ok(s2);
+    const s3 = play(s2, p.steps[1].accept[0])!;
+    assert.ok(s3);
+    assert.equal(s3.board.some((x) => x?.c === 'b' && x.k === 'q'), false, 'schwarze Dame erobert');
+  }
+
+  // 3. Farbwechsler: 1 Feld gerade auf LEERES Feld anderer Farbe, kein Schlagschritt
+  {
+    const p = getPuzzle('colorchanger')!;
+    const s = buildPuzzleState(p.setup);
+    const a1 = p.steps[0].accept[0];
+    if (a1.t !== 'move') assert.fail('erwartet move');
+    assert.equal((fileOf(a1.from) + rankOf(a1.from)) % 2, 0, 'startet auf dunklem Feld');
+    assert.equal((fileOf(a1.to) + rankOf(a1.to)) % 2, 1, 'landet auf hellem Feld');
+    assert.equal(Math.abs(fileOf(a1.to) - fileOf(a1.from)) + Math.abs(rankOf(a1.to) - rankOf(a1.from)), 1);
+    assert.equal(s.board[a1.to], null, 'Farbwechsler zieht nur auf leeres Feld');
+    assert.ok((s.board[a1.from]?.charge ?? 0) >= 3);
+    const s1 = play(s, a1)!;
+    assert.ok(s1 && inCheck(s1, 'b'), 'diagonales Schach nach Farbwechsel');
+    const s2 = play(s1, p.steps[0].reply!)!;
+    assert.ok(s2);
+    const s3 = play(s2, p.steps[1].accept[0])!;
+    assert.ok(s3);
+    assert.equal(s3.board.some((x) => x?.c === 'b' && x.k === 'r'), false, 'schwarzer Turm erobert');
+  }
+
+  // 4. Rammbock: need 2, springt über genau 1 eigene Figur zum Grundreihenmatt
+  {
+    const p = getPuzzle('battering-ram')!;
+    const s = buildPuzzleState(p.setup);
+    const a1 = p.steps[0].accept[0];
+    if (a1.t !== 'move') assert.fail('erwartet move');
+    assert.equal(s.board[a1.from]?.k, 'r');
+    assert.ok((s.board[a1.from]?.charge ?? 0) >= 2, 'Rammbock charge >= 2');
+    assert.equal(fileOf(a1.from), fileOf(a1.to), 'gleiche Linie');
+    let ownBetween = 0;
+    let enemyBetween = 0;
+    for (let r = rankOf(a1.from) + 1; r < rankOf(a1.to); r++) {
+      const q = s.board[r * 8 + fileOf(a1.from)];
+      if (q?.c === 'w') ownBetween++;
+      if (q?.c === 'b') enemyBetween++;
+    }
+    assert.equal(ownBetween, 1, 'genau 1 eigene Figur übersprungen');
+    assert.equal(enemyBetween, 0, 'keine gegnerische Figur dazwischen');
+    if (isRebalancedEngine) {
+      const s1 = play(s, a1)!;
+      assert.ok(s1);
+      assert.deepEqual(s1.result, { winner: 'w', reason: 'Schachmatt' });
+    }
+  }
+
+  // 5. Schildträger: schützt Bauer + benachbarte gefesselte Dame vor Te8xDe5
+  {
+    const p = getPuzzle('shieldbearer')!;
+    const s = buildPuzzleState(p.setup);
+    const a1 = p.steps[0].accept[0];
+    if (a1.t !== 'hero') assert.fail('erwartet hero');
+    assert.equal(s.board[a1.from]?.k, 'p');
+    const s1 = play(s, a1)!;
+    assert.ok(s1);
+    assert.ok(isShielded(s1, s1.board[parseSq('d5')]!), 'Bauer d5 geschützt');
+    assert.ok(isShielded(s1, s1.board[parseSq('e5')]!), 'Dame e5 geschützt');
+    assert.equal(play(s1, { t: 'move', from: parseSq('e8'), to: parseSq('e5') }), null, 'Te8 darf geschützte Dame nicht schlagen');
+  }
+
+  // 6. Kundschafter: Tausch mit eigenem Turm (R/B/N), ohne Schach, gefolgt von Td8#
+  {
+    const p = getPuzzle('scout')!;
+    const s = buildPuzzleState(p.setup);
+    const a1 = p.steps[0].accept[0];
+    if (a1.t !== 'hero' || a1.target === undefined) assert.fail('erwartet hero mit target');
+    const targetPiece = s.board[a1.target]!;
+    assert.equal(targetPiece.c, 'w');
+    assert.ok(targetPiece.k === 'r' || targetPiece.k === 'b' || targetPiece.k === 'n', 'Kundschafter nur mit R/B/N');
+    const df = Math.abs(fileOf(a1.target) - fileOf(a1.from));
+    const dr = Math.abs(rankOf(a1.target) - rankOf(a1.from));
+    assert.ok((df === 2 && dr === 1) || (df === 1 && dr === 2), 'Springer-Reichweite');
+    const s1 = play(s, a1)!;
+    assert.ok(s1);
+    assert.equal(inCheck(s1, 'b'), false, 'Kundschafter-Tausch gibt kein Schach');
+    assert.equal(s1.board[parseSq('d7')]?.k, 'r', 'Turm steht auf d7');
+    const s2 = play(s1, p.steps[0].reply!)!;
+    assert.ok(s2);
+    const s3 = play(s2, p.steps[1].accept[0])!;
+    assert.ok(s3);
+    assert.deepEqual(s3.result, { winner: 'w', reason: 'Schachmatt' });
+  }
+
+  // 7. Seher (Versteinerung): freie Diagonale auf Tc8 (blockiert Ta8), Matt im 2. Zug
+  {
+    const p = getPuzzle('seer')!;
+    const s = buildPuzzleState(p.setup);
+    const a1 = p.steps[0].accept[0];
+    if (a1.t !== 'hero' || a1.target === undefined) assert.fail('erwartet hero mit target');
+    assert.equal(s.board[a1.from]?.k, 'b');
+    assert.equal(s.board[a1.target]?.c, 'b');
+    assert.notEqual(s.board[a1.target]?.k, 'k');
+    // Diagonale f5 -> e6 -> d7 -> c8 muss frei sein
+    const df = fileOf(a1.target) - fileOf(a1.from);
+    const dr = rankOf(a1.target) - rankOf(a1.from);
+    assert.equal(Math.abs(df), Math.abs(dr), 'Ziel liegt auf Diagonale');
+    const sf = Math.sign(df);
+    const sr = Math.sign(dr);
+    for (let i = 1; i < Math.abs(df); i++) {
+      const mid = (rankOf(a1.from) + sr * i) * 8 + (fileOf(a1.from) + sf * i);
+      assert.equal(s.board[mid], null, 'erste Figur auf Diagonale');
+    }
+    const s1 = play(s, a1)!;
+    assert.ok(s1);
+    assert.equal(inCheck(s1, 'b'), false, 'Seher gibt kein Schach');
+    assert.ok(isFrozen(s1, s1.board[a1.target]!), 'Ziel eingefroren');
+    if (isRebalancedEngine) {
+      assert.ok(isShielded(s1, s1.board[a1.target]!), 'Ziel in Stasis auch unschlagbar');
+      const s2 = play(s1, p.steps[0].reply!)!;
+      assert.ok(s2);
+      const s3 = play(s2, p.steps[1].accept[0])!;
+      assert.ok(s3);
+      assert.deepEqual(s3.result, { winner: 'w', reason: 'Schachmatt' });
+    }
+  }
+
+  // 8. Bollwerk: 2 gegnerische Züge unschlagbar, 1 eigener Zug unbeweglich -> König entfesselt
+  {
+    const p = getPuzzle('bulwark')!;
+    const s = buildPuzzleState(p.setup);
+    const a1 = p.steps[0].accept[0];
+    if (a1.t !== 'hero') assert.fail('erwartet hero');
+    assert.equal(s.board[a1.from]?.k, 'r');
+    const s1 = play(s, a1)!;
+    assert.ok(s1);
+    assert.equal(play(s1, { t: 'move', from: parseSq('g6'), to: parseSq('e4') }), null, 'Lg6 darf Bollwerk-Turm nicht schlagen');
+    const s2 = play(s1, p.steps[0].reply!)!;
+    assert.ok(s2);
+    assert.ok(isFrozen(s2, s2.board[parseSq('e4')]!), 'Turm im eigenen Zug eingefroren');
+    for (const unpin of p.steps[1].accept) {
+      const s3 = play(s2, unpin)!;
+      assert.ok(s3, 'Entfesselungszug legal');
+      assert.ok(isShielded(s3, s3.board[parseSq('e4')]!), 'Turm auch im 2. gegnerischen Zug noch geschützt');
+      assert.equal(play(s3, { t: 'move', from: parseSq('g6'), to: parseSq('e4') }), null, 'Lg6 kann auch im 2. Zug nicht schlagen');
+    }
+  }
+
+  // 9. Monarch: ab ply 16, 2-Felder-Gleitbewegung ohne Springen, einziger Ausweg aus dem Schach
+  {
+    const p = getPuzzle('monarch')!;
+    const s = buildPuzzleState(p.setup);
+    assert.ok(s.ply >= 16, 'Monarch ab Halbzug 16');
+    assert.ok((s.champReady.w ?? 0) <= s.ply);
+    assert.equal(inCheck(s, 'w'), true, 'König steht im Schach');
+    // Im normalen Schach hätte Weiß keinen einzigen Zug
+    const normalMoves = legalActions(s).filter((act) => act.t === 'move');
+    assert.equal(normalMoves.length, 0, 'ohne Monarch wäre es Schachmatt');
+    const a1 = p.steps[0].accept[0];
+    if (a1.t !== 'champ') assert.fail('erwartet champ');
+    // Unblockierte Gleitlinie e1 -> f2 -> g3
+    const df = fileOf(a1.to) - fileOf(a1.from);
+    const dr = rankOf(a1.to) - rankOf(a1.from);
+    assert.ok(Math.abs(df) <= 2 && Math.abs(dr) <= 2 && (df === 0 || dr === 0 || Math.abs(df) === Math.abs(dr)), 'gerade oder diagonale Gleitlinie');
+    const mid = (rankOf(a1.from) + Math.sign(dr)) * 8 + (fileOf(a1.from) + Math.sign(df));
+    assert.equal(s.board[mid], null, 'Zwischenfeld f2 frei (kein Springen)');
+    assert.equal(s.board[a1.to], null, 'Zielfeld g3 frei');
+    const s1 = play(s, a1)!;
+    assert.ok(s1);
+    assert.equal(inCheck(s1, 'w'), false, 'nach Monarch-Gleitbewegung sicher aus dem Schach');
+    assert.equal(inCheck(s1, 'b'), false, 'Monarch gibt kein Matt');
+  }
+
+  // 10. Kaiserin: ab ply 16, Rösselsprung über Bauernwall, kein Schach, schlägt Dame
+  {
+    const p = getPuzzle('empress')!;
+    const s = buildPuzzleState(p.setup);
+    assert.ok(s.ply >= 16, 'Kaiserin ab Halbzug 16');
+    assert.ok((s.champReady.w ?? 0) <= s.ply);
+    const a1 = p.steps[0].accept[0];
+    if (a1.t !== 'champ') assert.fail('erwartet champ');
+    assert.equal(s.board[a1.from]?.k, 'q');
+    const df = Math.abs(fileOf(a1.to) - fileOf(a1.from));
+    const dr = Math.abs(rankOf(a1.to) - rankOf(a1.from));
+    assert.ok((df === 2 && dr === 1) || (df === 1 && dr === 2), 'Rösselsprung');
+    const s1 = play(s, a1)!;
+    assert.ok(s1);
+    assert.equal(inCheck(s1, 'b'), false, 'Kaiserin darf kein Schach geben');
+    assert.equal(s1.board.some((x) => x?.c === 'b' && x.k === 'q'), false, 'schwarze Dame erobert');
+  }
+});
+
+test('actionMatches & parseSq Hilfsfunktionen', () => {
+  assert.equal(parseSq('a1'), 0);
+  assert.equal(parseSq('h8'), 63);
+  assert.equal(parseSq('e5'), 36);
+  assert.throws(() => parseSq('i1'));
+  assert.throws(() => parseSq('a9'));
+
+  const m1: Action = { t: 'move', from: 36, to: 35 };
+  const m2: Action = { t: 'move', from: 36, to: 35 };
+  const m3: Action = { t: 'move', from: 36, to: 37 };
+  assert.equal(actionMatches(m1, m2), true);
+  assert.equal(actionMatches(m1, m3), false);
+  assert.equal(actionMatches({ t: 'hero', from: 35 }, { t: 'hero', from: 35 }), true);
+  assert.equal(actionMatches({ t: 'hero', from: 37, target: 58 }, { t: 'hero', from: 37, target: 58 }), true);
+  assert.equal(actionMatches({ t: 'hero', from: 37, target: 58 }, { t: 'hero', from: 37 }), false);
+  assert.equal(actionMatches({ t: 'champ', from: 4, to: 22 }, { t: 'champ', from: 4, to: 22 }), true);
+});
+
+if (isRebalancedEngine) {
+  test('Live-Engine Vollprüfung: alle 10 Puzzles komplett spielbar', () => {
+    for (const p of PUZZLES) {
+      let s: State = buildPuzzleState(p.setup);
+      for (const step of p.steps) {
+        for (const candidate of step.accept) {
+          const next = play(s, candidate);
+          assert.ok(next, `${p.id}: akzeptierter Zug nicht legal: ${JSON.stringify(candidate)}`);
+        }
+        s = play(s, step.accept[0])!;
+        if (step.reply) {
+          const replied = play(s, step.reply);
+          assert.ok(replied, `${p.id}: Gegnerantwort nicht legal: ${JSON.stringify(step.reply)}`);
+          s = replied;
+        }
+      }
+    }
+  });
+}
+
+console.log(`ALLE ${count} Puzzle-Tests bestanden.`);

@@ -1,13 +1,33 @@
+<script lang="ts" module>
+  import type { Color as SideColor } from './core/chess';
+  import type { EmoteId } from './lib/emotes';
+
+  export type ClockView = { ms: Record<SideColor, number>; active: SideColor; running: boolean };
+  export type DrawControl = {
+    incoming: boolean;
+    outgoing: boolean;
+    canOffer: boolean;
+    onoffer: () => void;
+    onreply: (accept: boolean) => void;
+  };
+  export type EmoteControl = { muted: boolean; onsend: (id: EmoteId) => void; ontoggleMute: () => void };
+  export type Reaction = { text: string; seq: number };
+</script>
+
 <script lang="ts">
   import Board from './Board.svelte';
   import PlayerStrip from './PlayerStrip.svelte';
   import MoveList from './MoveList.svelte';
+  import EmoteBar from './EmoteBar.svelte';
   import Icon from './lib/Icon.svelte';
   import { legalActions, inCheck, type State, type Action, type Color } from './core/chess';
   import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind, replayStates } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
-  import { champCopy, heroCopy, moveOfText, nameToMoveText, t } from './lib/i18n';
+  import { champCopy, forfeitCountdownText, heroCopy, keyMomentLabel, moveOfText, nameToMoveText, t } from './lib/i18n';
   import { play as sfx } from './lib/sound';
+  import { encodeReplay, formatS27Pgn, REPLAY_HASH_PREFIX } from './lib/replay';
+  import type { KeyMoment } from './lib/bot';
+
 
   let {
     s,
@@ -23,6 +43,14 @@
     notice = null,
     onrematch,
     onshowresult,
+    clock = null,
+    botThinking = false,
+    replay = false,
+    draw = null,
+    emotes = null,
+    reactions = {},
+    forfeitSecs = null,
+    analyze,
   }: {
     s: State;
     actions: Action[];
@@ -38,6 +66,18 @@
     notice?: string | null;
     onrematch?: () => void;
     onshowresult?: () => void;
+    /** Schachuhr (null = ohne Bedenkzeit). */
+    clock?: ClockView | null;
+    botThinking?: boolean;
+    /** Schreibgeschützte Wiedergabe eines geteilten Replays. */
+    replay?: boolean;
+    draw?: DrawControl | null;
+    emotes?: EmoteControl | null;
+    reactions?: Partial<Record<Color, Reaction>>;
+    /** Sekunden bis zum Sieg durch Verbindungsabbruch des Gegners. */
+    forfeitSecs?: number | null;
+    /** Schlüsselmomente asynchron (Web Worker) ermitteln. */
+    analyze?: (states: State[]) => Promise<KeyMoment[]>;
   } = $props();
 
   let sel = $state<number | null>(null);
@@ -46,6 +86,11 @@
   let viewPly = $state<number | null>(null);
   let confirmResign = $state(false);
   let resignTimer: ReturnType<typeof setTimeout> | undefined;
+  let copied = $state<'link' | 'pgn' | null>(null);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  let moments = $state<{ idx: number; no: string; kind: KeyMoment['kind'] }[]>([]);
+  let analysis = $state<'idle' | 'running' | 'done'>('idle');
+  let analyzeGen = 0;
 
   const states = $derived(replayStates(s.loadout.w, s.loadout.b, actions));
   const activePly = $derived(viewPly === null ? s.history.length : Math.min(viewPly, s.history.length));
@@ -53,7 +98,7 @@
   const display = $derived(viewingHistory && states[activePly] ? states[activePly] : s);
 
   const legal = $derived(legalActions(s));
-  const canAct = $derived(!s.result && (me === null || me === s.turn));
+  const canAct = $derived(!replay && !s.result && !botThinking && (me === null || me === s.turn));
   const fromSel = $derived(sel === null || viewingHistory ? [] : legal.filter((a) => a.t !== 'resign' && a.from === sel));
   const heroHere = $derived(fromSel.filter((a) => a.t === 'hero'));
   const champHere = $derived(fromSel.filter((a) => a.t === 'champ'));
@@ -83,6 +128,7 @@
 
   const status = $derived.by(() => {
     if (s.result) return tr.gameOver;
+    if (botThinking) return tr.botThinking;
     if (me === null) return s.turn === 'w' ? tr.whiteToMove : tr.blackToMove;
     return me === s.turn ? tr.yourTurn : nameToMoveText(names[s.turn], prefs.lang);
   });
@@ -113,7 +159,76 @@
     prev = cur;
   });
 
-  $effect(() => () => clearTimeout(resignTimer));
+  $effect(() => () => {
+    clearTimeout(resignTimer);
+    clearTimeout(copyTimer);
+  });
+
+  // Schlüsselmomente nach Partieende (ab 6 Halbzügen) oder im Replay, asynchron im Web Worker
+  $effect(() => {
+    const st = states;
+    const fn = analyze;
+    const done = !!s.result || replay;
+    const gen = ++analyzeGen;
+    if (!done || !fn || st.length < 7) {
+      moments = [];
+      analysis = 'idle';
+      return;
+    }
+    analysis = 'running';
+    fn(st).then(
+      (list) => {
+        if (gen !== analyzeGen) return;
+        const out: { idx: number; no: string; kind: KeyMoment['kind'] }[] = [];
+        for (const m of list.slice(0, 3)) {
+          const idx = st.findIndex((x) => x.ply === m.ply);
+          if (idx < 1) continue;
+          const n = Math.floor((idx - 1) / 2) + 1;
+          out.push({ idx, no: m.mover === 'w' ? `${n}.` : `${n}…`, kind: m.kind });
+        }
+        moments = out;
+        analysis = 'done';
+      },
+      () => {
+        if (gen === analyzeGen) analysis = 'done';
+      },
+    );
+  });
+
+  async function copyText(text: string, kind: 'link' | 'pgn') {
+    clearTimeout(copyTimer);
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch {
+      // Fallback ohne Clipboard-API (z. B. ohne sicheren Kontext)
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      ta.remove();
+    }
+    copied = ok ? kind : null;
+    copyTimer = setTimeout(() => (copied = null), 1800);
+  }
+
+  function copyReplay() {
+    const token = encodeReplay({ w: s.loadout.w, b: s.loadout.b, names, actions });
+    void copyText(location.origin + location.pathname + REPLAY_HASH_PREFIX + token, 'link');
+  }
+
+  function copyPgn() {
+    void copyText(formatS27Pgn({ w: s.loadout.w, b: s.loadout.b, names, finalState: s, lang: prefs.lang }), 'pgn');
+  }
 
   /** Was bei der Zielwahl anzuklicken ist. */
   const aimText = $derived.by(() => {
@@ -157,7 +272,7 @@
   }
 
   function resign() {
-    if (s.result) return;
+    if (s.result || replay) return;
     if (!confirmResign) {
       confirmResign = true;
       clearTimeout(resignTimer);
@@ -173,7 +288,16 @@
 
 <div class="game">
   <div class="a-opp">
-    <PlayerStrip s={display} c={top} name={names[top]} active={!display.result && display.turn === top} popover="below" />
+    <PlayerStrip
+      s={display}
+      c={top}
+      name={names[top]}
+      active={!display.result && display.turn === top}
+      popover="below"
+      clockMs={clock ? clock.ms[top] : null}
+      clockRunning={!!clock?.running && clock.active === top && !s.result}
+      reaction={reactions[top] ?? null}
+    />
   </div>
   <div class="a-moves">
     <MoveList history={s.history} {activePly} onselect={selectPly} />
@@ -194,11 +318,29 @@
     />
   </div>
   <div class="a-me">
-    <PlayerStrip s={display} c={bottom} name={names[bottom]} active={!display.result && display.turn === bottom} popover="above" />
+    <PlayerStrip
+      s={display}
+      c={bottom}
+      name={names[bottom]}
+      active={!display.result && display.turn === bottom}
+      popover="above"
+      clockMs={clock ? clock.ms[bottom] : null}
+      clockRunning={!!clock?.running && clock.active === bottom && !s.result}
+      reaction={reactions[bottom] ?? null}
+    />
   </div>
 
   <div class="a-actions">
     <div class="abil">
+      {#if draw?.incoming && !s.result}
+        <div class="offer" role="alert">
+          <span class="offer-msg">{tr.drawOfferIncoming}</span>
+          <span class="offer-btns">
+            <button type="button" class="btn sm" onclick={() => draw?.onreply(false)}>{tr.decline}</button>
+            <button type="button" class="btn sm primary" onclick={() => draw?.onreply(true)}>{tr.accept}</button>
+          </span>
+        </div>
+      {/if}
       {#if viewingHistory}
         <div class="hist-bar">
           <span class="tnum">{moveOfText(activePly, s.history.length, prefs.lang)}</span>
@@ -244,18 +386,68 @@
         <p class="status" class:check>{check ? tr.checkPrefix : ''}{status}</p>
         {#if hintMsg}<p class="ab-hint">{hintMsg}</p>{/if}
       {/if}
-      {#if peerGone}<p class="warn">{tr.peerDisconnected}</p>{/if}
+      {#if draw?.outgoing && !s.result}<p class="ab-hint">{tr.drawOffered}</p>{/if}
+      {#if peerGone && !s.result}
+        <p class="warn">{forfeitSecs !== null ? forfeitCountdownText(forfeitSecs, prefs.lang) : tr.peerDisconnected}</p>
+      {/if}
       {#if notice}<p class="warn" role="alert">{notice}</p>{/if}
     </div>
 
+    {#if s.result || replay}
+      <div class="post">
+        {#if analysis !== 'idle'}
+          <div class="moments" role="group" aria-label={tr.keyMoments}>
+            <span class="post-lbl">{tr.keyMoments}</span>
+            {#if analysis === 'running'}
+              <span class="post-note">{tr.analyzing}</span>
+            {:else if moments.length === 0}
+              <span class="post-note">{tr.noKeyMoments}</span>
+            {:else}
+              {#each moments as m}
+                <button
+                  type="button"
+                  class="mchip {m.kind}"
+                  class:on={activePly === m.idx}
+                  aria-pressed={activePly === m.idx}
+                  onclick={() => selectPly(m.idx)}
+                >
+                  <span class="tnum">{m.no}</span> · {keyMomentLabel(m.kind, prefs.lang)}
+                </button>
+              {/each}
+            {/if}
+          </div>
+        {/if}
+        <div class="share">
+          <button type="button" class="btn sm ib" onclick={copyReplay}>
+            <span class="bic"><Icon name={copied === 'link' ? 'check' : 'link'} /></span>
+            <span>{copied === 'link' ? tr.linkCopied : tr.replayLink}</span>
+          </button>
+          <button type="button" class="btn sm ib" onclick={copyPgn}>
+            {#if copied === 'pgn'}<span class="bic"><Icon name="check" /></span>{/if}
+            <span>{copied === 'pgn' ? tr.pgnCopied : tr.copyPgn}</span>
+          </button>
+        </div>
+      </div>
+    {/if}
+
     <div class="ctl">
-      {#if s.result}
+      {#if replay}
+        <span class="replay-tag"><i></i>{tr.replayMode}</span>
+      {:else if s.result}
         {#if onrematch}<button type="button" class="btn primary" disabled={peerGone} onclick={onrematch}>{tr.rematch}</button>{/if}
         {#if onshowresult}<button type="button" class="btn" onclick={onshowresult}>{tr.resultBtn}</button>{/if}
       {:else}
         <button type="button" class="btn" class:danger={confirmResign} onclick={resign}>
           {confirmResign ? tr.confirmResign : tr.resign}
         </button>
+        {#if draw}
+          <button type="button" class="btn" disabled={!draw.canOffer || draw.outgoing || draw.incoming} onclick={draw.onoffer}>
+            {tr.offerDraw}
+          </button>
+        {/if}
+      {/if}
+      {#if emotes && !replay}
+        <EmoteBar muted={emotes.muted} onsend={emotes.onsend} ontoggleMute={emotes.ontoggleMute} />
       {/if}
       {#if onflip}
         <button type="button" class="btn ib" onclick={onflip} title={tr.flipBoardTitle}>
@@ -334,7 +526,41 @@
     background: var(--panel); cursor: pointer; font-size: 14px; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }
-  .btn:hover { background: var(--panel-2); }
+  .btn:hover:not(:disabled) { background: var(--panel-2); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.sm { height: 30px; padding: 0 10px; font-size: 13px; flex: none; }
+
+  .offer {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap;
+    padding: 7px 8px 7px 11px; border-radius: 6px; background: var(--panel); border: 1px solid var(--muted);
+    border-left: 3px solid var(--ink); font-size: 14px;
+  }
+  .offer-msg { font-weight: 600; min-width: 0; }
+  .offer-btns { display: flex; gap: 6px; }
+
+  .post { display: grid; gap: 8px; padding-top: 2px; }
+  .moments { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .post-lbl { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+  .post-note { font-size: 13px; color: var(--muted); }
+  .mchip {
+    height: 28px; padding: 0 9px; border-radius: 4px; border: 1px solid var(--line); border-left-width: 3px;
+    background: var(--panel); font-size: 12.5px; cursor: pointer; white-space: nowrap;
+    transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
+  }
+  .mchip:hover { background: var(--panel-2); }
+  .mchip.blunder { border-left-color: var(--danger); }
+  .mchip.mistake { border-left-color: var(--evo); }
+  .mchip.brilliant { border-left-color: var(--hero); }
+  .mchip.turning { border-left-color: var(--muted); }
+  .mchip.on { background: var(--panel-2); border-color: var(--muted); }
+  .share { display: flex; gap: 6px; flex-wrap: wrap; }
+  .share .btn { flex: 1; }
+
+  .replay-tag {
+    flex: 1; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 2px;
+    font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap;
+  }
+  .replay-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--evo-hi); flex: none; }
   .btn.primary { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
   .btn.primary:hover { opacity: .92; background: var(--ink); }
   .btn.danger { border-color: var(--danger); color: #f6b3a8; }

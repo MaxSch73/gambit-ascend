@@ -1,6 +1,7 @@
 <script lang="ts">
   import { EVOS, CHAMPS, evolved, other, type State, type Color, type Kind } from './core/chess';
-  import { materialSummary, ownTurnsUntil } from './lib/ui';
+  import { champUnlockingSoon, materialSummary, ownTurnsUntil } from './lib/ui';
+  import { formatClock } from './lib/clock';
   import { pieceUrl } from './lib/pieces';
   import { prefs } from './lib/prefs.svelte';
   import {
@@ -19,12 +20,20 @@
     name,
     active,
     popover = 'below',
+    clockMs = null,
+    clockRunning = false,
+    reaction = null,
   }: {
     s: State;
     c: Color;
     name: string;
     active: boolean;
     popover?: 'above' | 'below';
+    /** Restzeit dieser Seite (null = ohne Bedenkzeit). */
+    clockMs?: number | null;
+    clockRunning?: boolean;
+    /** Kurzreaktion (Emote) dieser Seite, blendet von selbst aus. */
+    reaction?: { text: string; seq: number } | null;
   } = $props();
 
   let stripEl: HTMLElement | undefined = $state();
@@ -39,6 +48,8 @@
   const caps = $derived(mat.captured[c]);
   const adv = $derived(mat.diff[c]);
   const capColor = $derived(other(c));
+  const champSoon = $derived(!s.result && champUnlockingSoon(s, c));
+  const lowTime = $derived(clockMs !== null && clockMs < 10_000);
 
   $effect(() => {
     if (openSlot && !lo[openSlot]) openSlot = null;
@@ -119,6 +130,7 @@
       <b class="name">{name}</b>
       {#if name !== colorName}<span class="muted">{colorName}</span>{/if}
       {#if active}<span class="turn">{tr.toMoveBadge}</span>{/if}
+      {#if reaction}{#key reaction.seq}<span class="react" role="status">{reaction.text}</span>{/key}{/if}
     </div>
     {#if caps.length || adv > 0}
       <div class="mat" aria-label={adv > 0 ? matAdvAriaText(adv, prefs.lang) : tr.capturedAria}>
@@ -137,6 +149,12 @@
       </div>
     {/if}
   </div>
+
+  {#if clockMs !== null}
+    <span class="clock tnum" class:run={clockRunning} class:low={lowTime} role="timer" aria-label="{tr.timeControlLabel}: {formatClock(clockMs)}">
+      {formatClock(clockMs)}
+    </span>
+  {/if}
 
   <ul class="slots">
     {#if lo.evo}
@@ -184,9 +202,11 @@
           type="button"
           class="chip champ"
           class:ready={!champWait}
+          class:soon={champSoon}
           class:open={openSlot === 'champ'}
           aria-expanded={openSlot === 'champ'}
-          aria-label={chipInspectAriaText(tr.slotChamp, chCopy.name, pieceName(lo.champ, prefs.lang), prefs.lang)}
+          aria-label={chipInspectAriaText(tr.slotChamp, chCopy.name, pieceName(lo.champ, prefs.lang), prefs.lang) + (champSoon ? ` · ${tr.champSoon}` : '')}
+          title={champSoon ? tr.champSoon : undefined}
           onclick={() => toggle('champ')}
         >
           <span class="ic"><Icon name="crown" /></span>
@@ -245,6 +265,22 @@
   .cap-pill img.tight { margin-left: -4px; }
   .adv { font-size: 12px; font-weight: 600; color: var(--ink); }
 
+  .react {
+    font-size: 12px; line-height: 18px; padding: 0 8px; border-radius: 99px; white-space: nowrap;
+    color: var(--ink); background: var(--panel-2); border: 1px solid var(--line);
+    max-width: 140px; overflow: hidden; text-overflow: ellipsis;
+    animation: react-fade 3.2s var(--ease) forwards;
+  }
+  @keyframes react-fade { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+  :global(.no-motion) .react { animation: none; }
+
+  .clock {
+    flex: none; font: 600 15px/1 var(--ui); color: var(--muted); padding: 6px 8px; border-radius: 4px;
+    background: var(--table); border: 1px solid var(--line); min-width: 58px; text-align: center;
+  }
+  .clock.run { color: var(--ink); border-color: var(--muted); }
+  .clock.low { color: #f6b3a8; border-color: rgb(216 67 47 / .6); background: rgb(216 67 47 / .1); }
+
   .slots { display: flex; gap: 5px; list-style: none; margin: 0; padding: 0; flex: none; }
   .slots li { display: flex; }
   .chip {
@@ -266,6 +302,8 @@
   .chip.hero.used { opacity: .58; } .chip.hero.used .nm { text-decoration: line-through; }
   .chip.champ { border-left: 3px solid var(--champ); } .chip.champ .ic { color: var(--ink-dark); --icon-rim: var(--champ-hi); }
   .chip.champ.ready .ic { color: var(--champ); --icon-rim: var(--ink); } .chip.champ.ready em { color: var(--champ-hi); }
+  .chip.champ.soon { border-color: rgb(178 42 64 / .75); border-left-color: var(--champ); box-shadow: 0 0 0 1px rgb(178 42 64 / .28); }
+  .chip.champ.soon em { color: var(--champ-hi); }
   .chip.none { color: var(--muted); cursor: default; border-left: 1px solid var(--line); padding: 0 8px; }
   .chip.none:hover { background: var(--panel-2); border-color: var(--line); }
 
@@ -301,7 +339,7 @@
   /* Volle Seitenspalte (Desktop + 820×620 Querformat): Name + Material oben, Slots mit Namen darunter */
   @media (min-width: 640px) and (orientation: landscape) and (min-height: 520px) {
     .strip { flex-wrap: wrap; padding: 8px 11px; gap: 7px; }
-    .head { width: 100%; justify-content: space-between; }
+    .head { flex: 1 1 0; justify-content: space-between; }
     .slots { width: 100%; flex-direction: column; gap: 4px; }
     .chip { gap: 6px; height: 29px; }
     .chip .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; }
@@ -313,5 +351,8 @@
     .chip { padding: 0 6px 0 5px; gap: 4px; }
     .head { flex-direction: column; align-items: flex-start; gap: 3px; }
     .name { max-width: 130px; font-size: 15px; line-height: 1.2; }
+    .who { flex-wrap: wrap; row-gap: 2px; }
+    .react { max-width: 110px; }
+    .clock { font-size: 14px; padding: 5px 6px; min-width: 52px; }
   }
 </style>

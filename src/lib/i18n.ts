@@ -1,5 +1,8 @@
 // Vollständige, reine Lokalisierung (DE / EN) ohne DOM-Abhängigkeiten.
 import type { Color, Kind } from '../core/chess.ts';
+import type { BotLevel, KeyMoment } from './bot.ts';
+import type { GameFormat } from './modes.ts';
+import type { TimeControlId } from './clock.ts';
 
 export type Lang = 'de' | 'en';
 export type ThemeId = 'walnut' | 'slate' | 'tournament';
@@ -33,30 +36,30 @@ const PIECE_NAMES: Record<Lang, Record<Kind, string>> = {
 
 const EVO_COPY: Record<Lang, Partial<Record<Kind, { name: string; text: string }>>> = {
   de: {
-    p: { name: 'Veteran', text: 'Darf zusätzlich 1 Feld seitwärts auf ein leeres Feld ziehen.' },
+    p: { name: 'Veteran', text: 'Darf einmal pro Aufladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).' },
     n: { name: 'Wilder Sprung', text: 'Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).' },
-    b: { name: 'Farbwechsler', text: 'Zieht oder schlägt zusätzlich 1 Feld gerade und wechselt so die Feldfarbe.' },
+    b: { name: 'Farbwechsler', text: 'Darf zusätzlich 1 Feld gerade auf ein leeres Feld ziehen und so die Feldfarbe wechseln.' },
     r: { name: 'Rammbock', text: 'Darf beim Ziehen über genau eine eigene Figur hinweg.' },
   },
   en: {
-    p: { name: 'Veteran', text: 'May also step 1 square sideways onto an empty square.' },
+    p: { name: 'Veteran', text: 'May step 1 square sideways onto an empty square once per charge (not on the 7th rank).' },
     n: { name: 'Wild Leap', text: 'May also make a 3+1 camel leap.' },
-    b: { name: 'Colorchanger', text: 'May also move or capture 1 square orthogonally, switching square color.' },
+    b: { name: 'Colorchanger', text: 'May also step 1 square orthogonally onto an empty square, switching square color.' },
     r: { name: 'Battering Ram', text: 'May leap over exactly one friendly piece along a rank or file.' },
   },
 };
 
 const HERO_COPY: Record<Lang, Partial<Record<Kind, { name: string; text: string }>>> = {
   de: {
-    p: { name: 'Schildträger', text: 'Er und die eigenen Figuren direkt links und rechts können im nächsten gegnerischen Zug nicht geschlagen werden.' },
-    n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einer eigenen Figur (nicht König) in Springer-Reichweite.' },
-    b: { name: 'Seher', text: 'Friert die erste gegnerische Figur (nicht König) auf einer seiner Diagonalen für einen Zug ein.' },
+    p: { name: 'Schildträger', text: 'Schützt sich selbst und eigene Figuren (nicht den König) direkt links und rechts für 1 gegnerischen Zug.' },
+    n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (ohne Schach).' },
+    b: { name: 'Seher', text: 'Versteinert die erste gegnerische Figur (nicht den König) auf einer Diagonale für 2 gegnerische Züge: eingefroren und unschlagbar.' },
     r: { name: 'Bollwerk', text: 'Unschlagbar für die nächsten 2 gegnerischen Züge, darf dafür im nächsten eigenen Zug nicht ziehen.' },
   },
   en: {
-    p: { name: 'Shieldbearer', text: 'Protects itself and friendly pieces directly to its left and right from capture on the opponent’s next turn.' },
-    n: { name: 'Scout', text: 'Swaps places with a friendly piece (not the King) within knight’s reach.' },
-    b: { name: 'Seer', text: 'Freezes the first enemy piece (not the King) along any of its diagonals for one turn.' },
+    p: { name: 'Shieldbearer', text: 'Shields itself and non-king allies directly to its left and right for 1 enemy turn.' },
+    n: { name: 'Scout', text: 'Swaps places with a friendly Rook, Bishop, or Knight within knight’s reach (without giving check).' },
+    b: { name: 'Seer', text: 'Petrifies the first enemy non-king piece along a diagonal for 2 enemy turns: frozen and uncapturable.' },
     r: { name: 'Bulwark', text: 'Cannot be captured for the opponent’s next 2 turns, but cannot move on your next turn.' },
   },
 };
@@ -65,24 +68,24 @@ const CHAMP_COPY: Record<Lang, Record<'k' | 'q', { name: string; text: string; c
   de: {
     k: {
       name: 'Monarch',
-      text: 'Teleportiert sich auf ein freies, sicheres Feld im Abstand von bis zu 2, auch aus dem Schach.',
+      text: 'Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld (ohne zu springen), auch aus dem Schach.',
       cost: 'Keine Rochade.',
     },
     q: {
       name: 'Kaiserin',
-      text: 'Springt in diesem Zug wie ein Springer (auch schlagend).',
+      text: 'Springt in diesem Zug wie ein Springer (auch schlagend, ohne Schach).',
       cost: 'Danach zieht sie 2 eigene Züge lang nur wie ein König.',
     },
   },
   en: {
     k: {
       name: 'Monarch',
-      text: 'Teleports to any empty, safe square up to 2 squares away — even out of check.',
+      text: 'Slides up to 2 unobstructed squares orthogonally or diagonally to an empty safe square — even out of check.',
       cost: 'No castling.',
     },
     q: {
       name: 'Empress',
-      text: 'Leaps like a knight for this turn (including captures).',
+      text: 'Leaps like a knight for this turn (move or capture, without giving check).',
       cost: 'Moves only like a king for your next 2 turns.',
     },
   },
@@ -174,6 +177,10 @@ const RESULT_REASONS_EN: Record<string, string> = {
   '50-Züge-Regel': 'Fifty-move rule',
   'Weiß gibt auf': 'White resigned',
   'Schwarz gibt auf': 'Black resigned',
+  'Zeit abgelaufen': 'Time out',
+  'Remis nach Vereinbarung': 'Draw by agreement',
+  'Gegner getrennt': 'Opponent disconnected',
+  'Verbindung getrennt': 'Connection lost',
 };
 
 /** Übersetzt den kanonischen Ergebnisgrund aus `chess.ts` in die gewählte Sprache. */
@@ -224,6 +231,88 @@ const DE = {
   joinPlaceholder: 'Raum-Code oder Link',
   joinAria: 'Raum-Code oder Einladungslink',
   joinBtn: 'Beitreten',
+
+  // Bot-Modus
+  modeBotTitle: 'Gegen Bot spielen',
+  modeBotDesc: 'Sofort gegen die KI auf drei Stufen',
+  botLevelLabel: 'Spielstärke',
+  botLevel1: 'Einsteiger',
+  botLevel2: 'Verein',
+  botLevel3: 'Meister',
+  botColorLabel: 'Deine Farbe',
+  colorRandom: 'Zufall',
+  botThinking: 'Bot überlegt …',
+
+  // Spielformate & Offener Draft
+  formatLabel: 'Format',
+  formatMirror: 'Spiegel-Match',
+  formatMirrorDesc: 'Beide Seiten spielen dasselbe ausgewürfelte Loadout',
+  formatDraft: 'Offener Draft',
+  formatDraftDesc: 'Je 1 Bann, dann abwechselnde offene Wahl',
+  formatFree: 'Freie Wahl',
+  formatFreeDesc: 'Verdecktes eigenes Loadout vor Partiebeginn',
+  rerollMirror: 'Neu würfeln',
+  mirrorLoadoutTitle: 'Spiegel-Loadout',
+  oneCardPerPiece: 'Figur bereits belegt',
+  evoHeroConflict: 'Evolution und Held müssen verschiedene Figurenarten sein.',
+  draftPhaseBan: 'Bann-Phase',
+  draftPhasePick: 'Auswahl-Phase',
+  draftPhaseDone: 'Draft abgeschlossen',
+  draftBanPrompt: 'Wähle eine Karte zum globalen Bannen',
+  draftPickPrompt: 'Wähle eine offene Karte für deinen Slot',
+  draftWaitingOpponent: 'Warte auf Wahl des Gegners …',
+  draftBansLabel: 'Gebannt',
+  draftNoBans: 'Noch keine Banns',
+  draftBannedBadge: 'Gebannt',
+  draftChosenBadge: 'Gewählt',
+  draftSlotLocked: 'Slot belegt',
+  draftBoardAria: 'Offener Karten-Draft',
+
+  // Bedenkzeit & Remis
+  timeControlLabel: 'Bedenkzeit',
+  tcNone: 'Unbegrenzt',
+  tc5_3: '5+3',
+  tc10_5: '10+5',
+  tc15_10: '15+10',
+  timeOut: 'Zeit abgelaufen',
+  offerDraw: 'Remis anbieten',
+  drawOffered: 'Remis angeboten',
+  drawOfferIncoming: 'Gegner bietet Remis an',
+  accept: 'Annehmen',
+  decline: 'Ablehnen',
+  drawByAgreement: 'Remis nach Vereinbarung',
+
+  // Reaktionen (Emotes)
+  emotesLabel: 'Reaktionen',
+  emotesMuted: 'Stumm',
+  emotesMuteToggle: 'Reaktionen stummschalten',
+
+  // Replay & Analyse
+  replayLink: 'Replay-Link',
+  linkCopied: 'Link kopiert',
+  copyPgn: 'PGN kopieren',
+  pgnCopied: 'PGN kopiert',
+  replayMode: 'Replay-Modus',
+  keyMoments: 'Schlüsselmomente',
+  analyzing: 'Analysiere …',
+  momentBlunder: 'Grober Fehler',
+  momentMistake: 'Ungenauigkeit',
+  momentBrilliant: 'Glanzzug',
+  momentTurning: 'Wendepunkt',
+  noKeyMoments: 'Keine großen Wendepunkte gefunden',
+
+  // Taktik-Puzzles
+  modePuzzlesTitle: 'Taktik-Puzzles',
+  modePuzzlesDesc: '10 Karten in 2 Minuten',
+  puzzleHint: 'Hinweis',
+  puzzleReset: 'Zurücksetzen',
+  puzzleNext: 'Nächstes',
+  puzzleNextFull: 'Nächstes Puzzle',
+  puzzleSolved: 'Gelöst',
+  puzzleWrong: 'Nicht ganz — probier einen anderen Zug',
+  puzzleCompleted: 'Abgeschlossen',
+  puzzleAllSolved: 'Alle 10 Karten gemeistert!',
+  puzzleListAria: 'Karten-Puzzles',
 
   // Lokale Auswahl & Übergabe
   pickWhiteTitle: 'Weiß wählt sein Loadout',
@@ -288,9 +377,9 @@ const DE = {
   yourTurn: 'Du bist am Zug',
   checkPrefix: 'Schach · ',
   toLive: 'Zum aktuellen Zug',
-  aimHeroN: 'Eigene Figur in Springer-Reichweite wählen',
+  aimHeroN: 'Eigenen Turm, Läufer oder Springer in Springer-Reichweite wählen',
   aimHeroB: 'Gegnerische Figur auf einer Diagonale wählen',
-  aimChampK: 'Freies Feld im Abstand bis 2 wählen',
+  aimChampK: 'Freies Gleitfeld (bis 2 Felder) wählen',
   aimChampQ: 'Springer-Feld wählen',
   aimDefault: 'Ziel auf dem Brett wählen',
   cancel: 'Abbrechen',
@@ -300,6 +389,7 @@ const DE = {
   resultBtn: 'Ergebnis',
   flipBoardTitle: 'Brett drehen',
   flip: 'Drehen',
+  champSoon: 'Champion im nächsten Zug',
 
   // Brett
   boardAria: 'Schachbrett',
@@ -311,7 +401,7 @@ const DE = {
   slotEvo: 'Evolution',
   slotHero: 'Held',
   slotChamp: 'Champion',
-  slotEvoRule: 'Passiv. Lädt sich durch eigene Züge auf, Schlagen zählt doppelt.',
+  slotEvoRule: 'Passiv. Kampfladung (+1/Zug): neues Feld in der gegnerischen Hälfte, Schlagen oder Schach.',
   slotHeroRule: 'Aktiv, einmal pro Partie, statt eines Zugs.',
   drawback: 'Nachteil',
   emptySlot: 'leer',
@@ -343,20 +433,20 @@ const DE = {
   navLastTitle: 'Zum aktuellen Zug (Ende)',
 
   // Regelblatt & Einstellungen
-  rulesIntro: 'Es gelten die normalen Schachregeln: Schachmatt gewinnt; Patt, ungenügendes Material, dreifache Stellungswiederholung und die 50-Züge-Regel enden Remis – mit Rochade, en passant und Umwandlung. Dazu belegt jeder Spieler vor der Partie bis zu drei Slots.',
-  rulesEvoDesc: 'passiv, für alle eigenen Figuren dieser Art. Jede lädt sich durch ihre eigenen Züge auf.',
+  rulesIntro: 'Es gelten die normalen Schachregeln: Schachmatt gewinnt; Patt, ungenügendes Material, dreifache Stellungswiederholung und die 50-Züge-Regel enden Remis – mit Rochade, en passant und Umwandlung. Vor der Partie belegt jeder Spieler bis zu drei Slots (Evolution und Held auf verschiedenen Figuren).',
+  rulesEvoDesc: 'passiv, für alle eigenen Figuren dieser Art. Jede sammelt Kampfladung (+1 pro Zug bei neuem Feld in der gegnerischen Hälfte, Schlagen oder Schach).',
   rulesHeroDesc: 'einmal pro Partie setzt eine Figur dieser Art statt eines Zugs ihre Fähigkeit ein.',
-  rulesNote: 'Eine Fähigkeit darf den eigenen König nie im Schach lassen. Wähle eine Figur an: Hat sie eine Fähigkeit, erscheint der Knopf dafür neben dem Brett.',
+  rulesNote: 'Goldene Regeln: Keine Fähigkeit darf direkt Schachmatt setzen oder den eigenen König im Schach lassen; im Schach ist nur der Monarch erlaubt. Wähle eine Figur an: Ist ihre Fähigkeit bereit, erscheint der Knopf neben dem Brett.',
   legendHeading: 'Zeichen auf dem Brett',
-  legendEvoCharge: 'Evolution lädt: ein Strich pro Zug, Schlagen zählt doppelt.',
+  legendEvoCharge: 'Kampfladung: +1 pro Zug bei neuem Feld in gegnerischer Hälfte, Schlagen oder Schach.',
   legendEvoFull: 'Evolution voll: goldener Rahmen, die Figur kann mehr.',
   legendHero: 'Blaue Raute: Helden-Fähigkeit noch nicht verbraucht.',
   legendChampWait: 'Krone mit Zahl: Champion wartet noch so viele eigene Züge.',
   legendChampReady: 'Rote Krone: Champion-Fähigkeit bereit.',
   legendKingOnly: 'Punkte: Kaiserin zieht gerade nur wie ein König.',
   legendShield: 'Blauer Rahmen mit Schild: kann gerade nicht geschlagen werden.',
-  legendFrozen: 'Schraffiert mit Schloss: eingefroren, darf nicht ziehen.',
-  legendBulwark: 'Bollwerk (Schild + Schloss): unschlagbar, aber für einen Zug unbeweglich.',
+  legendFrozen: 'Schraffiert mit Schloss: versteinert oder eingefroren, darf nicht ziehen.',
+  legendBulwark: 'Schild + Schloss: unschlagbar und eingefroren (Bollwerk oder Seher-Versteinerung).',
   legendMoveDot: 'Punkt: legaler Zug auf ein freies Feld.',
   legendCapture: 'Ecken: legaler Schlagzug.',
   legendEvoMove: 'Goldener Punkt oder goldene Ecken: Zug durch freigeschaltete Evolution.',
@@ -423,6 +513,88 @@ const EN: Dict = {
   joinAria: 'Room code or invite link',
   joinBtn: 'Join',
 
+  // Bot mode
+  modeBotTitle: 'Play vs Bot',
+  modeBotDesc: 'Play instantly against AI on three levels',
+  botLevelLabel: 'Strength',
+  botLevel1: 'Casual',
+  botLevel2: 'Club',
+  botLevel3: 'Master',
+  botColorLabel: 'Your color',
+  colorRandom: 'Random',
+  botThinking: 'Bot thinking …',
+
+  // Game formats & Open Draft
+  formatLabel: 'Format',
+  formatMirror: 'Mirror Match',
+  formatMirrorDesc: 'Both sides play the same randomized loadout',
+  formatDraft: 'Open Draft',
+  formatDraftDesc: '1 ban each, then alternating open picks',
+  formatFree: 'Free Pick',
+  formatFreeDesc: 'Hidden custom loadout selection before play',
+  rerollMirror: 'Reroll',
+  mirrorLoadoutTitle: 'Mirror loadout',
+  oneCardPerPiece: 'Piece already assigned',
+  evoHeroConflict: 'Evolution and Hero must use different piece types.',
+  draftPhaseBan: 'Ban phase',
+  draftPhasePick: 'Pick phase',
+  draftPhaseDone: 'Draft complete',
+  draftBanPrompt: 'Choose a card to ban globally',
+  draftPickPrompt: 'Choose an open card for your slot',
+  draftWaitingOpponent: 'Waiting for opponent’s choice…',
+  draftBansLabel: 'Banned',
+  draftNoBans: 'No bans yet',
+  draftBannedBadge: 'Banned',
+  draftChosenBadge: 'Picked',
+  draftSlotLocked: 'Slot filled',
+  draftBoardAria: 'Open card draft',
+
+  // Time controls & draw offer
+  timeControlLabel: 'Time control',
+  tcNone: 'Unlimited',
+  tc5_3: '5+3',
+  tc10_5: '10+5',
+  tc15_10: '15+10',
+  timeOut: 'Time out',
+  offerDraw: 'Offer draw',
+  drawOffered: 'Draw offered',
+  drawOfferIncoming: 'Opponent offers a draw',
+  accept: 'Accept',
+  decline: 'Decline',
+  drawByAgreement: 'Draw by agreement',
+
+  // Reactions (Emotes)
+  emotesLabel: 'Reactions',
+  emotesMuted: 'Muted',
+  emotesMuteToggle: 'Mute reactions',
+
+  // Replay & analysis
+  replayLink: 'Replay link',
+  linkCopied: 'Link copied',
+  copyPgn: 'Copy PGN',
+  pgnCopied: 'PGN copied',
+  replayMode: 'Replay mode',
+  keyMoments: 'Key moments',
+  analyzing: 'Analyzing …',
+  momentBlunder: 'Blunder',
+  momentMistake: 'Mistake',
+  momentBrilliant: 'Brilliant',
+  momentTurning: 'Turning point',
+  noKeyMoments: 'No major turning points found',
+
+  // Card puzzles
+  modePuzzlesTitle: 'Card Puzzles',
+  modePuzzlesDesc: 'Learn all 10 cards',
+  puzzleHint: 'Hint',
+  puzzleReset: 'Reset',
+  puzzleNext: 'Next',
+  puzzleNextFull: 'Next puzzle',
+  puzzleSolved: 'Solved',
+  puzzleWrong: 'Not quite — try another move',
+  puzzleCompleted: 'Completed',
+  puzzleAllSolved: 'All 10 cards mastered!',
+  puzzleListAria: 'Card puzzles',
+
   // Local picker & handoff
   pickWhiteTitle: 'White chooses a loadout',
   pickBlackTitle: 'Black chooses a loadout',
@@ -486,9 +658,9 @@ const EN: Dict = {
   yourTurn: 'Your turn',
   checkPrefix: 'Check · ',
   toLive: 'Return to live',
-  aimHeroN: 'Choose a friendly piece within knight’s reach',
+  aimHeroN: 'Choose a friendly Rook, Bishop, or Knight within knight’s reach',
   aimHeroB: 'Choose an enemy piece on a diagonal',
-  aimChampK: 'Choose an empty square up to 2 squares away',
+  aimChampK: 'Choose an unobstructed square up to 2 away',
   aimChampQ: 'Choose a knight-leap square',
   aimDefault: 'Choose a target on the board',
   cancel: 'Cancel',
@@ -498,6 +670,7 @@ const EN: Dict = {
   resultBtn: 'Result',
   flipBoardTitle: 'Flip board',
   flip: 'Flip',
+  champSoon: 'Champion ready next turn',
 
   // Board
   boardAria: 'Chessboard',
@@ -509,7 +682,7 @@ const EN: Dict = {
   slotEvo: 'Evolution',
   slotHero: 'Hero',
   slotChamp: 'Champion',
-  slotEvoRule: 'Passive. Charges through your piece’s own moves; captures count double.',
+  slotEvoRule: 'Passive. Combat charge (+1/move): new square in the enemy half, capture, or check.',
   slotHeroRule: 'Active, once per game, instead of a normal move.',
   drawback: 'Drawback',
   emptySlot: 'empty',
@@ -541,20 +714,20 @@ const EN: Dict = {
   navLastTitle: 'Latest move (End)',
 
   // RulesDrawer & Settings
-  rulesIntro: 'Standard chess rules apply: checkmate wins; stalemate, insufficient material, threefold repetition, and the fifty-move rule end in a draw — with castling, en passant, and promotion. Before the game, each player fills up to three slots.',
-  rulesEvoDesc: 'passive, shared by all your pieces of that type. Each charges through its own moves.',
+  rulesIntro: 'Standard chess rules apply: checkmate wins; stalemate, insufficient material, threefold repetition, and the fifty-move rule end in a draw — with castling, en passant, and promotion. Before the game, each player fills up to three slots (Evolution and Hero on different piece types).',
+  rulesEvoDesc: 'passive, shared by all your pieces of that type. Each gains combat charge (+1 per move for a new square in the enemy half, a capture, or a check).',
   rulesHeroDesc: 'once per game, a piece of that type uses its ability instead of moving.',
-  rulesNote: 'An ability may never leave your own King in check. Select a piece: if an ability is available, its button appears beside the board.',
+  rulesNote: 'Golden rules: No ability may deliver direct checkmate or leave your own King in check; while in check, only Monarch may be used. Select a piece: if its ability is ready, its button appears beside the board.',
   legendHeading: 'Board indicators',
-  legendEvoCharge: 'Evolution charging: one pip per move, captures count double.',
+  legendEvoCharge: 'Combat charge: +1 per move for a new square in the enemy half, capture, or check.',
   legendEvoFull: 'Evolution unlocked: gold ring, enhanced moves are active.',
   legendHero: 'Blue diamond: Hero ability still available.',
   legendChampWait: 'Crown with number: own turns left until Champion is ready.',
   legendChampReady: 'Red crown: Champion ability ready.',
   legendKingOnly: 'Dots: Empress is currently limited to king moves.',
   legendShield: 'Blue frame with shield: cannot be captured right now.',
-  legendFrozen: 'Hatched with lock: frozen, cannot move this turn.',
-  legendBulwark: 'Bulwark (shield + lock): cannot be captured, immobile for one turn.',
+  legendFrozen: 'Hatched with lock: petrified or frozen, cannot move.',
+  legendBulwark: 'Shield + lock: uncapturable and frozen (Bulwark or petrified by Seer).',
   legendMoveDot: 'Dot: legal move to an empty square.',
   legendCapture: 'Corners: legal capture.',
   legendEvoMove: 'Gold dot or gold corners: move granted by an unlocked Evolution.',
@@ -599,11 +772,59 @@ export function netErrorText(key: NetErrorKey, lang: Lang): string {
   }
 }
 
+export function formatName(format: GameFormat, lang: Lang): string {
+  const d = DICT[lang];
+  switch (format) {
+    case 'mirror': return d.formatMirror;
+    case 'draft': return d.formatDraft;
+    case 'free': return d.formatFree;
+  }
+}
+
+export function formatDesc(format: GameFormat, lang: Lang): string {
+  const d = DICT[lang];
+  switch (format) {
+    case 'mirror': return d.formatMirrorDesc;
+    case 'draft': return d.formatDraftDesc;
+    case 'free': return d.formatFreeDesc;
+  }
+}
+
+export function botLevelName(level: BotLevel, lang: Lang): string {
+  const d = DICT[lang];
+  return level === 1 ? d.botLevel1 : level === 2 ? d.botLevel2 : d.botLevel3;
+}
+
+export function timeControlName(id: TimeControlId, lang: Lang): string {
+  const d = DICT[lang];
+  switch (id) {
+    case 'none': return d.tcNone;
+    case '5+3': return d.tc5_3;
+    case '10+5': return d.tc10_5;
+    case '15+10': return d.tc15_10;
+  }
+}
+
+export function keyMomentLabel(kind: KeyMoment['kind'], lang: Lang): string {
+  const d = DICT[lang];
+  switch (kind) {
+    case 'blunder': return d.momentBlunder;
+    case 'mistake': return d.momentMistake;
+    case 'brilliant': return d.momentBrilliant;
+    case 'turning': return d.momentTurning;
+  }
+}
+
 export const themeAria = (name: string, lang: Lang) =>
   lang === 'de' ? `Brett-Design: ${name}, wechseln` : `Board theme: ${name}, switch`;
 
 export const connReadyText = (name: string, lang: Lang) =>
   lang === 'de' ? `${name} ist verbunden` : `${name} connected`;
+
+export const forfeitCountdownText = (seconds: number, lang: Lang) =>
+  lang === 'de'
+    ? `Gegner getrennt — Aufgabe in ${seconds}s`
+    : `Opponent disconnected — forfeit in ${seconds}s`;
 
 export const winsText = (name: string, lang: Lang) =>
   lang === 'de' ? `${name} gewinnt` : `${name} wins`;
@@ -613,6 +834,17 @@ export const nameToMoveText = (name: string, lang: Lang) =>
 
 export const moveOfText = (cur: number, total: number, lang: Lang) =>
   lang === 'de' ? `Zug ${cur} von ${total}` : `Move ${cur} of ${total}`;
+
+export const draftRemainingPicksText = (count: number, lang: Lang) =>
+  lang === 'de'
+    ? (count === 1 ? 'noch 1 Wahl' : `noch ${count} Wahlen`)
+    : (count === 1 ? '1 pick left' : `${count} picks left`);
+
+export const draftStepOfText = (cur: number, total: number, lang: Lang) =>
+  lang === 'de' ? `Schritt ${cur} von ${total}` : `Step ${cur} of ${total}`;
+
+export const puzzleProgressText = (solved: number, total: number, lang: Lang) =>
+  lang === 'de' ? `${solved} von ${total} gelöst` : `${solved} of ${total} solved`;
 
 export const slotChampRuleText = (firstMove: number, lang: Lang) =>
   lang === 'de'
@@ -625,7 +857,7 @@ export const rulesChampDescText = (firstMove: number, lang: Lang) =>
     : `King or Queen. Active ability instead of a move, first ready on move ${firstMove}, then on cooldown, with a drawback.`;
 
 export const evoMetaText = (piece: string, need: number, lang: Lang) =>
-  lang === 'de' ? `${piece} · ab ${need} Zügen` : `${piece} · ${need} moves`;
+  lang === 'de' ? `${piece} · ${need} Ladungen` : `${piece} · ${need} charges`;
 
 export const heroMetaText = (piece: string) => `${piece} · 1×`;
 
@@ -642,13 +874,13 @@ export const chipInspectAriaText = (slotLabel: string, cardName: string, piece: 
 
 export const evoProgressText = (evCount: number, total: number, need: number, lang: Lang) =>
   lang === 'de'
-    ? `${evCount} von ${total} entwickelt · ab ${need} Zügen`
-    : `${evCount} of ${total} evolved · ${need} moves`;
+    ? `${evCount} von ${total} entwickelt · ${need} Ladungen`
+    : `${evCount} of ${total} evolved · ${need} charges`;
 
 export const evoChargingText = (cur: number, need: number, lang: Lang) =>
   lang === 'de'
-    ? `Ladung bis ${cur}/${need} · Schlagen zählt doppelt`
-    : `Charge up to ${cur}/${need} · captures count double`;
+    ? `Kampfladung bis ${cur}/${need} · Gegnerhälfte, Schlagen oder Schach`
+    : `Combat charge up to ${cur}/${need} · enemy half, capture, or check`;
 
 export const champWaitStatusText = (wait: number, lang: Lang) =>
   lang === 'de'

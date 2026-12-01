@@ -1,16 +1,23 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import Game from './Game.svelte';
+  import Game, { type ClockView, type DrawControl, type EmoteControl, type Reaction } from './Game.svelte';
   import Picker from './Picker.svelte';
+  import DraftBoard from './DraftBoard.svelte';
+  import PuzzleView from './PuzzleView.svelte';
   import RulesDrawer from './RulesDrawer.svelte';
+  import CardDiagram from './lib/CardDiagram.svelte';
   import Icon from './lib/Icon.svelte';
   import { prefs, nextTheme, toggleLang, toggleSound } from './lib/prefs.svelte';
   import {
-    connReadyText, formatResultReason, netErrorText, t, themeAria, themeName as getThemeName,
+    botLevelName, champCopy, connReadyText, evoCopy, formatDesc, formatName, formatResultReason,
+    heroCopy, netErrorText, pieceName, t, themeAria, themeName as getThemeName, timeControlName,
     winsText, type NetErrorKey,
   } from './lib/i18n';
   import { unlockAudio } from './lib/sound';
-  import { newGame, play, sanitizeLoadout, other, type Action, type Color, type Loadout, type State } from './core/chess';
+  import {
+    newGame, play, sanitizeLoadout, other,
+    type Action, type Color, type Kind, type Loadout, type State,
+  } from './core/chess';
   import {
     applyCatchup,
     checkSeatProof,
@@ -28,6 +35,40 @@
     type MatchStart,
     type PlayerSide,
   } from './lib/protocol';
+  import {
+    canDraftBan,
+    canDraftPick,
+    combineMirrorSeed,
+    createDraft,
+    draftBan,
+    draftLoadouts,
+    draftPick,
+    draftProgress,
+    isDraftComplete,
+    rollMirrorLoadout,
+    type DraftSlot,
+    type DraftState,
+    type GameFormat,
+  } from './lib/modes';
+  import {
+    abandonRemaining,
+    clockAdvanceMove,
+    clockCheckFlag,
+    clockRemaining,
+    clockStop,
+    createClock,
+    isAbandoned,
+    isTimeControlId,
+    P2P_CLOCK_TOLERANCE_MS,
+    TIME_CONTROLS,
+    type ClockState,
+    type TimeControlId,
+  } from './lib/clock';
+  import { createBotClient } from './lib/botClient';
+  import type { BotLevel } from './lib/bot';
+  import { canSendEmote, emoteLabel, isValidEmoteId, type EmoteId } from './lib/emotes';
+  import { decodeReplay, REPLAY_HASH_PREFIX, type ReplayData } from './lib/replay';
+  import { PUZZLES } from './lib/puzzles';
   import { keysWithPrefix, readJson, readSession, readText, removeKey, writeJson, writeSession, writeText } from './lib/storage';
   import { connect, parseRoom, newRoomCode, type Net } from './net';
 
@@ -40,11 +81,42 @@
     actions: Action[];
     id?: string;
     key?: string;
+    format: GameFormat;
+    tc: TimeControlId;
+    bot?: { level: BotLevel };
   };
   /** Ein verschicktes Commitment samt dem, was es verbirgt. */
   type Sent = { lo: Loadout; nonce: string; commit: string };
-  type PendingHost = { id: string; hostColor: Color; name: string; mine: Sent; guestCommit: string };
-  type PendingGuest = { id: string; start: MatchStart; key: string };
+  type PendingHost = {
+    id: string;
+    hostColor: Color;
+    name: string;
+    mine: Sent;
+    guestCommit: string;
+    format: 'free' | 'mirror';
+    tc: TimeControlId;
+  };
+  type PendingGuest = {
+    id: string;
+    start: MatchStart;
+    key: string;
+    format: 'free' | 'mirror';
+    tc: TimeControlId;
+  };
+  type DraftSession =
+    | { mode: 'local'; state: DraftState; tc: TimeControlId }
+    | { mode: 'bot'; state: DraftState; tc: TimeControlId; botLevel: BotLevel; myColor: Color }
+    | {
+        mode: 'online';
+        state: DraftState;
+        tc: TimeControlId;
+        matchId: string;
+        hostColor: Color;
+        hostName: string;
+        guestName: string;
+        hostNonce: string;
+        guestNonce: string;
+      };
 
   const COMPAT = compatTag(__RULES_HASH__);
   const MATCH_PREFIX = 's27:match:';
@@ -53,9 +125,28 @@
   const recKey = (code: string, host: boolean) => MATCH_PREFIX + code + (host ? ':h' : ':g');
 
   const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
+  const FORMATS: readonly GameFormat[] = ['mirror', 'draft', 'free'];
+  const BOT_LEVELS: readonly BotLevel[] = [1, 2, 3];
+  const PUZZLE_IDS = new Set(PUZZLES.map((p) => p.id));
+  const DRAFT_SLOTS: readonly DraftSlot[] = ['evo', 'hero', 'champ'];
+  const PIECE_KINDS: readonly Kind[] = ['p', 'n', 'b', 'r'];
+  const CHAMP_KINDS: readonly Kind[] = ['k', 'q'];
+
+  function readPuzzleCount(): number {
+    const arr = readJson<string[]>('s27:puzzles', [], (raw) =>
+      Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && PUZZLE_IDS.has(x)) : [],
+    );
+    return arr.length;
+  }
+
+  function isGameFormat(x: unknown): x is GameFormat {
+    return x === 'mirror' || x === 'draft' || x === 'free';
+  }
 
   const tr = $derived(t(prefs.lang));
-  let screen = $state<'home' | 'pickW' | 'handoff' | 'pickB' | 'lobby' | 'game'>('home');
+  let screen = $state<
+    'home' | 'localSetup' | 'botSetup' | 'pickW' | 'handoff' | 'pickB' | 'draft' | 'lobby' | 'game' | 'replay' | 'puzzles'
+  >('home');
   let name = $state(readText('s27:name', t(prefs.lang).defaultPlayer));
   let loadout = $state<Loadout>(readJson('s27:loadout', DEFAULT_LOADOUT, sanitizeLoadout));
   let loadoutB = $state<Loadout>({ evo: 'p', hero: 'r', champ: 'q' });
@@ -64,8 +155,43 @@
   let flipped = $state(false);
   let joinInput = $state('');
   let showRules = $state(false);
+  let puzzleSolved = $state(readPuzzleCount());
 
-  // Online-Zustand & Commit-Reveal
+  // Format- & Modus-Einstellungen
+  let localFormat = $state<GameFormat>('mirror');
+  let localTc = $state<TimeControlId>('none');
+  let botLevel = $state<BotLevel>(2);
+  let botColorPref = $state<'w' | 'b' | 'random'>('w');
+  let botFormat = $state<GameFormat>('mirror');
+  let botTc = $state<TimeControlId>('none');
+  let onlineFormat = $state<GameFormat>('mirror');
+  let onlineTc = $state<TimeControlId>('none');
+  let mirrorSeed = $state(makeNonce());
+  const mirrorLoadout = $derived(rollMirrorLoadout(mirrorSeed));
+
+  // Offener Draft
+  let draftSession = $state<DraftSession | null>(null);
+  let botDraftTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // Web Worker Bot & Analyse
+  const botClient = createBotClient();
+  let botThinking = $state(false);
+  let botReqGen = 0;
+
+  // Schachuhr & Abbruch-Timer
+  let clock = $state<ClockState | null>(null);
+  let clockNow = $state(Date.now());
+  let disconnectedAt = $state<number | null>(null);
+
+  // Remis-Angebot & Emotes
+  let drawOffer = $state<'none' | 'outgoing' | 'incoming'>('none');
+  let emotesMuted = $state(false);
+  let reactions = $state<Partial<Record<Color, Reaction>>>({});
+  let lastEmoteSentAt = -Infinity;
+  let reactionSeq = 0;
+  let reactionTimers: Partial<Record<Color, ReturnType<typeof setTimeout>>> = {};
+
+  // Online-Zustand & Commit-Reveal (online-hardening)
   let net: Net | null = null;
   let roomGen = 0;
   let nonce = makeNonce();
@@ -104,6 +230,69 @@
   const copyFeedback = $derived(copyState === 'copied' ? tr.copied : copyState === 'selected' ? tr.linkSelected : '');
   const gameNames = $derived(game?.names ?? { w: tr.white, b: tr.black });
 
+  const clockView = $derived.by<ClockView | null>(() => {
+    if (!clock || clock.tc === 'none') return null;
+    return {
+      ms: {
+        w: clockRemaining(clock, 'w', clockNow),
+        b: clockRemaining(clock, 'b', clockNow),
+      },
+      active: clock.active,
+      running: clock.running,
+    };
+  });
+
+  const forfeitSecs = $derived.by<number | null>(() => {
+    if (!game?.start || game.s.result || !peerGone || disconnectedAt === null) return null;
+    return Math.ceil(abandonRemaining(disconnectedAt, clockNow) / 1000);
+  });
+
+  const drawControl = $derived.by<DrawControl | null>(() => {
+    const g = game;
+    if (!g || g.bot || screen === 'replay') return null;
+    const canOffer = !g.s.result && (!g.start || (peerConnected && seatShown && !peerGone));
+    return {
+      incoming: drawOffer === 'incoming',
+      outgoing: drawOffer === 'outgoing',
+      canOffer,
+      onoffer: offerDraw,
+      onreply: replyDraw,
+    };
+  });
+
+  const emoteControl = $derived.by<EmoteControl | null>(() => {
+    const g = game;
+    if (!g?.start || screen === 'replay') return null;
+    return {
+      muted: emotesMuted,
+      onsend: sendEmote,
+      ontoggleMute: () => {
+        emotesMuted = !emotesMuted;
+      },
+    };
+  });
+
+  const draftNames = $derived.by<Record<Color, string>>(() => {
+    const ds = draftSession;
+    if (!ds) return { w: tr.white, b: tr.black };
+    if (ds.mode === 'local') return { w: tr.white, b: tr.black };
+    if (ds.mode === 'bot') {
+      const botLbl = `Bot (${botLevelName(ds.botLevel, prefs.lang)})`;
+      const myLbl = cleanName(name, tr.defaultPlayer);
+      return ds.myColor === 'w' ? { w: myLbl, b: botLbl } : { w: botLbl, b: myLbl };
+    }
+    return ds.hostColor === 'w'
+      ? { w: ds.hostName, b: ds.guestName }
+      : { w: ds.guestName, b: ds.hostName };
+  });
+
+  const draftMyColor = $derived.by<Color | null>(() => {
+    const ds = draftSession;
+    if (!ds || ds.mode === 'local') return null;
+    if (ds.mode === 'bot') return ds.myColor;
+    return isHost ? ds.hostColor : other(ds.hostColor);
+  });
+
   let prevLang = prefs.lang;
   $effect(() => {
     const l = prefs.lang;
@@ -126,19 +315,334 @@
       clearTimeout(startTimer);
       clearTimeout(admitTimer);
       clearTimeout(copyTimer);
+      clearTimeout(botDraftTimer);
+      clearTimeout(reactionTimers.w);
+      clearTimeout(reactionTimers.b);
+      botClient.dispose();
     };
   });
 
-  // ---------- lokal ----------
-  function startLocal() {
+  // ---------- Hilfsfunktionen ----------
+  function resetMatchExtras(tc: TimeControlId) {
+    drawOffer = 'none';
+    disconnectedAt = null;
+    clearTimeout(reactionTimers.w);
+    clearTimeout(reactionTimers.b);
+    reactions = {};
+    const now = Date.now();
+    clockNow = now;
+    clock = tc !== 'none' ? createClock(tc, now) : null;
+  }
+
+  function cancelBot() {
+    botReqGen++;
+    if (botThinking) {
+      botThinking = false;
+      botClient.cancel();
+    }
+  }
+
+  function finishGame(result: { winner: Color | null; reason: string }) {
+    const g = game;
+    if (!g || g.s.result) return;
+    cancelBot();
+    drawOffer = 'none';
+    if (clock) clock = clockStop(clock, Date.now());
+    game = { ...g, s: { ...g.s, result } };
+  }
+
+  function rerollMirror() {
+    mirrorSeed = makeNonce();
+  }
+
+  function resolveBotColor(): Color {
+    if (botColorPref === 'w' || botColorPref === 'b') return botColorPref;
+    return Math.random() < 0.5 ? 'w' : 'b';
+  }
+
+  function showReaction(color: Color, id: EmoteId) {
+    const text = emoteLabel(id, prefs.lang);
+    reactions = { ...reactions, [color]: { text, seq: ++reactionSeq } };
+    clearTimeout(reactionTimers[color]);
+    reactionTimers[color] = setTimeout(() => {
+      const next = { ...reactions };
+      delete next[color];
+      reactions = next;
+    }, 3200);
+  }
+
+  function sendEmote(id: EmoteId) {
+    const g = game;
+    if (!g) return;
+    const now = Date.now();
+    if (!canSendEmote(lastEmoteSentAt, now)) return;
+    lastEmoteSentAt = now;
+    const col = g.me ?? g.s.turn;
+    showReaction(col, id);
+    if (g.id && peerConnected && seatShown) net?.send('emote', { match: g.id, id });
+  }
+
+  function offerDraw() {
+    const g = game;
+    if (!g || g.s.result || g.bot || drawOffer !== 'none') return;
+    if (g.id) {
+      if (!peerConnected || !seatShown || peerGone) return;
+      drawOffer = 'outgoing';
+      net?.send('draw-offer', { match: g.id });
+    } else {
+      // Lokal: Banner für den Gegner zur Bestätigung
+      drawOffer = 'incoming';
+    }
+  }
+
+  function replyDraw(accept: boolean) {
+    const g = game;
+    if (!g || g.s.result || drawOffer !== 'incoming') return;
+    drawOffer = 'none';
+    if (g.id && peerConnected && seatShown) net?.send('draw-reply', { match: g.id, accept });
+    if (accept) finishGame({ winner: null, reason: 'Remis nach Vereinbarung' });
+  }
+
+  // ---------- Lokal & Bot ----------
+  function startLocalGame(wLo: Loadout, bLo: Loadout, format: GameFormat, tc: TimeControlId) {
+    cancelBot();
     hideResult = false;
-    game = { s: newGame(loadout, loadoutB), names: null, me: null, actions: [] };
+    resetMatchExtras(tc);
+    game = { s: newGame(wLo, bLo), names: null, me: null, actions: [], format, tc };
     flipped = false;
     screen = 'game';
   }
 
-  // ---------- online ----------
+  function startBotGame(wLo: Loadout, bLo: Loadout, humanColor: Color, level: BotLevel, format: GameFormat, tc: TimeControlId) {
+    cancelBot();
+    hideResult = false;
+    resetMatchExtras(tc);
+    const botLbl = `Bot (${botLevelName(level, prefs.lang)})`;
+    const myLbl = cleanName(name, tr.defaultPlayer);
+    const names: Record<Color, string> = humanColor === 'w' ? { w: myLbl, b: botLbl } : { w: botLbl, b: myLbl };
+    game = { s: newGame(wLo, bLo), names, me: humanColor, actions: [], format, tc, bot: { level } };
+    flipped = humanColor === 'b';
+    screen = 'game';
+  }
+
+  function beginLocalSetup() {
+    if (localFormat === 'mirror') {
+      const lo = mirrorLoadout;
+      startLocalGame(lo, lo, 'mirror', localTc);
+    } else if (localFormat === 'draft') {
+      draftSession = { mode: 'local', state: createDraft(), tc: localTc };
+      screen = 'draft';
+    } else {
+      screen = 'pickW';
+    }
+  }
+
+  function beginBotSetup() {
+    const humanColor = resolveBotColor();
+    if (botFormat === 'mirror') {
+      const lo = mirrorLoadout;
+      startBotGame(lo, lo, humanColor, botLevel, 'mirror', botTc);
+    } else if (botFormat === 'draft') {
+      draftSession = { mode: 'bot', state: createDraft(), tc: botTc, botLevel, myColor: humanColor };
+      screen = 'draft';
+    } else {
+      const myLo = sanitizeLoadout(loadout);
+      const botLo = rollMirrorLoadout(makeNonce());
+      const wLo = humanColor === 'w' ? myLo : botLo;
+      const bLo = humanColor === 'b' ? myLo : botLo;
+      startBotGame(wLo, bLo, humanColor, botLevel, 'free', botTc);
+    }
+  }
+
+  // ---------- Offener Draft ----------
+  function botDraftStep(d: DraftState): DraftState | null {
+    const prog = draftProgress(d);
+    if (prog.phase === 'done') return null;
+    if (prog.phase === 'ban') {
+      const cands: { slot: DraftSlot; kind: Kind }[] = [];
+      for (const slot of DRAFT_SLOTS) {
+        const kinds = slot === 'champ' ? CHAMP_KINDS : PIECE_KINDS;
+        for (const kind of kinds) {
+          if (canDraftBan(d, slot, kind)) cands.push({ slot, kind });
+        }
+      }
+      if (!cands.length) return null;
+      const pick = cands[Math.floor(Math.random() * cands.length)];
+      return draftBan(d, pick.slot, pick.kind);
+    }
+    const cands: { slot: DraftSlot; kind: Kind | null }[] = [];
+    for (const slot of DRAFT_SLOTS) {
+      const kinds = slot === 'champ' ? CHAMP_KINDS : PIECE_KINDS;
+      for (const kind of kinds) {
+        if (canDraftPick(d, slot, kind)) cands.push({ slot, kind });
+      }
+    }
+    if (!cands.length) {
+      for (const slot of DRAFT_SLOTS) {
+        if (canDraftPick(d, slot, null)) cands.push({ slot, kind: null });
+      }
+    }
+    if (!cands.length) return null;
+    const pick = cands[Math.floor(Math.random() * cands.length)];
+    return draftPick(d, pick.slot, pick.kind);
+  }
+
+  function finishDraftIfDone(ds: DraftSession) {
+    if (!isDraftComplete(ds.state)) return;
+    const los = draftLoadouts(ds.state);
+    if (ds.mode === 'local') {
+      draftSession = null;
+      startLocalGame(los.w, los.b, 'draft', ds.tc);
+    } else if (ds.mode === 'bot') {
+      draftSession = null;
+      startBotGame(los.w, los.b, ds.myColor, ds.botLevel, 'draft', ds.tc);
+    } else {
+      if (!ds.hostNonce || !ds.guestNonce) return;
+      const hostSide: PlayerSide = { name: ds.hostName, loadout: ds.hostColor === 'w' ? los.w : los.b };
+      const guestSide: PlayerSide = { name: ds.guestName, loadout: ds.hostColor === 'w' ? los.b : los.w };
+      const start: MatchStart =
+        ds.hostColor === 'w'
+          ? { w: hostSide, b: guestSide, hostColor: 'w' }
+          : { w: guestSide, b: hostSide, hostColor: 'b' };
+      const key = deriveMatchKey(ds.matchId, ds.hostNonce, ds.guestNonce);
+      draftSession = null;
+      begin(start, ds.matchId, key, 'draft', ds.tc);
+    }
+  }
+
+  function handleDraftBan(slot: DraftSlot, kind: Kind) {
+    const ds = draftSession;
+    if (!ds) return;
+    const prog = draftProgress(ds.state);
+    if (prog.phase !== 'ban' || !prog.actor) return;
+    if (ds.mode === 'bot' && prog.actor !== ds.myColor) return;
+    if (ds.mode === 'online') {
+      const myCol = isHost ? ds.hostColor : other(ds.hostColor);
+      if (prog.actor !== myCol || !peerConnected || peerGone) return;
+    }
+    const prevStep = ds.state.step;
+    const next = draftBan(ds.state, slot, kind);
+    if (!next) return;
+    const updated = { ...ds, state: next };
+    draftSession = updated;
+    if (ds.mode === 'online') net?.send('draft-ban', { matchId: ds.matchId, step: prevStep, slot, kind });
+    finishDraftIfDone(updated);
+  }
+
+  function handleDraftPick(slot: DraftSlot, kind: Kind | null) {
+    const ds = draftSession;
+    if (!ds) return;
+    const prog = draftProgress(ds.state);
+    if (prog.phase !== 'pick' || !prog.actor) return;
+    if (ds.mode === 'bot' && prog.actor !== ds.myColor) return;
+    if (ds.mode === 'online') {
+      const myCol = isHost ? ds.hostColor : other(ds.hostColor);
+      if (prog.actor !== myCol || !peerConnected || peerGone) return;
+    }
+    const prevStep = ds.state.step;
+    const next = draftPick(ds.state, slot, kind);
+    if (!next) return;
+    const updated = { ...ds, state: next };
+    draftSession = updated;
+    if (ds.mode === 'online') net?.send('draft-pick', { matchId: ds.matchId, step: prevStep, slot, kind });
+    finishDraftIfDone(updated);
+  }
+
+  // Bot macht im Offenen Draft automatisch nach ~350 ms seinen Bann/Pick
+  $effect(() => {
+    clearTimeout(botDraftTimer);
+    const ds = draftSession;
+    if (screen !== 'draft' || !ds || ds.mode !== 'bot') return;
+    const prog = draftProgress(ds.state);
+    if (prog.phase === 'done' || prog.actor === ds.myColor) return;
+    botDraftTimer = setTimeout(() => {
+      const cur = draftSession;
+      if (!cur || cur.mode !== 'bot' || cur.state.step !== ds.state.step) return;
+      const next = botDraftStep(cur.state);
+      if (!next) return;
+      const updated = { ...cur, state: next };
+      draftSession = updated;
+      finishDraftIfDone(updated);
+    }, 350);
+    return () => clearTimeout(botDraftTimer);
+  });
+
+  // ---------- Web Worker Bot ----------
+  $effect(() => {
+    const g = game;
+    if (screen !== 'game' || !g?.bot || !g.me || g.s.result || g.s.turn === g.me) {
+      botThinking = false;
+      return;
+    }
+    const gen = ++botReqGen;
+    botThinking = true;
+    const targetPly = g.s.ply;
+    const snap = g.s;
+    const level = g.bot.level;
+    botClient.requestMove(snap, level).then((res) => {
+      if (gen !== botReqGen) return;
+      botThinking = false;
+      const cur = game;
+      if (!cur || cur !== g || cur.s.ply !== targetPly || cur.s.result) return;
+      if (res?.action) onact(res.action);
+    });
+  });
+
+  // ---------- Schachuhr & 60s-Abbruch-Timer ----------
+  $effect(() => {
+    const g = game;
+    const tickClock = screen === 'game' && !!g && !g.s.result && !!clock && clock.running;
+    const tickAbandon = screen === 'game' && !!g?.start && !g.s.result && peerGone && disconnectedAt !== null;
+    if (!tickClock && !tickAbandon) return;
+
+    const id = setInterval(() => {
+      const now = Date.now();
+      clockNow = now;
+      const cur = game;
+      if (!cur || cur.s.result) return;
+      if (clock && clock.running) {
+        const flagged = clockCheckFlag(clock, now);
+        if (flagged) {
+          clock = clockStop({ ...clock, flagged, ms: { ...clock.ms, [flagged]: 0 } }, now);
+          finishGame({ winner: other(flagged), reason: 'Zeit abgelaufen' });
+          if (cur.id && peerConnected && seatShown) net?.send('flag', { match: cur.id, c: flagged });
+          return;
+        }
+      }
+      if (cur.start && peerGone && disconnectedAt !== null && isAbandoned(disconnectedAt, now)) {
+        disconnectedAt = null;
+        finishGame({ winner: cur.me, reason: 'Gegner getrennt' });
+      }
+    }, 100);
+    return () => clearInterval(id);
+  });
+
+  // ---------- Replay ----------
+  function openReplay(rep: ReplayData) {
+    cancelBot();
+    hideResult = true;
+    resetMatchExtras('none');
+    game = {
+      s: rep.states[rep.states.length - 1],
+      names: rep.names,
+      me: null,
+      actions: rep.actions,
+      format: 'free',
+      tc: 'none',
+    };
+    flipped = false;
+    screen = 'replay';
+  }
+
+  function leaveReplay() {
+    game = null;
+    history.replaceState(null, '', location.pathname + location.search);
+    screen = 'home';
+  }
+
+  // ---------- Online (online-hardening 100% bewahrt) ----------
   // Ablauf: `hello` (Commitment, Herausforderung, Partie-ID) -> beim Start `reveal-req`/`reveal-res`/`start`.
+  // Im Spiegel-Match nutzen beide Nonces aus demselben Commit-Reveal-Handshake für `combineMirrorSeed`.
   // Nach dem Wiederverbinden beweisen beide mit `resume` ihren Sitz und holen fehlende Züge per `catchup` nach.
   // Wer in einer laufenden Partie seinen Sitz nicht beweist, wird abgewiesen (`busy`) und übersprungen.
 
@@ -158,21 +662,34 @@
       chal: myChal,
       match: game?.id ?? null,
     });
+    if (isHost && screen === 'lobby') {
+      cur.send('lobby-cfg', { format: onlineFormat, tc: onlineTc });
+    }
   }
 
-  function applyStart(start: MatchStart, state: State, actions: Action[], id: string, key: string) {
+  function applyStart(
+    start: MatchStart,
+    state: State,
+    actions: Action[],
+    id: string,
+    key: string,
+    format: GameFormat = 'free',
+    tc: TimeControlId = 'none',
+  ) {
     const me: Color = isHost ? start.hostColor : other(start.hostColor);
+    cancelBot();
     hideResult = false;
+    resetMatchExtras(tc);
     // Gleiche Namen (z. B. beide „Spieler“ / „Player“) wären mehrdeutig: dann Farben zeigen.
     const names = start.w.name === start.b.name ? null : { w: start.w.name, b: start.b.name };
-    game = { s: state, names, me, start, actions, id, key };
+    game = { s: state, names, me, start, actions, id, key, format, tc };
     flipped = me === 'b';
     screen = 'game';
   }
 
   /** Neue Partie mit dem gerade verbundenen Gegner: er kennt unseren Sitz schon. */
-  function begin(start: MatchStart, id: string, key: string) {
-    applyStart(start, newGame(start.w.loadout, start.b.loadout), [], id, key);
+  function begin(start: MatchStart, id: string, key: string, format: GameFormat, tc: TimeControlId) {
+    applyStart(start, newGame(start.w.loadout, start.b.loadout), [], id, key, format, tc);
     seatShown = true;
     peerN = 0;
   }
@@ -210,6 +727,7 @@
     cur.send('busy', {});
     resetConn();
     peerGone = true;
+    if (game?.id && !game.s.result && disconnectedAt === null) disconnectedAt = Date.now();
     if (netErrorKey !== 'versionMismatch') netErrorKey = 'intruder';
     cur.skip();
   }
@@ -222,6 +740,7 @@
     pendingHost = null;
     pendingGuest = null;
     revealedUnstarted = false;
+    draftSession = null;
     sent = [];
     nonce = makeNonce();
     lastLoKey = JSON.stringify(loadout);
@@ -234,6 +753,7 @@
     netErrorKey = null;
     netKind = null;
     game = null;
+    resetMatchExtras('none');
 
     if (host) writeSession('s27:host:' + code, '1');
     history.replaceState(null, '', '#room=' + code);
@@ -244,6 +764,7 @@
     if (rec) {
       applyStart(rec.start, rec.state, rec.actions, rec.id, rec.key);
       peerGone = true;
+      if (!rec.state.result) disconnectedAt = Date.now();
     }
 
     const connNet = await connect(code);
@@ -282,6 +803,11 @@
       starting = false;
       pendingHost = null;
       clearTimeout(startTimer);
+      if (game?.id && !game.s.result && disconnectedAt === null) disconnectedAt = Date.now();
+      if (draftSession?.mode === 'online') {
+        draftSession = null;
+        screen = 'lobby';
+      }
     };
 
     connNet.on('hello', (d) => {
@@ -308,7 +834,7 @@
         pendingGuest = null;
         if (d.match === pg.id) {
           revealedUnstarted = false;
-          begin(pg.start, pg.id, pg.key);
+          begin(pg.start, pg.id, pg.key, pg.format, pg.tc);
           seatShown = false;
           peerN = null;
         }
@@ -320,6 +846,16 @@
       if (peerConnected || (g?.id && (d.match === g.id || !g.s.result))) return;
       peerConnected = true;
       peerGone = false;
+      disconnectedAt = null;
+      if (isHost && screen === 'lobby') {
+        connNet.send('lobby-cfg', { format: onlineFormat, tc: onlineTc });
+      }
+    });
+
+    connNet.on('lobby-cfg', (d) => {
+      if (gen !== roomGen || isHost || !d || typeof d !== 'object') return;
+      if (isGameFormat(d.format)) onlineFormat = d.format;
+      if (isTimeControlId(d.tc)) onlineTc = d.tc;
     });
 
     connNet.on('resume', (d) => {
@@ -329,6 +865,7 @@
       clearTimeout(admitTimer);
       peerConnected = true;
       peerGone = false;
+      disconnectedAt = null;
       netErrorKey = null;
       peerN = Number.isInteger(d.n) && d.n >= 0 ? d.n : g.actions.length;
       sendResume(connNet);
@@ -339,7 +876,11 @@
       const g = game;
       if (gen !== roomGen || !peerConnected || !g?.id || !g.me || !d || d.match !== g.id || d.from !== g.actions.length) return;
       const res = applyCatchup(g.s, g.me, d.actions);
-      if (res.actions.length) game = { ...g, s: res.state, actions: [...g.actions, ...res.actions] };
+      if (res.actions.length) {
+        drawOffer = 'none';
+        game = { ...g, s: res.state, actions: [...g.actions, ...res.actions] };
+        if (clock && res.state.result) clock = clockStop(clock, Date.now());
+      }
     });
 
     connNet.on('busy', () => {
@@ -370,14 +911,18 @@
       const ok = hostNonce !== '' && (await verifyCommit(hostLo, hostNonce, hostCommit));
       if (gen !== roomGen || !peerConnected) return;
       if (!ok) return refuse('commit-mismatch', 'hostCommitMismatch');
+      const fmt: 'free' | 'mirror' = d.format === 'mirror' ? 'mirror' : 'free';
+      const tc: TimeControlId = isTimeControlId(d.tc) ? d.tc : 'none';
       const myName = cleanName(name, tr.defaultPlayer);
-      const hostSide: PlayerSide = { name: cleanName(d.name, peerName ?? tr.defaultOpponent), loadout: hostLo };
-      const guestSide: PlayerSide = { name: myName, loadout: mine.lo };
+      const finalHostLo = fmt === 'mirror' ? rollMirrorLoadout(combineMirrorSeed(hostNonce, mine.nonce)) : hostLo;
+      const finalGuestLo = fmt === 'mirror' ? finalHostLo : mine.lo;
+      const hostSide: PlayerSide = { name: cleanName(d.name, peerName ?? tr.defaultOpponent), loadout: finalHostLo };
+      const guestSide: PlayerSide = { name: myName, loadout: finalGuestLo };
       const start: MatchStart =
         d.hostColor === 'w'
           ? { w: hostSide, b: guestSide, hostColor: 'w' }
           : { w: guestSide, b: hostSide, hostColor: 'b' };
-      pendingGuest = { id: d.matchId, start, key: deriveMatchKey(d.matchId, hostNonce, mine.nonce) };
+      pendingGuest = { id: d.matchId, start, key: deriveMatchKey(d.matchId, hostNonce, mine.nonce), format: fmt, tc };
       revealedUnstarted = true;
       netErrorKey = null;
       connNet.send('reveal-res', { matchId: d.matchId, name: myName, loadout: mine.lo, nonce: mine.nonce });
@@ -402,15 +947,17 @@
         connNet.send('reveal-err', { matchId: pm.id, reason: 'commit-mismatch' });
         return;
       }
-      const hostSide: PlayerSide = { name: pm.name, loadout: pm.mine.lo };
-      const guestSide: PlayerSide = { name: cleanName(d.name, peerName ?? tr.defaultOpponent), loadout: guestLo };
+      const finalHostLo = pm.format === 'mirror' ? rollMirrorLoadout(combineMirrorSeed(pm.mine.nonce, guestNonce)) : pm.mine.lo;
+      const finalGuestLo = pm.format === 'mirror' ? finalHostLo : guestLo;
+      const hostSide: PlayerSide = { name: pm.name, loadout: finalHostLo };
+      const guestSide: PlayerSide = { name: cleanName(d.name, peerName ?? tr.defaultOpponent), loadout: finalGuestLo };
       const start: MatchStart =
         pm.hostColor === 'w'
           ? { w: hostSide, b: guestSide, hostColor: 'w' }
           : { w: guestSide, b: hostSide, hostColor: 'b' };
       connNet.send('start', { matchId: pm.id });
       netErrorKey = null;
-      begin(start, pm.id, deriveMatchKey(pm.id, pm.mine.nonce, guestNonce));
+      begin(start, pm.id, deriveMatchKey(pm.id, pm.mine.nonce, guestNonce), pm.format, pm.tc);
     });
 
     connNet.on('start', (d) => {
@@ -419,7 +966,7 @@
       pendingGuest = null;
       revealedUnstarted = false;
       netErrorKey = null;
-      begin(pg.start, pg.id, pg.key);
+      begin(pg.start, pg.id, pg.key, pg.format, pg.tc);
     });
 
     connNet.on('reveal-err', (d) => {
@@ -436,22 +983,157 @@
       }
     });
 
+    // Online Offener Draft
+    connNet.on('draft-start', (d) => {
+      if (gen !== roomGen || isHost || !peerConnected || !d) return;
+      if (game?.id && !game.s.result) return;
+      if (!isToken(d.matchId, 32) || (d.hostColor !== 'w' && d.hostColor !== 'b') || !isToken(d.nonce, 32)) return;
+      const tc: TimeControlId = isTimeControlId(d.tc) ? d.tc : 'none';
+      const myName = cleanName(name, tr.defaultPlayer);
+      const hostName = cleanName(d.name, peerName ?? tr.defaultOpponent);
+      const guestNonce = makeNonce();
+      onlineFormat = 'draft';
+      onlineTc = tc;
+      draftSession = {
+        mode: 'online',
+        state: createDraft(),
+        tc,
+        matchId: d.matchId,
+        hostColor: d.hostColor,
+        hostName,
+        guestName: myName,
+        hostNonce: d.nonce,
+        guestNonce,
+      };
+      netErrorKey = null;
+      connNet.send('draft-ready', { matchId: d.matchId, name: myName, nonce: guestNonce });
+      screen = 'draft';
+    });
+
+    connNet.on('draft-ready', (d) => {
+      const ds = draftSession;
+      if (gen !== roomGen || !isHost || !ds || ds.mode !== 'online' || !d || d.matchId !== ds.matchId) return;
+      if (!isToken(d.nonce, 32)) return;
+      const updated: DraftSession = {
+        ...ds,
+        guestName: cleanName(d.name, ds.guestName),
+        guestNonce: d.nonce,
+      };
+      draftSession = updated;
+      finishDraftIfDone(updated);
+    });
+
+    connNet.on('draft-ban', (d) => {
+      const ds = draftSession;
+      if (gen !== roomGen || !peerConnected || !ds || ds.mode !== 'online' || !d || d.matchId !== ds.matchId) return;
+      if (d.step !== ds.state.step) return;
+      const prog = draftProgress(ds.state);
+      const oppColor = isHost ? other(ds.hostColor) : ds.hostColor;
+      if (prog.phase !== 'ban' || prog.actor !== oppColor) return;
+      const next = draftBan(ds.state, d.slot, d.kind);
+      if (!next) return;
+      const updated = { ...ds, state: next };
+      draftSession = updated;
+      finishDraftIfDone(updated);
+    });
+
+    connNet.on('draft-pick', (d) => {
+      const ds = draftSession;
+      if (gen !== roomGen || !peerConnected || !ds || ds.mode !== 'online' || !d || d.matchId !== ds.matchId) return;
+      if (d.step !== ds.state.step) return;
+      const prog = draftProgress(ds.state);
+      const oppColor = isHost ? other(ds.hostColor) : ds.hostColor;
+      if (prog.phase !== 'pick' || prog.actor !== oppColor) return;
+      const next = draftPick(ds.state, d.slot, d.kind ?? null);
+      if (!next) return;
+      const updated = { ...ds, state: next };
+      draftSession = updated;
+      finishDraftIfDone(updated);
+    });
+
     connNet.on('act', (d) => {
       const g = game;
       if (gen !== roomGen || !peerConnected || !g?.id || !g.me) return;
       const res = validateRemoteAct(g.s, g.me, d?.a, d?.ply);
-      if (res.ok) game = { ...g, s: res.next, actions: [...g.actions, res.action] };
+      if (res.ok) {
+        drawOffer = 'none';
+        const now = Date.now();
+        if (clock && clock.tc !== 'none') {
+          const adv =
+            res.action.t === 'resign'
+              ? clockStop(clock, now)
+              : clockAdvanceMove(clock, other(g.me), now, typeof d?.ms === 'number' ? d.ms : undefined);
+          clock = res.next.result ? clockStop(adv, now) : adv;
+        }
+        game = { ...g, s: res.next, actions: [...g.actions, res.action] };
+      }
+    });
+
+    connNet.on('flag', (d) => {
+      const g = game;
+      if (gen !== roomGen || !peerConnected || !g?.id || g.s.result || !clock || clock.tc === 'none') return;
+      if (!d || d.match !== g.id || (d.c !== 'w' && d.c !== 'b')) return;
+      const now = Date.now();
+      // Nur akzeptieren, wenn die Uhr auch lokal innerhalb der P2P-Toleranz abgelaufen ist.
+      if (clockRemaining(clock, d.c, now) <= P2P_CLOCK_TOLERANCE_MS) {
+        clock = clockStop({ ...clock, flagged: d.c, ms: { ...clock.ms, [d.c]: 0 } }, now);
+        finishGame({ winner: other(d.c), reason: 'Zeit abgelaufen' });
+      }
+    });
+
+    connNet.on('draw-offer', (d) => {
+      const g = game;
+      if (gen !== roomGen || !peerConnected || !g?.id || g.s.result || !d || d.match !== g.id) return;
+      if (drawOffer === 'none') drawOffer = 'incoming';
+    });
+
+    connNet.on('draw-reply', (d) => {
+      const g = game;
+      if (gen !== roomGen || !peerConnected || !g?.id || g.s.result || !d || d.match !== g.id) return;
+      if (drawOffer !== 'outgoing') return;
+      drawOffer = 'none';
+      if (d.accept === true) finishGame({ winner: null, reason: 'Remis nach Vereinbarung' });
+    });
+
+    connNet.on('emote', (d) => {
+      const g = game;
+      if (gen !== roomGen || !peerConnected || emotesMuted || !g?.id || !g.me || !d || d.match !== g.id) return;
+      if (!isValidEmoteId(d.id)) return;
+      showReaction(other(g.me), d.id);
     });
   }
 
   function hostStart(hostColor: Color) {
-    const mine = sent.at(-1);
-    if (!isHost || !peerConnected || !peerCommit || peerGone || starting || !net || !mine) return;
+    if (!isHost || !peerConnected || peerGone || starting || !net) return;
     if (game?.id && !game.s.result) return;
+    if (onlineFormat === 'draft') {
+      const matchId = makeNonce();
+      const hostNonce = makeNonce();
+      const myName = cleanName(name, tr.defaultPlayer);
+      draftSession = {
+        mode: 'online',
+        state: createDraft(),
+        tc: onlineTc,
+        matchId,
+        hostColor,
+        hostName: myName,
+        guestName: peerName ?? tr.defaultOpponent,
+        hostNonce,
+        guestNonce: '',
+      };
+      netErrorKey = null;
+      net.send('draft-start', { matchId, hostColor, tc: onlineTc, name: myName, nonce: hostNonce });
+      screen = 'draft';
+      return;
+    }
+
+    const mine = sent.at(-1);
+    if (!peerCommit || !mine) return;
     const matchId = makeNonce();
     const myName = cleanName(name, tr.defaultPlayer);
+    const fmt: 'free' | 'mirror' = onlineFormat === 'mirror' ? 'mirror' : 'free';
     // Commitment des Gasts jetzt einfrieren: Ein später geschicktes (Konter-Loadout) zählt nicht.
-    pendingHost = { id: matchId, hostColor, name: myName, mine, guestCommit: peerCommit };
+    pendingHost = { id: matchId, hostColor, name: myName, mine, guestCommit: peerCommit, format: fmt, tc: onlineTc };
     starting = true;
     netErrorKey = null;
     clearTimeout(startTimer);
@@ -462,29 +1144,74 @@
         netErrorKey = 'startTimeout';
       }
     }, 5000);
-    net.send('reveal-req', { matchId, hostColor, name: myName, loadout: mine.lo, nonce: mine.nonce, expect: peerCommit });
+    net.send('reveal-req', {
+      matchId,
+      hostColor,
+      name: myName,
+      loadout: mine.lo,
+      nonce: mine.nonce,
+      expect: peerCommit,
+      format: fmt,
+      tc: onlineTc,
+    });
     nonce = makeNonce();
     void sendHello();
   }
 
   function rematch() {
-    if (!game?.start) return startLocal();
-    const next = other(game.start.hostColor);
-    if (isHost) hostStart(next);
-    else {
-      game = null;
-      screen = 'lobby';
+    const g = game;
+    if (!g) return;
+    cancelBot();
+    if (g.start) {
+      const next = other(g.start.hostColor);
+      if (isHost) {
+        onlineFormat = g.format;
+        onlineTc = g.tc;
+        hostStart(next);
+      } else {
+        game = null;
+        screen = 'lobby';
+      }
+      return;
+    }
+    if (g.bot && g.me) {
+      const nextColor = other(g.me);
+      if (g.format === 'mirror') {
+        const fresh = rollMirrorLoadout(makeNonce());
+        startBotGame(fresh, fresh, nextColor, g.bot.level, 'mirror', g.tc);
+      } else if (g.format === 'draft') {
+        draftSession = { mode: 'bot', state: createDraft(), tc: g.tc, botLevel: g.bot.level, myColor: nextColor };
+        screen = 'draft';
+      } else {
+        const myLo = sanitizeLoadout(g.s.loadout[g.me]);
+        const botLo = rollMirrorLoadout(makeNonce());
+        startBotGame(nextColor === 'w' ? myLo : botLo, nextColor === 'b' ? myLo : botLo, nextColor, g.bot.level, 'free', g.tc);
+      }
+      return;
+    }
+    if (g.format === 'mirror') {
+      const fresh = rollMirrorLoadout(makeNonce());
+      startLocalGame(fresh, fresh, 'mirror', g.tc);
+    } else if (g.format === 'draft') {
+      draftSession = { mode: 'local', state: createDraft(), tc: g.tc };
+      screen = 'draft';
+    } else {
+      startLocalGame(g.s.loadout.w, g.s.loadout.b, 'free', g.tc);
     }
   }
 
   function leave() {
     roomGen++;
+    cancelBot();
     clearTimeout(startTimer);
+    clearTimeout(botDraftTimer);
     net?.leave();
     net = null;
     netKind = null;
     game = null;
+    draftSession = null;
     resetConn();
+    resetMatchExtras('none');
     peerGone = false;
     starting = false;
     pendingHost = null;
@@ -497,15 +1224,47 @@
     screen = 'home';
   }
 
+  function leaveDraft() {
+    clearTimeout(botDraftTimer);
+    const ds = draftSession;
+    draftSession = null;
+    if (ds?.mode === 'online') screen = 'lobby';
+    else if (ds?.mode === 'bot') screen = 'botSetup';
+    else screen = 'localSetup';
+  }
+
   function onact(a: Action) {
     const g = game;
-    if (!g) return;
+    if (!g || g.s.result) return;
+    const now = Date.now();
     const ply = g.s.ply;
+    let nextClock = clock;
+    let sentMs: number | undefined;
+
+    if (a.t === 'resign') {
+      cancelBot();
+      if (nextClock) nextClock = clockStop(nextClock, now);
+    } else if (nextClock && nextClock.tc !== 'none') {
+      const adv = clockAdvanceMove(nextClock, g.s.turn, now);
+      if (adv.flagged) {
+        clock = clockStop(adv, now);
+        finishGame({ winner: other(adv.flagged), reason: 'Zeit abgelaufen' });
+        if (g.id && peerConnected && seatShown) net?.send('flag', { match: g.id, c: adv.flagged });
+        return;
+      }
+      nextClock = adv;
+      sentMs = adv.ms[g.s.turn];
+    }
+
     const n = play(g.s, a);
     if (!n) return;
+    drawOffer = 'none';
+    clock = nextClock && n.result ? clockStop(nextClock, now) : nextClock;
     game = { ...g, s: n, actions: [...g.actions, a] };
     // Ohne bestätigten Gegner bleibt der Zug lokal; nach dem Wiederverbinden holt `catchup` ihn nach.
-    if (g.id && peerConnected && seatShown) net?.send('act', { ply, a });
+    if (g.id && peerConnected && seatShown) {
+      net?.send('act', sentMs !== undefined ? { ply, a, ms: sentMs } : { ply, a });
+    }
   }
 
   // Online-Partie nach jeder Aktion speichern, damit Neuladen oder Tab-Schließen sie nicht beendet.
@@ -558,13 +1317,19 @@
     if (Date.now() - at > MATCH_TTL) removeKey(k);
   }
 
-  // Einladungslink geöffnet. Ohne Tab-Merker zählt als Gastgeber, wer hier nur die Gastgeber-Partie gespeichert hat
-  // (Tab geschlossen und Link neu geöffnet).
-  const fromUrl = parseRoom(location.hash);
-  if (fromUrl) {
-    const hostTab = readSession('s27:host:' + fromUrl) === '1';
-    const hostRec = readText(recKey(fromUrl, true), '') !== '' && readText(recKey(fromUrl, false), '') === '';
-    void openRoom(fromUrl, hostTab || hostRec);
+  // Beim Start: erst #replay= prüfen, dann #room=
+  if (location.hash.includes(REPLAY_HASH_PREFIX)) {
+    const rep = decodeReplay(location.hash);
+    if (rep) openReplay(rep);
+  } else {
+    // Einladungslink geöffnet. Ohne Tab-Merker zählt als Gastgeber, wer hier nur die Gastgeber-Partie gespeichert hat
+    // (Tab geschlossen und Link neu geöffnet).
+    const fromUrl = parseRoom(location.hash);
+    if (fromUrl) {
+      const hostTab = readSession('s27:host:' + fromUrl) === '1';
+      const hostRec = readText(recKey(fromUrl, true), '') !== '' && readText(recKey(fromUrl, false), '') === '';
+      void openRoom(fromUrl, hostTab || hostRec);
+    }
   }
 
   // Gegner bekommt Commitment-Updates in der Lobby (nie das Klartext-Loadout!)
@@ -581,6 +1346,25 @@
     }
   });
 
+  // Gastgeber synchronisiert Format & Bedenkzeit in der Lobby
+  $effect(() => {
+    const fmt = onlineFormat;
+    const tc = onlineTc;
+    if (screen === 'lobby' && isHost && peerConnected && net && !net.closed) {
+      net.send('lobby-cfg', { format: fmt, tc });
+    }
+  });
+
+  function onHashChange() {
+    if (location.hash.includes(REPLAY_HASH_PREFIX)) {
+      const rep = decodeReplay(location.hash);
+      if (rep) {
+        if (net && !net.closed) net.leave();
+        openReplay(rep);
+      }
+    }
+  }
+
   function onGlobalKey(e: KeyboardEvent) {
     if (e.key === 'Escape' && screen === 'game' && game?.s.result && !hideResult && !showRules) {
       hideResult = true;
@@ -588,16 +1372,75 @@
   }
 </script>
 
-<svelte:window onpointerdown={unlockAudio} onkeydown={onGlobalKey} />
+<svelte:window onpointerdown={unlockAudio} onkeydown={onGlobalKey} onhashchange={onHashChange} />
+
+{#snippet mirrorPreview(lo: Loadout, color: Color)}
+  <div class="mirror-box">
+    <div class="mirror-head">
+      <div>
+        <h3>{tr.mirrorLoadoutTitle}</h3>
+        <p class="muted">{tr.formatMirrorDesc}</p>
+      </div>
+      <button type="button" class="ghost sm-btn" onclick={rerollMirror}>{tr.rerollMirror}</button>
+    </div>
+    <div class="mirror-grid">
+      {#if lo.evo}
+        {@const c = evoCopy(lo.evo, prefs.lang)!}
+        <div class="mcard evo">
+          <CardDiagram slot="evo" kind={lo.evo} {color} size={48} />
+          <div class="mbody">
+            <span class="mtag evo">{tr.slotEvo} · {pieceName(lo.evo, prefs.lang)}</span>
+            <b>{c.name}</b>
+            <small>{c.text}</small>
+          </div>
+        </div>
+      {/if}
+      {#if lo.hero}
+        {@const c = heroCopy(lo.hero, prefs.lang)!}
+        <div class="mcard hero">
+          <CardDiagram slot="hero" kind={lo.hero} {color} size={48} />
+          <div class="mbody">
+            <span class="mtag hero">{tr.slotHero} · {pieceName(lo.hero, prefs.lang)}</span>
+            <b>{c.name}</b>
+            <small>{c.text}</small>
+          </div>
+        </div>
+      {/if}
+      {#if lo.champ}
+        {@const c = champCopy(lo.champ, prefs.lang)}
+        <div class="mcard champ">
+          <CardDiagram slot="champ" kind={lo.champ} {color} size={48} />
+          <div class="mbody">
+            <span class="mtag champ">{tr.slotChamp} · {pieceName(lo.champ, prefs.lang)}</span>
+            <b>{c.name}</b>
+            <small>{c.text}</small>
+          </div>
+        </div>
+      {/if}
+    </div>
+  </div>
+{/snippet}
 
 <header class="top">
-  {#if screen === 'game' || screen === 'lobby'}
+  {#if screen === 'game' || screen === 'lobby' || screen === 'draft'}
     <span class="logo static">{tr.brand} <span>2027</span></span>
   {:else}
-    <button type="button" class="logo" onclick={() => (screen = 'home')}>{tr.brand} <span>2027</span></button>
+    <button
+      type="button"
+      class="logo"
+      onclick={() => {
+        if (screen === 'replay') leaveReplay();
+        else {
+          if (screen === 'puzzles') puzzleSolved = readPuzzleCount();
+          screen = 'home';
+        }
+      }}
+    >
+      {tr.brand} <span>2027</span>
+    </button>
   {/if}
   <nav>
-    {#if conn && screen === 'game'}
+    {#if conn && (screen === 'game' || screen === 'draft')}
       <span
         class="conn {conn}"
         aria-label={connText}
@@ -635,20 +1478,31 @@
   </nav>
 </header>
 
-<main class:play={screen === 'game'}>
+<main class:play={screen === 'game' || screen === 'replay'}>
   {#if screen === 'home'}
     <section class="intro">
       <h1>{tr.homeH1Before}<em class="evo">{tr.homeEvoPlural}</em>{tr.homeH1Mid}<em class="hero">{tr.homeHeroPlural}</em>{tr.homeH1And}<em class="champ">{tr.homeChampPlural}</em>{tr.homeH1After}</h1>
       <p class="lead">{tr.homeLead}</p>
       <label class="name">{tr.yourName} <input bind:value={name} maxlength="20" /></label>
       <div class="modes">
-        <button type="button" class="big" onclick={() => (screen = 'pickW')}>
+        <button type="button" class="big" onclick={() => (screen = 'localSetup')}>
           <b>{tr.modeLocalTitle}</b>
           <small>{tr.modeLocalDesc}</small>
+        </button>
+        <button type="button" class="big" onclick={() => (screen = 'botSetup')}>
+          <b>{tr.modeBotTitle}</b>
+          <small>{tr.modeBotDesc}</small>
         </button>
         <button type="button" class="big primary" onclick={() => openRoom(newRoomCode(), true)}>
           <b>{tr.modeOnlineTitle}</b>
           <small>{tr.modeOnlineDesc}</small>
+        </button>
+        <button type="button" class="big" onclick={() => (screen = 'puzzles')}>
+          <span class="big-top">
+            <b>{tr.modePuzzlesTitle}</b>
+            <span class="badge tnum">{puzzleSolved} / {PUZZLES.length}</span>
+          </span>
+          <small>{tr.modePuzzlesDesc}</small>
         </button>
         <form
           class="join"
@@ -663,6 +1517,150 @@
         </form>
       </div>
     </section>
+  {:else if screen === 'localSetup'}
+    <section class="setup">
+      <h2>{tr.modeLocalTitle}</h2>
+      <p class="muted">{tr.modeLocalDesc}</p>
+
+      <div class="cfg-panel">
+        <div class="cfg-row">
+          <span class="cfg-lbl">{tr.formatLabel}</span>
+          <div class="seg-grid" role="radiogroup" aria-label={tr.formatLabel}>
+            {#each FORMATS as f}
+              <button
+                type="button"
+                class="seg-card"
+                role="radio"
+                aria-checked={localFormat === f}
+                class:on={localFormat === f}
+                onclick={() => (localFormat = f)}
+              >
+                <b>{formatName(f, prefs.lang)}</b>
+                <small>{formatDesc(f, prefs.lang)}</small>
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <div class="cfg-row">
+          <span class="cfg-lbl">{tr.timeControlLabel}</span>
+          <div class="pills" role="radiogroup" aria-label={tr.timeControlLabel}>
+            {#each TIME_CONTROLS as tc}
+              <button
+                type="button"
+                class="pill tnum"
+                role="radio"
+                aria-checked={localTc === tc.id}
+                class:on={localTc === tc.id}
+                onclick={() => (localTc = tc.id)}
+              >
+                {timeControlName(tc.id, prefs.lang)}
+              </button>
+            {/each}
+          </div>
+        </div>
+      </div>
+
+      {#if localFormat === 'mirror'}
+        {@render mirrorPreview(mirrorLoadout, 'w')}
+      {/if}
+
+      <div class="row actions">
+        <button type="button" class="ghost" onclick={() => (screen = 'home')}>{tr.back}</button>
+        <button type="button" class="primary" onclick={beginLocalSetup}>
+          {localFormat === 'mirror' ? tr.startMatch : localFormat === 'draft' ? tr.formatDraft : tr.pickWhiteTitle}
+        </button>
+      </div>
+    </section>
+  {:else if screen === 'botSetup'}
+    <section class="setup" class:wide={botFormat === 'free'}>
+      <h2>{tr.modeBotTitle}</h2>
+      <p class="muted">{tr.modeBotDesc}</p>
+
+      <div class="cfg-panel">
+        <div class="cfg-two">
+          <div class="cfg-row">
+            <span class="cfg-lbl">{tr.botLevelLabel}</span>
+            <div class="pills" role="radiogroup" aria-label={tr.botLevelLabel}>
+              {#each BOT_LEVELS as lv}
+                <button
+                  type="button"
+                  class="pill"
+                  role="radio"
+                  aria-checked={botLevel === lv}
+                  class:on={botLevel === lv}
+                  onclick={() => (botLevel = lv)}
+                >
+                  {botLevelName(lv, prefs.lang)}
+                </button>
+              {/each}
+            </div>
+          </div>
+
+          <div class="cfg-row">
+            <span class="cfg-lbl">{tr.botColorLabel}</span>
+            <div class="pills" role="radiogroup" aria-label={tr.botColorLabel}>
+              <button type="button" class="pill" role="radio" aria-checked={botColorPref === 'w'} class:on={botColorPref === 'w'} onclick={() => (botColorPref = 'w')}>{tr.white}</button>
+              <button type="button" class="pill" role="radio" aria-checked={botColorPref === 'b'} class:on={botColorPref === 'b'} onclick={() => (botColorPref = 'b')}>{tr.black}</button>
+              <button type="button" class="pill" role="radio" aria-checked={botColorPref === 'random'} class:on={botColorPref === 'random'} onclick={() => (botColorPref = 'random')}>{tr.colorRandom}</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cfg-row">
+          <span class="cfg-lbl">{tr.formatLabel}</span>
+          <div class="seg-grid" role="radiogroup" aria-label={tr.formatLabel}>
+            {#each FORMATS as f}
+              <button
+                type="button"
+                class="seg-card"
+                role="radio"
+                aria-checked={botFormat === f}
+                class:on={botFormat === f}
+                onclick={() => (botFormat = f)}
+              >
+                <b>{formatName(f, prefs.lang)}</b>
+                <small>{formatDesc(f, prefs.lang)}</small>
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <div class="cfg-row">
+          <span class="cfg-lbl">{tr.timeControlLabel}</span>
+          <div class="pills" role="radiogroup" aria-label={tr.timeControlLabel}>
+            {#each TIME_CONTROLS as tc}
+              <button
+                type="button"
+                class="pill tnum"
+                role="radio"
+                aria-checked={botTc === tc.id}
+                class:on={botTc === tc.id}
+                onclick={() => (botTc = tc.id)}
+              >
+                {timeControlName(tc.id, prefs.lang)}
+              </button>
+            {/each}
+          </div>
+        </div>
+      </div>
+
+      {#if botFormat === 'mirror'}
+        {@render mirrorPreview(mirrorLoadout, botColorPref === 'b' ? 'b' : 'w')}
+      {:else if botFormat === 'free'}
+        <div class="subpick">
+          <h3>{tr.yourLoadout}</h3>
+          <Picker bind:loadout color={botColorPref === 'b' ? 'b' : 'w'} />
+        </div>
+      {/if}
+
+      <div class="row actions">
+        <button type="button" class="ghost" onclick={() => (screen = 'home')}>{tr.back}</button>
+        <button type="button" class="primary" onclick={beginBotSetup}>
+          {botFormat === 'draft' ? tr.formatDraft : tr.startMatch}
+        </button>
+      </div>
+    </section>
   {:else if screen === 'pickW' || screen === 'pickB'}
     <section class="pick">
       <h2>{screen === 'pickW' ? tr.pickWhiteTitle : tr.pickBlackTitle}</h2>
@@ -673,8 +1671,12 @@
         <Picker bind:loadout={loadoutB} color="b" />
       {/if}
       <div class="row actions">
-        <button type="button" class="ghost" onclick={() => (screen = screen === 'pickW' ? 'home' : 'handoff')}>{tr.back}</button>
-        <button type="button" class="primary" onclick={() => (screen === 'pickW' ? (screen = 'handoff') : startLocal())}>
+        <button type="button" class="ghost" onclick={() => (screen = screen === 'pickW' ? 'localSetup' : 'handoff')}>{tr.back}</button>
+        <button
+          type="button"
+          class="primary"
+          onclick={() => (screen === 'pickW' ? (screen = 'handoff') : startLocalGame(loadout, loadoutB, 'free', localTc))}
+        >
           {screen === 'pickW' ? tr.nextToBlack : tr.startMatch}
         </button>
       </div>
@@ -691,6 +1693,26 @@
         </div>
       </div>
     </section>
+  {:else if screen === 'draft' && draftSession}
+    <section class="pick">
+      <DraftBoard
+        draft={draftSession.state}
+        myColor={draftMyColor}
+        names={draftNames}
+        onban={handleDraftBan}
+        onpick={handleDraftPick}
+      />
+      <div class="row actions">
+        <button type="button" class="ghost" onclick={leaveDraft}>{tr.back}</button>
+      </div>
+    </section>
+  {:else if screen === 'puzzles'}
+    <PuzzleView
+      onback={() => {
+        puzzleSolved = readPuzzleCount();
+        screen = 'home';
+      }}
+    />
   {:else if screen === 'lobby'}
     <section class="pick">
       <div class="roombox">
@@ -730,25 +1752,87 @@
         <p class="neterr" role="alert">{netError}</p>
       {/if}
 
-      <h2>{tr.yourLoadout}</h2>
-      <p class="muted">{tr.sealedHint}</p>
-      <Picker bind:loadout />
+      <div class="lobby-cfg">
+        <div class="cfg-row">
+          <span class="cfg-lbl">{tr.formatLabel}</span>
+          {#if isHost}
+            <div class="pills" role="radiogroup" aria-label={tr.formatLabel}>
+              {#each FORMATS as f}
+                <button
+                  type="button"
+                  class="pill"
+                  role="radio"
+                  aria-checked={onlineFormat === f}
+                  class:on={onlineFormat === f}
+                  onclick={() => (onlineFormat = f)}
+                >
+                  {formatName(f, prefs.lang)}
+                </button>
+              {/each}
+            </div>
+          {:else}
+            <span class="cfg-val">{formatName(onlineFormat, prefs.lang)}</span>
+          {/if}
+        </div>
+        <div class="cfg-row">
+          <span class="cfg-lbl">{tr.timeControlLabel}</span>
+          {#if isHost}
+            <div class="pills" role="radiogroup" aria-label={tr.timeControlLabel}>
+              {#each TIME_CONTROLS as tc}
+                <button
+                  type="button"
+                  class="pill tnum"
+                  role="radio"
+                  aria-checked={onlineTc === tc.id}
+                  class:on={onlineTc === tc.id}
+                  onclick={() => (onlineTc = tc.id)}
+                >
+                  {timeControlName(tc.id, prefs.lang)}
+                </button>
+              {/each}
+            </div>
+          {:else}
+            <span class="cfg-val tnum">{timeControlName(onlineTc, prefs.lang)}</span>
+          {/if}
+        </div>
+      </div>
+
+      {#if onlineFormat === 'free'}
+        <h2>{tr.yourLoadout}</h2>
+        <p class="muted">{tr.sealedHint}</p>
+        <Picker bind:loadout />
+      {:else}
+        <div class="fmt-note">
+          <b>{formatName(onlineFormat, prefs.lang)}</b>
+          <p class="muted">{formatDesc(onlineFormat, prefs.lang)}</p>
+        </div>
+      {/if}
 
       <div class="row actions lobby-actions">
         <button type="button" class="ghost" onclick={leave}>{tr.leave}</button>
         {#if isHost}
           <div class="start-pair">
-            <button type="button" class="primary" disabled={!peerConnected || !peerCommit || peerGone || starting} onclick={() => hostStart('w')}>
+            <button
+              type="button"
+              class="primary"
+              disabled={!peerConnected || (onlineFormat !== 'draft' && !peerCommit) || peerGone || starting}
+              onclick={() => hostStart('w')}
+            >
               {starting ? tr.starting : tr.startWhite}
             </button>
-            <button type="button" class="primary" disabled={!peerConnected || !peerCommit || peerGone || starting} onclick={() => hostStart('b')}>
+            <button
+              type="button"
+              class="primary"
+              disabled={!peerConnected || (onlineFormat !== 'draft' && !peerCommit) || peerGone || starting}
+              onclick={() => hostStart('b')}
+            >
               {starting ? tr.starting : tr.startBlack}
             </button>
           </div>
         {/if}
       </div>
     </section>
-  {:else if screen === 'game' && game}
+  {:else if (screen === 'game' || screen === 'replay') && game}
     <Game
       s={game.s}
       actions={game.actions}
@@ -758,13 +1842,21 @@
       {onact}
       peerGone={!!game.start && peerGone}
       notice={game.start && !game.s.result ? netError : null}
-      onflip={game.me ? undefined : () => (flipped = !flipped)}
-      onleave={game.start ? leave : () => { game = null; screen = 'home'; }}
+      clock={clockView}
+      {botThinking}
+      replay={screen === 'replay'}
+      draw={drawControl}
+      emotes={emoteControl}
+      {reactions}
+      {forfeitSecs}
+      analyze={(states) => botClient.analyzeGame(states, 3)}
+      onflip={screen === 'replay' || !game.me ? () => (flipped = !flipped) : undefined}
+      onleave={screen === 'replay' ? leaveReplay : game.start ? leave : () => { cancelBot(); game = null; screen = 'home'; }}
       leaveLabel={game.start ? tr.leaveRoom : tr.menu}
-      onrematch={!game.start || isHost ? rematch : undefined}
-      onshowresult={hideResult ? () => (hideResult = false) : undefined}
+      onrematch={screen === 'replay' ? undefined : !game.start || isHost ? rematch : undefined}
+      onshowresult={screen === 'game' && hideResult ? () => (hideResult = false) : undefined}
     />
-    {#if game.s.result && !hideResult}
+    {#if screen === 'game' && game.s.result && !hideResult}
       <div class="result" role="dialog" aria-label={tr.resultAria}>
         <h2>{game.s.result.winner ? winsText(game.s.result.winner === 'w' ? gameNames.w : gameNames.b, prefs.lang) : tr.draw}</h2>
         <p>{formatResultReason(game.s.result.reason, prefs.lang)}</p>
@@ -772,7 +1864,7 @@
         <div class="row">
           {#if !game.start || isHost}
             <button type="button" class="primary" disabled={!!game.start && (peerGone || starting)} onclick={rematch}>
-              {starting ? tr.starting : game.start ? tr.rematchSwap : tr.rematch}
+              {starting ? tr.starting : game.start || game.bot ? tr.rematchSwap : tr.rematch}
             </button>
           {:else}
             <span class="muted">{tr.hostCanRematch}</span>
@@ -825,6 +1917,7 @@
   .intro { max-width: 680px; margin: 6vh auto 0; }
   h1 { font: 600 clamp(30px, 5vw, 50px)/1.1 var(--display); margin: 0 0 14px; letter-spacing: -.01em; color: var(--ink); }
   h2 { font: 600 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h3 { font: 600 18px/1.2 var(--display); margin: 0; }
   h1 em { font-style: normal; }
   h1 .evo { color: var(--evo-hi); }
   h1 .hero { color: var(--hero-hi); }
@@ -837,14 +1930,19 @@
   .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .big {
     text-align: left; padding: 16px 18px; border-radius: 6px; border: 1px solid var(--line);
-    background: var(--panel); color: var(--ink); cursor: pointer; display: grid; gap: 3px; font-size: 17px;
+    background: var(--panel); color: var(--ink); cursor: pointer; display: grid; gap: 3px; align-content: start; font-size: 17px;
     transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
   }
   .big:hover { background: var(--panel-2); border-color: var(--muted); }
   .big b { font-weight: 600; color: var(--ink); }
-  .big small { color: var(--muted); font-size: 14px; }
+  .big small { color: var(--muted); font-size: 14px; line-height: 1.35; }
   .big.primary { background: var(--panel-2); border-color: var(--muted); border-left: 3px solid var(--ink); }
   .big.primary:hover { background: #372e26; border-color: var(--ink); }
+  .big-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .badge {
+    font-size: 12px; font-weight: 600; color: var(--muted); padding: 1px 7px; border-radius: 99px;
+    border: 1px solid var(--line); background: var(--table); white-space: nowrap;
+  }
 
   .join { grid-column: 1 / -1; display: flex; gap: 8px; }
   .join input { flex: 1; min-width: 0; }
@@ -857,6 +1955,7 @@
   button.primary:not(.big):hover:not(:disabled), .join button:hover:not(:disabled) { opacity: .92; }
   button.ghost { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 500; }
   button.ghost:hover:not(:disabled) { background: var(--panel); }
+  button.ghost.sm-btn { padding: 7px 12px; font-size: 13.5px; }
   button:disabled { opacity: .4; cursor: not-allowed; }
 
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
@@ -864,6 +1963,78 @@
   .pick > h2:first-child { margin-top: 0; }
   .pick > p.muted { margin: 0 0 14px; }
   .muted { color: var(--muted); }
+
+  /* Setup-Ansichten (Lokal & Bot) */
+  .setup { max-width: 780px; margin: 0 auto; display: grid; gap: 14px; }
+  .setup.wide { max-width: 980px; }
+  .setup > h2 { margin: 0; }
+  .setup > p.muted { margin: -8px 0 0; }
+  .cfg-panel {
+    display: grid; gap: 14px; padding: 16px; border-radius: 6px;
+    background: var(--panel); border: 1px solid var(--line);
+  }
+  .cfg-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .cfg-row { display: grid; gap: 7px; }
+  .cfg-lbl { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .cfg-val { font-size: 15px; font-weight: 600; color: var(--ink); }
+
+  .seg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .seg-card {
+    text-align: left; padding: 10px 12px; border-radius: 5px; border: 1px solid var(--line);
+    background: var(--table); color: var(--ink); cursor: pointer; display: grid; gap: 3px; align-content: start;
+    transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
+  }
+  .seg-card:hover { background: var(--panel-2); border-color: var(--muted); }
+  .seg-card.on { background: var(--panel-2); border-color: var(--ink); box-shadow: inset 3px 0 0 var(--ink); }
+  .seg-card b { font-size: 14.5px; font-weight: 600; }
+  .seg-card small { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    height: 34px; padding: 0 12px; border-radius: 5px; border: 1px solid var(--line);
+    background: var(--table); color: var(--ink); cursor: pointer; font-size: 14px; white-space: nowrap;
+    transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
+  }
+  .pill:hover { background: var(--panel-2); border-color: var(--muted); }
+  .pill.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
+
+  /* Spiegel-Loadout Vorschau */
+  .mirror-box {
+    display: grid; gap: 12px; padding: 14px 16px; border-radius: 6px;
+    background: var(--panel); border: 1px solid var(--line);
+  }
+  .mirror-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .mirror-head p { margin: 2px 0 0; font-size: 13.5px; }
+  .mirror-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .mcard {
+    display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 6px;
+    background: var(--table); border: 1px solid var(--line); border-left-width: 3px;
+  }
+  .mcard.evo { border-left-color: var(--evo); }
+  .mcard.hero { border-left-color: var(--hero); }
+  .mcard.champ { border-left-color: var(--champ); }
+  .mbody { display: grid; gap: 2px; min-width: 0; }
+  .mtag { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .mtag.evo { color: var(--evo-hi); }
+  .mtag.hero { color: var(--hero-hi); }
+  .mtag.champ { color: var(--champ-hi); }
+  .mbody b { font-size: 14.5px; font-weight: 600; }
+  .mbody small { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+
+  .subpick { display: grid; gap: 10px; }
+
+  /* Online-Lobby Konfiguration */
+  .lobby-cfg {
+    display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-start;
+    margin: 12px 0 6px; padding: 12px 14px; border-radius: 6px;
+    background: var(--panel); border: 1px solid var(--line);
+  }
+  .fmt-note {
+    margin-top: 14px; padding: 14px 16px; border-radius: 6px;
+    background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--muted);
+  }
+  .fmt-note b { font-size: 16px; font-weight: 600; }
+  .fmt-note p { margin: 4px 0 0; font-size: 14px; }
 
   /* Lokale Übergabe zwischen Weiß und Schwarz */
   .handoff { max-width: 480px; margin: 12vh auto 0; }
@@ -921,6 +2092,11 @@
   .result p { margin: 4px 0 0; color: var(--muted); }
   .result .row { justify-content: center; margin-top: 14px; }
 
+  @media (max-width: 760px) {
+    .seg-grid, .mirror-grid { grid-template-columns: 1fr; }
+    .cfg-two { grid-template-columns: 1fr; }
+  }
+
   @media (max-width: 640px) {
     .modes { grid-template-columns: 1fr; }
     main { padding: 16px 14px 32px; }
@@ -928,6 +2104,6 @@
     .lobby-actions { flex-wrap: nowrap; align-items: center; gap: 6px; }
     .lobby-actions > .ghost { padding: 8px 10px; font-size: 13px; white-space: nowrap; flex: none; }
     .start-pair { flex: 1; flex-wrap: nowrap; gap: 6px; min-width: 0; }
-    .start-pair .primary { flex: 1; padding: 8px 6px; font-size: 13px; white-space: nowrap; text-align: center; }
+    .start-pair button.primary:not(.big) { flex: 1; padding: 8px 6px; font-size: 13px; white-space: nowrap; text-align: center; }
   }
 </style>
