@@ -1267,7 +1267,7 @@
   $effect(() => {
     const g = game;
     if (!g?.id || !g.key || !g.start || !room) return;
-    const rec: MatchRecord = { id: g.id, key: g.key, start: g.start, actions: g.actions, at: Date.now() };
+    const rec: MatchRecord = { id: g.id, key: g.key, start: g.start, actions: g.actions, at: Date.now(), end: g.s.result };
     writeJson(recKey(room, isHost), rec);
   });
 

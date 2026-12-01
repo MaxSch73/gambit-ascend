@@ -917,4 +917,11 @@ test('Performance (lastabhängig): 500x legalActions() in < 150ms', () => {
   else if (elapsed >= 150) console.warn('  WARNUNG ' + msg);
 });
 
+test('Kaiserin schlägt nie den König', () => {
+  const s = createPosition({ pieces: [
+    { sq: sq('a1'), c: 'w', k: 'k' }, { sq: sq('d4'), c: 'w', k: 'q' }, { sq: sq('e6'), c: 'b', k: 'k' }, { sq: sq('h8'), c: 'b', k: 'r' },
+  ], loadout: { w: { evo: null, hero: null, champ: 'q' } }, champReady: { w: 0, b: 0 } });
+  illegal(s, { t: 'champ', from: sq('d4'), to: sq('e6') });
+});
+
 console.log(count + ' Tests bestanden');

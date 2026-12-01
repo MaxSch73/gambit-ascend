@@ -560,7 +560,8 @@ function abilityActions(s: State, sq: number, checked: boolean): Action[] {
       for (let i = 0; i < KNIGHT.length; i++) {
         const t = at(f + KNIGHT[i][0], r + KNIGHT[i][1]);
         const q = t >= 0 ? s.board[t] : null;
-        if (t >= 0 && (!q || (q.c !== p.c && !isShielded(s, q)))) out.push({ t: 'champ', from: sq, to: t });
+        // Der König wird nie geschlagen, auch nicht per Kaiserin-Sprung
+        if (t >= 0 && (!q || (q.c !== p.c && q.k !== 'k' && !isShielded(s, q)))) out.push({ t: 'champ', from: sq, to: t });
       }
     }
   }

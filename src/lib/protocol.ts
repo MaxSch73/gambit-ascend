@@ -307,6 +307,8 @@ export interface MatchRecord {
   start: MatchStart;
   actions: Action[];
   at: number;
+  /** Ende ohne Zug (Zeit, Remis-Einigung, Abbruch): steht nicht in `actions`, darum extra. */
+  end?: State['result'];
 }
 
 /** Liest eine gespeicherte Partie und spielt sie zur Prüfung komplett über `play()` nach. */
@@ -316,5 +318,11 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
   const synced = replaySync(raw.start, raw.actions);
   if (!synced) return null;
   const start: MatchStart = { w: synced.w, b: synced.b, hostColor: synced.hostColor };
-  return { id: raw.id, key: raw.key, start, actions: synced.actions, at, state: synced.state };
+  let state = synced.state;
+  const end = raw.end;
+  if (!state.result && isRecord(end) && (end.winner === 'w' || end.winner === 'b' || end.winner === null) &&
+      typeof end.reason === 'string' && end.reason.length <= 60) {
+    state = { ...state, result: { winner: end.winner, reason: end.reason } };
+  }
+  return { id: raw.id, key: raw.key, start, actions: synced.actions, at, state, ...(state.result ? { end: state.result } : {}) };
 }

@@ -341,6 +341,12 @@ await test('parseMatchRecord prüft gespeicherte Partien vollständig', () => {
   assert.equal(parseMatchRecord({ id, key, start, actions: [{ t: 'move', from: sq('e2'), to: sq('e5') }] }), null);
   assert.equal(parseMatchRecord({ id, key, start: { ...start, hostColor: 'x' }, actions }), null);
   assert.equal(parseMatchRecord({ id, key, start, actions })?.at, 0);
+
+  // Ende ohne Zug (Zeit, Remis, Abbruch) bleibt nach Neuladen erhalten
+  const end = { winner: 'b', reason: 'Zeit abgelaufen' };
+  assert.deepEqual(parseMatchRecord({ id, key, start, actions, end })?.state.result, end);
+  assert.equal(parseMatchRecord({ id, key, start, actions, end: { winner: 'x', reason: 'r' } })?.state.result, null);
+  assert.equal(parseMatchRecord({ id, key, start, actions, end: { winner: null, reason: 'x'.repeat(61) } })?.state.result, null);
 });
 
 // ---------- local() Transport-Lebenszyklus & 3.-Peer-Isolation ----------
