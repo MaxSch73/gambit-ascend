@@ -253,12 +253,13 @@
       if (t.isContentEditable) return;
       const tag = t.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (t.closest('.board') || t.closest('[role="dialog"]')) return;
+      if ((t.closest('.board') && t.matches(':focus-visible')) || t.closest('[role="dialog"]')) return;
     }
+    // wie chess.com: links/rechts ein Zug, oben/unten Anfang/Ende
     if (e.key === 'ArrowLeft') { e.preventDefault(); selectPly(activePly - 1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); selectPly(activePly + 1); }
-    else if (e.key === 'Home') { e.preventDefault(); selectPly(0); }
-    else if (e.key === 'End') { e.preventDefault(); selectPly(s.history.length); }
+    else if (e.key === 'ArrowUp' || e.key === 'Home') { e.preventDefault(); selectPly(0); }
+    else if (e.key === 'ArrowDown' || e.key === 'End') { e.preventDefault(); selectPly(s.history.length); }
   }
 
   function useAbility(list: Action[], kind: 'hero' | 'champ') {

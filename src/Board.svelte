@@ -262,6 +262,8 @@
     else sel = null;
   }
   function sqKey(e: KeyboardEvent, sq: number) {
+    // Feldsteuerung nur bei Tastatur-Fokus (Tab); nach Mausklick gehören die Pfeile dem Zugverlauf (Game.svelte)
+    if (!(e.currentTarget as HTMLElement).matches(':focus-visible')) return;
     let dc = 0, dr = 0;
     if (e.key === 'ArrowLeft') dc = -1;
     else if (e.key === 'ArrowRight') dc = 1;
