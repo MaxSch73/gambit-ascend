@@ -26,7 +26,7 @@ Eine Fähigkeit darf den eigenen König nie im Schach lassen. Die einzelnen Kart
 - **Abwechselnd wählen**: jeder sperrt eine Karte, dann wählt ihr abwechselnd offen, jede Figurenart bekommt höchstens eine Karte.
 - **Freie Wahl**: jeder wählt verdeckt, aufgedeckt wird erst beim Start.
 - **Computergegner** in drei Stärken, läuft im Web Worker und blockiert die Oberfläche nicht.
-- **Rätsel**: zu jeder Karte eine kurze Aufgabe.
+- **Rätsel**: kurze Aufgaben zu jeder Karte und zu Kartenkombinationen, Liste in `src/lib/puzzles.ts`.
 - **Schachuhr** mit mehreren Bedenkzeiten, **Remis-Angebot** und kurze **Reaktionen** (online stummschaltbar).
 - **Replay-Link** (`#replay=…`) und PGN-Export. Nach der Partie markiert eine Analyse die Wendepunkte.
 

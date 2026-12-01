@@ -1,4 +1,4 @@
-// Tests für die 10 Karten-Puzzles: node --no-warnings tests/puzzles.test.ts
+// Tests für die Karten-Puzzles: node --no-warnings tests/puzzles.test.ts
 import assert from 'node:assert/strict';
 import {
   CHAMP_FIRST_PLY,
@@ -12,6 +12,7 @@ import {
   play,
   rankOf,
   type Action,
+  type Color,
   type State,
 } from '../src/core/chess.ts';
 import {
@@ -31,11 +32,9 @@ const test = (name: string, fn: () => void) => {
 
 const isRebalancedEngine = CHAMP_FIRST_PLY === 16 && EVOS.r?.need === 2;
 
-test('Vollständige Kartenabdeckung: alle 10 Karten (4 Evo, 4 Held, 2 Champion)', () => {
-  assert.equal(PUZZLES.length, 10);
-
+test('Vollständige Kartenabdeckung: jede Karte (4 Evo, 4 Held, 2 Champion) hat mindestens ein Puzzle', () => {
   const ids = new Set(PUZZLES.map((p) => p.id));
-  assert.equal(ids.size, 10, 'eindeutige Puzzle-IDs');
+  assert.equal(ids.size, PUZZLES.length, 'eindeutige Puzzle-IDs');
 
   const keys = new Set(PUZZLES.map((p) => `${p.slot}:${p.kind}`));
   const expected = [
@@ -47,7 +46,7 @@ test('Vollständige Kartenabdeckung: alle 10 Karten (4 Evo, 4 Held, 2 Champion)'
 
   for (const p of PUZZLES) {
     assert.equal(getPuzzle(p.id), p);
-    assert.equal(p.setup.loadout.w[p.slot], p.kind, `${p.id}: Loadout passt zur Karte`);
+    assert.equal(p.setup.loadout[p.setup.turn][p.slot], p.kind, `${p.id}: Loadout passt zur Karte`);
   }
 });
 
@@ -98,15 +97,12 @@ test('Stellungs-Integrität: gültige Felder, keine Überlappung, Könige legal,
 
     const s = buildPuzzleState(p.setup);
     assert.equal(inCheck(s, other(s.turn)), false, `${p.id}: Gegner darf nicht bereits im Schach stehen`);
-    if (p.id === 'monarch') {
-      assert.equal(inCheck(s, 'w'), true, 'monarch: Weiß muss im Schach stehen');
-    } else {
-      assert.equal(inCheck(s, 'w'), false, `${p.id}: Weiß darf zu Beginn nicht im Schach stehen`);
-    }
+    const startsInCheck = p.id === 'monarch' || p.id === 'colorchanger-block';
+    assert.equal(inCheck(s, s.turn), startsInCheck, `${p.id}: Schach der Seite am Zug zu Beginn`);
   }
 });
 
-test('Regelkonformität aller 10 Puzzles gemäß Grandmaster-Rebalance', () => {
+test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', () => {
   // 1. Veteran: 5. Reihe (nicht 7.), charge >= 2, leeres Nachbarfeld, e6 gefesselt
   {
     const p = getPuzzle('veteran')!;
@@ -344,8 +340,71 @@ test('actionMatches & parseSq Hilfsfunktionen', () => {
   assert.equal(actionMatches({ t: 'champ', from: 4, to: 22 }, { t: 'champ', from: 4, to: 22 }), true);
 });
 
+// Eindeutigkeit über die echte Engine: Jeder Lösungsschritt akzeptiert genau die Züge, die das Ziel erreichen.
+type Goal = 'mate' | 'defend' | 'winQueen';
+const GOALS: Record<string, Goal> = {
+  'veteran-discovery': 'mate',
+  'camel-smother': 'mate',
+  'colorchanger-block': 'defend',
+  'ram-skewer': 'winQueen',
+  'shield-wall': 'defend',
+  'seer-pinned': 'defend',
+  'bulwark-guard': 'mate',
+  'monarch-march': 'mate',
+  'empress-rescue': 'defend',
+  'scout-ram': 'mate',
+};
+const key = (a: Action) => JSON.stringify(a.t === 'move' ? [a.t, a.from, a.to, a.promo ?? null] : a.t === 'hero' ? [a.t, a.from, a.target ?? null] : a.t === 'champ' ? [a.t, a.from, a.to] : [a.t]);
+const keys = (xs: Action[]) => xs.map(key).sort();
+const mates = (s: State | null, c: Color) => !!s?.result && s.result.reason === 'Schachmatt' && s.result.winner === c;
+const mateIn1 = (s: State) => legalActions(s).filter((a) => mates(play(s, a), s.turn));
+const mateIn2 = (s: State) => legalActions(s).filter((a) => {
+  const n = play(s, a)!;
+  return !n.result && legalActions(n).every((r) => mateIn1(play(n, r)!).length > 0);
+});
+/** Kann die Seite am Zug spätestens im 2. Zug mattsetzen? */
+const hasMate = (s: State) => mateIn1(s).length > 0 || mateIn2(s).length > 0;
+const queenSq = (s: State, c: Color) => s.board.findIndex((x) => x?.c === c && x.k === 'q');
+const takesQueen = (s: State) => {
+  const q = queenSq(s, other(s.turn));
+  return legalActions(s).filter((a) => (a.t === 'move' || a.t === 'champ') && a.to === q);
+};
+const winsQueenIn2 = (s: State) => legalActions(s).filter((a) => {
+  const n = play(s, a)!;
+  return !n.result && legalActions(n).every((r) => takesQueen(play(n, r)!).length > 0);
+});
+
+test('Neue Motive: jede Lösung ist über play() eindeutig', () => {
+  for (const id of Object.keys(GOALS)) assert.ok(getPuzzle(id), `${id}: Puzzle fehlt`);
+  for (const p of PUZZLES) {
+    const goal = GOALS[p.id];
+    if (!goal) continue;
+    let s: State = buildPuzzleState(p.setup);
+    for (let i = 0; i < p.steps.length; i++) {
+      const left = p.steps.length - i;
+      let good: Action[];
+      if (goal === 'defend') {
+        assert.equal(left, 1, `${p.id}: Verteidigung hat genau einen Schritt`);
+        good = legalActions(s).filter((a) => { const n = play(s, a)!; return n.result ? n.result.winner === s.turn : !hasMate(n); });
+      } else if (goal === 'winQueen') {
+        good = left === 1 ? takesQueen(s) : winsQueenIn2(s);
+      } else {
+        assert.ok(left <= 2, `${p.id}: höchstens Matt in 2`);
+        if (left === 2) assert.deepEqual(mateIn1(s), [], `${p.id}: kein Matt in 1 als Abkürzung`);
+        good = left === 1 ? mateIn1(s) : mateIn2(s);
+      }
+      assert.deepEqual(keys(p.steps[i].accept), keys(good), `${p.id} Schritt ${i}: akzeptierte Züge = Gewinnzüge`);
+      s = play(s, p.steps[i].accept[0])!;
+      if (goal === 'mate' && left === 1) assert.deepEqual(s.result, { winner: p.setup.turn, reason: 'Schachmatt' }, `${p.id}: endet matt`);
+      if (goal === 'winQueen' && left === 1) assert.equal(queenSq(s, other(p.setup.turn)), -1, `${p.id}: Dame erobert`);
+      const reply = p.steps[i].reply;
+      if (reply) s = play(s, reply)!;
+    }
+  }
+});
+
 if (isRebalancedEngine) {
-  test('Live-Engine Vollprüfung: alle 10 Puzzles komplett spielbar', () => {
+  test('Live-Engine Vollprüfung: alle Puzzles komplett spielbar', () => {
     for (const p of PUZZLES) {
       let s: State = buildPuzzleState(p.setup);
       for (const step of p.steps) {

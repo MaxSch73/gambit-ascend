@@ -8,7 +8,7 @@
   - **Abwechselnd wählen** (intern „Draft“): je 1 globaler Bann und Reverse-Snake-Picks (`W1 → B2 → W2 → B1`) mit „Eine Karte pro Figur“-Regel — spielbar lokal, gegen den Bot und live über Online-P2P.
   - **Freie Wahl**: verdeckte Loadout-Wahl mit lokaler Übergabe-Ansicht bzw. gehärtetem Online-Commit-Reveal sowie sanftem Konflikt-Hinweis bei gleicher Figur für Evolution und Held.
 - **KI-Bot im Web Worker (`src/lib/bot.ts`, `src/lib/botWorker.ts`, `src/lib/botClient.ts`)**: drei Spielstärken (`Einsteiger`, `Verein`, `Meister`), Farbwahl (`Weiß`, `Schwarz`, `Zufall`), alle drei Formate und Bedenkzeiten. Abgedeckt durch `tests/bot.test.ts`.
-- **10 Karten-Rätsel (`src/lib/puzzles.ts`, `src/PuzzleView.svelte`)**: jede der 10 Karten in einem kurzen, interaktiven Rätsel auf Deutsch und Englisch mit Fortschrittsspeicherung (`s27:puzzles`). Abgedeckt durch `tests/puzzles.test.ts`.
+- **Karten-Rätsel (`src/lib/puzzles.ts`, `src/PuzzleView.svelte`)**: zu jeder Karte mindestens ein kurzes, interaktives Rätsel (dazu Verteidigungsaufgaben und Kartenkombinationen, die Liste steht in `src/lib/puzzles.ts`) auf Deutsch und Englisch mit Fortschrittsspeicherung (`s27:puzzles`). Abgedeckt durch `tests/puzzles.test.ts`.
 - **Schachuhren, Abbruch-Timer, Remis-Angebot & Reaktionen (`src/lib/clock.ts`, `src/lib/emotes.ts`, `src/EmoteBar.svelte`)**:
   - Bedenkzeiten `Unbegrenzt`, `5+3`, `10+5` und `15+10` mit Zehntelsekunden unter 10 s, P2P-Uhrensynchronisation (±4 s Toleranz) und Zeitüberschreitung.
   - 60-Sekunden-Abbruch-Timer im Online-P2P bei getrenntem Gegner.

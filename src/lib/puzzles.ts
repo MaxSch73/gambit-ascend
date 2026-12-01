@@ -1,4 +1,4 @@
-// 10 handgefertigte, schachauthentische Taktik-Puzzles — eines pro Karte.
+// Handgefertigte Taktik-Puzzles: zuerst eines pro Karte, danach weitere Motive und Kartenkombinationen.
 // Abgestimmt auf die ausbalancierten Gambit-Ascend-Regeln (ohne DOM, rein und deterministisch).
 import {
   sanitizeLoadout,
@@ -76,7 +76,7 @@ const hero = (from: string, target?: string): Action =>
   target !== undefined ? { t: 'hero', from: sq(from), target: sq(target) } : { t: 'hero', from: sq(from) };
 const champ = (from: string, to: string): Action => ({ t: 'champ', from: sq(from), to: sq(to) });
 
-/** Alle 10 Karten-Puzzles: 4 Evolutionen, 4 Helden, 2 Champions. */
+/** Alle Puzzles: erst eines pro Karte (4 Evolutionen, 4 Helden, 2 Champions), dann weitere Motive. */
 export const PUZZLES: readonly Puzzle[] = [
   // ==================== EVOLUTIONEN ====================
   {
@@ -499,6 +499,434 @@ export const PUZZLES: readonly Puzzle[] = [
       champReady: { w: 16, b: 16 },
     },
     steps: [{ accept: [champ('e4', 'g5')] }],
+  },
+
+  // ==================== WEITERE MOTIVE ====================
+  {
+    id: 'veteran-discovery',
+    slot: 'evo',
+    kind: 'p',
+    title: {
+      de: 'Veteran: Abzugsmatt',
+      en: 'Veteran: Discovered Mate',
+    },
+    prompt: {
+      de: 'Dein Bauer auf e5 steht deinem Turm im Weg. Ein Seitenschritt des Veteranen gibt die e-Linie frei. Setz in einem Zug matt.',
+      en: 'Your pawn on e5 is in your Rook’s way. One Veteran sidestep clears the e-file. Mate in one.',
+    },
+    hint: {
+      de: 'Auf d5 steht ein schwarzer Bauer. Geh nach f5: Dann gibt Te1 Schach, und deine Läufer decken d8 und f8.',
+      en: 'd5 is taken by a black pawn. Step to f5: then Re1 gives check, and your Bishops cover d8 and f8.',
+    },
+    success: {
+      de: 'Matt. e5-f5 öffnet die e-Linie, der Turm gibt Schach, und der König findet kein freies Feld mehr.',
+      en: 'Mate. e5-f5 opens the e-file, the Rook gives check, and the King has no free square left.',
+    },
+    setup: {
+      pieces: [
+        { sq: sq('g1'), c: 'w', k: 'k' },
+        { sq: sq('e1'), c: 'w', k: 'r' },
+        { sq: sq('e5'), c: 'w', k: 'p', charge: 2 },
+        { sq: sq('h6'), c: 'w', k: 'b' },
+        { sq: sq('b6'), c: 'w', k: 'b' },
+        { sq: sq('g2'), c: 'w', k: 'p' },
+        { sq: sq('h2'), c: 'w', k: 'p' },
+        { sq: sq('e8'), c: 'b', k: 'k' },
+        { sq: sq('d7'), c: 'b', k: 'p' },
+        { sq: sq('f7'), c: 'b', k: 'p' },
+        { sq: sq('d5'), c: 'b', k: 'p' },
+        { sq: sq('a7'), c: 'b', k: 'p' },
+      ],
+      turn: 'w',
+      ply: 28,
+      loadout: { w: { evo: 'p', hero: null, champ: null }, b: NONE },
+    },
+    steps: [{ accept: [mv('e5', 'f5')] }],
+  },
+  {
+    id: 'camel-smother',
+    slot: 'evo',
+    kind: 'n',
+    title: {
+      de: 'Wilder Sprung: Ersticktes Matt',
+      en: 'Wild Leap: Smothered Mate',
+    },
+    prompt: {
+      de: 'Du spielst Schwarz. Der weiße König auf h1 ist von seinen eigenen Figuren eingesperrt. Setz mit dem Kamelsprung (3+1) in einem Zug matt.',
+      en: 'You play Black. White’s King on h1 is boxed in by his own pieces. Mate in one with the camel leap (3+1).',
+    },
+    hint: {
+      de: 'Von e5 erreicht dein Springer f2 (1 nach rechts, 3 nach unten). Von dort greift er h1 an, und keine weiße Figur kann ihn schlagen.',
+      en: 'From e5 your Knight reaches f2 (1 right, 3 down). From there it attacks h1, and no white piece can take it.',
+    },
+    success: {
+      de: 'Ersticktes Matt. Se5-f2# greift den König an, und Turm und Bauern versperren ihm jeden Ausweg.',
+      en: 'Smothered mate. Ne5-f2# attacks the King, and his own Rook and pawns block every escape.',
+    },
+    setup: {
+      pieces: [
+        { sq: sq('h1'), c: 'w', k: 'k' },
+        { sq: sq('g1'), c: 'w', k: 'r' },
+        { sq: sq('g2'), c: 'w', k: 'p' },
+        { sq: sq('h2'), c: 'w', k: 'p' },
+        { sq: sq('d7'), c: 'w', k: 'q' },
+        { sq: sq('g8'), c: 'b', k: 'k' },
+        { sq: sq('e5'), c: 'b', k: 'n', charge: 3 },
+        { sq: sq('f7'), c: 'b', k: 'p' },
+        { sq: sq('g7'), c: 'b', k: 'p' },
+        { sq: sq('h7'), c: 'b', k: 'p' },
+      ],
+      turn: 'b',
+      ply: 25,
+      loadout: { w: NONE, b: { evo: 'n', hero: null, champ: null } },
+    },
+    steps: [{ accept: [mv('e5', 'f2')] }],
+  },
+  {
+    id: 'colorchanger-block',
+    slot: 'evo',
+    kind: 'b',
+    title: {
+      de: 'Farbwechsler: Der Block auf Dunkel',
+      en: 'Colorchanger: The Dark-Square Block',
+    },
+    prompt: {
+      de: 'Die schwarze Dame gibt auf einer dunklen Diagonale Schach. Dein Läufer steht auf Hell und kommt normal nie dorthin. Blocke das Schach, ohne den Läufer zu verlieren.',
+      en: 'Black’s Queen gives check along a dark diagonal. Your Bishop stands on a light square and normally can’t get there. Block the check without losing the Bishop.',
+    },
+    hint: {
+      de: 'Mit einem geraden Schritt kommt der Läufer nach c5 oder d4. Nur auf d4 ist er vom Bauern c3 gedeckt.',
+      en: 'One straight step takes the Bishop to c5 or d4. Only on d4 is it covered by your pawn on c3.',
+    },
+    success: {
+      de: 'Richtig. Lc4-d4 blockt das Schach auf einem dunklen Feld. Schlägt die Dame, nimmt c3 zurück.',
+      en: 'Correct. Bc4-d4 blocks the check on a dark square. If the Queen takes, c3 takes back.',
+    },
+    setup: {
+      pieces: [
+        { sq: sq('g1'), c: 'w', k: 'k' },
+        { sq: sq('c4'), c: 'w', k: 'b', charge: 3 },
+        { sq: sq('c3'), c: 'w', k: 'p' },
+        { sq: sq('g2'), c: 'w', k: 'p' },
+        { sq: sq('h2'), c: 'w', k: 'p' },
+        { sq: sq('g8'), c: 'b', k: 'k' },
+        { sq: sq('a7'), c: 'b', k: 'q' },
+        { sq: sq('g3'), c: 'b', k: 'n' },
+        { sq: sq('f7'), c: 'b', k: 'p' },
+        { sq: sq('g7'), c: 'b', k: 'p' },
+        { sq: sq('h7'), c: 'b', k: 'p' },
+      ],
+      turn: 'w',
+      ply: 30,
+      loadout: { w: { evo: 'b', hero: null, champ: null }, b: NONE },
+    },
+    steps: [{ accept: [mv('c4', 'd4')] }],
+  },
+  {
+    id: 'ram-skewer',
+    slot: 'evo',
+    kind: 'r',
+    title: {
+      de: 'Rammbock: Der Spieß',
+      en: 'Battering Ram: The Skewer',
+    },
+    prompt: {
+      de: 'König und Dame stehen auf der e-Linie hintereinander, aber dein eigener Bauer e3 steht dazwischen. Gewinn die Dame in 2 Zügen.',
+      en: 'Black’s King and Queen stand one behind the other on the e-file, but your own pawn on e3 is in the way. Win the Queen in 2 moves.',
+    },
+    hint: {
+      de: 'Zieh den Turm nach e1. Mit dem Rammbock greift er über e3 hinweg an: Schach. Der König muss weg, dann holst du die Dame auf e8.',
+      en: 'Move the Rook to e1. With Battering Ram it attacks over e3: check. The King has to step aside, then you take the Queen on e8.',
+    },
+    success: {
+      de: 'Richtig. Tb1-e1+ gibt über den eigenen Bauern Schach, und nach dem Königszug schlägt Te1×e8 die Dame.',
+      en: 'Correct. Rb1-e1+ checks over your own pawn, and after the King moves, Re1×e8 takes the Queen.',
+    },
+    setup: {
+      pieces: [
+        { sq: sq('h2'), c: 'w', k: 'k' },
+        { sq: sq('b1'), c: 'w', k: 'r', charge: 2 },
+        { sq: sq('e3'), c: 'w', k: 'p' },
+        { sq: sq('g2'), c: 'w', k: 'p' },
+        { sq: sq('e6'), c: 'b', k: 'k' },
+        { sq: sq('e8'), c: 'b', k: 'q' },
+        { sq: sq('d7'), c: 'b', k: 'p' },
+        { sq: sq('f7'), c: 'b', k: 'p' },
+        { sq: sq('a6'), c: 'b', k: 'p' },
+      ],
+      turn: 'w',
+      ply: 32,
+      loadout: { w: { evo: 'r', hero: null, champ: null }, b: NONE },
+    },
+    steps: [
+      { accept: [mv('b1', 'e1')], reply: mv('e6', 'f6') },
+      { accept: [mv('e1', 'e8')] },
+    ],
+  },
+  {
+    id: 'shield-wall',
+    slot: 'hero',
+    kind: 'p',
+    title: {
+      de: 'Schildträger: Der Schutzwall',
+      en: 'Shieldbearer: The Shield Wall',
+    },
+    prompt: {
+      de: 'Schwarz droht Da3×b2 matt. Dein Bauer b2 ist durch den Turm b6 gefesselt, und dein Springer e2 ist noch einen Zug lang versteinert. Gewinn einen Zug Zeit.',
+      en: 'Black threatens Qa3×b2 mate. Your b2 pawn is pinned by the Rook on b6, and your Knight on e2 is still petrified for one more turn. Buy yourself a move.',
+    },
+    hint: {
+      de: 'Setz den Schildträger auf b2 oder auf einen Bauern direkt daneben ein. Dann darf b2 im nächsten Zug nicht geschlagen werden, und danach ist dein Springer wieder frei.',
+      en: 'Use Shieldbearer on b2 or on a pawn right next to it. Then b2 can’t be captured next turn, and after that your Knight is free again.',
+    },
+    success: {
+      de: 'Gehalten. Mit dem Schild ist D×b2 verboten, und im nächsten Zug schlägt dein Springer den Bauern c3, der die Dame stützt.',
+      en: 'Held. With the shield, Q×b2 is not allowed, and next turn your Knight takes the c3 pawn that backs up the Queen.',
+    },
+    setup: {
+      pieces: [
+        // id 1 (erste Figur): der von Schwarz versteinerte Springer, siehe `frozen` und `shield` unten
+        { sq: sq('e2'), c: 'w', k: 'n' },
+        { sq: sq('b1'), c: 'w', k: 'k' },
+        { sq: sq('a2'), c: 'w', k: 'p' },
+        { sq: sq('b2'), c: 'w', k: 'p' },
+        { sq: sq('c2'), c: 'w', k: 'p' },
+        { sq: sq('h1'), c: 'w', k: 'r' },
+        { sq: sq('g3'), c: 'w', k: 'p' },
+        { sq: sq('h2'), c: 'w', k: 'p' },
+        { sq: sq('a8'), c: 'b', k: 'k' },
+        { sq: sq('g4'), c: 'b', k: 'b' },
+        { sq: sq('a3'), c: 'b', k: 'q' },
+        { sq: sq('c3'), c: 'b', k: 'p' },
+        { sq: sq('b6'), c: 'b', k: 'r' },
+        { sq: sq('a7'), c: 'b', k: 'p' },
+        { sq: sq('b7'), c: 'b', k: 'p' },
+        { sq: sq('c7'), c: 'b', k: 'p' },
+      ],
+      turn: 'w',
+      ply: 26,
+      loadout: { w: { evo: null, hero: 'p', champ: null }, b: { evo: null, hero: 'b', champ: null } },
+      heroUsed: { w: false, b: true },
+      frozen: [{ id: 1, until: 28 }],
+      shield: [{ id: 1, until: 28 }],
+    },
+    steps: [{ accept: [hero('b2'), hero('a2'), hero('c2')] }],
+  },
+  {
+    id: 'seer-pinned',
+    slot: 'hero',
+    kind: 'b',
+    title: {
+      de: 'Seher: Gefesselt, aber nicht machtlos',
+      en: 'Seer: Pinned but Not Helpless',
+    },
+    prompt: {
+      de: 'Schwarz droht Dh4×h2 matt. Dein Läufer e1 ist durch den Turm a1 gefesselt und darf die Dame nicht schlagen. Finde die einzige Rettung.',
+      en: 'Black threatens Qh4×h2 mate. Your Bishop on e1 is pinned by the Rook on a1 and can’t take the Queen. Find the only defense.',
+    },
+    hint: {
+      de: 'Ziehen darf der Läufer nicht, seine Fähigkeit nutzen aber schon. Versteinere die Dame auf h4, dann kann sie 2 Züge lang nicht ziehen.',
+      en: 'The Bishop may not move, but it can still use its ability. Petrify the Queen on h4 so she can’t move for 2 turns.',
+    },
+    success: {
+      de: 'Gerettet. Die versteinerte Dame kommt nicht nach h2. Jeder andere Zug hätte spätestens nach 2 Zügen zum Matt geführt.',
+      en: 'Saved. The petrified Queen can’t reach h2. Any other move would have led to mate within 2 moves.',
+    },
+    setup: {
+      pieces: [
+        { sq: sq('g1'), c: 'w', k: 'k' },
+        { sq: sq('e1'), c: 'w', k: 'b' },
+        { sq: sq('c2'), c: 'w', k: 'n' },
+        { sq: sq('a2'), c: 'w', k: 'p' },
+        { sq: sq('b2'), c: 'w', k: 'p' },
+        { sq: sq('g2'), c: 'w', k: 'p' },
+        { sq: sq('h2'), c: 'w', k: 'p' },
+        { sq: sq('g8'), c: 'b', k: 'k' },
+        { sq: sq('a1'), c: 'b', k: 'r' },
+        { sq: sq('h4'), c: 'b', k: 'q' },
+        { sq: sq('g4'), c: 'b', k: 'n' },
+        { sq: sq('c4'), c: 'b', k: 'b' },
+        { sq: sq('f7'), c: 'b', k: 'p' },
+        { sq: sq('g7'), c: 'b', k: 'p' },
+        { sq: sq('h7'), c: 'b', k: 'p' },
+      ],
+      turn: 'w',
+      ply: 24,
+      loadout: { w: { evo: null, hero: 'b', champ: null }, b: NONE },
+    },
+    steps: [{ accept: [hero('e1', 'h4')] }],
+  },
+  {
+    id: 'bulwark-guard',
+    slot: 'hero',
+    kind: 'r',
+    title: {
+      de: 'Bollwerk: Der unverwundbare Wächter',
+      en: 'Bulwark: The Untouchable Guard',
+    },
+    prompt: {
+      de: 'Dein Turm auf h7 steht direkt neben dem schwarzen König. Ta1-a8+ scheitert noch an K×h7. Setz in 2 Zügen matt.',
+      en: 'Your Rook on h7 stands right next to Black’s King. Ra1-a8+ still fails to K×h7. Mate in 2.',
+    },
+    hint: {
+      de: 'Mach den Turm h7 mit dem Bollwerk unschlagbar. Er darf danach einen Zug nicht ziehen, bewacht aber weiter die 7. Reihe und die h-Linie.',
+      en: 'Make the Rook on h7 untouchable with Bulwark. It can’t move for one turn, but it still guards the 7th rank and the h-file.',
+    },
+    success: {
+      de: 'Matt. Der König darf den Bollwerk-Turm nicht schlagen, und Ta1-a8# sperrt ihn ein.',
+      en: 'Mate. The King can’t take the Bulwark Rook, and Ra1-a8# shuts him in.',
+    },
+    setup: {
+      pieces: [
+        { sq: sq('d1'), c: 'w', k: 'k' },
+        { sq: sq('h6'), c: 'w', k: 'b' },
+        { sq: sq('h7'), c: 'w', k: 'r' },
+        { sq: sq('a1'), c: 'w', k: 'r' },
+        { sq: sq('b2'), c: 'w', k: 'p' },
+        { sq: sq('c2'), c: 'w', k: 'p' },
+        { sq: sq('g8'), c: 'b', k: 'k' },
+        { sq: sq('f7'), c: 'b', k: 'p' },
+        { sq: sq('c5'), c: 'b', k: 'p' },
+        { sq: sq('d6'), c: 'b', k: 'p' },
+      ],
+      turn: 'w',
+      ply: 34,
+      loadout: { w: { evo: null, hero: 'r', champ: null }, b: NONE },
+    },
+    steps: [
+      { accept: [hero('h7')], reply: mv('d6', 'd5') },
+      { accept: [mv('a1', 'a8')] },
+    ],
+  },
+  {
+    id: 'monarch-march',
+    slot: 'champ',
+    kind: 'k',
+    title: {
+      de: 'Monarch: Der König greift an',
+      en: 'Monarch: The King Joins the Attack',
+    },
+    prompt: {
+      de: 'Turm und König gegen König, aber dein König auf e4 ist zu weit weg. Hol ihn mit dem Monarchen in einem Zug heran und setz in 2 Zügen matt.',
+      en: 'Rook and King against King, but your King on e4 is too far away. Bring him closer in one go with Monarch and mate in 2.',
+    },
+    hint: {
+      de: 'Der Monarch gleitet von e4 über f5 nach g6. Dann kann der schwarze König nur noch nach g8, und der Turm setzt auf der 8. Reihe matt.',
+      en: 'Monarch slides from e4 via f5 to g6. Then Black’s King can only go to g8, and the Rook mates on the 8th rank.',
+    },
+    success: {
+      de: 'Matt. Der Monarch nimmt dem König g7 und h7 weg, und Ta1-a8# erledigt den Rest.',
+      en: 'Mate. Monarch takes g7 and h7 away from the King, and Ra1-a8# does the rest.',
+    },
+    setup: {
+      pieces: [
+        { sq: sq('e4'), c: 'w', k: 'k' },
+        { sq: sq('a1'), c: 'w', k: 'r' },
+        { sq: sq('b2'), c: 'w', k: 'p' },
+        { sq: sq('h8'), c: 'b', k: 'k' },
+        { sq: sq('c6'), c: 'b', k: 'p' },
+        { sq: sq('d7'), c: 'b', k: 'p' },
+      ],
+      turn: 'w',
+      ply: 40,
+      loadout: { w: { evo: null, hero: null, champ: 'k' }, b: NONE },
+      champReady: { w: 40, b: 40 },
+    },
+    steps: [
+      { accept: [champ('e4', 'g6')], reply: mv('h8', 'g8') },
+      { accept: [mv('a1', 'a8')] },
+    ],
+  },
+  {
+    id: 'empress-rescue',
+    slot: 'champ',
+    kind: 'q',
+    title: {
+      de: 'Kaiserin: Rettung über die Mauer',
+      en: 'Empress: Rescue Over the Wall',
+    },
+    prompt: {
+      de: 'Schwarz droht Dh3×g2 matt, gestützt vom Bauern f3. Dein Bauer g2 ist durch den Turm g4 gefesselt, und deine Dame steht hinter den eigenen Bauern. Halte das Matt auf.',
+      en: 'Black threatens Qh3×g2 mate, backed by the pawn on f3. Your g2 pawn is pinned by the Rook on g4, and your Queen is stuck behind your own pawns. Stop the mate.',
+    },
+    hint: {
+      de: 'Die Kaiserin springt wie ein Springer von d2 nach f3 und schlägt den Bauern, der g2 stützt. Danach deckt sie g2 selbst.',
+      en: 'Empress leaps like a knight from d2 to f3 and takes the pawn that backs up g2. Then she guards g2 herself.',
+    },
+    success: {
+      de: 'Gerettet. Dd2×f3 nimmt der Drohung die Stütze, und g2 ist wieder gedeckt.',
+      en: 'Saved. Qd2×f3 removes the support, and g2 is covered again.',
+    },
+    setup: {
+      pieces: [
+        { sq: sq('g1'), c: 'w', k: 'k' },
+        { sq: sq('d2'), c: 'w', k: 'q' },
+        { sq: sq('a2'), c: 'w', k: 'p' },
+        { sq: sq('b2'), c: 'w', k: 'p' },
+        { sq: sq('f2'), c: 'w', k: 'p' },
+        { sq: sq('g2'), c: 'w', k: 'p' },
+        { sq: sq('h2'), c: 'w', k: 'p' },
+        { sq: sq('h8'), c: 'b', k: 'k' },
+        { sq: sq('f8'), c: 'b', k: 'b' },
+        { sq: sq('g4'), c: 'b', k: 'r' },
+        { sq: sq('h3'), c: 'b', k: 'q' },
+        { sq: sq('f3'), c: 'b', k: 'p' },
+        { sq: sq('a7'), c: 'b', k: 'p' },
+        { sq: sq('g7'), c: 'b', k: 'p' },
+        { sq: sq('h7'), c: 'b', k: 'p' },
+      ],
+      turn: 'w',
+      ply: 30,
+      loadout: { w: { evo: null, hero: null, champ: 'q' }, b: NONE },
+      champReady: { w: 30, b: 30 },
+    },
+    steps: [{ accept: [champ('d2', 'f3')] }],
+  },
+  {
+    id: 'scout-ram',
+    slot: 'hero',
+    kind: 'n',
+    title: {
+      de: 'Kundschafter und Rammbock',
+      en: 'Scout and Battering Ram',
+    },
+    prompt: {
+      de: 'Dein Turm auf h1 hat den Rammbock freigeschaltet, steckt aber in der Ecke fest. Hol ihn mit dem Kundschafter heraus und setz in 2 Zügen matt.',
+      en: 'Your Rook on h1 has unlocked Battering Ram, but it’s stuck in the corner. Get it out with Scout and mate in 2.',
+    },
+    hint: {
+      de: 'Tausch Sf2 mit Th1. Danach zieht der Turm von f2 über deinen Bauern f4 hinweg bis f8.',
+      en: 'Swap Nf2 with Rh1. Then the Rook goes from f2 over your pawn on f4 all the way to f8.',
+    },
+    success: {
+      de: 'Matt. Der Tausch befreit den Turm, und Tf2-f8# springt über f4 auf die 8. Reihe.',
+      en: 'Mate. The swap frees the Rook, and Rf2-f8# jumps over f4 to the 8th rank.',
+    },
+    setup: {
+      pieces: [
+        { sq: sq('f1'), c: 'w', k: 'k' },
+        { sq: sq('g1'), c: 'w', k: 'b' },
+        { sq: sq('h1'), c: 'w', k: 'r', charge: 2 },
+        { sq: sq('f2'), c: 'w', k: 'n' },
+        { sq: sq('g2'), c: 'w', k: 'p' },
+        { sq: sq('h2'), c: 'w', k: 'p' },
+        { sq: sq('h3'), c: 'w', k: 'p' },
+        { sq: sq('f4'), c: 'w', k: 'p' },
+        { sq: sq('d5'), c: 'w', k: 'b' },
+        { sq: sq('b5'), c: 'w', k: 'n' },
+        { sq: sq('a8'), c: 'b', k: 'k' },
+        { sq: sq('b7'), c: 'b', k: 'p' },
+        { sq: sq('g6'), c: 'b', k: 'p' },
+        { sq: sq('h5'), c: 'b', k: 'p' },
+      ],
+      turn: 'w',
+      ply: 30,
+      loadout: { w: { evo: 'r', hero: 'n', champ: null }, b: NONE },
+    },
+    steps: [
+      { accept: [hero('f2', 'h1')], reply: mv('a8', 'b8') },
+      { accept: [mv('f2', 'f8')] },
+    ],
   },
 ];
 

@@ -303,7 +303,7 @@ const DE = {
 
   // Taktik-Puzzles
   modePuzzlesTitle: 'Rätsel',
-  modePuzzlesDesc: 'Zu jeder Karte eine Aufgabe',
+  modePuzzlesDesc: 'Aufgaben zu allen Karten und ihren Kombinationen',
   puzzleHint: 'Hinweis',
   puzzleReset: 'Zurücksetzen',
   puzzleNext: 'Weiter',
@@ -311,7 +311,7 @@ const DE = {
   puzzleSolved: 'Gelöst',
   puzzleWrong: 'Das war es nicht. Versuch einen anderen Zug.',
   puzzleCompleted: 'Gelöst',
-  puzzleAllSolved: 'Alle 10 Rätsel gelöst.',
+  puzzleAllSolved: 'Alle Rätsel gelöst.',
   puzzleListAria: 'Rätsel',
 
   // Lokale Auswahl & Übergabe
@@ -585,7 +585,7 @@ const EN: Dict = {
 
   // Card puzzles
   modePuzzlesTitle: 'Puzzles',
-  modePuzzlesDesc: 'One puzzle for each card',
+  modePuzzlesDesc: 'Puzzles for every card and card combos',
   puzzleHint: 'Hint',
   puzzleReset: 'Reset',
   puzzleNext: 'Next',
@@ -593,7 +593,7 @@ const EN: Dict = {
   puzzleSolved: 'Solved',
   puzzleWrong: 'Not that one. Try another move.',
   puzzleCompleted: 'Solved',
-  puzzleAllSolved: 'All 10 puzzles solved.',
+  puzzleAllSolved: 'All puzzles solved.',
   puzzleListAria: 'Puzzles',
 
   // Local picker & handoff
