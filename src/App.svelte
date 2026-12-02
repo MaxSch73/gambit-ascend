@@ -160,7 +160,21 @@
     'home' | 'localSetup' | 'botSetup' | 'pickW' | 'handoff' | 'pickB' | 'draft' | 'lobby' | 'game' | 'replay' | 'puzzles' | 'campaign' | 'queue' | 'leaderboard'
   >('home');
   let showAccount = $state(false);
-  let ranked = $state<(RankedMatch & { reported?: boolean }) | null>(null);
+  // Gewertete Partie übersteht Neuladen des Tabs (sessionStorage, nur für denselben Raum)
+  let ranked = $state<(RankedMatch & { reported?: boolean }) | null>(
+    (() => {
+      try {
+        const r = JSON.parse(readSession('s27:ranked') ?? 'null');
+        return r && typeof r.id === 'string' && typeof r.room === 'string' && location.hash.includes(r.room) ? r : null;
+      } catch {
+        return null;
+      }
+    })(),
+  );
+  $effect(() => {
+    if (ranked) writeSession('s27:ranked', JSON.stringify(ranked));
+    else writeSession('s27:ranked', 'null');
+  });
   let queueSince = $state<number | null>(null);
   let queueErr = $state<string | null>(null);
   let rankTc = $state<TimeControlId>('5+0');
@@ -250,8 +264,10 @@
   let botColorPref = $state<'w' | 'b' | 'random'>('w');
   let botFormat = $state<GameFormat>('mirror');
   let botTc = $state<TimeControlId>('none');
-  let onlineFormat = $state<GameFormat>('mirror');
-  let onlineTc = $state<TimeControlId>('none');
+  // svelte-ignore state_referenced_locally
+  let onlineFormat = $state<GameFormat>(ranked ? (ranked.format as GameFormat) : 'mirror');
+  // svelte-ignore state_referenced_locally
+  let onlineTc = $state<TimeControlId>(ranked ? (ranked.tc as TimeControlId) : 'none');
   let mirrorSeed = $state(makeNonce());
   const mirrorLoadout = $derived(rollMirrorLoadout(mirrorSeed));
 
@@ -2012,6 +2028,15 @@
     />
   {:else if screen === 'lobby'}
     <section class="pick">
+      {#if ranked}
+      <div class="roombox ranked-box">
+        <div class="rc">
+          <span class="muted">{tr.rankedOpponent}</span>
+          <div class="code opp">{ranked.opponent.name} <span class="tnum">{ranked.opponent.rating}</span></div>
+        </div>
+        <span class="muted">{ranked.color === 'w' ? tr.rankedYouWhite : tr.rankedYouBlack}</span>
+      </div>
+      {:else}
       <div class="roombox">
         <div class="rc">
           <span class="muted">{tr.room}</span>
@@ -2032,13 +2057,14 @@
           </div>
         </div>
       </div>
+      {/if}
 
       <p class="lobbystate">
         <span class="conn {conn}"><i></i>{connText}</span>
         <span class="muted">
           {#if conn === 'ready'}
             {isHost ? tr.lobbyReadyHost : tr.lobbyReadyGuest}
-          {:else if conn === 'waiting'}
+          {:else if conn === 'waiting' && !ranked}
             {tr.lobbyWaitHint}{netKind === 'p2p' ? ' ' + tr.lobbyWaitP2p : ''}
           {/if}
           {#if netKind === 'local'} · {tr.lobbyLocalTest}{/if}
@@ -2397,6 +2423,8 @@
     display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
     background: var(--panel); border-radius: 6px; padding: 14px 18px; border: 1px solid var(--line);
   }
+  .code.opp { letter-spacing: 0; font-size: 24px; }
+  .code.opp span { color: var(--muted); font-size: 18px; }
   .code { font: 600 30px/1.1 var(--ui); letter-spacing: .14em; font-variant-numeric: tabular-nums; }
   .share { display: grid; gap: 8px; flex: 1; min-width: 240px; max-width: 460px; }
   .linkin { width: 100%; font-size: 13px; color: var(--muted); padding: 7px 10px; }

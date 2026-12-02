@@ -12,8 +12,12 @@
   let name = $state('');
   let msg = $state<string | null>(null);
   let busy = $state(false);
-  // svelte-ignore state_referenced_locally
-  let newName = $state(account.profile?.name ?? '');
+  let newName = $state('');
+  // Profil kann nach dem Öffnen nachladen (Login im selben Fenster)
+  $effect(() => {
+    const n = account.profile?.name;
+    if (n && !newName) newName = n;
+  });
 
   async function run(fn: () => Promise<string | null>, okMsg: string | null = null) {
     busy = true;
