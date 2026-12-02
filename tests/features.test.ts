@@ -452,12 +452,12 @@ await test('clock: FIDE-Zeitüberschreitung gegen blanken König ergibt Remis (t
   });
   assert.deepEqual(timeoutResult(loneBlackKing, 'w'), {
     winner: null,
-    reason: 'Zeit abgelaufen (ungenügendes Material)',
+    reason: 'timeout-material',
   });
   // Umgekehrt: Läuft Schwarz die Zeit ab, hat Weiß noch eine Dame -> Weiß gewinnt!
   assert.deepEqual(timeoutResult(loneBlackKing, 'b'), {
     winner: 'w',
-    reason: 'Zeit abgelaufen',
+    reason: 'timeout',
   });
   // Hat der Gegner mindestens noch eine Figur (z. B. Bauer oder Springer), gewinnt er auf Zeit
   const blackHasKnight = createPosition({
@@ -469,7 +469,7 @@ await test('clock: FIDE-Zeitüberschreitung gegen blanken König ergibt Remis (t
   });
   assert.deepEqual(timeoutResult(blackHasKnight, 'w'), {
     winner: 'b',
-    reason: 'Zeit abgelaufen',
+    reason: 'timeout',
   });
 });
 
@@ -539,7 +539,7 @@ await test('replay: Round-Trip mit Zügen, Umwandlung, Helden, Champions und Auf
     assert.ok(next, 'Testzug muss legal sein: ' + JSON.stringify(a));
     expectedState = next;
   }
-  assert.deepEqual(expectedState.result, { winner: 'w', reason: 'Schwarz gibt auf' });
+  assert.deepEqual(expectedState.result, { winner: 'w', reason: 'resign' });
 
   const token = encodeReplay({ w, b, names, actions });
   assert.match(token, /^[A-Za-z0-9_-]+$/);

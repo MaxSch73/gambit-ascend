@@ -1,5 +1,5 @@
 // Vollständige, reine Lokalisierung (DE / EN) ohne DOM-Abhängigkeiten.
-import type { Color, Kind } from '../core/chess.ts';
+import type { Color, GameResult, Kind, ResultReason } from '../core/chess.ts';
 import type { BotLevel, KeyMoment } from './bot.ts';
 import type { GameFormat } from './modes.ts';
 import type { TimeControlId } from './clock.ts';
@@ -169,25 +169,25 @@ export function formatNotation(raw: string, lang: Lang): string {
   return out;
 }
 
-const RESULT_REASONS_EN: Record<string, string> = {
-  Schachmatt: 'Checkmate',
-  Patt: 'Stalemate',
-  'Ungenügendes Material': 'Insufficient material',
-  'Dreifache Stellungswiederholung': 'Threefold repetition',
-  '50-Züge-Regel': 'Fifty-move rule',
-  'Weiß gibt auf': 'White resigned',
-  'Schwarz gibt auf': 'Black resigned',
-  'Zeit abgelaufen': 'Time out',
-  'Zeit abgelaufen (ungenügendes Material)': 'Time out (insufficient material)',
-  'Remis nach Vereinbarung': 'Draw by agreement',
-  'Gegner getrennt': 'Opponent disconnected',
-  'Verbindung getrennt': 'Connection lost',
+const RESULT_TEXT: Record<Exclude<ResultReason, 'resign'>, Record<Lang, string>> = {
+  mate: { de: 'Schachmatt', en: 'Checkmate' },
+  stalemate: { de: 'Patt', en: 'Stalemate' },
+  material: { de: 'Ungenügendes Material', en: 'Insufficient material' },
+  repetition: { de: 'Dreifache Stellungswiederholung', en: 'Threefold repetition' },
+  fifty: { de: '50-Züge-Regel', en: 'Fifty-move rule' },
+  timeout: { de: 'Zeit abgelaufen', en: 'Time out' },
+  'timeout-material': { de: 'Zeit abgelaufen (ungenügendes Material)', en: 'Time out (insufficient material)' },
+  agreement: { de: 'Remis nach Vereinbarung', en: 'Draw by agreement' },
+  disconnect: { de: 'Gegner getrennt', en: 'Opponent disconnected' },
 };
 
-/** Übersetzt den kanonischen Ergebnisgrund aus `chess.ts` in die gewählte Sprache. */
-export function formatResultReason(reason: string, lang: Lang): string {
-  if (lang === 'de') return reason;
-  return RESULT_REASONS_EN[reason] ?? reason;
+/** Text zum Ergebniscode aus `chess.ts`; bei Aufgabe nennt er, wer aufgegeben hat. */
+export function formatResultReason(r: GameResult, lang: Lang): string {
+  if (r.reason === 'resign') {
+    const whiteResigned = r.winner === 'b';
+    return lang === 'de' ? (whiteResigned ? 'Weiß gibt auf' : 'Schwarz gibt auf') : (whiteResigned ? 'White resigned' : 'Black resigned');
+  }
+  return RESULT_TEXT[r.reason]?.[lang] ?? r.reason;
 }
 
 // ---------- UI-Wörterbuch ----------

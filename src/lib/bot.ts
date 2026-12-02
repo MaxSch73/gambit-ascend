@@ -3,7 +3,7 @@
 // Pure TypeScript, zero DOM dependencies, deterministic when seeded.
 
 import {
-  play, playKnown, legalActions, inCheck, evolved, isShielded, isFrozen,
+  play, playKnown, searchStep, cloneState, legalActions, inCheck, evolved, isShielded, isFrozen,
   EVOS, fileOf, rankOf, other,
   type State, type Action, type Color, type Kind,
 } from '../core/chess.ts';
@@ -457,13 +457,6 @@ function championReadinessBonus(s: State, c: Color, hasPiece: boolean): number {
 
 // ---------- Action Helpers & Move Ordering ----------
 
-function actionKey(a: Action): string {
-  if (a.t === 'move') return `m${a.from}-${a.to}${a.promo ?? ''}`;
-  if (a.t === 'hero') return `h${a.from}-${a.target ?? ''}`;
-  if (a.t === 'champ') return `c${a.from}-${a.to}`;
-  return `r${a.c}`;
-}
-
 function isCaptureAction(s: State, a: Action): boolean {
   if (a.t === 'move') {
     if (s.board[a.to] !== null) return true;
@@ -490,11 +483,12 @@ function captureVictimValue(s: State, a: Action): number {
 function scoreActionForOrdering(
   s: State,
   a: Action,
-  pvKey: string | null,
-  killers: [string | null, string | null] | undefined,
+  ttCode: number,
+  killer0: number,
+  killer1: number,
 ): number {
-  const key = actionKey(a);
-  if (pvKey && key === pvKey) return 100000;
+  const code = actionCode(a);
+  if (ttCode && code === ttCode) return 100000;
 
   if (a.t === 'move') {
     const mover = s.board[a.from];
@@ -515,10 +509,8 @@ function scoreActionForOrdering(
     if (score > 0) return score;
 
     // Killer quiet moves.
-    if (killers) {
-      if (killers[0] === key) return 5000;
-      if (killers[1] === key) return 4500;
-    }
+    if (killer0 === code) return 5000;
+    if (killer1 === code) return 4500;
 
     if (mover) {
       // Castling.
@@ -587,6 +579,114 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+// ---------- Zobrist-Hash und Transpositionstabelle ----------
+// Zwei 32-Bit-Hälften: `lo` wählt den Tabellenplatz, `hi` bestätigt ihn. Fester Seed (nur Suche, nie Regeln).
+
+const zRand = mulberry32(0x9e3779b9);
+const zTable = (n: number) => {
+  const t = new Int32Array(n);
+  for (let i = 0; i < n; i++) t[i] = (zRand() * 4294967296) | 0;
+  return t;
+};
+const KIND_INDEX: Record<Kind, number> = { p: 0, n: 1, b: 2, r: 3, q: 4, k: 5 };
+// Figur je Feld: Farbe (2) × Art (6) × Ladestufe (0..4)
+const Z_PIECE = [zTable(64 * 60), zTable(64 * 60)];
+const Z_SHIELD = [zTable(64 * 5), zTable(64 * 5)];
+const Z_FROZEN = [zTable(64 * 5), zTable(64 * 5)];
+// 0..15 Rochade, 16..23 ep-Linie, 24 Zugrecht, 25..26 Held benutzt, 32..72 / 80..120 Champion-Abklingzeit
+const Z_MISC = [zTable(128), zTable(128)];
+const Z_QL = [zTable(12), zTable(12)]; // Kaiserin-Sperre je Seite
+
+let hLo = 0, hHi = 0, hMajors = 0, hNonKing = 0;
+
+function timedLeft(list: State['shield'], id: number, ply: number): number {
+  let max = 0;
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i];
+    if (x.id === id && x.until - ply > max) max = x.until - ply;
+  }
+  return max > 4 ? 4 : max;
+}
+
+/** Hash nach hLo/hHi; zählt nebenbei Nicht-Könige (hNonKing) und Figuren außer Bauern der Seite am Zug (hMajors). */
+function hashState(s: State): void {
+  let lo = 0, hi = 0, majors = 0, nonKing = 0;
+  const b = s.board, ply = s.ply;
+  for (let sq = 0; sq < 64; sq++) {
+    const p = b[sq];
+    if (!p) continue;
+    const ci = p.c === 'w' ? 0 : 1;
+    const e = s.loadout[p.c].evo === p.k ? EVOS[p.k] : undefined;
+    const charge = e ? (p.charge < e.need ? p.charge : e.need) : 0;
+    const code = sq * 60 + (ci * 6 + KIND_INDEX[p.k]) * 5 + charge;
+    lo ^= Z_PIECE[0][code]; hi ^= Z_PIECE[1][code];
+    if (p.k !== 'k') {
+      nonKing++;
+      if (p.k !== 'p' && p.c === s.turn) majors++;
+    }
+    if (s.shield.length) {
+      const r = timedLeft(s.shield, p.id, ply);
+      if (r) { lo ^= Z_SHIELD[0][sq * 5 + r]; hi ^= Z_SHIELD[1][sq * 5 + r]; }
+    }
+    if (s.frozen.length) {
+      const r = timedLeft(s.frozen, p.id, ply);
+      if (r) { lo ^= Z_FROZEN[0][sq * 5 + r]; hi ^= Z_FROZEN[1][sq * 5 + r]; }
+    }
+  }
+  const ca = (s.castle.w.k ? 1 : 0) | (s.castle.w.q ? 2 : 0) | (s.castle.b.k ? 4 : 0) | (s.castle.b.q ? 8 : 0);
+  lo ^= Z_MISC[0][ca]; hi ^= Z_MISC[1][ca];
+  if (s.ep >= 0) { lo ^= Z_MISC[0][16 + fileOf(s.ep)]; hi ^= Z_MISC[1][16 + fileOf(s.ep)]; }
+  if (s.turn === 'b') { lo ^= Z_MISC[0][24]; hi ^= Z_MISC[1][24]; }
+  if (s.heroUsed.w) { lo ^= Z_MISC[0][25]; hi ^= Z_MISC[1][25]; }
+  if (s.heroUsed.b) { lo ^= Z_MISC[0][26]; hi ^= Z_MISC[1][26]; }
+  const cw = s.loadout.w.champ ? Math.min(40, Math.max(0, s.champReady.w - ply)) : 0;
+  const cb = s.loadout.b.champ ? Math.min(40, Math.max(0, s.champReady.b - ply)) : 0;
+  lo ^= Z_MISC[0][32 + cw] ^ Z_MISC[0][80 + cb]; hi ^= Z_MISC[1][32 + cw] ^ Z_MISC[1][80 + cb];
+  const qw = Math.min(5, Math.max(0, s.queenLimit.w - ply)), qb = Math.min(5, Math.max(0, s.queenLimit.b - ply));
+  lo ^= Z_QL[0][qw] ^ Z_QL[0][6 + qb]; hi ^= Z_QL[1][qw] ^ Z_QL[1][6 + qb];
+  hLo = lo; hHi = hi; hMajors = majors; hNonKing = nonKing;
+}
+
+/** Zobrist-Hash als Paar (für Tests). */
+export function positionHash(s: State): [number, number] {
+  hashState(s);
+  return [hLo, hHi];
+}
+
+const TT_SIZE = 1 << 18;
+const TT_MASK = TT_SIZE - 1;
+const ttLo = new Int32Array(TT_SIZE);
+const ttHi = new Int32Array(TT_SIZE);
+const ttMove = new Int32Array(TT_SIZE);
+const ttScore = new Int32Array(TT_SIZE);
+const ttDepth = new Int8Array(TT_SIZE);
+const ttFlag = new Int8Array(TT_SIZE); // 0 leer
+const EXACT = 1, LOWER = 2, UPPER = 3;
+
+// Mattwerte relativ zur Wurzel ↔ relativ zur Stellung, damit sie aus der Tabelle bei anderem Abstand stimmen.
+const toTT = (v: number, ply: number) => (v >= MATE_THRESHOLD ? v + ply : v <= -MATE_THRESHOLD ? v - ply : v);
+const fromTT = (v: number, ply: number) => (v >= MATE_THRESHOLD ? v - ply : v <= -MATE_THRESHOLD ? v + ply : v);
+
+/** Zug als Zahl (nie 0): Art, Start, Ziel, Umwandlung. */
+function actionCode(a: Action): number {
+  if (a.t === 'move') return (1 << 20) | (a.from << 10) | (a.to << 3) | (a.promo ? KIND_INDEX[a.promo] + 1 : 0);
+  if (a.t === 'hero') return (2 << 20) | (a.from << 10) | ((a.target ?? 64) << 3);
+  if (a.t === 'champ') return (3 << 20) | (a.from << 10) | (a.to << 3);
+  return 4 << 20;
+}
+
+/** Zug aussetzen (nur für Null-Move-Pruning). */
+function nullStep(s: State): State {
+  const n = cloneState(s, true);
+  n.turn = other(s.turn);
+  n.ply = s.ply + 1;
+  n.ep = -1;
+  n.halfmove = 0;
+  if (n.shield.length) n.shield = n.shield.filter((x) => n.ply < x.until);
+  if (n.frozen.length) n.frozen = n.frozen.filter((x) => n.ply < x.until);
+  return n;
+}
+
 // ---------- Negamax + Alpha-Beta + Iterative Deepening + Quiescence ----------
 
 interface LevelConfig {
@@ -599,12 +699,13 @@ interface LevelConfig {
 const LEVEL_CONFIG: Record<BotLevel, LevelConfig> = {
   1: { defaultBudgetMs: 120, maxDepth: 2, maxQDepth: 1, varietyCp: 45 },
   2: { defaultBudgetMs: 350, maxDepth: 3, maxQDepth: 3, varietyCp: 0 },
-  3: { defaultBudgetMs: 850, maxDepth: 5, maxQDepth: 4, varietyCp: 0 },
+  3: { defaultBudgetMs: 850, maxDepth: 64, maxQDepth: 4, varietyCp: 0 }, // Tiefe nur durch das Zeitbudget begrenzt
 };
 
 /**
- * Selects a legal move for `s.turn` using Negamax + Alpha-Beta + Iterative Deepening
- * + MVV-LVA/Killer Move Ordering + Quiescence Search.
+ * Selects a legal move for `s.turn`: Negamax mit Alpha-Beta (PVS), Iterative Deepening, Transpositionstabelle,
+ * Null-Move-Pruning, Late-Move-Reductions, Killer-Zügen und Quiescence.
+ * Wurzelzüge laufen über `playKnown` (exaktes Partieende inkl. Wiederholung), das Innere über `searchStep`.
  * Returns `null` if the game is already over or no legal actions exist.
  */
 export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotResult | null {
@@ -614,12 +715,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
 
   const sideSign = s.turn === 'w' ? 1 : -1;
   if (rootActions.length === 1) {
-    return {
-      action: rootActions[0],
-      score: evaluate(s),
-      depth: 1,
-      nodes: 1,
-    };
+    return { action: rootActions[0], score: evaluate(s), depth: 1, nodes: 1 };
   }
 
   const cfg = LEVEL_CONFIG[level];
@@ -629,25 +725,23 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   const startTime = performance.now();
   const deadline = startTime + budgetMs;
 
-  // Strip notation history from search root so engine cloning stays lean,
-  // while preserving posCounts for accurate 3-fold repetition awareness.
+  // Notationsverlauf weglassen, damit Kopien klein bleiben; posCounts bleibt für die Wiederholung an der Wurzel.
   const searchRoot: State = { ...s, history: [] };
 
   let nodes = 0;
   let timedOut = false;
+  ttFlag.fill(0);
 
-  const killers: [string | null, string | null][] = [];
-  const pvTable: Map<string, string> = new Map();
+  const killers = new Int32Array(512);
+  // Hashes entlang des Suchpfads für Wiederholungen innerhalb der Suche
+  const pathLo = new Int32Array(256), pathHi = new Int32Array(256);
+  hashState(searchRoot);
+  pathLo[0] = hLo; pathHi[0] = hHi;
 
-  const recordKiller = (ply: number, key: string) => {
-    let slot = killers[ply];
-    if (!slot) {
-      slot = [null, null];
-      killers[ply] = slot;
-    }
-    if (slot[0] !== key) {
-      slot[1] = slot[0];
-      slot[0] = key;
+  const recordKiller = (ply: number, code: number) => {
+    if (killers[ply * 2] !== code) {
+      killers[ply * 2 + 1] = killers[ply * 2];
+      killers[ply * 2] = code;
     }
   };
 
@@ -660,23 +754,24 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
     return false;
   };
 
-  const quiescence = (st: State, legal: Action[], alpha: number, beta: number, qDepth: number, plyFromRoot: number): number => {
+  const terminal = (st: State, ply: number): number => {
+    if (st.result!.winner === null) return 0;
+    return st.result!.winner === st.turn ? (MATE_SCORE - ply) : -(MATE_SCORE - ply);
+  };
+
+  const quiescence = (st: State, alpha: number, beta: number, qDepth: number, ply: number, legalIn: Action[] | null): number => {
     nodes++;
-    const sign = st.turn === 'w' ? 1 : -1;
+    if (st.result) return terminal(st, ply);
 
-    if (st.result) {
-      if (st.result.winner === null) return 0;
-      return st.result.winner === st.turn ? (MATE_SCORE - plyFromRoot) : -(MATE_SCORE - plyFromRoot);
-    }
-
-    const standPat = sign * evaluate(st);
+    const standPat = (st.turn === 'w' ? 1 : -1) * evaluate(st);
     if (standPat >= beta) return beta;
     if (standPat > alpha) alpha = standPat;
     if (qDepth <= 0 || checkTime()) return alpha;
 
-    // legal = legalActions(st), von playKnown mitgeliefert
-    // Filter strictly to captures and queen promotions.
-    const tactical: { action: Action; order: number; victimVal: number }[] = [];
+    // Nur Schlagzüge und Damenumwandlungen. Wird nur außerhalb von Schach betreten (siehe negamax),
+    // ein Patt ohne taktische Züge bleibt hier unerkannt: ponytail, wie in üblichen Ruhezugsuchen.
+    const legal = legalIn ?? legalActions(st, true);
+    const tactical: { action: Action; order: number }[] = [];
     for (let i = 0; i < legal.length; i++) {
       const a = legal[i];
       if (a.t === 'resign') continue;
@@ -688,101 +783,137 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
       if (!promoQ && standPat + victimVal + 180 < alpha) continue;
       const mover = st.board[a.from];
       const moverVal = mover ? PIECE_VALUE[mover.k] : 100;
-      tactical.push({ action: a, order: victimVal * 10 - moverVal, victimVal });
+      tactical.push({ action: a, order: victimVal * 10 - moverVal });
     }
-
     if (tactical.length === 0) return alpha;
     tactical.sort((x, y) => y.order - x.order);
 
     for (let i = 0; i < tactical.length; i++) {
       if (checkTime()) return alpha;
-      const child = playKnown(st, tactical[i].action, legal);
-      if (!child) continue;
-      const score = -quiescence(child.state, child.legal, -beta, -alpha, qDepth - 1, plyFromRoot + 1);
+      const child = searchStep(st, tactical[i].action);
+      const score = -quiescence(child, -beta, -alpha, qDepth - 1, ply + 1, null);
       if (timedOut) return alpha;
       if (score >= beta) return beta;
       if (score > alpha) alpha = score;
     }
-
     return alpha;
   };
 
-  const negamax = (st: State, legal: Action[], depth: number, alpha: number, beta: number, plyFromRoot: number): number => {
+  const negamax = (
+    st: State, depth: number, alpha: number, beta: number, ply: number, legalIn: Action[] | null, allowNull: boolean,
+  ): number => {
     nodes++;
+    if (st.result) return terminal(st, ply);
+    if (st.halfmove >= 100) return 0;
 
-    if (st.result) {
-      if (st.result.winner === null) return 0;
-      return st.result.winner === st.turn ? (MATE_SCORE - plyFromRoot) : -(MATE_SCORE - plyFromRoot);
+    hashState(st);
+    const lo = hLo, hi = hHi, majors = hMajors;
+    if (hNonKing === 0) return 0; // nur Könige
+    pathLo[ply] = lo; pathHi[ply] = hi;
+    // Wiederholung im Suchpfad seit dem letzten unumkehrbaren Zug: als Remis werten
+    for (let i = ply - 2; i >= 0 && i >= ply - st.halfmove; i -= 2) {
+      if (pathLo[i] === lo && pathHi[i] === hi) return 0;
     }
 
+    const checked = inCheck(st, st.turn);
     if (depth <= 0) {
-      if (maxQDepth > 0) return quiescence(st, legal, alpha, beta, maxQDepth, plyFromRoot);
-      const sign = st.turn === 'w' ? 1 : -1;
-      return sign * evaluate(st);
+      if (!checked) {
+        if (maxQDepth > 0) return quiescence(st, alpha, beta, maxQDepth, ply, legalIn);
+        return (st.turn === 'w' ? 1 : -1) * evaluate(st);
+      }
+      depth = 1; // im Schach am Horizont einen Halbzug weiter
     }
-
     if (checkTime()) return 0;
 
-    const actions = legal;
-    if (actions.length === 0) {
-      return inCheck(st, st.turn) ? -(MATE_SCORE - plyFromRoot) : 0;
+    const pv = beta - alpha > 1;
+    const idx = lo & TT_MASK;
+    let ttCode = 0;
+    if (ttFlag[idx] && ttLo[idx] === lo && ttHi[idx] === hi) {
+      ttCode = ttMove[idx];
+      if (!pv && ttDepth[idx] >= depth) {
+        const v = fromTT(ttScore[idx], ply);
+        const f = ttFlag[idx];
+        if (f === EXACT || (f === LOWER && v >= beta) || (f === UPPER && v <= alpha)) return v;
+      }
     }
 
-    const posTag = quickNodeKey(st);
-    const pvKey = pvTable.get(posTag) ?? null;
-    const plyKillers = killers[plyFromRoot];
+    // Null-Move: Liegt selbst Aussetzen noch über beta, lohnt der Ast nicht.
+    // Nicht im Schach und nicht ohne Figuren (Zugzwang im Bauernendspiel).
+    if (!pv && allowNull && !checked && depth >= 3 && majors > 0 && (st.turn === 'w' ? 1 : -1) * evaluate(st) >= beta) {
+      const R = depth >= 6 ? 3 : 2;
+      const score = -negamax(nullStep(st), depth - 1 - R, -beta, -beta + 1, ply + 1, null, false);
+      if (timedOut) return 0;
+      if (score >= beta) return score >= MATE_THRESHOLD ? beta : score;
+    }
 
-    const scored = actions.map((a) => ({
-      action: a,
-      order: scoreActionForOrdering(st, a, pvKey, plyKillers),
-    }));
+    const actions = legalIn ?? legalActions(st);
+    if (actions.length === 0) return checked ? -(MATE_SCORE - ply) : 0;
+
+    const k0 = killers[ply * 2], k1 = killers[ply * 2 + 1];
+    const scored = actions.map((a) => ({ action: a, order: scoreActionForOrdering(st, a, ttCode, k0, k1) }));
     scored.sort((x, y) => y.order - x.order);
 
+    const alphaOrig = alpha;
     let bestScore = -INF;
-    let bestKey: string | null = null;
+    let bestCode = 0;
 
     for (let i = 0; i < scored.length; i++) {
       if (checkTime()) return 0;
       const act = scored[i].action;
-      const child = playKnown(st, act, actions);
-      if (!child) continue;
+      const child = searchStep(st, act);
 
       let score: number;
       if (i === 0) {
-        score = -negamax(child.state, child.legal, depth - 1, -beta, -alpha, plyFromRoot + 1);
+        score = -negamax(child, depth - 1, -beta, -alpha, ply + 1, null, true);
       } else {
-        // Principal Variation Search (null-window scout first for sharp pruning).
-        score = -negamax(child.state, child.legal, depth - 1, -alpha - 1, -alpha, plyFromRoot + 1);
+        // Late-Move-Reduction: späte ruhige Züge (kein Schlag, keine Umwandlung, kein Killer, kein Schach) flacher
+        let reduce = 0;
+        if (depth >= 3 && i >= 3 && !checked && act.t === 'move' && !act.promo && scored[i].order < 4500 &&
+            !isCaptureAction(st, act) && !inCheck(child, child.turn)) {
+          reduce = i >= 8 && depth >= 5 ? 2 : 1;
+        }
+        // Principal Variation Search: erst Nullfenster
+        score = -negamax(child, depth - 1 - reduce, -alpha - 1, -alpha, ply + 1, null, true);
+        if (!timedOut && reduce && score > alpha) {
+          score = -negamax(child, depth - 1, -alpha - 1, -alpha, ply + 1, null, true);
+        }
         if (!timedOut && score > alpha && score < beta) {
-          score = -negamax(child.state, child.legal, depth - 1, -beta, -alpha, plyFromRoot + 1);
+          score = -negamax(child, depth - 1, -beta, -alpha, ply + 1, null, true);
         }
       }
-
       if (timedOut) return 0;
 
       if (score > bestScore) {
         bestScore = score;
-        bestKey = actionKey(act);
+        bestCode = actionCode(act);
         if (score > alpha) {
           alpha = score;
           if (alpha >= beta) {
-            if (!isCaptureAction(st, act)) {
-              recordKiller(plyFromRoot, bestKey);
-            }
+            if (!isCaptureAction(st, act)) recordKiller(ply, bestCode);
             break;
           }
         }
       }
     }
 
-    if (bestKey) pvTable.set(posTag, bestKey);
+    ttLo[idx] = lo; ttHi[idx] = hi;
+    ttMove[idx] = bestCode;
+    ttScore[idx] = toTT(bestScore, ply);
+    ttDepth[idx] = depth;
+    ttFlag[idx] = bestScore <= alphaOrig ? UPPER : bestScore >= beta ? LOWER : EXACT;
     return bestScore;
   };
 
   // Initial static ordering at root.
   let orderedRoot = rootActions
-    .map((a) => ({ action: a, score: scoreActionForOrdering(searchRoot, a, null, undefined) }))
+    .map((a) => ({ action: a, score: scoreActionForOrdering(searchRoot, a, 0, 0, 0) }))
     .sort((x, y) => y.score - x.score);
+  // Wurzelzüge einmal exakt ausführen (Partieende inkl. dreifacher Wiederholung), für alle Tiefen wiederverwendet
+  const rootChildren = new Map<Action, { state: State; legal: Action[] } | null>();
+  const rootChild = (a: Action) => {
+    if (!rootChildren.has(a)) rootChildren.set(a, playKnown(searchRoot, a, rootActions));
+    return rootChildren.get(a)!;
+  };
 
   let bestAction: Action = orderedRoot[0].action;
   let bestScore = -INF;
@@ -792,9 +923,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   // Iterative Deepening loop.
   for (let depth = 1; depth <= maxDepth; depth++) {
     // Before starting a deeper iteration, check if >65% of time budget is already spent.
-    if (depth > 1 && performance.now() - startTime >= budgetMs * 0.65) {
-      break;
-    }
+    if (depth > 1 && performance.now() - startTime >= budgetMs * 0.65) break;
 
     timedOut = false;
     let iterBestAction = orderedRoot[0].action;
@@ -811,7 +940,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
       }
 
       const act = orderedRoot[i].action;
-      const child = playKnown(searchRoot, act, rootActions);
+      const child = rootChild(act);
       if (!child) continue;
 
       let score: number;
@@ -820,18 +949,17 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
         const wideAlpha = iterBestScore > -MATE_THRESHOLD
           ? Math.max(-INF, iterBestScore - cfg.varietyCp - 5)
           : alpha;
-        score = -negamax(child.state, child.legal, depth - 1, -beta, -wideAlpha, 1);
+        score = -negamax(child.state, depth - 1, -beta, -wideAlpha, 1, child.legal, true);
       } else if (i === 0) {
-        score = -negamax(child.state, child.legal, depth - 1, -beta, -alpha, 1);
+        score = -negamax(child.state, depth - 1, -beta, -alpha, 1, child.legal, true);
       } else {
-        score = -negamax(child.state, child.legal, depth - 1, -alpha - 1, -alpha, 1);
+        score = -negamax(child.state, depth - 1, -alpha - 1, -alpha, 1, child.legal, true);
         if (!timedOut && score > alpha && score < beta) {
-          score = -negamax(child.state, child.legal, depth - 1, -beta, -alpha, 1);
+          score = -negamax(child.state, depth - 1, -beta, -alpha, 1, child.legal, true);
         }
       }
 
       if (timedOut) break;
-
       iterScores.push({ action: act, score });
 
       if (score > iterBestScore) {
@@ -841,9 +969,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
       }
 
       // Forced mate-in-1 found right at the root -> stop searching immediately.
-      if (iterBestScore >= MATE_SCORE - 2) {
-        break;
-      }
+      if (iterBestScore >= MATE_SCORE - 2) break;
     }
 
     if (!timedOut && iterScores.length > 0) {
@@ -853,15 +979,13 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
       completedRootScores = iterScores;
 
       // Re-order root actions by iteration scores (PV first) for the next depth.
-      const scoreMap = new Map(iterScores.map((x) => [actionKey(x.action), x.score]));
+      const scoreMap = new Map(iterScores.map((x) => [x.action, x.score]));
       orderedRoot = [...orderedRoot].sort(
-        (x, y) => (scoreMap.get(actionKey(y.action)) ?? -INF) - (scoreMap.get(actionKey(x.action)) ?? -INF),
+        (x, y) => (scoreMap.get(y.action) ?? -INF) - (scoreMap.get(x.action) ?? -INF),
       );
 
       // Stop iterative deepening early if a forced mate is already guaranteed.
-      if (bestScore >= MATE_THRESHOLD || bestScore <= -MATE_THRESHOLD) {
-        break;
-      }
+      if (bestScore >= MATE_THRESHOLD || bestScore <= -MATE_THRESHOLD) break;
     } else if (completedDepth === 0 && iterScores.length > 0) {
       // Depth 1 hit a tiny budget mid-loop: still take the best evaluated move so far.
       bestAction = iterBestAction;
@@ -911,15 +1035,6 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
     depth: Math.max(1, completedDepth),
     nodes: Math.max(1, nodes),
   };
-}
-
-function quickNodeKey(s: State): string {
-  let out = s.turn + s.ply + '|';
-  for (let i = 0; i < 64; i++) {
-    const p = s.board[i];
-    if (p) out += i + p.c + p.k;
-  }
-  return out;
 }
 
 // ---------- Fast Tactical Lookahead & Post-Game Key-Moment Review ----------

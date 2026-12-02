@@ -1,6 +1,6 @@
 // Reine Schachuhr-Logik mit Inkrement, Zeitüberschreitung, P2P-Toleranz und 60s-Abbruchtimer.
 // Vollständig deterministisch über explizite `now`-Zeitstempel (kein DOM, kein Date.now()).
-import { other, type Color, type State } from '../core/chess.ts';
+import { other, type Color, type GameResult, type State } from '../core/chess.ts';
 
 export type TimeControlId =
   | 'none'
@@ -181,12 +181,12 @@ export function clockStop(c: ClockState, now: number): ClockState {
 }
 
 /** Ergebnis bei Zeitüberschreitung (FIDE): Hat der Gegner nur noch den blanken König, ist es Remis. */
-export function timeoutResult(s: State, flagged: Color): { winner: Color | null; reason: string } {
+export function timeoutResult(s: State, flagged: Color): GameResult {
   const opp = other(flagged);
   const oppHasMaterial = s.board.some((p) => p !== null && p.c === opp && p.k !== 'k');
   return oppHasMaterial
-    ? { winner: opp, reason: 'Zeit abgelaufen' }
-    : { winner: null, reason: 'Zeit abgelaufen (ungenügendes Material)' };
+    ? { winner: opp, reason: 'timeout' }
+    : { winner: null, reason: 'timeout-material' };
 }
 
 /** Formatiert Restzeit: `MM:SS` ab 10 Sekunden, darunter mit Zehntelsekunden `0:08.4`. */

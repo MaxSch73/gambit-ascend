@@ -5,7 +5,7 @@ import {
   type State, type Loadout, type Action, type Kind,
 } from '../src/core/chess.ts';
 import {
-  evaluate, pickBotMove, findKeyMoments,
+  evaluate, pickBotMove, findKeyMoments, positionHash,
   type BotLevel,
 } from '../src/lib/bot.ts';
 import { humanThinkMs } from '../src/lib/ui.ts';
@@ -177,7 +177,7 @@ test('pickBotMove: findet erzwungenes Matt in 1 (Schäfermatt) auf allen 3 Stufe
     assert.ok(res, `level ${level} must find mate`);
     assert.deepEqual(res.action, mateMove, `level ${level} missed Scholar's mate Qxf7#`);
     const next = play(s, res.action);
-    assert.equal(next?.result?.reason, 'Schachmatt');
+    assert.equal(next?.result?.reason, 'mate');
     assert.ok(res.score > 28000, `expected mate score, got ${res.score}`);
   }
 });
@@ -194,7 +194,7 @@ test('pickBotMove: findet Grundreihenmatt in 1', () => {
   const res = pickBotMove(s, 2);
   assert.ok(res);
   assert.deepEqual(res.action, { t: 'move', from: sq('a1'), to: sq('a8') });
-  assert.equal(play(s, res.action)?.result?.reason, 'Schachmatt');
+  assert.equal(play(s, res.action)?.result?.reason, 'mate');
 });
 
 test('pickBotMove: schlägt ungedeckte hängende Dame auf allen 3 Stufen', () => {
@@ -349,6 +349,53 @@ test('Bot-Denkzeit: kurz bei erzwungenem Zug, länger im Schach, gedeckelt', () 
   assert.ok(humanThinkMs(forced, 3, 0.5) <= 500, 'erzwungen: kurz');
   for (const r of [0, 0.99]) assert.ok(humanThinkMs(checked, 3, r) <= 2500, 'Deckel');
   assert.ok(humanThinkMs(quiet, 3, 0) < humanThinkMs(quiet, 3, 0.99), 'gestreut');
+});
+
+// ---------- Zobrist-Hash und Suche ----------
+
+test('positionHash: Zugumstellung gleich, Zugrecht/Ladung/Schild unterscheiden', () => {
+  const a = run(newGame(NONE, NONE), 'g1f3', 'g8f6', 'b1c3', 'b8c6');
+  const b = run(newGame(NONE, NONE), 'b1c3', 'b8c6', 'g1f3', 'g8f6');
+  assert.deepEqual(positionHash(a), positionHash(b), 'gleiche Stellung über andere Zugfolge');
+  const c = run(newGame(NONE, NONE), 'g1f3', 'g8f6', 'b1c3');
+  const d = run(newGame(NONE, NONE), 'b1c3', 'g8f6', 'g1f3');
+  assert.deepEqual(positionHash(c), positionHash(d));
+  assert.notDeepEqual(positionHash(a), positionHash(c), 'andere Stellung');
+  const turn = { ...a, turn: 'b' as const };
+  assert.notDeepEqual(positionHash(a), positionHash(turn), 'Zugrecht zählt');
+  const shield = { ...a, shield: [{ id: a.board[sq('a2')]!.id, until: a.ply + 2 }] };
+  assert.notDeepEqual(positionHash(a), positionHash(shield), 'Schild zählt');
+  const evo = run(newGame({ evo: 'n', hero: null, champ: null }, NONE), 'g1f3', 'g8f6', 'b1c3', 'b8c6');
+  const charged = { ...evo, board: evo.board.slice() };
+  charged.board[sq('f3')] = { ...charged.board[sq('f3')]!, charge: 2 };
+  assert.notDeepEqual(positionHash(evo), positionHash(charged), 'Ladung zählt');
+});
+
+test('pickBotMove: tiefe Suche (Tabelle, Null-Move, LMR) liefert legale Züge und findet Matt in 2', () => {
+  // Weiß: Td1-d8+ Txd8, Txd8# (Grundreihe, beide Türme)
+  const s = emptyBoard();
+  s.board[sq('g1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
+  s.board[sq('f2')] = { id: 2, c: 'w', k: 'p', charge: 0 };
+  s.board[sq('g2')] = { id: 3, c: 'w', k: 'p', charge: 0 };
+  s.board[sq('h2')] = { id: 4, c: 'w', k: 'p', charge: 0 };
+  s.board[sq('d1')] = { id: 5, c: 'w', k: 'r', charge: 0 };
+  s.board[sq('d2')] = { id: 6, c: 'w', k: 'r', charge: 0 };
+  s.board[sq('g8')] = { id: 7, c: 'b', k: 'k', charge: 0 };
+  s.board[sq('f7')] = { id: 8, c: 'b', k: 'p', charge: 0 };
+  s.board[sq('g7')] = { id: 9, c: 'b', k: 'p', charge: 0 };
+  s.board[sq('h7')] = { id: 10, c: 'b', k: 'p', charge: 0 };
+  s.board[sq('c8')] = { id: 11, c: 'b', k: 'r', charge: 0 };
+  s.board[sq('a6')] = { id: 12, c: 'b', k: 'q', charge: 0 };
+  const res = pickBotMove(s, 3, { maxDepth: 6, timeBudgetMs: 1e9 });
+  assert.ok(res);
+  assert.deepEqual(res.action, { t: 'move', from: sq('d2'), to: sq('d8') });
+  assert.ok(res.score > 28000, `Mattwert erwartet, war ${res.score}`);
+});
+
+test('pickBotMove: Stufe 3 rechnet Tiefe 6 vollständig', () => {
+  const s = run(newGame(NONE, NONE), 'e2e4', 'e7e5');
+  const res = pickBotMove(s, 3, { timeBudgetMs: 1e9, maxDepth: 6 });
+  assert.ok(res && res.depth === 6, `Tiefe 6 erwartet, war ${res?.depth}`);
 });
 
 console.log(`${count} Bot-Tests bestanden`);

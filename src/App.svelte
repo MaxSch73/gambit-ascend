@@ -23,7 +23,7 @@
   import { unlockAudio } from './lib/sound';
   import {
     newGame, play, sanitizeLoadout, other,
-    type Action, type Color, type Kind, type Loadout, type State,
+    type Action, type Color, type GameResult, type Kind, type Loadout, type State,
   } from './core/chess';
   import {
     applyCatchup,
@@ -579,7 +579,7 @@
     }
   }
 
-  function finishGame(result: { winner: Color | null; reason: string }) {
+  function finishGame(result: GameResult) {
     const g = game;
     if (!g || g.s.result) return;
     cancelBot();
@@ -652,7 +652,7 @@
     } else if (g.id && peerConnected && seatShown) {
       net?.send('draw-reply', { match: g.id, accept });
     }
-    if (accept) finishGame({ winner: null, reason: 'Remis nach Vereinbarung' });
+    if (accept) finishGame({ winner: null, reason: 'agreement' });
   }
 
   // ---------- Lokal & Bot ----------
@@ -869,7 +869,7 @@
       // Gewertet und selbst am Zug: kein Sieg durch Warten, sondern weiterziehen. Dann läuft beim Server seine Uhr.
       if (cur.start && peerGone && disconnectedAt !== null && isAbandoned(disconnectedAt, now) && !(rankedOn(cur) && cur.s.turn === cur.me)) {
         disconnectedAt = null;
-        finishGame({ winner: cur.me, reason: 'Gegner getrennt' });
+        finishGame({ winner: cur.me, reason: 'disconnect' });
       }
     }, 100);
     return () => clearInterval(id);
@@ -1402,7 +1402,7 @@
       if (drawOffer !== 'outgoing') return;
       if (d.accept === true && !(await oppDrawOk(g, d.sig))) return;
       drawOffer = 'none';
-      if (d.accept === true) finishGame({ winner: null, reason: 'Remis nach Vereinbarung' });
+      if (d.accept === true) finishGame({ winner: null, reason: 'agreement' });
     });
 
     connNet.on('emote', (d) => {
@@ -2337,10 +2337,10 @@
     {#if screen === 'game' && game.s.result && !hideResult}
       {@const canRestart = !game.start || isHost}
       {@const busy = !!game.start && (peerGone || starting)}
-      <div class="result" class:after-mate={game.s.result.reason === 'Schachmatt'} role="dialog" aria-label={tr.resultAria}>
+      <div class="result" class:after-mate={game.s.result.reason === 'mate'} role="dialog" aria-label={tr.resultAria}>
         <button type="button" class="result-x" aria-label={tr.close} title={tr.close} onclick={() => (hideResult = true)}>×</button>
         <h2>{game.s.result.winner ? winsText(game.s.result.winner === 'w' ? gameNames.w : gameNames.b, prefs.lang) : tr.draw}</h2>
-        <p>{formatResultReason(game.s.result.reason, prefs.lang)}</p>
+        <p>{formatResultReason(game.s.result, prefs.lang)}</p>
         {#if game.bot?.delta !== undefined}
           <p class="elo-line tnum">{tr.botElo} <b>{botRating.rating}</b> <span class:up={game.bot.delta > 0} class:down={game.bot.delta < 0}>({game.bot.delta > 0 ? '+' : ''}{game.bot.delta})</span></p>
         {/if}

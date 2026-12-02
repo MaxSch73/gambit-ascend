@@ -8,8 +8,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --no-warnings tests/engine.test.ts && node --no-warnings tests/ui.test.ts && node --no-warnings tests/net.test.ts && node --no-warnings tests/i18n.test.ts && node --no-warnings tests/bot.test.ts && node --no-warnings tests/features.test.ts && node --no-warnings tests/puzzles.test.ts && node --no-warnings tests/ranked.test.ts",
+    "test": "node --no-warnings tests/engine.test.ts && node --no-warnings tests/ui.test.ts && node --no-warnings tests/net.test.ts && node --no-warnings tests/i18n.test.ts && node --no-warnings tests/bot.test.ts && node --no-warnings tests/features.test.ts && node --no-warnings tests/puzzles.test.ts && node --no-warnings tests/ranked.test.ts && node --no-warnings tests/perft.test.ts",
     "sim": "node --no-warnings scripts/balance-sim.ts",
+    "bench": "node --no-warnings scripts/bench-search.ts",
     "fn:deploy": "node --no-warnings scripts/sync-functions.ts && npx supabase functions deploy ranked --no-verify-jwt"
   },
   "devDependencies": {

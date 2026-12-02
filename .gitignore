@@ -3,3 +3,4 @@ dist
 Stockfish/
 lichessrepos/
 supabase/functions/_shared/
+supabase/.temp/

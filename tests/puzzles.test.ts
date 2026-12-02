@@ -184,7 +184,7 @@ test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', ()
     if (isRebalancedEngine) {
       const s1 = play(s, a1)!;
       assert.ok(s1);
-      assert.deepEqual(s1.result, { winner: 'w', reason: 'Schachmatt' });
+      assert.deepEqual(s1.result, { winner: 'w', reason: 'mate' });
     }
   }
 
@@ -222,7 +222,7 @@ test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', ()
     assert.ok(s2);
     const s3 = play(s2, p.steps[1].accept[0])!;
     assert.ok(s3);
-    assert.deepEqual(s3.result, { winner: 'w', reason: 'Schachmatt' });
+    assert.deepEqual(s3.result, { winner: 'w', reason: 'mate' });
   }
 
   // 7. Seher (Versteinerung): freie Diagonale auf Tc8 (blockiert Ta8), Matt im 2. Zug
@@ -254,7 +254,7 @@ test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', ()
       assert.ok(s2);
       const s3 = play(s2, p.steps[1].accept[0])!;
       assert.ok(s3);
-      assert.deepEqual(s3.result, { winner: 'w', reason: 'Schachmatt' });
+      assert.deepEqual(s3.result, { winner: 'w', reason: 'mate' });
     }
   }
 
@@ -357,7 +357,7 @@ const GOALS: Record<string, Goal> = {
 };
 const key = (a: Action) => JSON.stringify(a.t === 'move' ? [a.t, a.from, a.to, a.promo ?? null] : a.t === 'hero' ? [a.t, a.from, a.target ?? null] : a.t === 'champ' ? [a.t, a.from, a.to] : [a.t]);
 const keys = (xs: Action[]) => xs.map(key).sort();
-const mates = (s: State | null, c: Color) => !!s?.result && s.result.reason === 'Schachmatt' && s.result.winner === c;
+const mates = (s: State | null, c: Color) => !!s?.result && s.result.reason === 'mate' && s.result.winner === c;
 const mateIn1 = (s: State) => legalActions(s).filter((a) => mates(play(s, a), s.turn));
 const mateIn2 = (s: State) => legalActions(s).filter((a) => {
   const n = play(s, a)!;
@@ -396,7 +396,7 @@ test('Neue Motive: jede Lösung ist über play() eindeutig', () => {
       }
       assert.deepEqual(keys(p.steps[i].accept), keys(good), `${p.id} Schritt ${i}: akzeptierte Züge = Gewinnzüge`);
       s = play(s, p.steps[i].accept[0])!;
-      if (goal === 'mate' && left === 1) assert.deepEqual(s.result, { winner: p.setup.turn, reason: 'Schachmatt' }, `${p.id}: endet matt`);
+      if (goal === 'mate' && left === 1) assert.deepEqual(s.result, { winner: p.setup.turn, reason: 'mate' }, `${p.id}: endet matt`);
       if (goal === 'winQueen' && left === 1) assert.equal(queenSq(s, other(p.setup.turn)), -1, `${p.id}: Dame erobert`);
       const reply = p.steps[i].reply;
       if (reply) s = play(s, reply)!;

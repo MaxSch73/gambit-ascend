@@ -176,7 +176,7 @@ await test('validateRemoteAct verhindert fremdes Aufgeben und erlaubt eigenes Au
   const resignOk = validateRemoteAct(s1, 'w', { t: 'resign', c: 'b' }, 0);
   assert.equal(resignOk.ok, true);
   if (resignOk.ok) {
-    assert.deepEqual(resignOk.next.result, { winner: 'w', reason: 'Schwarz gibt auf' });
+    assert.deepEqual(resignOk.next.result, { winner: 'w', reason: 'resign' });
     assert.deepEqual(resignOk.action, { t: 'resign', c: 'b' });
 
     // Nach Partieende keine weitere Aufgabe mehr
@@ -216,7 +216,7 @@ await test('replaySync rekonstruiert gültige Partie und bereinigt Namen/Loadout
   assert.deepEqual(synced.b.loadout, { evo: null, hero: 'b', champ: 'q' });
   assert.equal(synced.hostColor, 'w');
   assert.equal(synced.state.ply, 2);
-  assert.deepEqual(synced.state.result, { winner: 'w', reason: 'Schwarz gibt auf' });
+  assert.deepEqual(synced.state.result, { winner: 'w', reason: 'resign' });
   assert.equal(synced.actions.length, 3);
   assert.equal(cleanName('A'.repeat(30)), 'A'.repeat(20));
 });
@@ -309,7 +309,7 @@ await test('applyCatchup übernimmt nur legale Aktionen des Gegners', () => {
   const s1 = play(s0, e4)!;
   const c = applyCatchup(s1, 'w', [e5, { t: 'resign', c: 'b' }]);
   assert.equal(c.actions.length, 2);
-  assert.deepEqual(c.state.result, { winner: 'w', reason: 'Schwarz gibt auf' });
+  assert.deepEqual(c.state.result, { winner: 'w', reason: 'resign' });
 
   // Illegales, Müll und fremde Aufgabe: nichts passiert
   assert.equal(applyCatchup(s0, 'b', [{ t: 'move', from: sq('e2'), to: sq('e6') }]).actions.length, 0);
@@ -343,12 +343,15 @@ await test('parseMatchRecord prüft gespeicherte Partien vollständig', () => {
   assert.equal(parseMatchRecord({ id, key, start, actions })?.at, 0);
 
   // Ende ohne Zug (Zeit, FIDE-Zeitremis gegen blanken König, Remis, Abbruch) bleibt nach Neuladen erhalten
-  const end = { winner: 'b', reason: 'Zeit abgelaufen' };
+  const end = { winner: 'b', reason: 'timeout' };
   assert.deepEqual(parseMatchRecord({ id, key, start, actions, end })?.state.result, end);
-  const loneKingTimeout = { winner: null, reason: 'Zeit abgelaufen (ungenügendes Material)' };
+  const loneKingTimeout = { winner: null, reason: 'timeout-material' };
   assert.deepEqual(parseMatchRecord({ id, key, start, actions, end: loneKingTimeout })?.state.result, loneKingTimeout);
   assert.equal(parseMatchRecord({ id, key, start, actions, end: { winner: 'x', reason: 'r' } })?.state.result, null);
   assert.equal(parseMatchRecord({ id, key, start, actions, end: { winner: null, reason: 'x'.repeat(61) } })?.state.result, null);
+  // Alte Partien (vor Protokoll 4) tragen deutsche Texte: werden auf Codes abgebildet
+  assert.deepEqual(parseMatchRecord({ id, key, start, actions, end: { winner: 'w', reason: 'Zeit abgelaufen' } })?.state.result, { winner: 'w', reason: 'timeout' });
+  assert.equal(parseMatchRecord({ id, key, start, actions, end: { winner: 'w', reason: 'toString' } })?.state.result, null);
 
   // Bedenkzeit (inkl. neue Modi & ruhende Uhr auf Ply 0), Format und Uhrenstand überstehen Neuladen
   const clock = { ms: { w: 250_000, b: 290_000 }, active: 'w', lastTick: 1_000, running: true };

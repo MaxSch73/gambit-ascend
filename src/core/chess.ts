@@ -12,6 +12,14 @@ export type Action =
   | { t: 'champ'; from: number; to: number }
   | { t: 'resign'; c: Color };
 export interface Timed { id: number; until: number }
+/** Ergebnisgründe als Codes; die Texte stehen nur in i18n.ts (`formatResultReason`). */
+export type ResultReason =
+  | 'mate' | 'stalemate' | 'material' | 'repetition' | 'fifty' | 'resign'
+  | 'timeout' | 'timeout-material' | 'agreement' | 'disconnect';
+export const RESULT_REASONS: readonly ResultReason[] = [
+  'mate', 'stalemate', 'material', 'repetition', 'fifty', 'resign', 'timeout', 'timeout-material', 'agreement', 'disconnect',
+];
+export interface GameResult { winner: Color | null; reason: ResultReason }
 export interface State {
   board: (Piece | null)[];
   turn: Color;
@@ -32,7 +40,7 @@ export interface State {
   halfmove: number;
   /** Häufigkeit jeder normalisierten Stellung (dreifache Wiederholung). */
   posCounts: Record<string, number>;
-  result: null | { winner: Color | null; reason: string };
+  result: null | GameResult;
 }
 
 export interface PositionSpec {
@@ -432,6 +440,12 @@ function kingSq(s: State, c: Color): number {
   return -1;
 }
 
+/** Liegen zwei Felder auf einer gemeinsamen Linie, Reihe oder Diagonale? */
+function aligned(a: number, b: number): boolean {
+  const df = fileOf(a) - fileOf(b), dr = rankOf(a) - rankOf(b);
+  return df === 0 || dr === 0 || df === dr || df === -dr;
+}
+
 export const inCheck = (s: State, c: Color) => isAttacked(s, kingSq(s, c), other(c));
 
 // ---------- Züge erzeugen ----------
@@ -637,24 +651,35 @@ function kingSafeAfter(t: State, a: Extract<Action, { t: 'move' }>): boolean {
   return ok;
 }
 
-/** Alle erlaubten Aktionen des Spielers am Zug (ohne Aufgeben). */
-export function legalActions(s: State): Action[] {
+/**
+ * Alle erlaubten Aktionen des Spielers am Zug (ohne Aufgeben). Mit `tactical` nur Schläge
+ * (auch en passant und Kaiserin-Sprung) und Damenumwandlungen, für die Ruhezugsuche des Bots.
+ */
+export function legalActions(s: State, tactical = false): Action[] {
   if (s.result) return [];
   const out: Action[] = [];
   const checked = inCheck(s, s.turn);
   const opp = other(s.turn);
   const scratch = cloneState(s, true); // eine Kopie für alle normalen Züge statt einer pro Zug
+  const kSq = kingSq(s, s.turn);
   for (let sq = 0; sq < 64; sq++) {
     const p = s.board[sq];
     if (!p || p.c !== s.turn) continue;
     const moves = pseudoMoves(s, sq, checked);
+    // Steht man nicht im Schach und die Figur (kein König) nicht auf einer Linie mit dem eigenen König,
+    // kann ihr Zug keine Linie zum König öffnen: Prüfung entfällt (außer en passant, das ein zweites Feld leert).
+    const free = !checked && p.k !== 'k' && (kSq < 0 || !aligned(sq, kSq));
     for (let i = 0; i < moves.length; i++) {
       const a = moves[i] as Extract<Action, { t: 'move' }>;
-      if (kingSafeAfter(scratch, a)) out.push(a);
+      if (tactical && !s.board[a.to] && a.promo !== 'q' && !(p.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to))) continue;
+      if (free && !(p.k === 'p' && a.to === s.ep && fileOf(a.from) !== fileOf(a.to) && !s.board[a.to])) out.push(a);
+      else if (kingSafeAfter(scratch, a)) out.push(a);
     }
+    if (tactical && p.k !== 'q') continue;
     const abilities = abilityActions(s, sq, checked);
     for (let i = 0; i < abilities.length; i++) {
       const a = abilities[i];
+      if (tactical && (a.t !== 'champ' || !s.board[a.to])) continue;
       const n = perform(s, a, true);
       if (inCheck(n, s.turn)) continue;
       // Kundschafter & Kaiserin dürfen kein Schach geben (im Folgezustand ply + 1 geprüft)
@@ -708,7 +733,7 @@ export function play(s: State, raw: unknown): State | null {
   if (a.t === 'resign') {
     if (s.result) return null;
     const n = cloneState(s, false);
-    n.result = { winner: other(a.c), reason: (a.c === 'w' ? 'Weiß' : 'Schwarz') + ' gibt auf' };
+    n.result = { winner: other(a.c), reason: 'resign' };
     return n;
   }
   return playKnown(s, a, legalActions(s))?.state ?? null;
@@ -726,17 +751,8 @@ export function playKnown(s: State, a: Action, legal: Action[]): { state: State;
     if (sameAction(a, legal[i])) { found = true; break; }
   }
   if (!found) return null;
-  const n = perform(s, a, false);
-  const moved = s.board[a.from]!;
-  const isEp = a.t === 'move' && moved.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to);
-  const captured = a.t === 'move' ? !!s.board[a.to] || isEp : a.t === 'champ' && !!s.board[a.to];
-  n.halfmove = a.t !== 'move' || moved.k === 'p' || captured ? 0 : (s.halfmove ?? 0) + 1;
+  const n = step(s, a, false);
   n.history.push(notation(s, a, n));
-  n.last = a.t === 'hero' ? (a.target !== undefined ? [a.from, a.target] : [a.from]) : [a.from, a.to];
-  n.turn = other(s.turn);
-  n.ply = s.ply + 1;
-  n.shield = n.shield.filter((x) => n.ply < x.until);
-  n.frozen = n.frozen.filter((x) => n.ply < x.until);
   const nextLegal = legalActions(n);
   const epLegal = n.ep >= 0 && nextLegal.some((act) =>
     act.t === 'move' && act.to === n.ep && n.board[act.from]?.k === 'p' && rankOf(act.from) !== rankOf(act.to));
@@ -744,20 +760,47 @@ export function playKnown(s: State, a: Action, legal: Action[]): { state: State;
   n.posCounts[key] = (n.posCounts[key] ?? 0) + 1;
   if (!nextLegal.length) {
     const check = inCheck(n, n.turn);
-    n.result = check ? { winner: s.turn, reason: 'Schachmatt' } : { winner: null, reason: 'Patt' };
+    n.result = check ? { winner: s.turn, reason: 'mate' } : { winner: null, reason: 'stalemate' };
     if (check) n.history[n.history.length - 1] += '#';
   } else {
     if (inCheck(n, n.turn)) n.history[n.history.length - 1] += '+';
-    if (insufficientMaterial(n)) n.result = { winner: null, reason: 'Ungenügendes Material' };
-    else if (n.posCounts[key] >= 3) n.result = { winner: null, reason: 'Dreifache Stellungswiederholung' };
-    else if (n.halfmove >= 100) n.result = { winner: null, reason: '50-Züge-Regel' };
+    if (insufficientMaterial(n)) n.result = { winner: null, reason: 'material' };
+    else if (n.posCounts[key] >= 3) n.result = { winner: null, reason: 'repetition' };
+    else if (n.halfmove >= 100) n.result = { winner: null, reason: 'fifty' };
   }
   return { state: n, legal: n.result ? [] : nextLegal };
 }
 
-/** Wendet eine Aktion ohne Prüfung an (Zugrecht und Ply bleiben). */
-function perform(s: State, a: Action, light = false): State {
-  const n = cloneState(s, light);
+/**
+ * Nur für die Bot-Suche: führt eine Aktion aus `legalActions(s)` ohne Prüfung aus, ohne Notation,
+ * Stellungszählung und Partieende. `history` und `posCounts` werden geteilt, nicht kopiert.
+ * Matt, Patt und Remisregeln erkennt die Suche selbst.
+ */
+export function searchStep(s: State, a: Action): State {
+  return step(s, a as Exclude<Action, { t: 'resign' }>, true);
+}
+
+/** Gemeinsamer Kern von playKnown und searchStep: Aktion ausführen und Zugrecht weitergeben. */
+function step(s: State, a: Exclude<Action, { t: 'resign' }>, shared: boolean): State {
+  const n = perform(s, a, false, shared);
+  const moved = s.board[a.from]!;
+  const isEp = a.t === 'move' && moved.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to);
+  const captured = a.t === 'move' ? !!s.board[a.to] || isEp : a.t === 'champ' && !!s.board[a.to];
+  n.halfmove = a.t !== 'move' || moved.k === 'p' || captured ? 0 : (s.halfmove ?? 0) + 1;
+  n.last = a.t === 'hero' ? (a.target !== undefined ? [a.from, a.target] : [a.from]) : [a.from, a.to];
+  n.turn = other(s.turn);
+  n.ply = s.ply + 1;
+  if (n.shield.length) n.shield = n.shield.filter((x) => n.ply < x.until);
+  if (n.frozen.length) n.frozen = n.frozen.filter((x) => n.ply < x.until);
+  return n;
+}
+
+/**
+ * Wendet eine Aktion ohne Prüfung an (Zugrecht und Ply bleiben). `light`: nur für Legalitätsprüfungen,
+ * ohne Ladung. `shared`: Protokolle (history, posCounts) teilen statt kopieren.
+ */
+function perform(s: State, a: Action, light = false, shared = light): State {
+  const n = cloneState(s, shared);
   const b = n.board, c = s.turn, ply = s.ply;
   // Wer ein Eckfeld oder das Königsfeld berührt, beendet dort das Rochaderecht.
   const touch = (sq: number) => {

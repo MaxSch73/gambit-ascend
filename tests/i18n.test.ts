@@ -1,8 +1,8 @@
 // Tests der Lokalisierung (DE / EN): node --no-warnings tests/i18n.test.ts
 import assert from 'node:assert/strict';
 import {
-  CHAMPS, CHAMP_FIRST_PLY, EVOS, HEROES, newGame, play, legalActions,
-  type Kind, type Loadout, type State,
+  CHAMPS, CHAMP_FIRST_PLY, EVOS, HEROES, newGame, play, legalActions, RESULT_REASONS,
+  type GameResult, type Kind, type Loadout, type State,
 } from '../src/core/chess.ts';
 import {
   DICT, botLevelName, champCopy, detectLang, draftRemainingPicksText, draftStepOfText,
@@ -181,25 +181,25 @@ test('formatNotation übersetzt Züge, Umwandlungen, Fähigkeiten und Evo-Blitz 
   assert.deepEqual(parseNotation(formatNotation('♛ Kaiserin d1→e3+', 'en')), { icon: 'champ', text: 'Empress d1→e3+', evo: false });
 });
 
-test('formatResultReason übersetzt alle Engine- & v2-Ergebnisgründe', () => {
-  const cases: [string, string][] = [
-    ['Schachmatt', 'Checkmate'],
-    ['Patt', 'Stalemate'],
-    ['Ungenügendes Material', 'Insufficient material'],
-    ['Dreifache Stellungswiederholung', 'Threefold repetition'],
-    ['50-Züge-Regel', 'Fifty-move rule'],
-    ['Weiß gibt auf', 'White resigned'],
-    ['Schwarz gibt auf', 'Black resigned'],
-    ['Zeit abgelaufen', 'Time out'],
-    ['Zeit abgelaufen (ungenügendes Material)', 'Time out (insufficient material)'],
-    ['Remis nach Vereinbarung', 'Draw by agreement'],
-    ['Gegner getrennt', 'Opponent disconnected'],
+test('formatResultReason: Text zu jedem Ergebniscode in beiden Sprachen', () => {
+  const cases: [GameResult, string, string][] = [
+    [{ winner: 'w', reason: 'mate' }, 'Schachmatt', 'Checkmate'],
+    [{ winner: null, reason: 'stalemate' }, 'Patt', 'Stalemate'],
+    [{ winner: null, reason: 'material' }, 'Ungenügendes Material', 'Insufficient material'],
+    [{ winner: null, reason: 'repetition' }, 'Dreifache Stellungswiederholung', 'Threefold repetition'],
+    [{ winner: null, reason: 'fifty' }, '50-Züge-Regel', 'Fifty-move rule'],
+    [{ winner: 'b', reason: 'resign' }, 'Weiß gibt auf', 'White resigned'],
+    [{ winner: 'w', reason: 'resign' }, 'Schwarz gibt auf', 'Black resigned'],
+    [{ winner: 'w', reason: 'timeout' }, 'Zeit abgelaufen', 'Time out'],
+    [{ winner: null, reason: 'timeout-material' }, 'Zeit abgelaufen (ungenügendes Material)', 'Time out (insufficient material)'],
+    [{ winner: null, reason: 'agreement' }, 'Remis nach Vereinbarung', 'Draw by agreement'],
+    [{ winner: 'w', reason: 'disconnect' }, 'Gegner getrennt', 'Opponent disconnected'],
   ];
-  for (const [de, en] of cases) {
-    assert.equal(formatResultReason(de, 'de'), de);
-    assert.equal(formatResultReason(de, 'en'), en);
+  for (const [r, de, en] of cases) {
+    assert.equal(formatResultReason(r, 'de'), de);
+    assert.equal(formatResultReason(r, 'en'), en);
   }
-  assert.equal(formatResultReason('Unbekannt', 'en'), 'Unbekannt');
+  assert.equal(cases.length, RESULT_REASONS.length + 1, 'jeder Code getestet (Aufgabe zweimal)');
 });
 
 test('abilityHint liefert DE und EN Hinweise für alle Zustände (inkl. CHAMP_FIRST_PLY = 16)', () => {

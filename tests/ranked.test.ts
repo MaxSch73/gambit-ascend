@@ -38,7 +38,7 @@ await test('Signatur passt nur zum signierten Text und Schlüssel', async () => 
 });
 
 await test('Matt, Aufgabe, Remis und illegale Züge entscheiden', () => {
-  assert.deepEqual(judge(input(MATE)), { result: 'b', reason: 'Schachmatt' });
+  assert.deepEqual(judge(input(MATE)), { result: 'b', reason: 'mate' });
   const resign = input(['e2e4']);
   resign.acts.push({ ply: 1, by: 'b', action: { t: 'resign', c: 'b' }, at: resign.now });
   assert.equal(judge(resign).result, 'w');
@@ -68,7 +68,7 @@ await test('Zeit läuft nach Server-Zeitstempeln, mit Puffer', () => {
   const base = input(['e2e4']);
   const turnAt = base.acts[0].at;
   assert.equal(judge({ ...base, now: turnAt + 300_000 + GRACE_MS - 1, seen: { w: null, b: turnAt + 300_000 } }).result, null);
-  assert.deepEqual(judge({ ...base, now: turnAt + 300_000 + GRACE_MS + 1, seen: { w: null, b: turnAt + 300_000 } }), { result: 'w', reason: 'Zeit abgelaufen' });
+  assert.deepEqual(judge({ ...base, now: turnAt + 300_000 + GRACE_MS + 1, seen: { w: null, b: turnAt + 300_000 } }), { result: 'w', reason: 'timeout' });
   // Verbrauchte Zeit summiert sich: Weiß hat 299 s für den ersten Antwortzug gebraucht
   const slow = input(['e2e4', 'e7e5', 'g1f3', 'b8c6'], {}, 0);
   slow.acts[1].at = slow.acts[0].at + 299_000; slow.acts[2].at = slow.acts[1].at + 290_000; slow.acts[3].at = slow.acts[2].at + 1000;

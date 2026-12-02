@@ -5,10 +5,12 @@ import {
   other,
   play,
   sanitizeLoadout,
+  RESULT_REASONS,
   type Action,
   type Color,
   type Kind,
   type Loadout,
+  type ResultReason,
   type State,
 } from '../core/chess.ts';
 import { isTimeControlId, type TimeControlId } from './clock.ts';
@@ -165,7 +167,7 @@ export function isToken(x: unknown, len: number): x is string {
  * Version des Nachrichtenformats. Zusammen mit dem Hash der Spiellogik ergibt sie das
  * Kompatibilitätskennzeichen in `hello`: nur gleiche Kennzeichen spielen miteinander.
  */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 export const compatTag = (rulesHash: string): string => `p${PROTOCOL_VERSION}:${rulesHash}`;
 
 /** Sitz in einer Partie: Gastgeber oder Gast. */
@@ -332,6 +334,22 @@ function parseSavedClock(x: unknown): SavedClock | undefined {
   return { ms: { w: x.ms.w as number, b: x.ms.b as number }, active: x.active, lastTick: x.lastTick, running: x.running };
 }
 
+// Gespeicherte Partien vor Protokoll 4 tragen deutsche Texte statt Codes.
+const LEGACY_REASON: Record<string, ResultReason> = {
+  Schachmatt: 'mate', Patt: 'stalemate', 'Ungenügendes Material': 'material',
+  'Dreifache Stellungswiederholung': 'repetition', '50-Züge-Regel': 'fifty',
+  'Weiß gibt auf': 'resign', 'Schwarz gibt auf': 'resign',
+  'Zeit abgelaufen': 'timeout', 'Zeit abgelaufen (ungenügendes Material)': 'timeout-material',
+  'Remis nach Vereinbarung': 'agreement', 'Gegner getrennt': 'disconnect', 'Verbindung getrennt': 'disconnect',
+};
+
+/** Ergebniscode aus fremden Daten, auch aus alten deutschen Texten; sonst null. */
+export function parseResultReason(x: unknown): ResultReason | null {
+  if (typeof x !== 'string') return null;
+  if ((RESULT_REASONS as readonly string[]).includes(x)) return x as ResultReason;
+  return Object.hasOwn(LEGACY_REASON, x) ? LEGACY_REASON[x] : null;
+}
+
 /** Liest eine gespeicherte Partie und spielt sie zur Prüfung komplett über `play()` nach. */
 export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State }) | null {
   if (!isRecord(raw) || !isToken(raw.id, 32) || !isToken(raw.key, 64)) return null;
@@ -341,9 +359,9 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
   const start: MatchStart = { w: synced.w, b: synced.b, hostColor: synced.hostColor };
   let state = synced.state;
   const end = raw.end;
-  if (!state.result && isRecord(end) && (end.winner === 'w' || end.winner === 'b' || end.winner === null) &&
-      typeof end.reason === 'string' && end.reason.length <= 60) {
-    state = { ...state, result: { winner: end.winner, reason: end.reason } };
+  const reason = isRecord(end) ? parseResultReason(end.reason) : null;
+  if (!state.result && isRecord(end) && (end.winner === 'w' || end.winner === 'b' || end.winner === null) && reason) {
+    state = { ...state, result: { winner: end.winner, reason } };
   }
   const format: GameFormat | undefined = raw.format === 'mirror' || raw.format === 'draft' || raw.format === 'free' ? raw.format : undefined;
   const tc = isTimeControlId(raw.tc) ? raw.tc : undefined;

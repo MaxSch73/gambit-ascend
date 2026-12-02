@@ -40,7 +40,7 @@ test('Startstellung & Balance-Konstanten', () => {
 
 test('Schäfermatt', () => {
   const s = run(newGame(NONE, NONE), 'e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7');
-  assert.deepEqual(s.result, { winner: 'w', reason: 'Schachmatt' });
+  assert.deepEqual(s.result, { winner: 'w', reason: 'mate' });
   assert.ok(s.history.at(-1)!.endsWith('#'));
 });
 
@@ -62,7 +62,7 @@ test('Patt', () => {
     ],
   });
   const n = run(s, 'b1g6');
-  assert.deepEqual(n.result, { winner: null, reason: 'Patt' });
+  assert.deepEqual(n.result, { winner: null, reason: 'stalemate' });
 });
 
 test('createPosition: saubere Defaults, Optionen und sofort spielbar', () => {
@@ -780,18 +780,18 @@ test('Remis: Ungenügendes Material nur bei K vs K', () => {
     ],
   });
   k = run(k, 'a1b2');
-  assert.deepEqual(k.result, { winner: null, reason: 'Ungenügendes Material' });
+  assert.deepEqual(k.result, { winner: null, reason: 'material' });
 });
 
 test('Remis: Dreifache Stellungswiederholung (Klassisch, Kampfladung-Evo, Champion ab Ply 16, en passant)', () => {
   // Klassisch
   let s = run(newGame(NONE, NONE), 'g1f3', 'g8f6', 'f3g1', 'f6g8', 'g1f3', 'g8f6', 'f3g1', 'f6g8');
-  assert.deepEqual(s.result, { winner: null, reason: 'Dreifache Stellungswiederholung' });
+  assert.deepEqual(s.result, { winner: null, reason: 'repetition' });
 
   // Evo-Springer auf eigener Hälfte: charge bleibt 0, also 3x Wiederholung sofort nach 2 Zyklen!
   let e = run(newGame({ evo: 'n', hero: null, champ: null }, NONE),
     'g1f3', 'g8f6', 'f3g1', 'f6g8', 'g1f3', 'g8f6', 'f3g1', 'f6g8');
-  assert.deepEqual(e.result, { winner: null, reason: 'Dreifache Stellungswiederholung' });
+  assert.deepEqual(e.result, { winner: null, reason: 'repetition' });
 
   // Champion: vor CHAMP_FIRST_PLY (16) zählt Countdown mit, danach 3x identisch -> Remis
   let c = newGame({ evo: null, hero: null, champ: 'k' }, NONE);
@@ -800,7 +800,7 @@ test('Remis: Dreifache Stellungswiederholung (Klassisch, Kampfladung-Evo, Champi
   c = run(c, 'g1f3', 'g8f6', 'f3g1', 'f6g8'); // ply = 20 (Start 2. Mal)
   assert.equal(c.result, null);
   c = run(c, 'g1f3', 'g8f6', 'f3g1', 'f6g8'); // ply = 24 (Start 3. Mal -> Remis!)
-  assert.deepEqual(c.result, { winner: null, reason: 'Dreifache Stellungswiederholung' });
+  assert.deepEqual(c.result, { winner: null, reason: 'repetition' });
 
   // En passant
   let ep = run(newGame(NONE, NONE), 'e2e4', 'a7a6', 'e4e5', 'd7d5');
@@ -809,7 +809,7 @@ test('Remis: Dreifache Stellungswiederholung (Klassisch, Kampfladung-Evo, Champi
   ep = run(ep, 'g1f3', 'g8f6', 'f3g1', 'f6g8');
   assert.equal(ep.result, null, 'Stellung mit legalem en passant zählt getrennt');
   ep = run(ep, 'g1f3');
-  assert.deepEqual(ep.result, { winner: null, reason: 'Dreifache Stellungswiederholung' });
+  assert.deepEqual(ep.result, { winner: null, reason: 'repetition' });
 });
 
 test('Remis: 50-Züge-Regel (inkl. Reset und Matt-Vorrang)', () => {
@@ -829,7 +829,7 @@ test('Remis: 50-Züge-Regel (inkl. Reset und Matt-Vorrang)', () => {
   assert.equal(run(s, 'g7g6').halfmove, 0);
   const draw50 = run(s, 'h8g8');
   assert.equal(draw50.halfmove, 100);
-  assert.deepEqual(draw50.result, { winner: null, reason: '50-Züge-Regel' });
+  assert.deepEqual(draw50.result, { winner: null, reason: 'fifty' });
 
   let h = createPosition({
     pieces: [
@@ -853,7 +853,7 @@ test('Remis: 50-Züge-Regel (inkl. Reset und Matt-Vorrang)', () => {
   });
   m.halfmove = 99;
   m = run(m, 'a1a8');
-  assert.deepEqual(m.result, { winner: 'w', reason: 'Schachmatt' });
+  assert.deepEqual(m.result, { winner: 'w', reason: 'mate' });
 });
 
 test('Fähigkeit im Schach: Narrenmatt bleibt Matt', () => {
