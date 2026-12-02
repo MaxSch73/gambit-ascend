@@ -7,7 +7,7 @@ import { applyCatchup, checkSeatProof, cleanName, commitLoadout, compatTag, deri
 import { combineMirrorSeed, createDraft, draftBan, draftPick, draftProgress, rollMirrorLoadout, type GameFormat } from './modes';
 import { clockAdvanceMove, clockRemaining, clockStop, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timeoutResult, type TimeControlId } from './clock';
 import { isValidEmoteId } from './emotes';
-import { readJson, writeJson, writeSession } from './storage';
+import { readJson, readSession, readText, writeJson, writeSession } from './storage';
 import { connect, type Net } from '../net';
 import { type Sent, type PendingHost, type PendingGuest, type DraftSession, recKey, app } from './session.svelte';
 import { resetMatchExtras, cancelBot, finishGame, showReaction, finishDraftIfDone, applyStart, begin } from './play.svelte';
@@ -104,6 +104,14 @@ export function rejectPeer(cur: Net) {
   if (app.game?.id && !app.game.s.result && app.disconnectedAt === null) app.disconnectedAt = Date.now();
   if (app.netErrorKey !== 'versionMismatch') app.netErrorKey = 'intruder';
   cur.skip();
+}
+
+/** Raum per Link oder Code betreten. Ohne Tab-Merker zählt als Gastgeber, wer hier nur die Gastgeber-Partie gespeichert hat
+ *  (Tab geschlossen und Link neu geöffnet). */
+export function joinRoom(code: string) {
+  const hostTab = readSession('s27:host:' + code) === '1';
+  const hostRec = readText(recKey(code, true), '') !== '' && readText(recKey(code, false), '') === '';
+  void openRoom(code, hostTab || hostRec);
 }
 
 export async function openRoom(code: string, host: boolean) {

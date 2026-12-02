@@ -7,10 +7,10 @@
   import { t } from './lib/i18n';
   import { unlockAudio } from './lib/sound';
   import { decodeReplay } from './lib/replay';
-  import { keysWithPrefix, readJson, readSession, readText, removeKey, writeJson, writeText } from './lib/storage';
-  import { BUSY_SCREENS, MATCH_PREFIX, recKey, readPuzzleCount, app } from './lib/session.svelte';
+  import { keysWithPrefix, readJson, removeKey, writeJson, writeText } from './lib/storage';
+  import { BUSY_SCREENS, MATCH_PREFIX, readPuzzleCount, app } from './lib/session.svelte';
   import { botClient, cancelBot, openReplay, initPlayEffects } from './lib/play.svelte';
-  import { openRoom, leave, initOnlineEffects } from './lib/online.svelte';
+  import { joinRoom, leave, initOnlineEffects } from './lib/online.svelte';
   import { cancelQueue, initRankedEffects, openLeaderboard } from './lib/ranked.svelte';
   import { formatHash, parseHash, type Route } from './lib/route';
   import Header from './screens/Header.svelte';
@@ -122,14 +122,6 @@
     addressSynced = true;
   });
 
-  /** Einladungslink geöffnet. Ohne Tab-Merker zählt als Gastgeber, wer hier nur die Gastgeber-Partie gespeichert hat
-   *  (Tab geschlossen und Link neu geöffnet). */
-  function joinFromUrl(code: string) {
-    const hostTab = readSession('s27:host:' + code) === '1';
-    const hostRec = readText(recKey(code, true), '') !== '' && readText(recKey(code, false), '') === '';
-    void openRoom(code, hostTab || hostRec);
-  }
-
   function showRoute(r: Route) {
     if (r.kind === 'replay') {
       const rep = decodeReplay(r.hash);
@@ -137,7 +129,7 @@
       if (app.net && !app.net.closed) app.net.leave();
       openReplay(rep);
     } else if (r.kind === 'room') {
-      if (r.code !== app.room) joinFromUrl(r.code);
+      if (r.code !== app.room) joinRoom(r.code);
     } else if (r.kind === 'play' && routeOfScreen().kind === 'play') {
       // schon in einer flüchtigen Ansicht: nichts zu tun
     } else if (r.kind === 'play' && history.length > 1) {
@@ -176,7 +168,7 @@
   {
     const r = parseHash(location.hash);
     if (r.kind === 'replay') showRoute(r);
-    else if (r.kind === 'room') joinFromUrl(r.code);
+    else if (r.kind === 'room') joinRoom(r.code);
     else if (r.kind === 'menu') showRoute(r);
   }
 

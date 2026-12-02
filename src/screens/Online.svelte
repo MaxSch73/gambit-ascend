@@ -3,7 +3,7 @@
   import { prefs } from '../lib/prefs.svelte';
   import { t } from '../lib/i18n';
   import { app } from '../lib/session.svelte';
-  import { openRoom } from '../lib/online.svelte';
+  import { openRoom, joinRoom } from '../lib/online.svelte';
   import { newRoomCode, parseRoom } from '../net';
 
   const tr = $derived(t(prefs.lang));
@@ -25,7 +25,7 @@
       onsubmit={(e) => {
         e.preventDefault();
         tried = true;
-        if (code) openRoom(code, false);
+        if (code) joinRoom(code);
       }}
     >
       <h2>{tr.onlineJoin}</h2>
