@@ -9,6 +9,7 @@ export type Route =
   | { kind: 'menu'; page: MenuPage; mode: PuzzleMode }
   | { kind: 'play' }
   | { kind: 'room'; code: string }
+  | { kind: 'watch'; code: string }
   | { kind: 'replay'; hash: string };
 
 const PAGES: Record<string, MenuPage> = {
@@ -20,6 +21,8 @@ const MODES: readonly PuzzleMode[] = ['all', 'tutorial', 'daily', 'rush', 'basic
 /** `play` steht für alles Flüchtige (Partie, Auswahl, Übergabe, Draft): ohne laufende Partie führt es zum Start. */
 export function parseHash(hash: string): Route {
   if (hash.includes(REPLAY_HASH_PREFIX)) return { kind: 'replay', hash };
+  const watch = /(?:^|[#&?])watch=([a-z0-9]{4,12})\/*(?:[&#]|$)/i.exec(hash);
+  if (watch) return { kind: 'watch', code: watch[1].toLowerCase() };
   const room = /(?:^|[#&?])room=([a-z0-9]{4,12})\/*(?:[&#]|$)/i.exec(hash);
   if (room) return { kind: 'room', code: room[1].toLowerCase() };
   const [name, mode] = hash.replace(/^#\/?/, '').split('/');
@@ -34,6 +37,7 @@ export function formatHash(r: Route): string {
     case 'home': return '';
     case 'play': return '#play';
     case 'room': return '#room=' + r.code;
+    case 'watch': return '#watch=' + r.code;
     case 'replay': return r.hash;
     case 'menu': {
       const name = Object.keys(PAGES).find((k) => PAGES[k] === r.page)!;

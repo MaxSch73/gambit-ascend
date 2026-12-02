@@ -4,7 +4,7 @@
   import NavMenu from '../lib/NavMenu.svelte';
   import Settings from './Settings.svelte';
   import { prefs, toggleSound } from '../lib/prefs.svelte';
-  import { t } from '../lib/i18n';
+  import { t, watchersText } from '../lib/i18n';
   import { BUSY_SCREENS, app, readPuzzleCount } from '../lib/session.svelte';
   import { PUZZLES } from '../lib/puzzles';
   import { leaveReplay } from '../lib/play.svelte';
@@ -75,6 +75,9 @@
         aria-label={app.connText}
         title={app.netKind === 'local' ? `${app.connText} · ${tr.netModeLocal}` : `${app.connText} · ${tr.netModeP2p}`}
       ><i></i><span class="lbl">{app.connText}</span></span>
+    {/if}
+    {#if app.watchers > 0 && (app.screen === 'game' || app.screen === 'lobby')}
+      <span class="conn watchers tnum" role="status">{watchersText(app.watchers, prefs.lang)}</span>
     {/if}
     <button
       type="button"

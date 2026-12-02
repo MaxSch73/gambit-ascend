@@ -3,11 +3,16 @@
   import Icon from '../lib/Icon.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { formatDesc, formatName, t, timeControlName } from '../lib/i18n';
+  import { watchLink } from '../lib/watch.svelte';
   import { TIME_CONTROLS } from '../lib/clock';
   import { FORMATS, app } from '../lib/session.svelte';
   import { hostStart, leave, copy, share } from '../lib/online.svelte';
 
   const tr = $derived(t(prefs.lang));
+  let watchCopied = $state(false);
+  async function copyWatch() {
+    try { await navigator.clipboard.writeText(watchLink(app.room)); watchCopied = true; setTimeout(() => (watchCopied = false), 1800); } catch { /* Feld bleibt markierbar */ }
+  }
 </script>
 
 <section class="pick">
@@ -38,6 +43,12 @@
           </button>
         {/if}
       </div>
+      <label class="watchl"><span class="muted">{tr.watchLinkLabel}</span>
+        <span class="wrow">
+          <input class="linkin" readonly value={watchLink(app.room)} onfocus={(e) => e.currentTarget.select()} />
+          <button type="button" class="ghost ib" onclick={copyWatch}><span class="ico"><Icon name={watchCopied ? 'check' : 'link'} /></span>{watchCopied ? tr.linkCopied : tr.watchCopy}</button>
+        </span>
+      </label>
     </div>
   </div>
   {/if}
@@ -211,4 +222,7 @@
     .start-pair { flex: 1; flex-wrap: nowrap; gap: 6px; min-width: 0; }
     .start-pair button.primary:not(.big) { flex: 1; padding: 8px 6px; font-size: 13px; white-space: nowrap; text-align: center; }
   }
+  .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: 13px; }
+  .wrow { display: flex; gap: 8px; flex-wrap: wrap; }
+  .wrow input { flex: 1 1 200px; }
 </style>

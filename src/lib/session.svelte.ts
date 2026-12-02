@@ -92,10 +92,10 @@ export const readPuzzleCount = (): number => readSolved().length;
 
 export type Screen =
   | 'home' | 'localSetup' | 'botSetup' | 'pickW' | 'handoff' | 'pickB' | 'draft' | 'lobby' | 'game' | 'replay'
-  | 'puzzles' | 'campaign' | 'queue' | 'leaderboard' | 'learn' | 'settings' | 'online';
+  | 'puzzles' | 'campaign' | 'queue' | 'leaderboard' | 'learn' | 'settings' | 'online' | 'watch';
 
 /** Partie, Lobby, Auswahl, Übergabe und Draft: Kopf-Menü und Tab-Leiste sind dort ausgeblendet. */
-export const BUSY_SCREENS: readonly Screen[] = ['game', 'lobby', 'draft', 'pickW', 'pickB', 'handoff'];
+export const BUSY_SCREENS: readonly Screen[] = ['game', 'lobby', 'draft', 'pickW', 'pickB', 'handoff', 'watch'];
 
 /** Gewertete Partie: `key` eigenes Signaturpaar (privat nur in sessionStorage), `gameId` die gewertete Partie im
  *  Raum (Revanchen zählen nicht), `recs` alle bekannten signierten Einträge, `sent` so viele davon hat der Server,
@@ -160,6 +160,8 @@ class App {
   // Schachuhr, Abbruch-Timer, Remis-Angebot, Emotes
   clock = $state<ClockState | null>(null);
   clockNow = $state(Date.now());
+  /** Zuschauer im Raum (Gastgeber zählt selbst, der Gast bekommt die Zahl per `watchers`). */
+  watchers = $state(0);
   disconnectedAt = $state<number | null>(null);
   drawOffer = $state<'none' | 'outgoing' | 'incoming'>('none');
   emotesMuted = $state(false);

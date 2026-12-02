@@ -51,6 +51,7 @@
     clock = null,
     botThinking = false,
     replay = false,
+    replayLabel,
     draw = null,
     emotes = null,
     reactions = {},
@@ -78,6 +79,8 @@
     botThinking?: boolean;
     /** Schreibgeschützte Wiedergabe eines geteilten Replays. */
     replay?: boolean;
+    /** Statt „Wiedergabe“ (z. B. „Zuschauer“). */
+    replayLabel?: string;
     draw?: DrawControl | null;
     emotes?: EmoteControl | null;
     reactions?: Partial<Record<Color, Reaction>>;
@@ -504,7 +507,7 @@
 
     <div class="ctl">
       {#if replay}
-        <span class="replay-tag"><i></i>{tr.replayMode}</span>
+        <span class="replay-tag"><i></i>{replayLabel ?? tr.replayMode}</span>
       {:else if s.result}
         {#if onnewgame}<button type="button" class="btn primary" disabled={peerGone} onclick={onnewgame}>{tr.newGame}</button>{/if}
         {#if onshowresult}<button type="button" class="btn" onclick={onshowresult}>{tr.resultBtn}</button>{/if}

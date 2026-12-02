@@ -243,6 +243,11 @@ export async function openRoom(code: string, host: boolean) {
     }
   });
 
+  connNet.on('watchers', (d) => {
+    if (gen !== roomGen || app.isHost || !d || typeof d !== 'object') return;
+    app.watchers = Number.isInteger(d.n) ? Math.max(0, Math.min(d.n, 999)) : 0;
+  });
+
   connNet.on('lobby-cfg', (d) => {
     if (gen !== roomGen || app.isHost || !d || typeof d !== 'object') return;
     if (isGameFormat(d.format)) app.onlineFormat = d.format;
@@ -608,6 +613,7 @@ export function leave() {
   sent = [];
   app.netErrorKey = null;
   app.room = '';
+  app.watchers = 0;
   app.ranked = null;
   history.replaceState(null, '', location.pathname + location.search);
   app.screen = 'home';

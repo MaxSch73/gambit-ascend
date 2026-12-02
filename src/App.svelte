@@ -11,6 +11,8 @@
   import { BUSY_SCREENS, MATCH_PREFIX, readPuzzleCount, app } from './lib/session.svelte';
   import { botClient, cancelBot, openReplay, initPlayEffects } from './lib/play.svelte';
   import { joinRoom, leave, initOnlineEffects } from './lib/online.svelte';
+  import { initWatchEffects, leaveWatch, watch, watchRoom } from './lib/watch.svelte';
+  import Watch from './screens/Watch.svelte';
   import { cancelQueue, initRankedEffects, openLeaderboard } from './lib/ranked.svelte';
   import { formatHash, parseHash, type Route } from './lib/route';
   import Header from './screens/Header.svelte';
@@ -34,6 +36,7 @@
 
   initPlayEffects();
   initOnlineEffects();
+  initWatchEffects();
   initRankedEffects();
   void initAccount();
 
@@ -109,6 +112,7 @@
     const s = app.screen;
     if (s === 'home') return { kind: 'home' };
     if (s === 'replay') return { kind: 'replay', hash: location.hash };
+    if (s === 'watch') return { kind: 'watch', code: watch.room };
     if (app.room && (s === 'lobby' || s === 'game' || s === 'draft')) return { kind: 'room', code: app.room };
     const page = MENU_PAGES.find((p) => p === s);
     return page ? { kind: 'menu', page, mode: page === 'puzzles' ? app.puzzleMode : 'all' } : { kind: 'play' };
@@ -134,11 +138,15 @@
       openReplay(rep);
     } else if (r.kind === 'room') {
       if (r.code !== app.room) joinRoom(r.code);
+    } else if (r.kind === 'watch') {
+      if (app.room) leave();
+      if (r.code !== watch.room) void watchRoom(r.code);
     } else if (r.kind === 'play' && routeOfScreen().kind === 'play') {
       // schon in einer flüchtigen Ansicht: nichts zu tun
     } else if (r.kind === 'play' && history.length > 1) {
       history.back(); // Eintrag einer beendeten Partie überspringen
     } else {
+      if (watch.room) leaveWatch(false);
       if (app.room) leave();
       else {
         cancelBot();
@@ -173,6 +181,7 @@
     const r = parseHash(location.hash);
     if (r.kind === 'replay') showRoute(r);
     else if (r.kind === 'room') joinRoom(r.code);
+    else if (r.kind === 'watch') void watchRoom(r.code);
     else if (r.kind === 'menu') showRoute(r);
   }
 
@@ -229,6 +238,8 @@
     <Lobby />
   {:else if (app.screen === 'game' || app.screen === 'replay') && app.game}
     <Play />
+  {:else if app.screen === 'watch'}
+    <Watch />
   {/if}
 
   {#if app.showRules}<RulesDrawer onclose={() => (app.showRules = false)} />{/if}

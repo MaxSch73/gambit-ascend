@@ -286,3 +286,88 @@ export function newRoomCode(): string {
   }
   return out.join('');
 }
+
+/** Zuschauer-Kanal: an alle senden, Anzahl der anderen Teilnehmer (für den Gastgeber = Zuschauer). */
+export interface Cast {
+  send(type: string, data: unknown): void;
+  on(type: string, fn: (data: any) => void): void;
+  /** Wird bei jeder Änderung der Teilnehmerzahl aufgerufen. */
+  onCount: (n: number) => void;
+  readonly count: number;
+  leave(): void;
+}
+
+/** Eigener Raum `<code>-watch`, getrennt vom Spielraum: Zuschauer erreichen die Spieler nie direkt. */
+export async function connectCast(room: string): Promise<Cast> {
+  const id = room + '-watch';
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('net') === 'local') return localCast(id);
+  let r: Room;
+  try {
+    const { joinRoom } = await import('trystero');
+    r = joinRoom({ appId: APP_ID }, id);
+  } catch {
+    return { send: () => {}, on: () => {}, onCount: () => {}, get count() { return 0; }, leave: () => {} };
+  }
+  let closed = false;
+  const peers = new Set<string>();
+  const actions = new Map<string, MessageAction<any>>();
+  const handlers = new Map<string, (d: any) => void>();
+  const act = (type: string) => {
+    let a = actions.get(type);
+    if (!a) {
+      a = r.makeAction<any>(type);
+      actions.set(type, a);
+      a.onMessage((d) => { if (!closed) handlers.get(type)?.(d); });
+    }
+    return a;
+  };
+  const c: Cast = {
+    send(type, data) { if (!closed && peers.size) void act(type).send(plain(data)).catch(() => {}); },
+    on(type, fn) { handlers.set(type, fn); act(type); },
+    onCount: () => {},
+    get count() { return peers.size; },
+    leave() { if (closed) return; closed = true; handlers.clear(); try { void r.leave().catch(() => {}); } catch { /* ignore */ } },
+  };
+  r.onPeerJoin(({ peerId }) => { if (closed) return; peers.add(peerId); c.onCount(peers.size); });
+  r.onPeerLeave(({ peerId }) => { if (closed) return; peers.delete(peerId); c.onCount(peers.size); });
+  return c;
+}
+
+/** BroadcastChannel-Variante für ?net=local; Anwesenheit über _hi/_bye, weil der Kanal keine Teilnehmer kennt. */
+function localCast(id: string): Cast {
+  const ch = new BroadcastChannel(APP_ID + ':' + id);
+  const self = randomId();
+  const peers = new Set<string>();
+  const handlers = new Map<string, (d: any) => void>();
+  let closed = false;
+  const post = (m: Record<string, unknown>) => { if (!closed) try { ch.postMessage(m); } catch { /* ignore */ } };
+  const bye = () => { try { ch.postMessage({ from: self, type: '_bye' }); } catch { /* ignore */ } };
+  const c: Cast = {
+    send(type, data) { post({ from: self, type, data: plain(data) }); },
+    on(type, fn) { handlers.set(type, fn); },
+    onCount: () => {},
+    get count() { return peers.size; },
+    leave() {
+      if (closed) return;
+      bye();
+      closed = true;
+      if (typeof removeEventListener === 'function') removeEventListener('pagehide', bye);
+      try { ch.close(); } catch { /* ignore */ }
+    },
+  };
+  ch.onmessage = ({ data: m }) => {
+    if (closed || !m || typeof m !== 'object' || typeof m.from !== 'string' || m.from === self) return;
+    if (m.type === '_hi' || m.type === '_here') {
+      const fresh = !peers.has(m.from);
+      peers.add(m.from);
+      if (m.type === '_hi') post({ from: self, type: '_here' });
+      if (fresh) c.onCount(peers.size);
+      return;
+    }
+    if (m.type === '_bye') { if (peers.delete(m.from)) c.onCount(peers.size); return; }
+    if (typeof m.type === 'string') handlers.get(m.type)?.(m.data);
+  };
+  if (typeof addEventListener === 'function') addEventListener('pagehide', bye);
+  post({ from: self, type: '_hi' });
+  return c;
+}

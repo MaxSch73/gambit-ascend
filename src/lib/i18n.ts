@@ -129,6 +129,7 @@ const ACH_COPY: Record<Lang, Record<AchId, { name: string; desc: string }>> = {
     daily30: { name: 'One month', desc: 'Solved the daily puzzle thirty days in a row.' },
   },
 };
+export const watchersText = (n: number, lang: Lang) => (n === 1 ? t(lang).watchersOne : `${n} ${t(lang).watchersMany}`);
 export const achCopy = (id: AchId, lang: Lang) => ACH_COPY[lang][id];
 export const champCopy = (k: 'k' | 'q', lang: Lang) => CHAMP_COPY[lang][k];
 export const themeName = (id: ThemeId, lang: Lang): string => THEME_NAMES[lang][id];
@@ -256,6 +257,13 @@ const DE = {
   settingsCardText: 'Kartentext in der Partie',
   settingsFocus: 'Fokus-Modus in der Partie (Taste F)',
   achTitle: 'Erfolge',
+  watchTag: 'Zuschauer',
+  watchLeave: 'Zuschauen beenden',
+  watchWaiting: 'Warte auf die Partie … Der Gastgeber muss den Raum geöffnet haben.',
+  watchLinkLabel: 'Link zum Zuschauen',
+  watchCopy: 'Zuschauer-Link kopieren',
+  watchersOne: '1 schaut zu',
+  watchersMany: 'schauen zu',
   achNew: 'Neuer Erfolg',
   achLead: 'Abzeichen für besondere Momente. Sie liegen nur in diesem Browser.',
   achEarned: 'erreicht',
@@ -708,6 +716,13 @@ const EN: Dict = {
   settingsCardText: 'Card text during the game',
   settingsFocus: 'Focus mode during the game (key F)',
   achTitle: 'Achievements',
+  watchTag: 'Spectator',
+  watchLeave: 'Stop watching',
+  watchWaiting: 'Waiting for the game … The host must have the room open.',
+  watchLinkLabel: 'Link for spectators',
+  watchCopy: 'Copy spectator link',
+  watchersOne: '1 watching',
+  watchersMany: 'watching',
   achNew: 'New achievement',
   achLead: 'Badges for special moments. They are stored in this browser only.',
   achEarned: 'earned',
