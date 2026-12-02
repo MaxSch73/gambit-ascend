@@ -5,6 +5,7 @@
   import { CHAPTERS } from '../lib/campaign';
   import { PUZZLES, TUTORIAL_PUZZLES } from '../lib/puzzles';
   import { app, readSolved } from '../lib/session.svelte';
+  import { resetOnboarding } from '../lib/onboarding.svelte';
 
   const tr = $derived(t(prefs.lang));
   const solved = new Set(readSolved());
@@ -34,6 +35,11 @@
     <li>
       <button type="button" class="row" onclick={() => (app.showRules = true)}>
         <span class="n" aria-hidden="true">?</span><b>{tr.rules}</b><small>{tr.learnRulesDesc}</small>
+      </button>
+    </li>
+    <li>
+      <button type="button" class="row" onclick={() => { resetOnboarding(); app.screen = 'home'; }}>
+        <span class="n" aria-hidden="true">↺</span><b>{tr.learnRestart}</b><small>{tr.learnRestartDesc}</small>
       </button>
     </li>
   </ol>

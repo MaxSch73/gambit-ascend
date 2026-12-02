@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --no-warnings tests/engine.test.ts && node --no-warnings tests/ui.test.ts && node --no-warnings tests/net.test.ts && node --no-warnings tests/i18n.test.ts && node --no-warnings tests/bot.test.ts && node --no-warnings tests/bots.test.ts && node --no-warnings tests/features.test.ts && node --no-warnings tests/puzzles.test.ts && node --no-warnings tests/ranked.test.ts && node --no-warnings tests/perft.test.ts && node --no-warnings tests/analysis.test.ts && node --no-warnings tests/route.test.ts && node --no-warnings tests/sim.test.ts",
+    "test": "node --no-warnings tests/engine.test.ts && node --no-warnings tests/ui.test.ts && node --no-warnings tests/net.test.ts && node --no-warnings tests/i18n.test.ts && node --no-warnings tests/bot.test.ts && node --no-warnings tests/bots.test.ts && node --no-warnings tests/features.test.ts && node --no-warnings tests/puzzles.test.ts && node --no-warnings tests/ranked.test.ts && node --no-warnings tests/perft.test.ts && node --no-warnings tests/analysis.test.ts && node --no-warnings tests/route.test.ts && node --no-warnings tests/onboarding.test.ts && node --no-warnings tests/sim.test.ts",
     "sim": "node --no-warnings --env-file-if-exists=.env scripts/balance-sim.ts",
     "bench": "node --no-warnings scripts/bench-search.ts",
     "smoke": "node --no-warnings scripts/smoke.ts",

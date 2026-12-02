@@ -30,8 +30,7 @@ try {
     const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
     const page = watch(await ctx.newPage(), 'bot');
     await page.goto(base);
-    await page.getByRole('button', { name: /Gegen den Computer/ }).click();
-    await page.getByRole('button', { name: 'Partie starten' }).click();
+    await page.getByRole('button', { name: 'Partie starten' }).click(); // Startseite: Bot vorgewählt, Karten Standardauswahl, zwei Klicks genügen
     await square(page, 'e2').waitFor();
     const before = await boardText(page);
     await move(page, 'e2', 'e4');
@@ -47,8 +46,7 @@ try {
   {
     const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
     const host = watch(await ctx.newPage(), 'host');
-    await host.goto(base + '?net=local');
-    await host.getByRole('button', { name: /Online spielen/ }).click();
+    await host.goto(base + '?net=local#online'); // Online-Zwischenseite (auf der Startseite nur mobil und im Spielen-Menü verlinkt)
     await host.getByRole('button', { name: 'Raum erstellen' }).click();
     await host.waitForURL(/#room=/);
     const link = await host.getByRole('textbox', { name: /Einladungslink|Link/ }).inputValue();

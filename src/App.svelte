@@ -76,6 +76,12 @@
     document.documentElement.classList.toggle('no-motion', !prefs.motion);
   });
 
+  // Neuer Bildschirm beginnt oben (sonst bleibt die Scrollposition der Startseite stehen)
+  $effect(() => {
+    void app.screen;
+    window.scrollTo(0, 0);
+  });
+
   // Tischfarbe folgt dem Brett-Theme (Variablen in app.css)
   $effect(() => {
     document.documentElement.dataset.board = prefs.board;

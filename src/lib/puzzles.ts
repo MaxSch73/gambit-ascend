@@ -983,3 +983,8 @@ export function buildPuzzleState(setup: PuzzleSetup): State {
 
 /** Tutorial: das erste Rätsel jeder Karte, in Reihenfolge der Karten. */
 export const TUTORIAL_PUZZLES: readonly Puzzle[] = PUZZLES.filter((p, i) => PUZZLES.findIndex((q) => q.slot === p.slot && q.kind === p.kind) === i);
+
+/** Tageszahl seit 1970 im lokalen Kalender (Tagesrätsel, Serie). */
+export function dayNumber(d: Date): number {
+  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+}

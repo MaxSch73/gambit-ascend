@@ -13,7 +13,7 @@ import type { ClockState, TimeControlId } from './clock';
 import type { BotLevel } from './bot';
 import { PUZZLES } from './puzzles';
 import { sanitizeBotRating } from './elo';
-import { defaultBot, type BotId } from './bots';
+import { BOTS, defaultBot, type BotId } from './bots';
 import { sanitizeProgress } from './campaign';
 import { readJson, readSession, readText } from './storage';
 import type { Net } from '../net';
@@ -71,6 +71,9 @@ export const MATCH_PREFIX = 's27:match:';
 export const recKey = (code: string, host: boolean) => MATCH_PREFIX + code + (host ? ':h' : ':g');
 export const CAMPAIGN_KEY = 's27:campaign';
 export const BOT_ELO_KEY = 's27:botElo';
+export const LAST_BOT_KEY = 's27:lastBot';
+/** Zuletzt gewählter Bot; ein Wert, der nicht in BOTS steht, zählt als nicht gesetzt. */
+export const readLastBot = (): BotId | null => BOTS.find((b) => b.id === readText(LAST_BOT_KEY, ''))?.id ?? null;
 export const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
 export const FORMATS: readonly GameFormat[] = ['mirror', 'draft', 'free'];
 const PUZZLE_IDS = new Set(PUZZLES.map((p) => p.id));
@@ -137,7 +140,8 @@ class App {
   // Format- und Modus-Einstellungen
   localFormat = $state<GameFormat>('mirror');
   localTc = $state<TimeControlId>('none');
-  botId = $state<BotId>(defaultBot(2).id);
+  lastBot = $state<BotId | null>(readLastBot());
+  botId = $state<BotId>(this.lastBot ?? defaultBot(2).id);
   botColorPref = $state<'w' | 'b' | 'random'>('w');
   botFormat = $state<GameFormat>('mirror');
   botTc = $state<TimeControlId>('none');

@@ -12,8 +12,9 @@ import { BOT_RATING, rate } from './elo';
 import { botById, botReaction, defaultBot, type BotId, type BotEvent } from './bots';
 import { CHAPTERS } from './campaign';
 import { humanThinkMs } from './ui';
-import { writeJson } from './storage';
-import { type DraftSession, CAMPAIGN_KEY, BOT_ELO_KEY, app } from './session.svelte';
+import { writeJson, writeText } from './storage';
+import { markStep } from './onboarding.svelte';
+import { type DraftSession, CAMPAIGN_KEY, BOT_ELO_KEY, LAST_BOT_KEY, app } from './session.svelte';
 import { hostStart, leave } from './online.svelte';
 import { rankedOn, signRec, addRecs } from './ranked.svelte';
 const DRAFT_SLOTS: readonly DraftSlot[] = ['evo', 'hero', 'champ'];
@@ -131,6 +132,7 @@ export function replyDraw(accept: boolean) {
 
 export function startCampaign(idx: number) {
   const ch = CHAPTERS[idx];
+  markStep('campaign');
   startBotGame(ch.me, ch.bot, 'w', defaultBot(ch.level).id, 'free', 'none');
   app.game = { ...app.game!, campaign: idx };
 }
@@ -172,7 +174,14 @@ export function beginLocalSetup() {
   }
 }
 
+/** Zuletzt gewählter Bot (Vorauswahl beim nächsten Besuch, Revanche auf der Startseite). */
+function rememberBot() {
+  app.lastBot = app.botId;
+  writeText(LAST_BOT_KEY, app.botId);
+}
+
 export function beginBotSetup() {
+  rememberBot();
   const humanColor = resolveBotColor();
   if (app.botFormat === 'mirror') {
     const lo = app.mirrorLoadout;
@@ -181,12 +190,21 @@ export function beginBotSetup() {
     app.draftSession = { mode: 'bot', state: createDraft(), tc: app.botTc, botId: app.botId, myColor: humanColor };
     app.screen = 'draft';
   } else {
-    const myLo = sanitizeLoadout(app.loadout);
-    const botLo = rollMirrorLoadout(makeNonce());
-    const wLo = humanColor === 'w' ? myLo : botLo;
-    const bLo = humanColor === 'b' ? myLo : botLo;
-    startBotGame(wLo, bLo, humanColor, app.botId, 'free', app.botTc);
+    startFreeBotGame(humanColor);
   }
+}
+
+/** Eigene Karten (sanitizeLoadout) gegen eine zufällige Auswahl des Bots, ohne Zwischenschritt. */
+function startFreeBotGame(humanColor: Color) {
+  const myLo = sanitizeLoadout(app.loadout);
+  const botLo = rollMirrorLoadout(makeNonce());
+  startBotGame(humanColor === 'w' ? myLo : botLo, humanColor === 'b' ? myLo : botLo, humanColor, app.botId, 'free', app.botTc);
+}
+
+/** Startseite: zwei Klicks bis zur Partie (Bot wählen, starten). Karten aus der Standardauswahl, Farbe und Zeit wie eingestellt. */
+export function quickStartBot() {
+  rememberBot();
+  startFreeBotGame(resolveBotColor());
 }
 
 // ---------- Offener Draft ----------
@@ -436,6 +454,7 @@ export function initPlayEffects() {
     if (g.bot.id) untrack(() => botSays(g.bot!.id!, other(g.me!), { kind: 'end', won: w === null ? null : w !== g.me }));
     app.botRating = { rating: r, games: cur.games + 1 };
     writeJson(BOT_ELO_KEY, app.botRating);
+    markStep('game');
     app.game = { ...g, bot: { ...g.bot, delta: r - cur.rating } };
   });
 

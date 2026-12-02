@@ -1,7 +1,7 @@
 // Rätsel-Pool für Tagesrätsel und Puzzle Rush: handgemachte Rätsel plus generierte (scripts/gen-puzzles.ts).
 import type { Action, Kind } from '../core/chess.ts';
 import { champCopy, evoCopy, heroCopy } from './i18n.ts';
-import { PUZZLES, type CardSlot, type Puzzle, type PuzzleSetup } from './puzzles.ts';
+import { PUZZLES, dayNumber, type CardSlot, type Puzzle, type PuzzleSetup } from './puzzles.ts';
 import { GENERATED } from './rushPuzzles.data.ts';
 
 export interface GeneratedPuzzle {
@@ -39,10 +39,7 @@ function toPuzzle(g: GeneratedPuzzle, i: number): Puzzle {
 
 export const POOL: readonly Puzzle[] = [...PUZZLES, ...GENERATED.map(toPuzzle)];
 
-/** Tageszahl seit 1970 im lokalen Kalender. */
-export function dayNumber(d: Date): number {
-  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
-}
+export { dayNumber };
 
 /** Tagesrätsel: für alle am selben Kalendertag dasselbe, gestreut über den Pool. */
 export function dailyPuzzle(d: Date, pool: readonly Puzzle[] = POOL): Puzzle {
