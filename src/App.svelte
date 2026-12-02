@@ -79,6 +79,8 @@
   import { decodeReplay, REPLAY_HASH_PREFIX, type ReplayData } from './lib/replay';
   import { PUZZLES } from './lib/puzzles';
   import { BOT_RATING, rate, sanitizeBotRating } from './lib/elo';
+  import { BOTS, botById, botReaction, defaultBot, type BotId, type BotEvent } from './lib/bots';
+  import BotPortrait from './lib/BotPortrait.svelte';
   import { CHAPTERS, sanitizeProgress } from './lib/campaign';
   import { cardStats, humanThinkMs, replayStates } from './lib/ui';
   import { keysWithPrefix, readJson, readSession, readText, removeKey, writeJson, writeSession, writeText } from './lib/storage';
@@ -95,7 +97,8 @@
     key?: string;
     format: GameFormat;
     tc: TimeControlId;
-    bot?: { level: BotLevel; delta?: number };
+    /** Bot-Partie: Stärkegruppe und Bot mit Charakter (src/lib/bots.ts; fehlt bei älteren gespeicherten Partien). */
+    bot?: { level: BotLevel; id?: BotId; delta?: number };
     /** Kapitel der Kampagne (Index in CHAPTERS). */
     campaign?: number;
   };
@@ -119,7 +122,7 @@
   };
   type DraftSession =
     | { mode: 'local'; state: DraftState; tc: TimeControlId }
-    | { mode: 'bot'; state: DraftState; tc: TimeControlId; botLevel: BotLevel; myColor: Color }
+    | { mode: 'bot'; state: DraftState; tc: TimeControlId; botId: BotId; myColor: Color }
     | {
         mode: 'online';
         state: DraftState;
@@ -140,7 +143,6 @@
 
   const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
   const FORMATS: readonly GameFormat[] = ['mirror', 'draft', 'free'];
-  const BOT_LEVELS: readonly BotLevel[] = [1, 2, 3];
   const PUZZLE_IDS = new Set(PUZZLES.map((p) => p.id));
   const DRAFT_SLOTS: readonly DraftSlot[] = ['evo', 'hero', 'champ'];
   const PIECE_KINDS: readonly Kind[] = ['p', 'n', 'b', 'r'];
@@ -272,7 +274,7 @@
   // Format- & Modus-Einstellungen
   let localFormat = $state<GameFormat>('mirror');
   let localTc = $state<TimeControlId>('none');
-  let botLevel = $state<BotLevel>(2);
+  let botId = $state<BotId>(defaultBot(2).id);
   let botColorPref = $state<'w' | 'b' | 'random'>('w');
   let botFormat = $state<GameFormat>('mirror');
   let botTc = $state<TimeControlId>('none');
@@ -362,7 +364,9 @@
     if (!g?.bot || !g.s.result || !g.me || g.bot.delta !== undefined) return;
     const w = g.s.result.winner;
     const cur = untrack(() => botRating);
-    const r = rate(cur.rating, BOT_RATING[g.bot.level], w === null ? 0.5 : w === g.me ? 1 : 0, cur.games);
+    const oppElo = g.bot.id ? botById(g.bot.id).elo : BOT_RATING[g.bot.level];
+    const r = rate(cur.rating, oppElo, w === null ? 0.5 : w === g.me ? 1 : 0, cur.games);
+    if (g.bot.id) untrack(() => botSays(g.bot!.id!, other(g.me!), { kind: 'end', won: w === null ? null : w !== g.me }));
     botRating = { rating: r, games: cur.games + 1 };
     writeJson(BOT_ELO_KEY, botRating);
     game = { ...g, bot: { ...g.bot, delta: r - cur.rating } };
@@ -381,7 +385,7 @@
 
   function startCampaign(idx: number) {
     const ch = CHAPTERS[idx];
-    startBotGame(ch.me, ch.bot, 'w', ch.level, 'free', 'none');
+    startBotGame(ch.me, ch.bot, 'w', defaultBot(ch.level).id, 'free', 'none');
     game = { ...game!, campaign: idx };
   }
 
@@ -514,7 +518,7 @@
     if (!ds) return { w: tr.white, b: tr.black };
     if (ds.mode === 'local') return { w: tr.white, b: tr.black };
     if (ds.mode === 'bot') {
-      const botLbl = `Bot (${botLevelName(ds.botLevel, prefs.lang)})`;
+      const botLbl = botById(ds.botId).name;
       const myLbl = cleanName(name, tr.defaultPlayer);
       return ds.myColor === 'w' ? { w: myLbl, b: botLbl } : { w: botLbl, b: myLbl };
     }
@@ -597,6 +601,14 @@
     return Math.random() < 0.5 ? 'w' : 'b';
   }
 
+  /** Bewertung der letzten Bot-Suche aus Sicht des Bots (für Sprüche nach groben Fehlern). */
+  let botEval: number | null = null;
+
+  function botSays(id: BotId, color: Color, e: BotEvent) {
+    const emote = botReaction(botById(id), e);
+    if (emote && !emotesMuted && screen === 'game') showReaction(color, emote);
+  }
+
   function showReaction(color: Color, id: EmoteId) {
     const text = emoteLabel(id, prefs.lang);
     reactions = { ...reactions, [color]: { text, seq: ++reactionSeq } };
@@ -665,14 +677,17 @@
     screen = 'game';
   }
 
-  function startBotGame(wLo: Loadout, bLo: Loadout, humanColor: Color, level: BotLevel, format: GameFormat, tc: TimeControlId) {
+  function startBotGame(wLo: Loadout, bLo: Loadout, humanColor: Color, id: BotId, format: GameFormat, tc: TimeControlId) {
     cancelBot();
     hideResult = false;
     resetMatchExtras(tc);
-    const botLbl = `Bot (${botLevelName(level, prefs.lang)})`;
+    const bot = botById(id);
+    const botLbl = bot.name;
     const myLbl = cleanName(name, tr.defaultPlayer);
     const names: Record<Color, string> = humanColor === 'w' ? { w: myLbl, b: botLbl } : { w: botLbl, b: myLbl };
-    game = { s: newGame(wLo, bLo), names, me: humanColor, actions: [], format, tc, bot: { level } };
+    game = { s: newGame(wLo, bLo), names, me: humanColor, actions: [], format, tc, bot: { level: bot.level, id: bot.id } };
+    botEval = null;
+    setTimeout(() => botSays(bot.id, other(humanColor), { kind: 'start' }), 700);
     flipped = humanColor === 'b';
     screen = 'game';
   }
@@ -693,16 +708,16 @@
     const humanColor = resolveBotColor();
     if (botFormat === 'mirror') {
       const lo = mirrorLoadout;
-      startBotGame(lo, lo, humanColor, botLevel, 'mirror', botTc);
+      startBotGame(lo, lo, humanColor, botId, 'mirror', botTc);
     } else if (botFormat === 'draft') {
-      draftSession = { mode: 'bot', state: createDraft(), tc: botTc, botLevel, myColor: humanColor };
+      draftSession = { mode: 'bot', state: createDraft(), tc: botTc, botId, myColor: humanColor };
       screen = 'draft';
     } else {
       const myLo = sanitizeLoadout(loadout);
       const botLo = rollMirrorLoadout(makeNonce());
       const wLo = humanColor === 'w' ? myLo : botLo;
       const bLo = humanColor === 'b' ? myLo : botLo;
-      startBotGame(wLo, bLo, humanColor, botLevel, 'free', botTc);
+      startBotGame(wLo, bLo, humanColor, botId, 'free', botTc);
     }
   }
 
@@ -747,7 +762,7 @@
       startLocalGame(los.w, los.b, 'draft', ds.tc);
     } else if (ds.mode === 'bot') {
       draftSession = null;
-      startBotGame(los.w, los.b, ds.myColor, ds.botLevel, 'draft', ds.tc);
+      startBotGame(los.w, los.b, ds.myColor, ds.botId, 'draft', ds.tc);
     } else {
       if (!ds.hostNonce || !ds.guestNonce) return;
       const hostSide: PlayerSide = { name: ds.hostName, loadout: ds.hostColor === 'w' ? los.w : los.b };
@@ -831,10 +846,18 @@
     const targetPly = g.s.ply;
     const snap = g.s;
     const level = g.bot.level;
+    const id = g.bot.id;
+    const botColor = snap.turn;
     // Sichtbares Nachdenken: menschlich gestreut, nie kürzer als die Suche selbst
     const until = performance.now() + humanThinkMs(snap, level, Math.random());
-    botClient.requestMove(snap, level).then((res) => {
+    botClient.requestMove(snap, level, { bot: id }).then((res) => {
       if (gen !== botReqGen) return;
+      // Spruch, wenn der letzte Zug des Gegners die Bewertung aus Sicht des Bots stark verschoben hat
+      if (id && res) {
+        const now = res.score * (botColor === 'w' ? 1 : -1);
+        if (botEval !== null) botSays(id, botColor, { kind: 'move', before: botEval, after: now });
+        botEval = now;
+      }
       setTimeout(() => {
         if (gen !== botReqGen) return;
         botThinking = false;
@@ -1491,11 +1514,11 @@
     const plan = restartPlan({ format: g.format, me: g.me, loadout: g.s.loadout }, swap, makeNonce());
     if (plan.kind === 'draft') {
       draftSession = g.bot && plan.me
-        ? { mode: 'bot', state: createDraft(), tc: g.tc, botLevel: g.bot.level, myColor: plan.me }
+        ? { mode: 'bot', state: createDraft(), tc: g.tc, botId: g.bot.id ?? defaultBot(g.bot.level).id, myColor: plan.me }
         : { mode: 'local', state: createDraft(), tc: g.tc };
       screen = 'draft';
     } else if (g.bot && plan.me) {
-      startBotGame(plan.w, plan.b, plan.me, g.bot.level, g.format, g.tc);
+      startBotGame(plan.w, plan.b, plan.me, g.bot.id ?? defaultBot(g.bot.level).id, g.format, g.tc);
     } else {
       startLocalGame(plan.w, plan.b, g.format, g.tc);
     }
@@ -1946,22 +1969,27 @@
 
       <div class="cfg-panel">
         <div class="cfg-two">
-          <div class="cfg-row">
+          <div class="cfg-row bot-row">
             <span class="cfg-lbl">{tr.botLevelLabel}</span>
-            <div class="pills" role="radiogroup" aria-label={tr.botLevelLabel}>
-              {#each BOT_LEVELS as lv}
+            <div class="bots" role="radiogroup" aria-label={tr.botLevelLabel}>
+              {#each BOTS as b (b.id)}
                 <button
                   type="button"
-                  class="pill"
+                  class="bot-card"
                   role="radio"
-                  aria-checked={botLevel === lv}
-                  class:on={botLevel === lv}
-                  onclick={() => (botLevel = lv)}
+                  aria-checked={botId === b.id}
+                  class:on={botId === b.id}
+                  onclick={() => (botId = b.id)}
                 >
-                  {botLevelName(lv, prefs.lang)}
+                  <BotPortrait bot={b} size={40} />
+                  <span class="bot-txt">
+                    <b>{b.name}</b>
+                    <small class="tnum">{b.elo} · {botLevelName(b.level, prefs.lang)}</small>
+                  </span>
                 </button>
               {/each}
             </div>
+            <p class="bot-style muted">{botById(botId).style[prefs.lang]}</p>
           </div>
 
           <div class="cfg-row">
@@ -2160,7 +2188,7 @@
             <div>
               <b>{i + 1}. {ch.title[prefs.lang]}</b>
               <small>{ch.story[prefs.lang]}</small>
-              <small class="ch-meta">Bot {botLevelName(ch.level, prefs.lang)}</small>
+              <small class="ch-meta">{defaultBot(ch.level).name} · {botLevelName(ch.level, prefs.lang)}</small>
             </div>
             <button type="button" class={i === campaignDone ? 'primary' : 'ghost'} disabled={locked} onclick={() => startCampaign(i)}>
               {locked ? tr.campaignLocked : i < campaignDone ? tr.campaignReplay : tr.campaignPlay}
@@ -2359,7 +2387,7 @@
         {#if canRestart}
           <button type="button" class="primary result-main" disabled={busy} onclick={() => restart(false)}>
             <b>{starting ? tr.starting : game.campaign !== undefined ? (game.s.result.winner === game.me && game.campaign + 1 < CHAPTERS.length ? tr.campaignNext : tr.campaignRetry) : tr.newGame}</b>
-            <small>{[formatName(game.format, prefs.lang), timeControlName(game.tc, prefs.lang), game.bot ? `Bot ${botLevelName(game.bot.level, prefs.lang)}` : null].filter(Boolean).join(' · ')}</small>
+            <small>{[formatName(game.format, prefs.lang), timeControlName(game.tc, prefs.lang), game.bot ? (game.bot.id ? `${botById(game.bot.id).name} (${botById(game.bot.id).elo})` : `Bot ${botLevelName(game.bot.level, prefs.lang)}`) : null].filter(Boolean).join(' · ')}</small>
           </button>
         {:else}
           <p class="muted">{tr.hostCanRematch}</p>
@@ -2520,6 +2548,22 @@
   }
   .pill:hover { background: var(--panel-2); border-color: var(--muted); }
   .pill.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
+
+  /* Bots mit Charakter */
+  .bot-row { grid-column: 1 / -1; }
+  .bots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .bot-card {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; text-align: left;
+    border: 1px solid var(--line); background: var(--table); color: var(--ink); cursor: pointer; min-width: 0;
+    transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
+  }
+  .bot-card:hover { background: var(--panel-2); border-color: var(--muted); }
+  .bot-card.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .bot-txt { display: grid; gap: 1px; min-width: 0; }
+  .bot-txt b { font-size: 15px; }
+  .bot-txt small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bot-style { margin: 2px 0 0; font-size: 14px; }
+  @media (max-width: 640px) { .bots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
   /* Spiegel-Loadout Vorschau */
   .mirror-box {

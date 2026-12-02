@@ -1,6 +1,7 @@
 // Balance-Simulation für Gambit Ascend: Bot gegen Bot, Karte gegen Karte, parallel in Worker-Threads.
 //
 //   npm run sim -- [--games=32] [--strengths=weak,strong] [--slots=evo,hero,champ] [--workers=N] [--max-plies=160] [--seed=1]
+//   npm run sim -- --bots [--games=20] [--workers=11]   Rundenturnier der Bots aus src/lib/bots.ts → Elo-Schätzung
 //
 // Pro Slot (Evolution, Held, Champion) spielt jede Karte (plus „ohne“ als Referenz) gegen jede andere.
 // Die übrigen Slots sind auf beiden Seiten gleich und wechseln je Partiepaar, damit nur der getestete Slot zählt.
@@ -14,6 +15,7 @@ import {
   type State, type Loadout, type Color, type Kind,
 } from '../src/core/chess.ts';
 import { evaluate, pickBotMove, type BotLevel } from '../src/lib/bot.ts';
+import { BOTS, botById, botOptions } from '../src/lib/bots.ts';
 
 type Slot = 'evo' | 'hero' | 'champ';
 type Card = Kind | null;
@@ -108,6 +110,73 @@ function runJob(job: Job): Result {
   return { job, scoreA, plies: s.ply, reason, aWhite, use: { a: use[aColor], b: use[aColor === 'w' ? 'b' : 'w'] } };
 }
 
+// ---------- Rundenturnier der Bots (Elo) ----------
+// Jeder Bot spielt mit seinen echten Einstellungen (Zeitbudget, Tiefe, Gewichte) wie im Browser. Die Ergebnisse
+// hängen daher von der Rechnerlast ab: lieber wenige Worker (etwa ein Worker je physischem Kern).
+
+interface BotJob { a: string; b: string; g: number; seed: number; maxPlies: number }
+interface BotGame { a: string; b: string; scoreA: number; reason: string }
+
+function runBotGame(job: BotJob): BotGame {
+  const rnd = mulberry32((job.seed * 7919 + job.g * 104729 + job.a.length * 31 + job.b.charCodeAt(0)) >>> 0);
+  const pick = <T>(xs: T[]) => xs[Math.floor(rnd() * xs.length)];
+  const kinds: Kind[] = ['p', 'n', 'b', 'r'];
+  const evo = pick(kinds);
+  const lo: Loadout = { evo, hero: pick(kinds.filter((k) => k !== evo)), champ: pick(['k', 'q'] as const) };
+  const aWhite = (job.g & 1) === 0;
+  let s: State = newGame(lo, lo);
+  for (const mv of BOOK[(job.g >> 1) % BOOK.length].split(' ')) s = play(s, { t: 'move', from: sqOf(mv.slice(0, 2)), to: sqOf(mv.slice(2, 4)) })!;
+  while (!s.result && s.ply < job.maxPlies) {
+    const bot = botById((s.turn === 'w') === aWhite ? job.a : job.b);
+    const res = pickBotMove(s, bot.level, { ...botOptions(bot), seed: (job.seed + job.g * 977 + s.ply * 131) >>> 0 });
+    if (!res) break;
+    s = play(s, res.action)!;
+  }
+  let winner: Color | null = s.result ? s.result.winner : null;
+  let reason: string = s.result ? s.result.reason : 'limit';
+  if (!s.result) {
+    const ev = evaluate(s);
+    if (Math.abs(ev) >= 250) { winner = ev > 0 ? 'w' : 'b'; reason = 'limit-eval'; }
+  }
+  const aColor: Color = aWhite ? 'w' : 'b';
+  return { a: job.a, b: job.b, scoreA: winner === null ? 0.5 : winner === aColor ? 1 : 0, reason };
+}
+
+/** Elo aus Rundenturnier (Bradley-Terry, iterativ), verankert: ANCHOR hat ANCHOR_ELO. */
+const ANCHOR = 'kasimir';
+const ANCHOR_ELO = 1300; // entspricht der früheren Vereinsstufe (gleiche Suchtiefe), siehe BOT_RATING in src/lib/elo.ts
+function fitElo(games: BotGame[], ids: string[]): Record<string, number> {
+  const r: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 0]));
+  // Je Paarung ein gedachtes Remis, damit 100 % nicht unendlich viel Elo ergeben
+  games = [...games, ...ids.flatMap((a, i) => ids.slice(i + 1).map((b) => ({ a, b, scoreA: 0.5, reason: 'prior' })))];
+  for (let it = 0; it < 4000; it++) {
+    const grad: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 0]));
+    for (const g of games) {
+      const e = 1 / (1 + 10 ** ((r[g.b] - r[g.a]) / 400));
+      grad[g.a] += g.scoreA - e;
+      grad[g.b] -= g.scoreA - e;
+    }
+    for (const id of ids) r[id] += 2 * grad[id];
+  }
+  const shift = ANCHOR_ELO - r[ANCHOR];
+  return Object.fromEntries(ids.map((id) => [id, Math.round(r[id] + shift)]));
+}
+
+function reportBots(games: BotGame[], elapsed: number): void {
+  const ids = BOTS.map((b) => b.id as string);
+  const elo = fitElo(games, ids);
+  console.log('# Gambit Ascend: Rundenturnier der Bots\n');
+  console.log(`Partien: ${games.length}, Dauer ${elapsed.toFixed(0)} s. Elo verankert: ${ANCHOR} = ${ANCHOR_ELO}.\n`);
+  console.log(`| Bot | ${ids.join(' | ')} | Punkte | Elo (Sim) | Elo (bots.ts) |`);
+  console.log(`| --- |${ids.map(() => ' ---: |').join('')} ---: | ---: | ---: |`);
+  for (const x of ids) {
+    const cell = (y: string) => games.flatMap((g) => (g.a === x && g.b === y ? [g.scoreA] : g.a === y && g.b === x ? [1 - g.scoreA] : []));
+    const row = ids.map((y) => (x === y ? '—' : fmt(ci(cell(y)))));
+    const all = ids.flatMap((y) => (x === y ? [] : cell(y)));
+    console.log(`| ${botById(x).name} | ${row.join(' | ')} | ${fmt(ci(all))} | ${elo[x]} | ${botById(x).elo} |`);
+  }
+}
+
 // ---------- Auswertung ----------
 
 const label = (slot: Slot, c: Card) => {
@@ -169,8 +238,28 @@ function report(results: Result[], strengths: string[], slots: Slot[], elapsed: 
 // ---------- Ablauf ----------
 
 if (!isMainThread) {
-  const jobs = workerData as Job[];
-  parentPort!.postMessage(jobs.map(runJob));
+  const data = workerData as { bots: BotJob[] } | Job[];
+  parentPort!.postMessage(Array.isArray(data) ? data.map(runJob) : data.bots.map(runBotGame));
+} else if (process.argv.includes('--bots')) {
+  const arg = (k: string, d: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
+  const games = Math.max(2, Number(arg('games', '20')) & ~1);
+  const workers = Math.max(1, Number(arg('workers', String(Math.max(1, Math.floor(availableParallelism() / 2) - 1)))));
+  const seed = Number(arg('seed', '1'));
+  const maxPlies = Number(arg('max-plies', '160'));
+  const jobs: BotJob[] = [];
+  for (let i = 0; i < BOTS.length; i++) for (let j = i + 1; j < BOTS.length; j++) {
+    for (let g = 0; g < games; g++) jobs.push({ a: BOTS[i].id, b: BOTS[j].id, g, seed, maxPlies });
+  }
+  const t0 = performance.now();
+  const chunks: BotJob[][] = Array.from({ length: Math.min(workers, jobs.length) }, () => []);
+  jobs.forEach((j, i) => chunks[i % chunks.length].push(j));
+  console.error(`${jobs.length} Partien auf ${chunks.length} Worker …`);
+  const parts = await Promise.all(chunks.map((c) => new Promise<BotGame[]>((res, rej) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: { bots: c } });
+    w.once('message', res);
+    w.once('error', rej);
+  })));
+  reportBots(parts.flat(), (performance.now() - t0) / 1000);
 } else {
   const arg = (k: string, d: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
   const games = Math.max(2, Number(arg('games', '32')) & ~1);

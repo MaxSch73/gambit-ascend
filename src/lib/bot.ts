@@ -3,7 +3,7 @@
 // Pure TypeScript, zero DOM dependencies, deterministic when seeded.
 
 import {
-  play, playKnown, searchStep, cloneState, legalActions, inCheck, evolved, isShielded, isFrozen,
+  play, playKnown, searchStep, positionKey, cloneState, legalActions, inCheck, evolved, isShielded, isFrozen,
   EVOS, fileOf, rankOf, other,
   type State, type Action, type Color, type Kind,
 } from '../core/chess.ts';
@@ -21,7 +21,21 @@ export interface BotOptions {
   timeBudgetMs?: number;
   seed?: number;
   maxDepth?: number;
+  /** Überschreiben die Stufe: Tiefe der Ruhezugsuche und Zufallsbreite unter fast gleich guten Zügen (cp). */
+  maxQDepth?: number;
+  varietyCp?: number;
+  /** Stil des Bots (src/lib/bots.ts); ohne Angabe neutral. */
+  weights?: EvalWeights;
 }
+
+/** Stil über Bewertungsgewichte: Faktoren auf Evolution, unbenutzten Helden und Bauernschild, Angriff in cp je Figur am gegnerischen König. */
+export interface EvalWeights {
+  evo: number;
+  hero: number;
+  safety: number;
+  attack: number;
+}
+export const NEUTRAL_WEIGHTS: EvalWeights = { evo: 1, hero: 1, safety: 1, attack: 0 };
 
 export interface KeyMoment {
   ply: number;
@@ -55,6 +69,9 @@ const PHASE_WEIGHT: Record<Kind, number> = {
   q: 4,
   k: 0,
 };
+
+/** Wert eines noch unbenutzten Helden (cp). */
+const HERO_HOLD: Record<Kind, number> = { p: 45, n: 12, b: 45, r: 45, q: 45, k: 45 };
 
 const EVO_BONUS: Partial<Record<Kind, number>> = {
   p: 35,
@@ -173,7 +190,7 @@ const flipSq = (sq: number): number => ((7 - rankOf(sq)) << 3) | fileOf(sq);
  * Evaluates a position in centipawns from White's perspective (+100 = +1 pawn for White).
  * Includes tapered PSTs, pawn structure, king safety, and full Gambit-Ascend ability awareness.
  */
-export function evaluate(s: State): number {
+export function evaluate(s: State, w: EvalWeights = NEUTRAL_WEIGHTS): number {
   if (s.result) {
     if (s.result.winner === null) return 0;
     const mate = MATE_SCORE - s.ply;
@@ -312,11 +329,17 @@ export function evaluate(s: State): number {
       case 'b': {
         pieceMg += PST_BISHOP[relSq];
         pieceEg += PST_BISHOP[relSq];
+        const m = slideMobility(board, sq, true, false) - 7;
+        pieceMg += m * 4;
+        pieceEg += m * 4;
         break;
       }
       case 'r': {
         pieceMg += PST_ROOK[relSq];
         pieceEg += PST_ROOK[relSq];
+        const m = slideMobility(board, sq, false, true) - 7;
+        pieceMg += m * 2;
+        pieceEg += m * 4;
         const ownPawns = p.c === 'w' ? wPawnCount[f] : bPawnCount[f];
         const oppPawns = p.c === 'w' ? bPawnCount[f] : wPawnCount[f];
         if (ownPawns === 0) {
@@ -346,16 +369,16 @@ export function evaluate(s: State): number {
         if (p.k === 'p') {
           // Diminishing returns for multiple Veteran pawns so the bot develops pieces too.
           const count = p.c === 'w' ? ++wEvoPawns : ++bEvoPawns;
-          const pawnEvoBonus = count === 1 ? fullBonus : count === 2 ? 20 : 8;
+          const pawnEvoBonus = (count === 1 ? fullBonus : count === 2 ? 20 : 8) * w.evo;
           pieceMg += pawnEvoBonus;
           pieceEg += pawnEvoBonus;
         } else {
-          pieceMg += fullBonus;
-          pieceEg += fullBonus;
+          pieceMg += fullBonus * w.evo;
+          pieceEg += fullBonus * w.evo;
         }
       } else if (p.charge > 0) {
         const progress = Math.min(1, p.charge / evoDef.need);
-        const partial = Math.round(progress * fullBonus * (p.k === 'p' ? 0.25 : 0.45));
+        const partial = Math.round(progress * fullBonus * (p.k === 'p' ? 0.25 : 0.45) * w.evo);
         pieceMg += partial;
         pieceEg += partial;
       }
@@ -382,6 +405,12 @@ export function evaluate(s: State): number {
       pieceEg += shieldBonus;
     }
 
+    // Angriffslust: Figuren (ohne Bauern und König) höchstens 2 Felder vom gegnerischen König
+    if (w.attack && p.k !== 'p' && p.k !== 'k') {
+      const ek = p.c === 'w' ? bKingSq : wKingSq;
+      if (ek >= 0 && Math.abs(fileOf(ek) - f) <= 2 && Math.abs(rankOf(ek) - r) <= 2) pieceMg += w.attack;
+    }
+
     mg += sign * pieceMg;
     eg += sign * pieceEg;
   }
@@ -405,12 +434,14 @@ export function evaluate(s: State): number {
   if (bBishops >= 2) { mg -= 28; eg -= 36; }
 
   // King pawn shield in middlegame.
-  mg += kingShieldBonus(board, wKingSq, 'w');
-  mg -= kingShieldBonus(board, bKingSq, 'b');
+  mg += kingShieldBonus(board, wKingSq, 'w') * w.safety;
+  mg -= kingShieldBonus(board, bKingSq, 'b') * w.safety;
 
   // Unused Hero value (+45 if hero piece is still alive on board).
-  if (wHeroKind && !s.heroUsed.w && wHasHeroPiece) { mg += 45; eg += 45; }
-  if (bHeroKind && !s.heroUsed.b && bHasHeroPiece) { mg -= 45; eg -= 45; }
+  // Der Kundschafter hält weniger zurück: Sein Tausch bringt meist nur Stellungsgewinn (Entwicklung, aktivere Figur),
+  // mit 45 cp Haltewert würde der Bot ihn nie einsetzen.
+  if (wHeroKind && !s.heroUsed.w && wHasHeroPiece) { const v = HERO_HOLD[wHeroKind] * w.hero; mg += v; eg += v; }
+  if (bHeroKind && !s.heroUsed.b && bHasHeroPiece) { const v = HERO_HOLD[bHeroKind] * w.hero; mg -= v; eg -= v; }
 
   // Champion readiness bonus (+35 ready, small ramp when within 6 plies).
   const wChampVal = championReadinessBonus(s, 'w', wHasChampPiece);
@@ -427,6 +458,25 @@ export function evaluate(s: State): number {
 
   return Math.round((mg * mgPhase + eg * egPhase) / 24) + tempo;
 }
+
+/** Erreichbare Felder einer Langschrittfigur (leer oder gegnerisch besetzt). Ohne Rammbock und Versteinerung: nur Bewertung. */
+function slideMobility(board: State['board'], sq: number, diag: boolean, ortho: boolean): number {
+  const c = board[sq]!.c, f0 = sq & 7, r0 = sq >> 3;
+  let n = 0;
+  for (let d = 0; d < 8; d++) {
+    const df = MOB_DIRS[d][0], dr = MOB_DIRS[d][1];
+    if (df && dr ? !diag : !ortho) continue;
+    let f = f0 + df, r = r0 + dr;
+    while (f >= 0 && f < 8 && r >= 0 && r < 8) {
+      const q = board[(r << 3) | f];
+      if (q) { if (q.c !== c) n++; break; }
+      n++;
+      f += df; r += dr;
+    }
+  }
+  return n;
+}
+const MOB_DIRS: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 function kingShieldBonus(board: State['board'], kSq: number, c: Color): number {
   if (kSq < 0) return 0;
@@ -687,6 +737,12 @@ function nullStep(s: State): State {
   return n;
 }
 
+/** Wurzelbonus (cp) für einen Kundschafter-Tausch, sonst 0. ponytail: fester Wert, genauer wäre Lernen aus Partien. */
+const SCOUT_BONUS = 30;
+function scoutBonus(s: State, a: Action): number {
+  return a.t === 'hero' && a.target !== undefined && s.board[a.from]?.k === 'n' ? SCOUT_BONUS : 0;
+}
+
 // ---------- Negamax + Alpha-Beta + Iterative Deepening + Quiescence ----------
 
 interface LevelConfig {
@@ -721,12 +777,15 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   const cfg = LEVEL_CONFIG[level];
   const budgetMs = Math.max(1, opts?.timeBudgetMs ?? cfg.defaultBudgetMs);
   const maxDepth = Math.max(1, opts?.maxDepth ?? cfg.maxDepth);
-  const maxQDepth = cfg.maxQDepth;
+  const maxQDepth = opts?.maxQDepth ?? cfg.maxQDepth;
+  const varietyCp = opts?.varietyCp ?? cfg.varietyCp;
+  const weights = opts?.weights ?? NEUTRAL_WEIGHTS;
   const startTime = performance.now();
   const deadline = startTime + budgetMs;
 
   // Notationsverlauf weglassen, damit Kopien klein bleiben; posCounts bleibt für die Wiederholung an der Wurzel.
   const searchRoot: State = { ...s, history: [] };
+  const rootCounts = s.posCounts;
 
   let nodes = 0;
   let timedOut = false;
@@ -763,7 +822,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
     nodes++;
     if (st.result) return terminal(st, ply);
 
-    const standPat = (st.turn === 'w' ? 1 : -1) * evaluate(st);
+    const standPat = (st.turn === 'w' ? 1 : -1) * evaluate(st, weights);
     if (standPat >= beta) return beta;
     if (standPat > alpha) alpha = standPat;
     if (qDepth <= 0 || checkTime()) return alpha;
@@ -804,7 +863,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   ): number => {
     nodes++;
     if (st.result) return terminal(st, ply);
-    if (st.halfmove >= 100) return 0;
+    if (st.halfmove >= 100 && !inCheck(st, st.turn)) return 0; // im Schach geht ein Matt vor
 
     hashState(st);
     const lo = hLo, hi = hHi, majors = hMajors;
@@ -814,12 +873,15 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
     for (let i = ply - 2; i >= 0 && i >= ply - st.halfmove; i -= 2) {
       if (pathLo[i] === lo && pathHi[i] === hi) return 0;
     }
+    // Ebenso Stellungen aus der Partie vor der Wurzel, solange der Pfad dorthin umkehrbar ist
+    // (dann gibt es kein en passant, daher epLegal = false).
+    if (ply > 0 && ply <= st.halfmove && rootCounts[positionKey(st, false)]) return 0;
 
     const checked = inCheck(st, st.turn);
     if (depth <= 0) {
       if (!checked) {
         if (maxQDepth > 0) return quiescence(st, alpha, beta, maxQDepth, ply, legalIn);
-        return (st.turn === 'w' ? 1 : -1) * evaluate(st);
+        return (st.turn === 'w' ? 1 : -1) * evaluate(st, weights);
       }
       depth = 1; // im Schach am Horizont einen Halbzug weiter
     }
@@ -839,7 +901,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
 
     // Null-Move: Liegt selbst Aussetzen noch über beta, lohnt der Ast nicht.
     // Nicht im Schach und nicht ohne Figuren (Zugzwang im Bauernendspiel).
-    if (!pv && allowNull && !checked && depth >= 3 && majors > 0 && (st.turn === 'w' ? 1 : -1) * evaluate(st) >= beta) {
+    if (!pv && allowNull && !checked && depth >= 3 && majors > 0 && (st.turn === 'w' ? 1 : -1) * evaluate(st, weights) >= beta) {
       const R = depth >= 6 ? 3 : 2;
       const score = -negamax(nullStep(st), depth - 1 - R, -beta, -beta + 1, ply + 1, null, false);
       if (timedOut) return 0;
@@ -918,7 +980,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   let bestAction: Action = orderedRoot[0].action;
   let bestScore = -INF;
   let completedDepth = 0;
-  let completedRootScores: { action: Action; score: number }[] = [];
+  let completedRootScores: { action: Action; score: number; bonus: number }[] = [];
 
   // Iterative Deepening loop.
   for (let depth = 1; depth <= maxDepth; depth++) {
@@ -930,7 +992,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
     let iterBestScore = -INF;
     let alpha = -INF;
     const beta = INF;
-    const iterScores: { action: Action; score: number }[] = [];
+    const iterScores: { action: Action; score: number; bonus: number }[] = [];
 
     for (let i = 0; i < orderedRoot.length; i++) {
       // Always finish evaluating at least the top move at depth 1; check deadline otherwise.
@@ -944,10 +1006,16 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
       if (!child) continue;
 
       let score: number;
-      if (cfg.varietyCp > 0) {
+      // Kundschafter-Heuristik: Tausch ist ein Tempo mit zwei Figuren, das die Bewertung kaum sieht. Er bekommt an der
+      // Wurzel einen Bonus und wird mit um diesen Bonus abgesenktem Fenster gesucht, damit der Wert exakt bleibt.
+      const bonus = scoutBonus(searchRoot, act);
+      if (bonus) {
+        const lo = iterBestScore > -MATE_THRESHOLD ? Math.max(alpha, iterBestScore - varietyCp - 5) - bonus : -INF;
+        score = -negamax(child.state, depth - 1, -beta, -lo, 1, child.legal, true) + bonus;
+      } else if (varietyCp > 0) {
         // Keep a slightly wider root alpha window for Level 1 so candidate moves within varietyCp get exact scores.
         const wideAlpha = iterBestScore > -MATE_THRESHOLD
-          ? Math.max(-INF, iterBestScore - cfg.varietyCp - 5)
+          ? Math.max(-INF, iterBestScore - varietyCp - 5)
           : alpha;
         score = -negamax(child.state, depth - 1, -beta, -wideAlpha, 1, child.legal, true);
       } else if (i === 0) {
@@ -960,7 +1028,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
       }
 
       if (timedOut) break;
-      iterScores.push({ action: act, score });
+      iterScores.push({ action: act, score, bonus });
 
       if (score > iterBestScore) {
         iterBestScore = score;
@@ -1001,22 +1069,22 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   // Controlled Level-1 variety: pick among moves within `varietyCp` of best,
   // NEVER if best is a forced mate or clearly winning tactic (> varietyCp ahead of 2nd best).
   if (
-    cfg.varietyCp > 0 &&
+    varietyCp > 0 &&
     completedRootScores.length > 1 &&
     bestScore < MATE_THRESHOLD &&
     bestScore > -MATE_THRESHOLD
   ) {
-    const pool = completedRootScores.filter((x) => x.score >= bestScore - cfg.varietyCp);
+    const pool = completedRootScores.filter((x) => x.score >= bestScore - varietyCp);
     if (pool.length > 1) {
       const rand = opts?.seed !== undefined
         ? mulberry32((opts.seed ^ Math.imul(s.ply + 1, 2654435761)) >>> 0)()
         : Math.random();
       // Slight weighting toward higher-scoring moves in the pool.
-      const weights = pool.map((x) => Math.max(5, cfg.varietyCp + 15 - (bestScore - x.score)));
-      const totalWeight = weights.reduce((acc, w) => acc + w, 0);
+      const poolWeights = pool.map((x) => Math.max(5, varietyCp + 15 - (bestScore - x.score)));
+      const totalWeight = poolWeights.reduce((acc, w) => acc + w, 0);
       let pick = rand * totalWeight;
       for (let i = 0; i < pool.length; i++) {
-        pick -= weights[i];
+        pick -= poolWeights[i];
         if (pick <= 0) {
           bestAction = pool[i].action;
           bestScore = pool[i].score;
@@ -1027,7 +1095,9 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   }
 
   // Return score from White's perspective (matching evaluate(s) and UI eval gauges).
-  const finalScore = bestScore === -INF ? evaluate(s) : sideSign * bestScore;
+  // Ohne Kundschafter-Bonus, der nur die Wahl lenkt.
+  const chosenBonus = completedRootScores.find((x) => x.action === bestAction)?.bonus ?? 0;
+  const finalScore = bestScore === -INF ? evaluate(s) : sideSign * (bestScore - chosenBonus);
 
   return {
     action: bestAction,

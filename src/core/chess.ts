@@ -275,7 +275,7 @@ function remaining(list: Timed[], id: number, ply: number): number {
 }
 
 /** Normalisierter Stellungsschlüssel für dreifache Wiederholung (ohne interne Figuren-IDs und ohne `visited`). */
-function positionKey(s: State, epLegal: boolean): string {
+export function positionKey(s: State, epLegal: boolean): string {
   const cells: string[] = Array(64);
   for (let i = 0; i < 64; i++) {
     const p = s.board[i];

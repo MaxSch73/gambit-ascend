@@ -236,8 +236,8 @@ const DE = {
 
   // Bot-Modus
   modeBotTitle: 'Gegen den Computer',
-  modeBotDesc: 'Drei Spielstärken, sofort los',
-  botLevelLabel: 'Spielstärke',
+  modeBotDesc: 'Bots mit eigenem Stil, sofort los',
+  botLevelLabel: 'Gegner',
   botLevel1: 'Einsteiger',
   botLevel2: 'Verein',
   botLevel3: 'Meister',
@@ -592,8 +592,8 @@ const EN: Dict = {
 
   // Bot mode
   modeBotTitle: 'Play the computer',
-  modeBotDesc: 'Three levels, start right away',
-  botLevelLabel: 'Strength',
+  modeBotDesc: 'Bots with their own style, start right away',
+  botLevelLabel: 'Opponent',
   botLevel1: 'Casual',
   botLevel2: 'Club',
   botLevel3: 'Master',

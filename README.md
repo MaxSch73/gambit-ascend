@@ -25,7 +25,7 @@ Eine Fähigkeit darf den eigenen König nie im Schach lassen. Die einzelnen Kart
 - **Spiegelpartie** (Standard): beide spielen mit denselben zufälligen Karten. Online würfeln beide gemeinsam, keiner kann den Wurf allein bestimmen.
 - **Abwechselnd wählen**: jeder sperrt eine Karte, dann wählt ihr abwechselnd offen, jede Figurenart bekommt höchstens eine Karte.
 - **Freie Wahl**: jeder wählt verdeckt, aufgedeckt wird erst beim Start.
-- **Computergegner** in drei Stärken, läuft im Web Worker und blockiert die Oberfläche nicht.
+- **Computergegner** mit eigenem Stil und Elo-Schätzung, läuft im Web Worker und blockiert die Oberfläche nicht.
 - **Rätsel**: kurze Aufgaben zu jeder Karte und zu Kartenkombinationen, Liste in `src/lib/puzzles.ts`.
 - **Schachuhr** mit mehreren Bedenkzeiten, **Remis-Angebot** und kurze **Reaktionen** (online stummschaltbar).
 - **Replay-Link** (`#replay=…`) und PGN-Export. Nach der Partie markiert eine Analyse die Wendepunkte.

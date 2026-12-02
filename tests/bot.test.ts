@@ -1,7 +1,7 @@
 // Bot, Evaluation, Worker & Key-Moment Tests: node --no-warnings tests/bot.test.ts
 import assert from 'node:assert/strict';
 import {
-  newGame, play, legalActions,
+  newGame, play, legalActions, createPosition,
   type State, type Loadout, type Action, type Kind,
 } from '../src/core/chess.ts';
 import {
@@ -236,6 +236,25 @@ test('pickBotMove: verschenkt eigene Dame nicht in 1 Zug (Horizont-Sicherheit)',
 });
 
 // ---------- 4. Finished Games Return Null ----------
+
+test('Wiederholung: Stellung aus der Partiegeschichte zählt auch unterhalb der Wurzel als Remis', () => {
+  // Weiß hat Dame gegen zwei Türme und droht Grundreihenmatt zu bekommen: Dauerschach Qf7+ Kh8 erreicht
+  // eine Stellung, die in der Partie schon einmal stand. Bei Tiefe 2 liegt sie am Horizont.
+  const sqn = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
+  let s = createPosition({
+    pieces: [
+      { sq: sqn('g1'), c: 'w', k: 'k' }, { sq: sqn('f7'), c: 'w', k: 'q' },
+      { sq: sqn('f2'), c: 'w', k: 'p' }, { sq: sqn('g2'), c: 'w', k: 'p' }, { sq: sqn('h2'), c: 'w', k: 'p' },
+      { sq: sqn('h8'), c: 'b', k: 'k' }, { sq: sqn('a3'), c: 'b', k: 'r' }, { sq: sqn('b3'), c: 'b', k: 'r' },
+      { sq: sqn('g6'), c: 'b', k: 'p' }, { sq: sqn('h6'), c: 'b', k: 'p' },
+    ],
+  });
+  s = play(s, { t: 'move', from: sqn('f7'), to: sqn('f8') })!;
+  s = play(s, { t: 'move', from: sqn('h8'), to: sqn('h7') })!;
+  const r = pickBotMove(s, 3, { timeBudgetMs: 1e9, maxDepth: 2, maxQDepth: 0 });
+  assert.deepEqual(r?.action, { t: 'move', from: sqn('f8'), to: sqn('f7') });
+  assert.equal(r?.score, 0);
+});
 
 test('pickBotMove: gibt null bei beendeten Partien zurück (Matt, Patt, Aufgabe)', () => {
   const mated = run(newGame(NONE, NONE), 'e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7');

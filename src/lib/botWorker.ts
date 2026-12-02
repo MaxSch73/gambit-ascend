@@ -8,6 +8,7 @@ import {
   type BotResult,
   type KeyMoment,
 } from './bot.ts';
+import { botById, botOptions } from './bots.ts';
 
 export type BotWorkerRequest =
   | {
@@ -15,6 +16,8 @@ export type BotWorkerRequest =
       type: 'move';
       state: State;
       level: BotLevel;
+      /** Bot mit Charakter (src/lib/bots.ts): seine Suchparameter und Gewichte statt der Stufe. */
+      bot?: string;
       timeBudgetMs?: number;
       seed?: number;
     }
@@ -40,10 +43,10 @@ export type BotWorkerResponse =
 /** Pure message handler (also directly unit-testable without spawning a browser Worker). */
 export function handleBotWorkerRequest(req: BotWorkerRequest): BotWorkerResponse {
   if (req.type === 'move') {
-    const result = pickBotMove(req.state, req.level, {
-      timeBudgetMs: req.timeBudgetMs,
-      seed: req.seed,
-    });
+    const persona = req.bot ? botById(req.bot) : null;
+    const result = persona
+      ? pickBotMove(req.state, persona.level, { ...botOptions(persona), seed: req.seed })
+      : pickBotMove(req.state, req.level, { timeBudgetMs: req.timeBudgetMs, seed: req.seed });
     return { id: req.id, type: 'move', result };
   }
   const moments = findKeyMoments(req.states, req.maxMoments);

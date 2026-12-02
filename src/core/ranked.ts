@@ -141,7 +141,7 @@ export function judge(x: JudgeInput): Verdict {
     if (s.result) return { result: res(s.result.winner), reason: s.result.reason };
   }
   const agreed = (c: Color) => x.draws.some((d) => d.by === c && d.ply === s.ply);
-  if (agreed('w') && agreed('b')) return { result: 'd', reason: 'Remis nach Vereinbarung' };
+  if (agreed('w') && agreed('b')) return { result: 'd', reason: 'agreement' };
 
   if (lastAt === null) {
     return x.now - x.startedAt > ABORT_MS ? { result: 'abort', reason: 'no-moves' } : { result: null, ply: s.ply };

@@ -15,7 +15,7 @@ export interface BotClient {
   requestMove(
     state: State,
     level: BotLevel,
-    opts?: { timeBudgetMs?: number; seed?: number },
+    opts?: { timeBudgetMs?: number; seed?: number; bot?: string },
   ): Promise<BotResult | null>;
   analyzeGame(states: State[], maxMoments?: number): Promise<KeyMoment[]>;
   cancel(): void;
@@ -226,6 +226,7 @@ export function createBotClient(options?: BotClientOptions): BotClient {
           type: 'move',
           state: plainClone(state),
           level,
+          bot: opts?.bot,
           timeBudgetMs: opts?.timeBudgetMs,
           seed: opts?.seed,
         };
