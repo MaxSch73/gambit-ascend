@@ -3,7 +3,6 @@
   import Game, { type ClockView, type DrawControl, type EmoteControl, type Reaction } from './Game.svelte';
   import Picker from './Picker.svelte';
   import DraftBoard from './DraftBoard.svelte';
-  import PuzzleView from './PuzzleView.svelte';
   import RulesDrawer from './RulesDrawer.svelte';
   import AccountPanel from './AccountPanel.svelte';
   import {
@@ -2201,13 +2200,16 @@
       </div>
     </section>
   {:else if screen === 'puzzles'}
-    <PuzzleView
-      mode={puzzleMode}
-      onback={() => {
-        puzzleSolved = readPuzzleCount();
-        screen = 'home';
-      }}
-    />
+    <!-- Rätsel samt Rush-Daten als eigener Chunk, erst beim Öffnen geladen -->
+    {#await import('./PuzzleView.svelte') then { default: PuzzleView }}
+      <PuzzleView
+        mode={puzzleMode}
+        onback={() => {
+          puzzleSolved = readPuzzleCount();
+          screen = 'home';
+        }}
+      />
+    {/await}
   {:else if screen === 'lobby'}
     <section class="pick">
       {#if ranked}
