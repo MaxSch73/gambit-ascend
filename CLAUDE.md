@@ -5,11 +5,12 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 ## Struktur
 - `src/core/chess.ts`: gesamte Spiellogik inkl. Karten (`EVOS`, `HEROES`, `CHAMPS`). Kein DOM, kein Zufall, keine Uhrzeit: beide Spieler rechnen online dieselbe Partie.
 - `src/net.ts`: trystero (WebRTC) bzw. `BroadcastChannel` mit `?net=local`.
-- `src/App.svelte` (Bildschirme, Online-Ablauf), `src/Board.svelte` (Brett, Fähigkeiten), `src/Picker.svelte` (Loadout-Wahl).
+- `src/App.svelte` (Kopf, Hash-Router-Verdrahtung), `src/screens/` (ein Bildschirm pro Datei), `src/Board.svelte` (Brett, Fähigkeiten), `src/Picker.svelte` (Loadout-Wahl).
+- `src/lib/session.svelte.ts` (gemeinsamer Zustand `app`), `play.svelte.ts` (lokal, Bot, Draft, Zugabwicklung), `online.svelte.ts` (Lobby, Commit-Reveal, Wiederaufnahme, alle Netz-Nachrichten), `ranked.svelte.ts` (Warteschlange, signierte Züge), `route.ts` (Hash-Router, reine Funktionen).
 - `tests/engine.test.ts`: Tests mit `node:assert`, ohne Framework.
 
 ## Regeln
-- Eingaben vom Netz sind fremd: nur über `play()` bzw. `sanitizeLoadout()` übernehmen, nie direkt.
+- Eingaben vom Netz sind fremd: nur über `play()` bzw. `sanitizeLoadout()` übernehmen, nie direkt (Netz-Handler stehen in `online.svelte.ts`).
 - Neue Karte = Eintrag in `EVOS`/`HEROES`/`CHAMPS` plus Logik in `attacks`/`pseudoMoves`/`abilityActions`/`perform` plus Test.
 - Kartentexte im Spiel kommen aus `chess.ts`; README nennt keine Werte, sondern verweist dorthin.
 

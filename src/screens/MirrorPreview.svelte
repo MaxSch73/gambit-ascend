@@ -1,0 +1,94 @@
+<script lang="ts">
+  import CardDiagram from '../lib/CardDiagram.svelte';
+  import { prefs } from '../lib/prefs.svelte';
+  import { champCopy, evoCopy, heroCopy, pieceName, t } from '../lib/i18n';
+  import type { Color, Loadout } from '../core/chess';
+  import { rerollMirror } from '../lib/play.svelte';
+
+  const tr = $derived(t(prefs.lang));
+  let { lo, color }: { lo: Loadout; color: Color } = $props();
+</script>
+
+<div class="mirror-box">
+  <div class="mirror-head">
+    <div>
+      <h3>{tr.mirrorLoadoutTitle}</h3>
+      <p class="muted">{tr.formatMirrorDesc}</p>
+    </div>
+    <button type="button" class="ghost sm-btn" onclick={rerollMirror}>{tr.rerollMirror}</button>
+  </div>
+  <div class="mirror-grid">
+    {#if lo.evo}
+      {@const c = evoCopy(lo.evo, prefs.lang)!}
+      <div class="mcard evo">
+        <CardDiagram slot="evo" kind={lo.evo} {color} size={48} />
+        <div class="mbody">
+          <span class="mtag evo">{tr.slotEvo} · {pieceName(lo.evo, prefs.lang)}</span>
+          <b>{c.name}</b>
+          <small>{c.text}</small>
+        </div>
+      </div>
+    {/if}
+    {#if lo.hero}
+      {@const c = heroCopy(lo.hero, prefs.lang)!}
+      <div class="mcard hero">
+        <CardDiagram slot="hero" kind={lo.hero} {color} size={48} />
+        <div class="mbody">
+          <span class="mtag hero">{tr.slotHero} · {pieceName(lo.hero, prefs.lang)}</span>
+          <b>{c.name}</b>
+          <small>{c.text}</small>
+        </div>
+      </div>
+    {/if}
+    {#if lo.champ}
+      {@const c = champCopy(lo.champ, prefs.lang)}
+      <div class="mcard champ">
+        <CardDiagram slot="champ" kind={lo.champ} {color} size={48} />
+        <div class="mbody">
+          <span class="mtag champ">{tr.slotChamp} · {pieceName(lo.champ, prefs.lang)}</span>
+          <b>{c.name}</b>
+          <small>{c.text}</small>
+        </div>
+      </div>
+    {/if}
+  </div>
+</div>
+
+<style>
+  h3 { font: 600 18px/1.2 var(--display); margin: 0; }
+  button.ghost {
+    border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
+    border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
+    transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
+  }
+  button.ghost { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 500; }
+  button.ghost:hover:not(:disabled) { background: var(--panel); }
+  button.ghost.sm-btn { padding: 7px 12px; font-size: 13.5px; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .muted { color: var(--muted); }
+  /* Spiegel-Loadout Vorschau */
+  .mirror-box {
+    display: grid; gap: 12px; padding: 14px 16px; border-radius: 6px;
+    background: var(--panel); border: 1px solid var(--line);
+  }
+  .mirror-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .mirror-head p { margin: 2px 0 0; font-size: 13.5px; }
+  .mirror-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .mcard {
+    display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 6px;
+    background: var(--table); border: 1px solid var(--line); border-left-width: 3px;
+  }
+  .mcard.evo { border-left-color: var(--evo); }
+  .mcard.hero { border-left-color: var(--hero); }
+  .mcard.champ { border-left-color: var(--champ); }
+  .mbody { display: grid; gap: 2px; min-width: 0; }
+  .mtag { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .mtag.evo { color: var(--evo-hi); }
+  .mtag.hero { color: var(--hero-hi); }
+  .mtag.champ { color: var(--champ-hi); }
+  .mbody b { font-size: 14.5px; font-weight: 600; }
+  .mbody small { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+  @media (max-width: 760px) {
+    .mirror-grid { grid-template-columns: 1fr; }
+  }
+</style>

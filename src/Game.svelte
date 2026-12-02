@@ -330,7 +330,8 @@
     onact({ t: 'resign', c: me ?? s.turn });
   }
 
-  function leaveClick() {
+  /** Auch für den Zurück-Knopf des Browsers (App.svelte): erst nachfragen, beim zweiten Mal verlassen. */
+  export function leaveClick() {
     if (s.result || replay) {
       confirmLeave = false;
       clearTimeout(leaveTimer);

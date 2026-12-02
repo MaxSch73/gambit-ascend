@@ -37,7 +37,7 @@ Vorbild: `lichessrepos/chessground/src/anim.ts` (Interpolation aller bewegten Fi
 - Fähigkeiten-Karten liegen unter dem sichtbaren Bereich. Wer einen Helden einsetzen will, muss scrollen.
 
 **Navigation**
-- Bildschirme hängen an einer String-Variable `screen` in `App.svelte`, die URL ändert sich nicht. Der Zurück-Knopf des Browsers verlässt die Seite, Bildschirme lassen sich nicht verlinken.
+- Bildschirme hängen an einer String-Variable `screen` in `App.svelte`, die URL ändert sich nicht. Der Zurück-Knopf des Browsers verlässt die Seite, Bildschirme lassen sich nicht verlinken. (Behoben: Hash-Router, siehe `src/lib/route.ts` und `STAND.md`.)
 
 **Fehlende Plattform-Grundlagen**
 - Kein Web-App-Manifest, kein Service Worker: Bot, Rätsel und lokale Partien könnten komplett offline laufen.
@@ -48,7 +48,7 @@ Vorbild: `lichessrepos/chessground/src/anim.ts` (Interpolation aller bewegten Fi
 
 | Befund | Wo | Vorschlag |
 |---|---|---|
-| `App.svelte` ist eine Gott-Komponente mit Bildschirmlogik, Online-Ablauf, Warteschlange, Uhren, Bot und Konto. | `src/App.svelte` | Pro Bildschirm eine Komponente, Online-Ablauf in ein Modul, Hash-Router (`#/play/bot`, `#/puzzles` …) ohne neue Abhängigkeit. |
+| `App.svelte` ist eine Gott-Komponente mit Bildschirmlogik, Online-Ablauf, Warteschlange, Uhren, Bot und Konto. | `src/App.svelte` | Pro Bildschirm eine Komponente, Online-Ablauf in ein Modul, Hash-Router (`#/play/bot`, `#/puzzles` …) ohne neue Abhängigkeit. (Umgesetzt, Formate siehe `STAND.md`.) |
 | Ergebnisgründe sind deutsche Strings aus der Engine (`'Schachmatt'`, `'Weiß gibt auf'`) und werden in `formatResultReason` nachträglich übersetzt. | `chess.ts`, `i18n.ts` | Engine liefert Codes (`'mate'`, `'resign'`), Texte nur in `i18n.ts`. Achtung: ändert den Regel-Fingerabdruck, also Protokollversion mitziehen. |
 | 90 KB Rush-Rätsel-Daten und alle Rätsel liegen im Haupt-Bundle (ca. 470 KB JS). | `rushPuzzles.data.ts`, `puzzles.ts` | Per `import()` erst beim Öffnen laden. |
 | Eigene SHA-256-Implementierung als Fallback ohne Secure Context. GitHub Pages ist immer HTTPS. | `src/lib/protocol.ts` | Löschen, nur `crypto.subtle`. Für `?net=local` über `http://localhost` gilt localhost ebenfalls als Secure Context. |
