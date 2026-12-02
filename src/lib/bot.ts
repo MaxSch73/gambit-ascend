@@ -73,6 +73,8 @@ const PHASE_WEIGHT: Record<Kind, number> = {
 };
 
 /** Wert eines noch unbenutzten Helden (cp). */
+/** Abzug (cp) je noch gesperrtem eigenem Zug der Kaiserin (höchstens 3 Züge). */
+const EMPRESS_LOCK = 30;
 const HERO_HOLD: Record<Kind, number> = { p: 45, n: 0, b: 10, r: 45, q: 45, k: 45 };
 
 const EVO_BONUS: Partial<Record<Kind, number>> = {
@@ -451,9 +453,10 @@ export function evaluate(s: State, w: EvalWeights = NEUTRAL_WEIGHTS): number {
   mg += wChampVal - bChampVal;
   eg += wChampVal - bChampVal;
 
-  // Empress king-only drawback penalty (-120 while restricted).
-  if (wHasQueen && s.ply < s.queenLimit.w) { mg -= 120; eg -= 120; }
-  if (bHasQueen && s.ply < s.queenLimit.b) { mg += 120; eg += 120; }
+  // Kaiserin nur mit Königszügen: Abzug je noch gesperrtem eigenem Zug (queenLimit = Halbzug des Einsatzes + 5), nicht pauschal,
+  // sonst sähe die Suche am Blatt nach dem Sprung immer den vollen Abzug und der Sprung lohnte sich kaum.
+  if (wHasQueen && s.ply < s.queenLimit.w) { const v = EMPRESS_LOCK * ((s.queenLimit.w - s.ply + (s.turn === 'w' ? 1 : 0)) >> 1); mg -= v; eg -= v; }
+  if (bHasQueen && s.ply < s.queenLimit.b) { const v = EMPRESS_LOCK * ((s.queenLimit.b - s.ply + (s.turn === 'b' ? 1 : 0)) >> 1); mg += v; eg += v; }
 
   // Side-to-move tempo bonus.
   const tempo = s.turn === 'w' ? 10 : -10;

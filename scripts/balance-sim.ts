@@ -12,7 +12,7 @@
 //                             Liefert Weiß-Punkte (Anzugsvorteil), Karten gegen zufällige Gegner und Wechselwirkungen
 //   --mixed-games=400   Partien je Stärke und gemischtem Modus (gerade)
 //   --seed=1            alles Zufällige (Eröffnungen, Loadouts, Botwahl) ist deterministisch aus dem Seed
-//   --max-plies=240     Zuglimit in Halbzügen; danach grobe Wertung (ab 2,5 Bauern Vorsprung). Der Bericht warnt, wenn viele Partien so enden.
+//   --max-plies=240     Zuglimit in Halbzügen (mindestens 16, länger als jede Buchlinie); danach grobe Wertung (ab 2,5 Bauern Vorsprung). Der Bericht warnt, wenn viele Partien so enden.
 //   --champ-ply=N       Champions erst ab Halbzug N bereit (Standard: CHAMP_FIRST_PLY aus chess.ts)
 //   --hold              Bot spart Held und Champion wie im Spiel auf (Standard der Simulation: kein Haltewert, siehe NO_HOLD)
 //   --workers=N         Worker-Threads (Standard: Kerne − 1)
@@ -244,6 +244,8 @@ const sw = (r: Result) => r.scoreW;
  * Entfernt Phasen- und Rückkehr-zur-Mitte-Effekte; die Auswahl „Karte wird gerade jetzt eingesetzt“ bleibt, das Δ gegenüber der Kontrolle ist also kein reiner Kartenbeitrag.
  */
 const MIN_CONTROL = 20;
+/** Ab dieser Zahl Einsätze gelten Δ-Mittelwerte nicht mehr als „kaum belastbar“ (Klammern im Bericht). */
+const MIN_USED = 10;
 const stratum = (ply: number, pre: number) => `${Math.floor(ply / 10)}|${pre < -100 ? 0 : pre > 100 ? 2 : 1}`;
 function controlOf(rs: Result[], slot: Slot): Map<string, { n: number; e: number; m: number }> {
   const out = new Map<string, { n: number; e: number; m: number }>();
@@ -363,17 +365,17 @@ function reportSlots(results: Result[], o: Opts, P: (s?: string) => void): void 
     }
     P('');
     P(`Warum: Einsatz und Wirkung (Bewertung und Material in Bauern aus Sicht der Karte, ${WINDOW} Halbzüge nach dem ersten Einsatz; Ergebnis nach Einsatzzeitpunkt: früh = bis Halbzug ${EARLY_PLY}, spät = danach, nie; Zahl in Klammern = Partien).\n`);
-    P('Δ roh ist beschreibend und selektionsverzerrt (Fähigkeiten werden oft in schlechter Lage eingesetzt, die Bewertung kehrt zur Mitte zurück). „gg. Kontrolle“ zieht das mittlere Δ von Seiten ohne Karte in gleicher Phase und Bewertungslage ab (Zellen mit weniger als ' + MIN_CONTROL + ' Kontrollfenstern entfallen); das ist näher an einer Wirkung, bleibt aber Beobachtung: der Einsatzzeitpunkt wird vom Bot gewählt. Partien mit Ende im Fenster fehlen, und die Bot-Bewertung kennt Held- und Champion-Figuren selbst.\n');
-    P('| Karte | Einsatz/Partie | Partien mit Einsatz | Ø erster Einsatz (Halbzug) | Δ Bewertung | Δ Bew. gg. Kontrolle | Δ Material | Δ Mat. gg. Kontrolle | Punkte früh | Punkte spät | Punkte nie | Ø Länge | Endgründe |');
-    P('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |');
+    P('Δ roh ist beschreibend und selektionsverzerrt (Fähigkeiten werden oft in schlechter Lage eingesetzt, die Bewertung kehrt zur Mitte zurück). „gg. Kontrolle“ zieht das mittlere Δ von Seiten ohne Karte in gleicher Phase und Bewertungslage ab (Zellen mit weniger als ' + MIN_CONTROL + ' Kontrollfenstern entfallen); das ist näher an einer Wirkung, bleibt aber Beobachtung: der Einsatzzeitpunkt wird vom Bot gewählt. Partien mit Ende im Fenster fehlen, und die Bot-Bewertung kennt Held- und Champion-Figuren selbst. „Einsätze“ = Zahl der Einsätze, die in Δ eingehen; Δ-Werte in Klammern haben weniger als ' + MIN_USED + ' Einsätze und sind kaum belastbar (keine Streuung ausgewiesen).' + (o.hold ? ' Mit --hold enthält Δ Bewertung den Sprung des Haltewerts beim Einsatz (Held bis 45 cp, Champion bis 35 cp).' : '') + '\n');
+    P('| Karte | Einsatz/Partie | Partien mit Einsatz | Ø erster Einsatz (Halbzug) | Einsätze | Δ Bewertung | Δ Bew. gg. Kontrolle | Δ Material | Δ Mat. gg. Kontrolle | Punkte früh | Punkte spät | Punkte nie | Ø Länge | Endgründe |');
+    P('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |');
     for (const x of opts) {
       const vs = views(rs, x);
       const used = vs.filter((v) => v.side.first >= 0);
       const bucket = (xs: View[]) => (xs.length ? `${num(mean(xs.map((v) => v.score)) * 100, 0)} (${xs.length})` : '—');
       const na = x === null;
-      const cells = na ? Array(10).fill('—') : [
+      const cells = na ? Array(11).fill('—') : [
         num(mean(vs.map((v) => v.side.use)), 2), num((100 * used.length) / vs.length, 0) + ' %', num(mean(used.map((v) => v.side.first)), 0),
-        pawns(mean(used.map((v) => v.side.dEval))), pawns(excess(used, ctl, 'e')), pawns(mean(used.map((v) => v.side.dMat))), pawns(excess(used, ctl, 'm')),
+        String(used.length), ...[pawns(mean(used.map((v) => v.side.dEval))), pawns(excess(used, ctl, 'e')), pawns(mean(used.map((v) => v.side.dMat))), pawns(excess(used, ctl, 'm'))].map((t) => (used.length < MIN_USED ? `(${t})` : t)),
         bucket(used.filter((v) => v.side.first <= EARLY_PLY)), bucket(used.filter((v) => v.side.first > EARLY_PLY)), bucket(vs.filter((v) => v.side.first < 0)),
       ];
       P(`| ${label(slot, x)} | ${cells.join(' | ')} | ${num(mean(vs.map((v) => v.r.plies)), 0)} | ${reasonText(vs.map((v) => v.r))} |`);
@@ -392,7 +394,7 @@ function reportMixed(results: Result[], o: Opts, mode: Mode, P: (s?: string) => 
     P(`## ${title} · Bot ${st} · ${rs.length} Partien · Ø ${num(mean(rs.map((r) => r.plies)), 0)} Halbzüge\n`);
     P(`Anzugsvorteil: Weiß ${fmtW(wPts, rs.length)}${mark(wPts, rs.length)} Punkte (Siege ${wins}, Niederlagen ${losses}, Remis ${rs.length - wins - losses}). Enden: ${reasonText(rs, 5)}.\n`);
     // Je Partie zwei Sichten (Weiß, Schwarz): eigenes Loadout, gegnerisches Loadout, Punkte
-    P('Lesehilfe: Selbstduelle (gleiche Karte auf beiden Seiten) sind ausgeschlossen, die Diagonale bleibt leer. Die Seiten eines Paars (gleiche Eröffnung und Loadouts, Farben getauscht) sind korreliert, die Intervalle daher eher zu eng. Bei sehr vielen Zellen sind einzelne ▲/▼ allein durch Zufall zu erwarten; nur Zellen mit großem n und deutlichem Abstand zu 50 % ernst nehmen.\n');
+    P('Lesehilfe: Selbstduelle (gleiche Karte auf beiden Seiten) sind ausgeschlossen, die Diagonale bleibt leer. ' + (mode === 'mixed' ? 'Die Seiten eines Paars (gleiche Eröffnung und Loadouts, Farben getauscht) sind korreliert, die Intervalle daher eher zu eng. ' : 'Im Draft wird je Partie neu gezogen und Weiß ist immer Draft-Platz w: keine Paare, keine Farbtausch-Korrelation. ') + 'Bei sehr vielen Zellen sind einzelne ▲/▼ allein durch Zufall zu erwarten; nur Zellen mit großem n und deutlichem Abstand zu 50 % ernst nehmen.\n');
     const sides = rs.flatMap((r) => (['w', 'b'] as const).map((c) => ({ me: r.lo[c], opp: r.lo[other(c)], score: c === 'w' ? r.scoreW : 1 - r.scoreW })));
     for (const slot of ['evo', 'hero', 'champ'] as const) {
       const cards = OPTIONS[slot].filter((c) => c !== null);
@@ -525,6 +527,7 @@ if (!isMainThread) {
     return xs;
   };
   const numArg = (k: string, d: string) => { const v = Number(arg(k, d)); if (!Number.isFinite(v)) fail(`--${k} braucht eine Zahl`); return v; };
+  const minArg = (k: string, d: string, min: number) => { const v = numArg(k, d); if (v < min) fail(`--${k} braucht mindestens ${min} (Eröffnungsbuch bis 14 Halbzüge)`); return v; };
   const evenInt = (k: string, d: string) => { const v = numArg(k, d); if (v < 2 || v % 2) fail(`--${k} braucht eine gerade Zahl ab 2`); return v; };
   const KNOWN = new Set(['hold', 'games', 'strengths', 'slots', 'mixed', 'mixed-games', 'seed', 'max-plies', 'champ-ply', 'workers', 'db', 'db-test', 'out', 'raw', 'bots', 'db-rows']);
   const seenKeys = new Set<string>();
@@ -533,7 +536,7 @@ if (!isMainThread) {
     if (!m || !KNOWN.has(m[1])) fail(`Unbekannte Option: ${a}`);
     if (seenKeys.has(m![1])) fail(`Option doppelt angegeben: --${m![1]}`);
     seenKeys.add(m![1]);
-    if (m![2] === '=' && a.length === m![1].length + 3 && m![1] !== 'mixed') fail(`--${m![1]} braucht einen Wert`);
+    if (m![2] === '=' && a.length === m![1].length + 3 && m![1] !== 'mixed' && m![1] !== 'slots') fail(`--${m![1]} braucht einen Wert`);
   }
   if (mixedArg && !['random', 'draft', 'both'].includes(mixedArg)) fail(`--mixed: random, draft oder both erwartet, nicht "${mixedArg}"`);
   const o: Opts = {
@@ -544,7 +547,7 @@ if (!isMainThread) {
     modes: mixedArg === 'both' ? ['mixed', 'draft'] : mixedArg === 'draft' ? ['draft'] : mixedArg ? ['mixed'] : [],
     mixedGames: evenInt('mixed-games', '400'),
     workers: Math.max(1, Math.floor(numArg('workers', String(bots ? Math.max(1, Math.floor(availableParallelism() / 2) - 1) : Math.max(1, availableParallelism() - 1))))),
-    maxPlies: numArg('max-plies', '240'),
+    maxPlies: minArg('max-plies', '240', 16),
     seed: numArg('seed', '1'),
     champPly: arg('champ-ply', '') === '' ? null : Number(arg('champ-ply', '')),
     db: argv.includes('--db') || arg('db-rows', '') !== '',

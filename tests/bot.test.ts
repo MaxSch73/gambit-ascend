@@ -118,7 +118,7 @@ test('evaluate: Gambit-Ascend Fähigkeiten (Evo, Hero, Shield, Frozen, Stasis, Q
     'stasis (shield+frozen) penalty should be smaller than pure frozen',
   );
 
-  // Empress queenLimit (king-only penalty ~ -120)
+  // Empress queenLimit (Abzug 30 cp je gesperrtem eigenem Zug)
   const sQueen = emptyBoard({ evo: null, hero: null, champ: 'q' }, NONE);
   sQueen.board[sq('e1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
   sQueen.board[sq('e8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
@@ -127,7 +127,9 @@ test('evaluate: Gambit-Ascend Fähigkeiten (Evo, Hero, Shield, Frozen, Stasis, Q
   sQueen.champReady = { w: 24, b: 24 };
   const sLimited: State = JSON.parse(JSON.stringify(sQueen));
   sLimited.queenLimit.w = 17;
-  assert.equal(evaluate(sQueen) - evaluate(sLimited), 120);
+  assert.equal(evaluate(sQueen) - evaluate(sLimited), 90);
+  sLimited.queenLimit.w = 13; // nur noch ein eigener Zug gesperrt
+  assert.equal(evaluate(sQueen) - evaluate(sLimited), 30);
 
   // Champion readiness bonus (+35 when ready vs far cooldown)
   const sReady: State = JSON.parse(JSON.stringify(sQueen));
