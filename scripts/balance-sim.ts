@@ -1,6 +1,7 @@
 // Balance-Simulation für Gambit Ascend: Bot gegen Bot, Karte gegen Karte, parallel in Worker-Threads.
 //
 //   npm run sim -- [--games=32] [--strengths=weak,strong] [--slots=evo,hero,champ] [--workers=N] [--max-plies=160] [--seed=1]
+//                --champ-ply=N  Champions erst ab Halbzug N bereit (Standard: CHAMP_FIRST_PLY aus chess.ts)
 //   npm run sim -- --bots [--games=20] [--workers=11]   Rundenturnier der Bots aus src/lib/bots.ts → Elo-Schätzung
 //
 // Pro Slot (Evolution, Held, Champion) spielt jede Karte (plus „ohne“ als Referenz) gegen jede andere.
@@ -50,6 +51,11 @@ interface Result {
   use: Record<'a' | 'b', number>; // Held benutzt (0/1), Champion-Einsätze bzw. Evolutionen freigeschaltet
 }
 
+// Worker-Threads sehen process.argv des Hauptprozesses nicht, darum über die (vererbte) Umgebung.
+const champArg = process.argv.find((a) => a.startsWith('--champ-ply='))?.slice(12);
+if (champArg) process.env.SIM_CHAMP_PLY = champArg;
+const CHAMP_PLY = process.env.SIM_CHAMP_PLY ? Number(process.env.SIM_CHAMP_PLY) : null;
+
 const sqOf = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
 
 function mulberry32(seed: number): () => number {
@@ -83,6 +89,7 @@ function runJob(job: Job): Result {
   const [la, lb] = fillOthers(job.slot, job.a, job.b, mulberry32(pairSeed));
   const aWhite = (job.g & 1) === 0;
   let s: State = aWhite ? newGame(la, lb) : newGame(lb, la);
+  if (CHAMP_PLY !== null) s.champReady = { w: CHAMP_PLY, b: CHAMP_PLY };
   for (const mv of BOOK[(job.g >> 1) % BOOK.length].split(' ')) s = play(s, { t: 'move', from: sqOf(mv.slice(0, 2)), to: sqOf(mv.slice(2, 4)) })!;
 
   const use: Record<Color, number> = { w: 0, b: 0 };
