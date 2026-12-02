@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { inCheck, sqName, fileOf, rankOf, type State, type Action, type Kind, type Color } from './core/chess';
+  import { untrack } from 'svelte';
+  import { inCheck, sqName, fileOf, rankOf, type State, type Action, type Kind, type Color, type Piece } from './core/chess';
   import { pieceUrl } from './lib/pieces';
-  import { pieceStatus, squareAt, drawColor, toggleDrawing, previewDrawings, type Drawing } from './lib/ui';
+  import { lastActionKind, pieceStatus, squareAt, drawColor, toggleDrawing, previewDrawings, type Drawing } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
   import { pieceName, pieceWithColor, t } from './lib/i18n';
   import PieceView from './lib/PieceView.svelte';
@@ -63,6 +64,7 @@
   const abilTo = $derived(new Map(fromSel.flatMap((a): [number, Action][] =>
     abil && a.t === abil ? [[a.t === 'hero' ? a.target! : a.to, a]] : [])));
   const previewSet = $derived(preview ? new Set(preview.squares) : null);
+  const mated = $derived(!!s.result?.winner && inCheck(s, s.turn));
   const checkSq = $derived(inCheck(s, s.turn) ? s.board.findIndex((p) => p?.c === s.turn && p.k === 'k') : -1);
   const order = $derived(Array.from({ length: 64 }, (_, i) => {
     const r = i >> 3, c = i & 7;
@@ -151,6 +153,77 @@
   });
 
   $effect(() => { void s; sel = null; abil = null; promo = null; drag = null; drawings = []; drawing = null; });
+
+  // ---------- Bewegung (Prinzip von chessground/anim.ts) ----------
+  // Jede Figur, die zwischen zwei Zuständen ihr Feld wechselt, wird per Web Animations API vom alten
+  // zum neuen Feld interpoliert, Schlüssel ist die Figuren-ID. Geschlagene Figuren blenden kurz aus.
+  // Animiert wird nur die Darstellung: Eingaben und Prämoves bleiben jederzeit möglich.
+  const els = new Map<number, HTMLElement>();
+  function reg(node: HTMLElement, id: number) {
+    els.set(id, node);
+    return { destroy() { if (els.get(id) === node) els.delete(id); } };
+  }
+  let fading = $state<{ p: Piece; sq: number; key: number }[]>([]);
+  let fadeKey = 0;
+  let prevS: State | null = null;
+  const motionOn = () =>
+    prefs.motion && typeof matchMedia === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Dauer-Token in ms; der Build-Minifier schreibt `180ms` als `.18s`. */
+  const cssMs = (name: string) => {
+    const v = getComputedStyle(boardEl).getPropertyValue(name).trim();
+    return (parseFloat(v) || 0) * (v.endsWith('ms') ? 1 : 1000);
+  };
+  const tf = (x: number, y: number, scale = 1) =>
+    `translate(${x * 100}%, ${y * 100}%)` + (scale !== 1 ? ` scale(${scale})` : '');
+  const EASE = 'cubic-bezier(.2, .8, .2, 1)', EASE_IO = 'cubic-bezier(.65, 0, .35, 1)'; // wie --ease, --ease-io
+
+  $effect(() => {
+    const cur = s;
+    untrack(() => {
+      const before = prevS;
+      prevS = cur;
+      if (!before || before === cur || !boardEl || !motionOn()) { fading = []; return; }
+      const from = new Map<number, number>();
+      before.board.forEach((p, sq) => { if (p) from.set(p.id, sq); });
+      // Nur ein einzelner Schritt vorwärts bekommt die Fähigkeits-Choreografie, Sprünge im Verlauf gleiten normal.
+      const step = cur.ply === before.ply + 1 && cur.history.length === before.history.length + 1;
+      const kind = step ? lastActionKind(cur) : 'move';
+      const short = cssMs('--dur-s'), long = cssMs('--dur-l');
+      const seen = new Set<number>();
+      cur.board.forEach((p, sq) => {
+        if (!p) return;
+        seen.add(p.id);
+        const old = from.get(p.id);
+        const el = els.get(p.id);
+        if (old === undefined || old === sq || !el || p.id === snapId) return;
+        const x0 = col(old), y0 = row(old), x1 = col(sq), y1 = row(sq);
+        const dist = Math.hypot(x1 - x0, y1 - y0);
+        const nx = -(y1 - y0) / dist, ny = (x1 - x0) / dist;
+        let frames: Keyframe[] = [{ transform: tf(x0, y0) }, { transform: tf(x1, y1) }];
+        // Lange Wege etwas länger, aber nie über --dur-s + 40 ms
+        let opts: KeyframeAnimationOptions = { duration: short + Math.min(40, dist * 8), easing: EASE };
+        if (kind === 'hero') {
+          // Kundschafter: beide Figuren tauschen auf gegenläufigen Bögen
+          const side = sq === cur.last[1] ? 1 : -1;
+          const mx = (x0 + x1) / 2 + nx * 0.45 * side, my = (y0 + y1) / 2 + ny * 0.45 * side;
+          frames = [{ transform: tf(x0, y0) }, { transform: tf(mx, my, 1.06), offset: 0.5 }, { transform: tf(x1, y1) }];
+          opts = { duration: long, easing: EASE_IO };
+        } else if (kind === 'champ' && p.k === 'q') {
+          // Kaiserin: Sprung im Bogen, oben kurz größer
+          const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 - 0.55;
+          frames = [{ transform: tf(x0, y0) }, { transform: tf(mx, my, 1.18), offset: 0.45 }, { transform: tf(x1, y1) }];
+          opts = { duration: long, easing: EASE_IO };
+        } else if (kind === 'champ' && p.k === 'k') {
+          // Monarch: ruhiges Gleiten, die Spur zeichnet die SVG-Ebene darunter
+          opts = { duration: long, easing: EASE_IO };
+        }
+        el.animate(frames, opts);
+      });
+      const gone: typeof fading = [];
+      before.board.forEach((p, sq) => { if (p && !seen.has(p.id)) gone.push({ p, sq, key: ++fadeKey }); });
+      fading = gone;
+    });
+  });
 
   /** Pfeil als Fläche (Schaft + Spitze) in Brett-Einheiten (Feld = 100). */
   function arrowShape(a: number, b: number): string {
@@ -364,8 +437,19 @@
   {/if}
 
   <div class="layer">
+    {#each fading as f (f.key)}
+      <div
+        class="pc gone" style="transform: translate({col(f.sq) * 100}%, {row(f.sq) * 100}%)"
+        onanimationend={(e) => { if (e.target === e.currentTarget) fading = fading.filter((x) => x.key !== f.key); }}
+      >
+        <PieceView c={f.p.c} k={f.p.k} st={{ shield: 0, frozen: 0 }} />
+      </div>
+    {/each}
     {#each pieces as { p, sq } (p.id)}
-      <div class="pc" class:snap={snapId === p.id} style="transform: translate({col(sq) * 100}%, {row(sq) * 100}%)">
+      <div
+        class="pc" class:mated={mated && p.k === 'k' && p.c === s.turn}
+        style="transform: translate({col(sq) * 100}%, {row(sq) * 100}%)" use:reg={p.id}
+      >
         <PieceView c={p.c} k={p.k} st={pieceStatus(s, p)} lifted={drag?.moved && drag.from === sq} />
       </div>
     {/each}
@@ -435,7 +519,13 @@
   .sq.last-hero { background-image: linear-gradient(var(--mk-last-hero, rgb(47 107 216 / .32)), var(--mk-last-hero, rgb(47 107 216 / .32))); }
   .sq.last-champ { background-image: linear-gradient(var(--mk-last-champ, rgb(178 42 64 / .32)), var(--mk-last-champ, rgb(178 42 64 / .32))); }
   .sq.sel { background-image: linear-gradient(var(--mk-sel), var(--mk-sel)); }
-  .sq.check { background-image: radial-gradient(circle, rgb(216 67 47) 0, rgb(216 67 47 / .85) 38%, rgb(216 67 47 / .25) 62%, rgb(216 67 47 / 0) 74%); }
+  .sq.check {
+    background-image: radial-gradient(circle, rgb(216 67 47) 0, rgb(216 67 47 / .85) 38%, rgb(216 67 47 / .25) 62%, rgb(216 67 47 / 0) 74%);
+    background-repeat: no-repeat; background-position: center; background-size: 100% 100%;
+    animation: check-pulse var(--dur-l) var(--ease);
+  }
+  /* Schach: das Königsfeld schlägt einmal aus */
+  @keyframes check-pulse { 0% { background-size: 20% 20%; } 55% { background-size: 140% 140%; } 100% { background-size: 100% 100%; } }
   .sq:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink-dark), inset 0 0 0 4px var(--ink); }
 
   .sq.move::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--mk-move); }
@@ -485,7 +575,7 @@
   .coord.file { bottom: 3%; right: 4.5%; }
 
   /* Dezenter SVG-Vektor für letzte Helden-/Champion-Aktion */
-  .fx-layer { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; animation: fx-in 200ms var(--ease); }
+  .fx-layer { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; animation: fx-in var(--dur-l) var(--ease) var(--dur-s) backwards; }
   @keyframes fx-in { from { opacity: 0; } }
   .fx-layer.hero { --fx: var(--hero); }
   .fx-layer.champ { --fx: var(--champ); }
@@ -504,8 +594,15 @@
   .draw.violet { --d: #9a55d4; }
   path.draw { fill: var(--d); }
   circle.draw { fill: none; stroke: var(--d); stroke-width: 7; }
-  .pc { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; transition: transform 140ms var(--ease); }
-  .pc.snap { transition: none; }
+  .pc { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; }
+  /* Geschlagen: kurz kleiner werden und ausblenden statt zu verschwinden */
+  .pc.gone { animation: gone var(--dur-m) var(--ease) forwards; }
+  .pc.gone > :global(.pv) { animation: gone-shrink var(--dur-m) var(--ease) forwards; }
+  @keyframes gone { to { opacity: 0; } }
+  @keyframes gone-shrink { to { scale: .78; } }
+  /* Matt: der König kippt, nachdem der letzte Zug gelandet ist */
+  .pc.mated > :global(.pv) { animation: mated 520ms var(--ease-io) var(--dur-m) forwards; transform-origin: 50% 88%; }
+  @keyframes mated { to { rotate: -14deg; translate: 0 4%; filter: saturate(.5) brightness(.85); } }
   .promo-back { position: absolute; inset: 0; border: 0; padding: 0; background: rgb(27 23 20 / .55); cursor: default; z-index: 3; }
   .promo { position: absolute; width: 12.5%; height: 50%; display: flex; background: var(--ink); border-radius: 3px; box-shadow: 0 8px 24px rgb(0 0 0 / .45); overflow: hidden; z-index: 4; }
   .promo button { flex: 1; border: 0; padding: 6%; background: transparent; cursor: pointer; }
@@ -514,7 +611,13 @@
 
   .ghost { position: fixed; z-index: 50; pointer-events: none; transform: translate(-50%, -50%) scale(1.08); filter: drop-shadow(0 6px 8px rgb(0 0 0 / .35)); }
 
-  @media (prefers-reduced-motion: reduce) { .pc, .board { transition: none; } .fx-layer { animation: none; } }
-  :global(.no-motion) :is(.pc, .board) { transition: none; }
-  :global(.no-motion) .fx-layer { animation: none; }
+  /* Ohne Bewegung: sofortige Zustandswechsel, der Endzustand bleibt sichtbar */
+  @media (prefers-reduced-motion: reduce) {
+    .board { transition: none; }
+    .fx-layer, .sq.check { animation: none; }
+    .pc.mated > :global(.pv) { animation-duration: 0s; animation-delay: 0s; }
+  }
+  :global(.no-motion) .board { transition: none; }
+  :global(.no-motion) :is(.fx-layer, .sq.check) { animation: none; }
+  :global(.no-motion) .pc.mated > :global(.pv) { animation-duration: 0s; animation-delay: 0s; }
 </style>

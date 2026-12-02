@@ -28,7 +28,10 @@
 
   --ui: 'IBM Plex Sans', system-ui, sans-serif;
   --display: 'Source Serif 4 Variable', Georgia, serif;
-  --ease: cubic-bezier(.2, .8, .2, 1);
+  /* Bewegung: Züge kurz, Fähigkeiten lang, nichts darüber. Board.svelte liest die Dauern für die Web Animations API. */
+  --dur-s: 180ms; --dur-m: 240ms; --dur-l: 420ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);      /* ankommen: schnell los, weich aus */
+  --ease-io: cubic-bezier(.65, 0, .35, 1);  /* Fähigkeiten: sichtbar anfahren und abbremsen */
   --bar: 44px;
   color-scheme: dark;
 }

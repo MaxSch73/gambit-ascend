@@ -78,7 +78,7 @@
   import { PUZZLES } from './lib/puzzles';
   import { BOT_RATING, rate, sanitizeBotRating } from './lib/elo';
   import { CHAPTERS, sanitizeProgress } from './lib/campaign';
-  import { cardStats, replayStates } from './lib/ui';
+  import { cardStats, humanThinkMs, replayStates } from './lib/ui';
   import { keysWithPrefix, readJson, readSession, readText, removeKey, writeJson, writeSession, writeText } from './lib/storage';
   import { connect, parseRoom, newRoomCode, type Net } from './net';
 
@@ -733,12 +733,17 @@
     const targetPly = g.s.ply;
     const snap = g.s;
     const level = g.bot.level;
+    // Sichtbares Nachdenken: menschlich gestreut, nie kürzer als die Suche selbst
+    const until = performance.now() + humanThinkMs(snap, level, Math.random());
     botClient.requestMove(snap, level).then((res) => {
       if (gen !== botReqGen) return;
-      botThinking = false;
-      const cur = game;
-      if (!cur || cur !== g || cur.s.ply !== targetPly || cur.s.result) return;
-      if (res?.action) onact(res.action);
+      setTimeout(() => {
+        if (gen !== botReqGen) return;
+        botThinking = false;
+        const cur = game;
+        if (!cur || cur !== g || cur.s.ply !== targetPly || cur.s.result) return;
+        if (res?.action) onact(res.action);
+      }, Math.max(0, until - performance.now()));
     });
   });
 
@@ -2183,7 +2188,7 @@
     {#if screen === 'game' && game.s.result && !hideResult}
       {@const canRestart = !game.start || isHost}
       {@const busy = !!game.start && (peerGone || starting)}
-      <div class="result" role="dialog" aria-label={tr.resultAria}>
+      <div class="result" class:after-mate={game.s.result.reason === 'Schachmatt'} role="dialog" aria-label={tr.resultAria}>
         <button type="button" class="result-x" aria-label={tr.close} title={tr.close} onclick={() => (hideResult = true)}>×</button>
         <h2>{game.s.result.winner ? winsText(game.s.result.winner === 'w' ? gameNames.w : gameNames.b, prefs.lang) : tr.draw}</h2>
         <p>{formatResultReason(game.s.result.reason, prefs.lang)}</p>
@@ -2458,7 +2463,13 @@
     background: var(--panel); border: 1px solid var(--muted); border-radius: 8px; padding: 16px 22px;
     box-shadow: 0 16px 40px rgb(0 0 0 / .55); text-align: center; z-index: 5;
     width: max-content; max-width: calc(100vw - 32px);
+    animation: result-in var(--dur-m) var(--ease) backwards;
   }
+  /* Nach Matt erst den kippenden König zeigen, dann das Ergebnis */
+  .result.after-mate { animation-delay: 750ms; }
+  @keyframes result-in { from { visibility: hidden; opacity: 0; translate: 0 12px; } }
+  :global(.no-motion) .result { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .result { animation: none; } }
   .result h2 { margin: 0; font-size: 26px; padding: 0 22px; }
   .result p { margin: 4px 0 0; color: var(--muted); }
   .result .row { justify-content: center; margin-top: 10px; gap: 8px; }

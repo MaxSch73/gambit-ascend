@@ -14,6 +14,7 @@
     clockMs = null,
     clockRunning = false,
     reaction = null,
+    thinking = false,
   }: {
     s: State;
     c: Color;
@@ -24,6 +25,8 @@
     clockRunning?: boolean;
     /** Kurzreaktion (Emote) dieser Seite, blendet von selbst aus. */
     reaction?: { text: string; seq: number } | null;
+    /** Bot rechnet gerade: sichtbares Nachdenken an der Leiste. */
+    thinking?: boolean;
   } = $props();
 
   const tr = $derived(t(prefs.lang));
@@ -45,7 +48,8 @@
       <span class="dot {c}"></span>
       <b class="name">{name}</b>
       {#if name !== colorName}<span class="muted">{colorName}</span>{/if}
-      {#if active}<span class="turn">{tr.toMoveBadge}</span>{/if}
+      {#if thinking}<span class="think" role="status" aria-label={tr.botThinking}><i></i><i></i><i></i></span>
+      {:else if active}<span class="turn">{tr.toMoveBadge}</span>{/if}
       {#if reaction}{#key reaction.seq}<span class="react" role="status">{reaction.text}</span>{/key}{/if}
     </div>
     {#if caps.length || adv > 0}
@@ -87,6 +91,13 @@
   .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
   .muted { color: var(--muted); font-size: 13px; }
   .turn { font-size: 12px; color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; white-space: nowrap; }
+  /* Bot denkt: drei Punkte laufen nacheinander auf */
+  .think { display: inline-flex; gap: 3px; align-items: center; height: 18px; padding: 0 8px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); }
+  .think i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); opacity: .3; animation: think 1.1s var(--ease-io) infinite; }
+  .think i:nth-child(2) { animation-delay: .15s; } .think i:nth-child(3) { animation-delay: .3s; }
+  @keyframes think { 30% { opacity: 1; translate: 0 -2px; } 60% { opacity: .3; translate: 0 0; } }
+  :global(.no-motion) .think i { animation: none; opacity: .8; }
+  @media (prefers-reduced-motion: reduce) { .think i { animation: none; opacity: .8; } }
   .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(241 233 218 / .45); }
   .dot.w { background: #f4efe4; } .dot.b { background: #15120f; }
 
@@ -125,6 +136,7 @@
   /* Kompakt (Mobil hoch oder sehr flaches Querformat): nur Name, Material und Uhr */
   @media (max-width: 639px), (orientation: portrait), (max-height: 519px) {
     .muted, .turn { display: none; }
+    .think { height: 14px; padding: 0 5px; }
     .head { flex-direction: column; align-items: flex-start; gap: 3px; }
     .name { max-width: 130px; font-size: 15px; line-height: 1.2; }
     .who { flex-wrap: wrap; row-gap: 2px; }

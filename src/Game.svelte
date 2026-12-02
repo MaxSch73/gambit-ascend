@@ -175,7 +175,15 @@
   let prev: State | null = null;
   $effect(() => {
     const cur = s;
-    if (prev) gameEvents(prev, cur).forEach((e, i) => sfx(e, i * 0.08));
+    if (prev) {
+      const ev = gameEvents(prev, cur);
+      ev.forEach((e, i) => sfx(e, i * 0.08));
+      // Mobil: kurzer Impuls beim Schlag, Doppelimpuls bei Schach
+      if (prefs.vibrate && typeof navigator !== 'undefined' && navigator.vibrate) {
+        if (ev.includes('check')) navigator.vibrate([30, 50, 30]);
+        else if (ev.includes('capture')) navigator.vibrate(25);
+      }
+    }
     prev = cur;
   });
 
@@ -347,6 +355,7 @@
       clockMs={clock ? clock.ms[top] : null}
       clockRunning={!!clock?.running && clock.active === top && !s.result}
       reaction={reactions[top] ?? null}
+      thinking={botThinking && s.turn === top}
     />
   </div>
   <div class="a-moves">
@@ -379,6 +388,7 @@
       clockMs={clock ? clock.ms[bottom] : null}
       clockRunning={!!clock?.running && clock.active === bottom && !s.result}
       reaction={reactions[bottom] ?? null}
+      thinking={botThinking && s.turn === bottom}
     />
   </div>
 

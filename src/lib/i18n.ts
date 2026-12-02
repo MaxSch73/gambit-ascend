@@ -530,6 +530,7 @@ const DE = {
   settingPieces: 'Figuren',
   settingSound: 'Ton',
   settingMotion: 'Animationen',
+  settingVibrate: 'Vibration',
   on: 'An',
   off: 'Aus',
 
@@ -883,6 +884,7 @@ const EN: Dict = {
   settingPieces: 'Pieces',
   settingSound: 'Sound',
   settingMotion: 'Animations',
+  settingVibrate: 'Vibration',
   on: 'On',
   off: 'Off',
 

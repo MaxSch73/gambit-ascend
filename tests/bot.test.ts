@@ -8,6 +8,7 @@ import {
   evaluate, pickBotMove, findKeyMoments,
   type BotLevel,
 } from '../src/lib/bot.ts';
+import { humanThinkMs } from '../src/lib/ui.ts';
 import { handleBotWorkerRequest } from '../src/lib/botWorker.ts';
 import { createBotClient } from '../src/lib/botClient.ts';
 
@@ -328,6 +329,26 @@ await testAsync('botWorker & botClient: Request-Handler und Node-Fallback funkti
 
   client.dispose();
   assert.equal(await client.requestMove(s, 1), null);
+});
+
+test('Bot-Denkzeit: kurz bei erzwungenem Zug, länger im Schach, gedeckelt', () => {
+  const start = newGame(NONE, NONE);
+  const mid = (s: State) => humanThinkMs(s, 3, 0.5);
+  assert.ok(humanThinkMs(start, 3, 0.5) < mid(run(newGame(NONE, NONE), 'e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'd2d3', 'f8c5')), 'Eröffnung schneller');
+  const check = run(newGame(NONE, NONE), 'e2e4', 'f7f6', 'd2d4', 'g7g5', 'd1h5');
+  assert.equal(legalActions(check).filter((a) => a.t !== 'resign').length, 0, 'Narrenmatt-Stellung: keine Züge');
+  const checked = run(newGame(NONE, NONE), 'e2e4', 'e7e5', 'f1c4', 'd7d6', 'c4f7');
+  const quiet = run(newGame(NONE, NONE), 'e2e4', 'e7e5', 'f1c4', 'd7d6', 'b1c3');
+  assert.ok(mid(checked) > mid(quiet), 'Schach dauert länger');
+  const forced = emptyBoard();
+  forced.board[sq('a1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
+  forced.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
+  forced.board[sq('b8')] = { id: 3, c: 'b', k: 'r', charge: 0 };
+  forced.board[sq('h2')] = { id: 4, c: 'b', k: 'r', charge: 0 };
+  forced.ply = 40;
+  assert.ok(humanThinkMs(forced, 3, 0.5) <= 500, 'erzwungen: kurz');
+  for (const r of [0, 0.99]) assert.ok(humanThinkMs(checked, 3, r) <= 2500, 'Deckel');
+  assert.ok(humanThinkMs(quiet, 3, 0) < humanThinkMs(quiet, 3, 0.99), 'gestreut');
 });
 
 console.log(`${count} Bot-Tests bestanden`);

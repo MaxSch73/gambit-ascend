@@ -16,7 +16,7 @@
     {#if st.evo.full}
       <span class="evo-ring" aria-hidden="true"></span><span class="evo-mark"><Icon name="chevron" /></span>
     {:else}
-      <span class="pips">{#each Array(st.evo.need) as _, i}<i class:on={i < st.evo.charge}></i>{/each}</span>
+      <span class="pips" class:near={st.evo.near}>{#each Array(st.evo.need) as _, i}<i class:on={i < st.evo.charge}></i>{/each}</span>
     {/if}
   {/if}
   {#if st.hero}<span class="b tl hero"><Icon name="diamond" /></span>{/if}
@@ -25,9 +25,9 @@
   {/if}
   {#if st.shield || st.frozen || st.kingOnly}
     <span class="tr-stack">
-      {#if st.shield}<span class="b guard"><Icon name="shield" /></span>{/if}
-      {#if st.frozen}<span class="b frost"><Icon name="lock" /></span>{/if}
-      {#if st.kingOnly}<span class="b limit"><Icon name="dots" /></span>{/if}
+      {#if st.shield}<span class="b guard"><Icon name="shield" /><i class="n l tnum">{st.shield}</i></span>{/if}
+      {#if st.frozen}<span class="b frost"><Icon name="lock" /><i class="n l tnum">{st.frozen}</i></span>{/if}
+      {#if st.kingOnly}<span class="b limit"><Icon name="dots" /><i class="n l tnum">{st.kingOnly}</i></span>{/if}
     </span>
   {/if}
 </div>
@@ -36,20 +36,30 @@
   .pv { position: absolute; inset: 0; container-type: size; }
   img { position: absolute; inset: 5%; width: 90%; height: 90%; }
   .lifted img { opacity: .3; }
-  .frozen img { filter: grayscale(.85); opacity: .82; }
+  .frozen img { filter: grayscale(.85); opacity: .82; animation: petrify var(--dur-l) var(--ease-io); }
+  @keyframes petrify { from { filter: none; opacity: 1; } }
 
   /* Getrennte Ebenen, damit Schild + Eingefroren (z. B. Bollwerk) gleichzeitig sichtbar bleiben */
   .frost-hatch {
     position: absolute; inset: 0;
     background: repeating-linear-gradient(135deg, rgb(157 189 246 / .46) 0 2.4cqw, transparent 2.4cqw 8cqw);
+    animation: frost-in var(--dur-l) var(--ease-io);
   }
+  /* Versteinern: die Schraffur zieht von oben über die Figur */
+  @keyframes frost-in { from { clip-path: inset(0 0 100% 0); } }
   .shield-frame {
     position: absolute; inset: 8% 8% 10% 8%; border-radius: 16% 16% 38% 38%;
     box-shadow: inset 0 0 0 max(2px, 3.2cqw) var(--hero), 0 0 0 1px rgb(27 23 20 / .35);
+    animation: shield-in var(--dur-l) var(--ease);
   }
+  /* Schild: legt sich von außen um die Figur */
+  @keyframes shield-in { from { opacity: 0; scale: 1.35; box-shadow: inset 0 0 0 8cqw var(--hero-hi), 0 0 0 1px rgb(27 23 20 / 0); } }
 
-  .evo-ring { position: absolute; inset: 3.5% 3.5% 8% 3.5%; border-radius: 15% 15% 22% 22%; box-shadow: inset 0 0 0 max(2px, 3cqw) var(--evo-hi); animation: evo-in 450ms var(--ease); }
-  @keyframes evo-in { from { opacity: 0; transform: scale(1.2); box-shadow: inset 0 0 0 8cqw #fff1c4; } }
+  .evo-ring { position: absolute; inset: 3.5% 3.5% 8% 3.5%; border-radius: 15% 15% 22% 22%; box-shadow: inset 0 0 0 max(2px, 3cqw) var(--evo-hi); animation: evo-in var(--dur-l) var(--ease); }
+  /* Evolution frei: heller Ring zieht sich zusammen, die Figur hebt sich kurz an */
+  @keyframes evo-in { from { opacity: 0; scale: 1.45; box-shadow: inset 0 0 0 14cqw #fff1c4, 0 0 12cqw 4cqw var(--evo-hi); } }
+  .pv:has(.evo-ring) img { animation: evo-lift var(--dur-l) var(--ease); }
+  @keyframes evo-lift { 40% { scale: 1.12; translate: 0 -4%; } }
   .evo-mark {
     position: absolute; left: 50%; bottom: 2%;
     width: clamp(16px, 30cqw, 23px); height: clamp(11.5px, 20.5cqw, 16px);
@@ -60,6 +70,9 @@
   .pips { position: absolute; left: 24%; right: 24%; bottom: 5%; display: flex; gap: max(2px, 5cqw); }
   .pips i { flex: 1; height: clamp(3.5px, 5cqw, 5.5px); border-radius: 1.5px; background: rgb(27 23 20 / .55); box-shadow: 0 0 0 1px rgb(241 233 218 / .3); }
   .pips i.on { background: var(--evo); box-shadow: 0 0 0 1px var(--evo-lo); }
+  /* Ein Treffer fehlt: das letzte Segment glimmt, damit beide Seiten es kommen sehen */
+  .pips.near i:not(.on) { background: var(--evo-lo); box-shadow: 0 0 0 1px var(--evo-hi), 0 0 5cqw 1cqw rgb(244 200 96 / .7); animation: near-in var(--dur-l) var(--ease); }
+  @keyframes near-in { 50% { scale: 1.6 1.9; } }
 
   .b { position: relative; display: block; width: clamp(11.5px, 25.5cqw, 19px); height: clamp(11.5px, 25.5cqw, 19px); flex: none; }
   .b.tl { position: absolute; top: 4.5%; left: 4.5%; }
@@ -73,13 +86,15 @@
   .b .n {
     position: absolute; left: 100%; top: 50%; transform: translate(2px, -50%);
     font: 600 clamp(9.5px, 16cqw, 12.5px)/1.05 var(--ui); font-style: normal;
-    background: var(--champ); color: #fff; padding: 1px 4px; border-radius: 99px;
+    background: var(--nb, var(--champ)); color: #fff; padding: 1px 4px; border-radius: 99px;
     box-shadow: 0 0 0 1px rgb(27 23 20 / .6);
   }
-  .b.frost { color: var(--hero-hi); }
-  .b.guard { color: var(--hero); --icon-rim: var(--ink); }
-  .b.limit { color: var(--champ-hi); }
+  /* Restzüge links neben den Zustandssymbolen oben rechts */
+  .b .n.l { left: auto; right: 100%; transform: translate(-2px, -50%); }
+  .b.frost { color: var(--hero-hi); --nb: var(--hero-lo); }
+  .b.guard { color: var(--hero); --icon-rim: var(--ink); --nb: var(--hero); }
+  .b.limit { color: var(--champ-hi); --nb: var(--champ-lo); }
 
-  @media (prefers-reduced-motion: reduce) { .evo-ring { animation: none; } }
-  :global(.no-motion) .evo-ring { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .pv *, .pv img { animation: none !important; } }
+  :global(.no-motion) .pv :is(*, img) { animation: none !important; }
 </style>

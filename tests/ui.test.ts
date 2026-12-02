@@ -48,7 +48,7 @@ test('eigene Züge bis zur Bereitschaft & champUnlockingSoon-Telegraph', () => {
 test('Status zeigt Evo, Held und Champion für beide Seiten (inkl. Kampfladung)', () => {
   let s = newGame({ evo: 'n', hero: 'b', champ: 'k' }, { evo: null, hero: null, champ: 'q' });
   const knight = s.board[6]!;
-  assert.deepEqual(pieceStatus(s, knight).evo, { need: EVOS.n!.need, charge: 0, full: false });
+  assert.deepEqual(pieceStatus(s, knight).evo, { need: EVOS.n!.need, charge: 0, full: false, near: false });
   assert.equal(pieceStatus(s, s.board[2]!).hero, true);
   assert.deepEqual(pieceStatus(s, s.board[4]!).champ, { ready: false, wait: 8 });
   assert.deepEqual(pieceStatus(s, s.board[59]!).champ, { ready: false, wait: 8 });
@@ -65,6 +65,22 @@ test('Champion gilt als bereit, wenn kein eigener Zug mehr dazwischen liegt', ()
   const s = newGame({ ...NONE, champ: 'k' }, NONE);
   s.ply = 15; s.turn = 'b';
   assert.deepEqual(pieceStatus(s, s.board[4]!).champ, { ready: true, wait: 0 });
+});
+
+test('Schild zählt gegnerische Restzüge, Versteinerung eigene Restzüge, Evo-Vorwarnung', () => {
+  const s = newGame({ evo: 'n', hero: null, champ: null }, NONE);
+  const pawn = s.board[sq('e2')]!, black = s.board[sq('e7')]!;
+  s.shield = [{ id: pawn.id, until: 4 }];
+  s.frozen = [{ id: black.id, until: 4 }];
+  assert.equal(pieceStatus(s, pawn).shield, 2, 'Schwarz zieht noch bei Halbzug 1 und 3');
+  assert.equal(pieceStatus(s, black).frozen, 2, 'Schwarz setzt bei Halbzug 1 und 3 aus');
+  assert.equal(pieceStatus(s, s.board[sq('d2')]!).shield, 0);
+  s.ply = 4;
+  assert.equal(pieceStatus(s, pawn).shield, 0, 'abgelaufen');
+  const knight = s.board[sq('g1')]!;
+  assert.equal(pieceStatus(s, knight).evo!.near, false);
+  s.board[sq('g1')] = { ...knight, charge: EVOS.n!.need - 1 };
+  assert.equal(pieceStatus(s, s.board[sq('g1')]!).evo!.near, true, 'ein Treffer fehlt');
 });
 
 test('Notation wird für die Anzeige zerlegt', () => {

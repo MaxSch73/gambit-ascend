@@ -1,6 +1,6 @@
 // Reine, lesende Helfer für die Oberfläche. Kein DOM, damit sie testbar bleiben.
 import {
-  EVOS, evolved, fileOf, inCheck, isFrozen, isShielded, newGame, play, rankOf,
+  EVOS, evolved, fileOf, inCheck, isFrozen, legalActions, newGame, other, play, rankOf,
   type Action, type Color, type Kind, type Loadout, type Piece, type State,
 } from '../core/chess.ts';
 import { champCopy, hintChampWaitText, hintKingOnlyText, t, type Lang } from './i18n.ts';
@@ -21,22 +21,30 @@ export function champUnlockingSoon(s: State, c: Color): boolean {
 
 export interface PieceStatus {
   /** Evolution dieser Figurenart: Ladung und Schwelle. */
-  evo?: { need: number; charge: number; full: boolean };
+  evo?: { need: number; charge: number; full: boolean; near: boolean };
   /** Held-Fähigkeit dieser Figurenart, noch nicht verbraucht. */
   hero?: true;
   /** Champion: bereit (spätestens im nächsten eigenen Zug) oder noch so viele eigene Züge warten. */
   champ?: { ready: boolean; wait: number };
   /** Kaiserin nach ihrem Sprung: noch so viele eigene Züge nur wie ein König. */
   kingOnly?: number;
-  shield: boolean;
-  frozen: boolean;
+  /** Schild: noch so viele gegnerische Züge (0 = keiner). */
+  shield: number;
+  /** Versteinert: noch so viele eigene Züge (0 = nicht versteinert). */
+  frozen: number;
 }
+
+const timedLeft = (s: State, list: State['shield'], id: number, c: Color) => {
+  const x = list.find((t) => t.id === id && s.ply < t.until);
+  return x ? ownTurnsUntil(s.ply, x.until, c) : 0;
+};
 
 export function pieceStatus(s: State, p: Piece): PieceStatus {
   const lo = s.loadout[p.c];
-  const out: PieceStatus = { shield: isShielded(s, p), frozen: isFrozen(s, p) };
+  const out: PieceStatus = { shield: timedLeft(s, s.shield, p.id, other(p.c)), frozen: timedLeft(s, s.frozen, p.id, p.c) };
   const e = lo.evo === p.k ? EVOS[p.k] : undefined;
-  if (e) out.evo = { need: e.need, charge: Math.min(p.charge, e.need), full: evolved(s, p) };
+  // near: ein Treffer fehlt noch (bei Schwelle 1 nicht, sonst leuchtet es dauerhaft)
+  if (e) out.evo = { need: e.need, charge: Math.min(p.charge, e.need), full: evolved(s, p), near: e.need > 1 && p.charge === e.need - 1 };
   if (lo.hero === p.k && !s.heroUsed[p.c]) out.hero = true;
   if (lo.champ === p.k) {
     const wait = ownTurnsUntil(s.ply, s.champReady[p.c], p.c);
@@ -288,4 +296,19 @@ export function toggleDrawing(list: Drawing[], d: Drawing): Drawing[] {
 export function previewDrawings(list: Drawing[], active: Drawing | null): Drawing[] {
   if (!active || active.to < 0 || active.from === active.to) return list;
   return toggleDrawing(list, active);
+}
+
+/**
+ * Wie lange der Bot sichtbar nachdenkt, bevor er zieht (ms). `rnd` in [0, 1) streut.
+ * Kurz bei erzwungenen Zügen und in der Eröffnung, länger im Schach und nach Schlag oder Fähigkeit.
+ */
+export function humanThinkMs(s: State, level: 1 | 2 | 3, rnd: number): number {
+  const moves = legalActions(s).filter((a) => a.t !== 'resign').length;
+  if (moves <= 1) return Math.round(250 + 200 * rnd);
+  let ms = [0, 550, 750, 950][level];
+  if (s.ply < 6) ms *= 0.5;
+  const last = s.history[s.history.length - 1] ?? '';
+  if (inCheck(s, s.turn)) ms *= 1.7;
+  else if (/x|★|♚|♛/.test(last)) ms *= 1.35;
+  return Math.min(2500, Math.round(ms * (0.7 + 0.6 * rnd)));
 }

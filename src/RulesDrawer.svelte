@@ -5,7 +5,8 @@
   import { CHAMP_FIRST_PLY, EVOS, type Loadout, type Kind } from './core/chess';
   import type { PieceStatus } from './lib/ui';
   import { pieceUrl } from './lib/pieces';
-  import { prefs, THEMES, PIECE_SETS, pieceSet, setPieces, setBoard, setLang, toggleMotion, toggleSound } from './lib/prefs.svelte';
+  import { prefs, THEMES, PIECE_SETS, pieceSet, setPieces, setBoard, setLang, toggleMotion, toggleSound, toggleVibrate } from './lib/prefs.svelte';
+  const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
   import { formatDesc, formatName, rulesChampDescText, t, themeName } from './lib/i18n';
   import type { GameFormat } from './lib/modes';
 
@@ -55,18 +56,18 @@
     }
   }
 
-  const base: PieceStatus = { shield: false, frozen: false };
+  const base: PieceStatus = { shield: 0, frozen: 0 };
   const nNeed = EVOS.n!.need;
   const legend = $derived<{ k: Kind; light: boolean; st: PieceStatus; text: string }[]>([
-    { k: 'n', light: true, st: { ...base, evo: { need: nNeed, charge: nNeed - 1, full: false } }, text: tr.legendEvoCharge },
-    { k: 'n', light: false, st: { ...base, evo: { need: nNeed, charge: nNeed, full: true } }, text: tr.legendEvoFull },
+    { k: 'n', light: true, st: { ...base, evo: { need: nNeed, charge: nNeed - 1, full: false, near: true } }, text: tr.legendEvoCharge },
+    { k: 'n', light: false, st: { ...base, evo: { need: nNeed, charge: nNeed, full: true, near: false } }, text: tr.legendEvoFull },
     { k: 'b', light: true, st: { ...base, hero: true }, text: tr.legendHero },
     { k: 'k', light: false, st: { ...base, champ: { ready: false, wait: 3 } }, text: tr.legendChampWait },
     { k: 'k', light: true, st: { ...base, champ: { ready: true, wait: 0 } }, text: tr.legendChampReady },
     { k: 'q', light: false, st: { ...base, kingOnly: 2 }, text: tr.legendKingOnly },
-    { k: 'p', light: true, st: { ...base, shield: true }, text: tr.legendShield },
-    { k: 'b', light: false, st: { ...base, frozen: true }, text: tr.legendFrozen },
-    { k: 'r', light: true, st: { ...base, shield: true, frozen: true }, text: tr.legendBulwark },
+    { k: 'p', light: true, st: { ...base, shield: 2 }, text: tr.legendShield },
+    { k: 'b', light: false, st: { ...base, frozen: 2 }, text: tr.legendFrozen },
+    { k: 'r', light: true, st: { ...base, shield: 2, frozen: 2 }, text: tr.legendBulwark },
   ]);
 </script>
 
@@ -138,6 +139,7 @@
     </div>
     <div class="set"><span>{tr.settingSound}</span><button type="button" class="toggle" role="switch" aria-checked={prefs.sound} onclick={toggleSound}>{prefs.sound ? tr.on : tr.off}</button></div>
     <div class="set"><span>{tr.settingMotion}</span><button type="button" class="toggle" role="switch" aria-checked={prefs.motion} onclick={toggleMotion}>{prefs.motion ? tr.on : tr.off}</button></div>
+    {#if canVibrate}<div class="set"><span>{tr.settingVibrate}</span><button type="button" class="toggle" role="switch" aria-checked={prefs.vibrate} onclick={toggleVibrate}>{prefs.vibrate ? tr.on : tr.off}</button></div>{/if}
   </section>
 </div>
 
