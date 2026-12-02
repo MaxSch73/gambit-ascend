@@ -3,7 +3,7 @@ import { untrack } from 'svelte';
 import { prefs } from './prefs.svelte';
 import { newGame, play, sanitizeLoadout, other, type Action, type Color, type GameResult, type Kind, type Loadout, type State } from '../core/chess';
 import { cleanName, deriveMatchKey, makeNonce, type MatchStart, type PlayerSide } from './protocol';
-import { canDraftBan, canDraftPick, createDraft, draftBan, draftLoadouts, draftPick, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type DraftState, type GameFormat } from './modes';
+import { canDraftBan, canDraftPick, createDraft, seed960, draftBan, draftLoadouts, draftPick, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type DraftState, type GameFormat } from './modes';
 import { clockAdvanceMove, clockCheckFlag, clockStop, createClock, isAbandoned, timeoutResult, type TimeControlId } from './clock';
 import { createBotClient } from './botClient';
 import { canSendEmote, emoteLabel, type EmoteId } from './emotes';
@@ -137,21 +137,24 @@ export function replyDraw(accept: boolean) {
 export function startCampaign(idx: number) {
   const ch = CHAPTERS[idx];
   markStep('campaign');
-  startBotGame(ch.me, ch.bot, 'w', defaultBot(ch.level).id, 'free', 'none');
+  startBotGame(ch.me, ch.bot, 'w', defaultBot(ch.level).id, 'free', 'none', null);
   app.game = { ...app.game!, campaign: idx };
 }
 
 // ---------- Lokal & Bot ----------
-export function startLocalGame(wLo: Loadout, bLo: Loadout, format: GameFormat, tc: TimeControlId) {
+/** Zufällige Chess960-Nummer, wenn eingeschaltet (Zufall nur hier in der Oberfläche, nie in chess.ts). */
+const roll960 = (): number | null => (app.c960 ? Math.floor(Math.random() * 960) : null);
+
+export function startLocalGame(wLo: Loadout, bLo: Loadout, format: GameFormat, tc: TimeControlId, n960 = roll960()) {
   cancelBot();
   app.hideResult = false;
   resetMatchExtras(tc);
-  app.game = { s: newGame(wLo, bLo), names: null, me: null, actions: [], format, tc };
+  app.game = { s: newGame(wLo, bLo, n960 ?? undefined), names: null, me: null, actions: [], format, tc };
   app.flipped = false;
   app.screen = 'game';
 }
 
-export function startBotGame(wLo: Loadout, bLo: Loadout, humanColor: Color, id: BotId, format: GameFormat, tc: TimeControlId) {
+export function startBotGame(wLo: Loadout, bLo: Loadout, humanColor: Color, id: BotId, format: GameFormat, tc: TimeControlId, n960 = roll960()) {
   cancelBot();
   app.hideResult = false;
   resetMatchExtras(tc);
@@ -159,7 +162,7 @@ export function startBotGame(wLo: Loadout, bLo: Loadout, humanColor: Color, id: 
   const botLbl = bot.name;
   const myLbl = cleanName(app.name, app.tr.defaultPlayer);
   const names: Record<Color, string> = humanColor === 'w' ? { w: myLbl, b: botLbl } : { w: botLbl, b: myLbl };
-  app.game = { s: newGame(wLo, bLo), names, me: humanColor, actions: [], format, tc, bot: { level: bot.level, id: bot.id } };
+  app.game = { s: newGame(wLo, bLo, n960 ?? undefined), names, me: humanColor, actions: [], format, tc, bot: { level: bot.level, id: bot.id } };
   botEval = null;
   setTimeout(() => botSays(bot.id, other(humanColor), { kind: 'start' }), 700);
   app.flipped = humanColor === 'b';
@@ -261,6 +264,7 @@ export function finishDraftIfDone(ds: DraftSession) {
       ds.hostColor === 'w'
         ? { w: hostSide, b: guestSide, hostColor: 'w' }
         : { w: guestSide, b: hostSide, hostColor: 'b' };
+    if (ds.c960) start.p960 = seed960(ds.hostNonce, ds.guestNonce);
     const key = deriveMatchKey(ds.matchId, ds.hostNonce, ds.guestNonce);
     app.draftSession = null;
     begin(start, ds.matchId, key, 'draft', ds.tc);
@@ -350,7 +354,7 @@ export function applyStart(
 
 /** Neue Partie mit dem gerade verbundenen Gegner: er kennt unseren Sitz schon. */
 export function begin(start: MatchStart, id: string, key: string, format: GameFormat, tc: TimeControlId) {
-  applyStart(start, newGame(start.w.loadout, start.b.loadout), [], id, key, format, tc);
+  applyStart(start, newGame(start.w.loadout, start.b.loadout, start.p960), [], id, key, format, tc);
   app.seatShown = true;
   app.peerN = 0;
 }
@@ -467,7 +471,7 @@ export function initPlayEffects() {
     const g = app.game;
     if (!g?.s.result || !g.me || g.ach !== undefined || app.screen !== 'game') return;
     const lo = g.s.loadout;
-    const facts = gameFacts(replayStates(lo.w, lo.b, g.actions), g.actions, g.me);
+    const facts = gameFacts(replayStates(lo.w, lo.b, g.actions, g.s.c960?.n), g.actions, g.me);
     const { next, fresh } = updateAch(readAch(), { game: facts, ...progressInput() }, dayNumber(new Date()));
     writeJson(ACH_KEY, next);
     app.game = { ...g, ach: fresh };

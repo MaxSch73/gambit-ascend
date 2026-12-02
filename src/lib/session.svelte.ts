@@ -47,6 +47,7 @@ export type PendingHost = {
   guestCommit: string;
   format: 'free' | 'mirror';
   tc: TimeControlId;
+  c960?: boolean;
 };
 export type PendingGuest = {
   id: string;
@@ -68,6 +69,7 @@ export type DraftSession =
       guestName: string;
       hostNonce: string;
       guestNonce: string;
+      c960?: boolean;
     };
 
 export const MATCH_PREFIX = 's27:match:';
@@ -150,6 +152,8 @@ class App {
   botTc = $state<TimeControlId>('none');
   onlineFormat = $state<GameFormat>(this.ranked ? (this.ranked.format as GameFormat) : 'mirror');
   onlineTc = $state<TimeControlId>(this.ranked ? (this.ranked.tc as TimeControlId) : 'none');
+  /** Chess960-Startstellung für Lokal, Bot und Online (nicht gewertet, nicht Kampagne). */
+  c960 = $state(false);
   mirrorSeed = $state(makeNonce());
   mirrorLoadout = $derived(rollMirrorLoadout(this.mirrorSeed));
 

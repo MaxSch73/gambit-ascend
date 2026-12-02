@@ -41,7 +41,11 @@ export interface State {
   /** Häufigkeit jeder normalisierten Stellung (dreifache Wiederholung). */
   posCounts: Record<string, number>;
   result: null | GameResult;
+  /** Chess960: Nummer der Startstellung (0–959, ohne 518 = normale Aufstellung) und Linien von König und Türmen. */
+  c960?: C960;
 }
+/** Linien (0–7) für Rochade nach 960-Regeln: Turm am kurzen (k) und langen (q) Flügel, König. */
+export interface C960 { n: number; k: number; q: number; king: number }
 
 export interface PositionSpec {
   pieces: { sq: number; c: Color; k: Kind; charge?: number; visited?: number[]; id?: number }[];
@@ -141,6 +145,7 @@ export function cloneState(s: State, light = false): State {
       halfmove: s.halfmove ?? 0,
       posCounts: s.posCounts,
       result: s.result,
+      ...(s.c960 ? { c960: s.c960 } : {}),
     };
   }
 
@@ -178,6 +183,7 @@ export function cloneState(s: State, light = false): State {
     halfmove: s.halfmove ?? 0,
     posCounts,
     result,
+    ...(s.c960 ? { c960: s.c960 } : {}),
   };
 }
 
@@ -205,9 +211,27 @@ export function sanitizeLoadout(x: any): Loadout {
   return { evo: ok(x?.evo, 'pnbr') as Kind | null, hero: ok(x?.hero, 'pnbr') as Kind | null, champ: ok(x?.champ, 'kq') as 'k' | 'q' | null };
 }
 
-export function newGame(white: Loadout, black: Loadout): State {
+/** Grundreihe der Chess960-Stellung `n` (0–959, Nummerierung nach Scharnagl; 518 = RNBQKBNR). */
+export function backRank960(n: number): Kind[] {
+  const r: (Kind | null)[] = Array(8).fill(null);
+  r[(n % 4) * 2 + 1] = 'b';
+  r[(Math.floor(n / 4) % 4) * 2] = 'b';
+  const n2 = Math.floor(n / 16);
+  const free = () => r.flatMap((x, i) => (x ? [] : [i]));
+  r[free()[n2 % 6]] = 'q';
+  const rest = ['NNRKR', 'NRNKR', 'NRKNR', 'NRKRN', 'RNNKR', 'RNKNR', 'RNKRN', 'RKNNR', 'RKNRN', 'RKRNN'][Math.floor(n2 / 6)];
+  free().forEach((i, j) => { r[i] = rest[j].toLowerCase() as Kind; });
+  return r as Kind[];
+}
+
+/** Gültige Chess960-Nummer oder undefined (518 ist die normale Aufstellung und zählt nicht als 960). */
+export const pos960 = (x: unknown): number | undefined =>
+  Number.isInteger(x) && (x as number) >= 0 && (x as number) < 960 && x !== 518 ? (x as number) : undefined;
+
+export function newGame(white: Loadout, black: Loadout, n960?: number): State {
   const board: (Piece | null)[] = Array(64).fill(null);
-  const back: Kind[] = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+  const n = pos960(n960);
+  const back: Kind[] = n === undefined ? ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'] : backRank960(n);
   let id = 1;
   for (let f = 0; f < 8; f++) {
     board[f] = { id: id++, c: 'w', k: back[f], charge: 0 };
@@ -223,8 +247,28 @@ export function newGame(white: Loadout, black: Loadout): State {
     champReady: { w: CHAMP_FIRST_PLY, b: CHAMP_FIRST_PLY }, queenLimit: { w: 0, b: 0 },
     shield: [], frozen: [], nextId: id, history: [], last: [], halfmove: 0, posCounts: {}, result: null,
   };
+  if (n !== undefined) s.c960 = { n, king: back.indexOf('k'), q: back.indexOf('r'), k: back.lastIndexOf('r') };
   s.posCounts[positionKey(s, false)] = 1;
   return s;
+}
+
+/**
+ * Rochade-Aufteilung eines Königszugs (null = keine Rochade). Normal: König zwei Felder von e1/e8.
+ * Chess960: König zieht auf das Feld des eigenen Turms; Ziel ist wie im normalen Schach g/c, der Turm auf f/d.
+ */
+export function castleOf(s: State, a: Action): { kTo: number; rFrom: number; rTo: number } | null {
+  if (a.t !== 'move') return null;
+  const p = s.board[a.from];
+  if (!p || p.k !== 'k') return null;
+  const home = p.c === 'w' ? 0 : 56;
+  if (s.c960) {
+    const t = s.board[a.to];
+    if (!t || t.c !== p.c || t.k !== 'r') return null;
+    const kSide = a.to > a.from;
+    return { kTo: home + (kSide ? 6 : 2), rFrom: a.to, rTo: home + (kSide ? 5 : 3) };
+  }
+  if (a.from !== home + 4 || Math.abs(a.to - a.from) !== 2) return null;
+  return a.to > a.from ? { kTo: a.to, rFrom: home + 7, rTo: home + 5 } : { kTo: a.to, rFrom: home, rTo: home + 3 };
 }
 
 /** Reine Stellungsfabrik für Puzzles und Tests. */
@@ -512,7 +556,8 @@ function pseudoMoves(s: State, sq: number, checked: boolean): Action[] {
         if (t >= 0 && !s.board[t]) add(t);
       }
     }
-    if (p.k === 'k' && !checked) {
+    if (p.k === 'k' && !checked && s.c960) castle960(s, sq, p, out);
+    else if (p.k === 'k' && !checked) {
       const home = p.c === 'w' ? 0 : 56, enemy = other(p.c);
       if (sq === home + 4) {
         const rk = s.board[home + 7], rq = s.board[home];
@@ -524,6 +569,28 @@ function pseudoMoves(s: State, sq: number, checked: boolean): Action[] {
     }
   }
   return out;
+}
+
+/** Rochade nach 960-Regeln: alle Felder zwischen König, Turm und ihren Zielen frei, kein Durchgangsfeld des Königs angegriffen. */
+function castle960(s: State, sq: number, p: Piece, out: Action[]) {
+  const c = s.c960!, home = p.c === 'w' ? 0 : 56, enemy = other(p.c);
+  if (sq !== home + c.king) return;
+  for (const side of ['k', 'q'] as const) {
+    if (!s.castle[p.c][side]) continue;
+    const rSq = home + c[side], r = s.board[rSq];
+    if (r?.k !== 'r' || r.c !== p.c || isFrozen(s, r)) continue;
+    const kTo = home + (side === 'k' ? 6 : 2), rTo = home + (side === 'k' ? 5 : 3);
+    const lo = Math.min(sq, rSq, kTo, rTo), hi = Math.max(sq, rSq, kTo, rTo);
+    let ok = true;
+    for (let t = lo; t <= hi && ok; t++) if (t !== sq && t !== rSq && s.board[t]) ok = false;
+    if (!ok) continue;
+    // Angriffe ohne König und Turm auf ihren Feldern prüfen (beide verlassen sie)
+    const b = s.board, K = b[sq], R = b[rSq];
+    b[sq] = null; b[rSq] = null;
+    for (let t = Math.min(sq, kTo); t <= Math.max(sq, kTo) && ok; t++) if (t !== sq && isAttacked(s, t, enemy)) ok = false;
+    b[sq] = K; b[rSq] = R;
+    if (ok) out.push({ t: 'move', from: sq, to: rSq });
+  }
 }
 
 function abilityActions(s: State, sq: number, checked: boolean): Action[] {
@@ -629,6 +696,17 @@ function isCheckmateAfter(s: State, n: State): boolean {
  */
 function kingSafeAfter(t: State, a: Extract<Action, { t: 'move' }>): boolean {
   const b = t.board, p = b[a.from]!, cap = b[a.to];
+  const cs = t.c960 ? castleOf(t, a) : null;
+  if (cs) {
+    const R = b[cs.rFrom];
+    b[a.from] = null; b[cs.rFrom] = null;
+    const kOld = b[cs.kTo], rOld = b[cs.rTo];
+    b[cs.rTo] = R; b[cs.kTo] = p;
+    const ok = !inCheck(t, t.turn);
+    b[cs.kTo] = kOld; b[cs.rTo] = rOld;
+    b[a.from] = p; b[cs.rFrom] = R;
+    return ok;
+  }
   let epSq = -1, epPiece: Piece | null = null, rFrom = -1, rTo = -1;
   if (p.k === 'p' && a.to === t.ep && !cap && rankOf(a.from) !== rankOf(a.to)) {
     epSq = rankOf(a.from) * 8 + fileOf(a.to);
@@ -671,7 +749,7 @@ export function legalActions(s: State, tactical = false): Action[] {
     const free = !checked && p.k !== 'k' && (kSq < 0 || !aligned(sq, kSq));
     for (let i = 0; i < moves.length; i++) {
       const a = moves[i] as Extract<Action, { t: 'move' }>;
-      if (tactical && !s.board[a.to] && a.promo !== 'q' && !(p.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to))) continue;
+      if (tactical && (!s.board[a.to] || s.board[a.to]!.c === p.c) && a.promo !== 'q' && !(p.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to))) continue;
       if (free && !(p.k === 'p' && a.to === s.ep && fileOf(a.from) !== fileOf(a.to) && !s.board[a.to])) out.push(a);
       else if (kingSafeAfter(scratch, a)) out.push(a);
     }
@@ -785,7 +863,8 @@ function step(s: State, a: Exclude<Action, { t: 'resign' }>, shared: boolean): S
   const n = perform(s, a, false, shared);
   const moved = s.board[a.from]!;
   const isEp = a.t === 'move' && moved.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to);
-  const captured = a.t === 'move' ? !!s.board[a.to] || isEp : a.t === 'champ' && !!s.board[a.to];
+  const target = a.t === 'hero' ? null : s.board[a.to];
+  const captured = a.t === 'move' ? (!!target && target.c !== moved.c) || isEp : a.t === 'champ' && !!target;
   n.halfmove = a.t !== 'move' || moved.k === 'p' || captured ? 0 : (s.halfmove ?? 0) + 1;
   n.last = a.t === 'hero' ? (a.target !== undefined ? [a.from, a.target] : [a.from]) : [a.from, a.to];
   n.turn = other(s.turn);
@@ -803,7 +882,14 @@ function perform(s: State, a: Action, light = false, shared = light): State {
   const n = cloneState(s, shared);
   const b = n.board, c = s.turn, ply = s.ply;
   // Wer ein Eckfeld oder das Königsfeld berührt, beendet dort das Rochaderecht.
-  const touch = (sq: number) => {
+  const c9 = s.c960;
+  const touch = c9 ? (sq: number) => {
+    const r = rankOf(sq), f = fileOf(sq), col = r === 0 ? 'w' : r === 7 ? 'b' : null;
+    if (!col) return;
+    if (f === c9.king) { n.castle[col].k = false; n.castle[col].q = false; }
+    else if (f === c9.k) n.castle[col].k = false;
+    else if (f === c9.q) n.castle[col].q = false;
+  } : (sq: number) => {
     if (sq === 0) n.castle.w.q = false;
     else if (sq === 7) n.castle.w.k = false;
     else if (sq === 4) { n.castle.w.k = false; n.castle.w.q = false; }
@@ -821,10 +907,12 @@ function perform(s: State, a: Action, light = false, shared = light): State {
       const vsq = rankOf(a.from) * 8 + fileOf(a.to);
       captured = b[vsq]; b[vsq] = null;
     }
-    if (p.k === 'k' && Math.abs(a.to - a.from) === 2) {
-      const home = c === 'w' ? 0 : 56;
-      if (a.to > a.from) { b[home + 5] = b[home + 7]; b[home + 7] = null; }
-      else { b[home + 3] = b[home]; b[home] = null; }
+    const cs = castleOf(s, a);
+    if (cs) {
+      const R = b[cs.rFrom];
+      b[a.from] = null; b[cs.rFrom] = null;
+      b[cs.rTo] = R; b[cs.kTo] = p;
+      return n;
     }
     if (p.k === 'p' && Math.abs(a.to - a.from) === 16) n.ep = (a.from + a.to) / 2;
     b[a.to] = p; b[a.from] = null;
@@ -896,7 +984,7 @@ function notation(s: State, a: Action, n: State): string {
   const p = s.board[a.from]!;
   if (a.t === 'hero') return '★ ' + HEROES[p.k]!.name + ' ' + sqName(a.from) + (a.target !== undefined ? '→' + sqName(a.target) : '');
   if (a.t === 'champ') return (p.k === 'k' ? '♚ ' : '♛ ') + CHAMPS[p.k as 'k' | 'q'].name + ' ' + sqName(a.from) + '→' + sqName(a.to);
-  if (p.k === 'k' && Math.abs(a.to - a.from) === 2) return a.to > a.from ? 'O-O' : 'O-O-O';
+  if (castleOf(s, a)) return a.to > a.from ? 'O-O' : 'O-O-O';
   const took = !!s.board[a.to] || (p.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to));
   const evoNow = !evolved(s, p) && n.board[a.to] && n.board[a.to]!.id === p.id && evolved(n, n.board[a.to]!);
   return LETTER[p.k] + sqName(a.from) + (took ? 'x' : '-') + sqName(a.to) + (a.promo ? '=' + LETTER[a.promo] : '') + (evoNow ? ' ⚡' : '');

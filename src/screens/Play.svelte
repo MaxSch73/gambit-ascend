@@ -31,7 +31,7 @@
       const g = app.game;
       if (!g?.s.result) return null;
       const lo = g.s.loadout;
-      return { lo, st: cardStats(replayStates(lo.w, lo.b, g.actions), g.actions) };
+      return { lo, st: cardStats(replayStates(lo.w, lo.b, g.actions, g.s.c960?.n), g.actions) };
     });
     const forfeitSecs = $derived.by<number | null>(() => {
       if (!app.game?.start || app.game.s.result || !app.peerGone || app.disconnectedAt === null) return null;

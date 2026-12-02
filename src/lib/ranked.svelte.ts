@@ -95,6 +95,7 @@ export async function enterRanked(id: string) {
   app.ranked = { ...m, key };
   app.onlineFormat = m.format as GameFormat;
   app.onlineTc = m.tc as TimeControlId;
+  app.c960 = false; // gewertet nur mit normaler Aufstellung (Server spielt mit newGame ohne 960 nach)
   // Weiß eröffnet den Raum und startet die Partie automatisch
   await openRoom(m.room, m.color === 'w');
 }

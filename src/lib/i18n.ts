@@ -382,6 +382,10 @@ const DE = {
 
   // Bedenkzeit & Remis
   timeControlLabel: 'Bedenkzeit',
+  startPosLabel: 'Startstellung',
+  startPosNormal: 'Normal',
+  startPos960: 'Chess960',
+  startPos960Hint: 'Grundreihe zufällig gemischt, Rochade nach 960-Regeln: König auf den eigenen Turm ziehen.',
   tcNone: 'Unbegrenzt',
   tc2_1: '2+1',
   tc3_0: '3+0',
@@ -841,6 +845,10 @@ const EN: Dict = {
 
   // Time controls & draw offer
   timeControlLabel: 'Time control',
+  startPosLabel: 'Starting position',
+  startPosNormal: 'Standard',
+  startPos960: 'Chess960',
+  startPos960Hint: 'Back rank shuffled at random, castling by 960 rules: move the king onto your own rook.',
   tcNone: 'Unlimited',
   tc2_1: '2+1',
   tc3_0: '3+0',

@@ -1,7 +1,7 @@
 // Standard-Notation (SAN) für Gambit Ascend: mit Figurinen oder Buchstaben (de/en) für die Anzeige,
 // Standard-SAN plus dokumentierte Erweiterung für Fähigkeiten im PGN (docs/PGN.md).
 // Rein: liest nur Zustände vor und nach einer Aktion, Schach/Matt und Evolution aus `history` der Engine.
-import { legalActions, rankOf, sqName, type Action, type Kind, type State } from '../core/chess.ts';
+import { castleOf, legalActions, rankOf, sqName, type Action, type Kind, type State } from '../core/chess.ts';
 import { formatNotation, type Lang } from './i18n.ts';
 
 export type Notation = 'figurine' | 'de' | 'en';
@@ -23,7 +23,7 @@ function tail(after: State): { suffix: string; evo: boolean } {
 /** SAN eines normalen Zugs ohne Schach-Zeichen. */
 function moveSan(before: State, a: Move, style: Notation): string {
   const p = before.board[a.from]!;
-  if (p.k === 'k' && Math.abs(a.to - a.from) === 2 && rankOf(a.to) === rankOf(a.from)) return a.to > a.from ? 'O-O' : 'O-O-O';
+  if (castleOf(before, a)) return a.to > a.from ? 'O-O' : 'O-O-O';
   const ep = p.k === 'p' && a.to === before.ep && (a.from & 7) !== (a.to & 7);
   const took = !!before.board[a.to] || ep;
   const to = sqName(a.to);

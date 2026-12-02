@@ -4,8 +4,10 @@ import {
   CHAMPS,
   EVOS,
   HEROES,
+  backRank960,
   newGame,
   play,
+  pos960,
   sanitizeLoadout,
   type Action,
   type Color,
@@ -36,6 +38,8 @@ export interface ReplayPayload {
   b: Loadout;
   names?: [string, string];
   actions: CompactAction[];
+  /** Chess960-Startstellung (fehlt = normale Aufstellung). */
+  p960?: number;
 }
 
 export interface ReplayData {
@@ -187,6 +191,7 @@ export function encodeReplay(data: {
   b: Loadout;
   names?: Record<Color, string>;
   actions: Action[];
+  p960?: number;
 }): string {
   const payload: ReplayPayload = {
     v: 1,
@@ -194,6 +199,8 @@ export function encodeReplay(data: {
     b: sanitizeLoadout(data.b),
     actions: data.actions.map(packAction),
   };
+  const p960 = pos960(data.p960);
+  if (p960 !== undefined) payload.p960 = p960;
   if (data.names) {
     payload.names = [cleanName(data.names.w, 'Weiß'), cleanName(data.names.b, 'Schwarz')];
   }
@@ -243,7 +250,8 @@ export function decodeReplay(hashOrToken: string): ReplayData | null {
 
   if (!Array.isArray(parsed.actions) || parsed.actions.length > MAX_REPLAY_ACTIONS) return null;
 
-  const initial = newGame(w, b);
+  if (parsed.p960 !== undefined && pos960(parsed.p960) === undefined) return null;
+  const initial = newGame(w, b, pos960(parsed.p960));
   const states: State[] = [initial];
   const actions: Action[] = [];
   let cur = initial;
@@ -313,6 +321,13 @@ function pgnResultToken(state: State): string {
   return '1/2-1/2';
 }
 
+/** Start-FEN einer Chess960-Stellung, Rochaderechte als Linien der Türme (Shredder-FEN). */
+export function fen960(n: number): string {
+  const r = backRank960(n).join('');
+  const files = [r.lastIndexOf('r'), r.indexOf('r')].map((f) => 'abcdefgh'[f]).join('');
+  return `${r}/pppppppp/8/8/8/8/PPPPPPPP/${r.toUpperCase()} w ${files.toUpperCase()}${files} - 0 1`;
+}
+
 /** Erzeugt einen lesbaren PGN-Export mit Kopfzeilen, Loadouts, Ergebnis und nummerierten Zügen. */
 export function formatS27Pgn(data: {
   w: Loadout;
@@ -324,6 +339,7 @@ export function formatS27Pgn(data: {
   lang?: 'de' | 'en';
 }): string {
   const lang = data.lang ?? 'de';
+  const n960 = data.finalState.c960?.n;
   const result = pgnResultToken(data.finalState);
   const wName = escapePgnTag(cleanName(data.names.w, lang === 'en' ? 'White' : 'Weiß'));
   const bName = escapePgnTag(cleanName(data.names.b, lang === 'en' ? 'Black' : 'Schwarz'));
@@ -332,7 +348,7 @@ export function formatS27Pgn(data: {
 
   const headers = [
     '[Event "Gambit Ascend"]',
-    '[Variant "Gambit Ascend"]',
+    ...(n960 === undefined ? ['[Variant "Gambit Ascend"]'] : ['[Variant "Chess960"]', '[SetUp "1"]', `[FEN "${fen960(n960)}"]`]),
     `[White "${wName}"]`,
     `[Black "${bName}"]`,
     `[WhiteLoadout "${wLo}"]`,
@@ -340,7 +356,7 @@ export function formatS27Pgn(data: {
     `[Result "${result}"]`,
   ];
 
-  const states = [newGame(data.w, data.b)];
+  const states = [newGame(data.w, data.b, n960)];
   for (const a of data.actions) {
     const next = play(states[states.length - 1], a);
     if (!next) break;

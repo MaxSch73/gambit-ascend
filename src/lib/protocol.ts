@@ -6,6 +6,7 @@ import {
   play,
   sanitizeLoadout,
   RESULT_REASONS,
+  pos960,
   type Action,
   type Color,
   type Kind,
@@ -25,6 +26,8 @@ export interface MatchStart {
   w: PlayerSide;
   b: PlayerSide;
   hostColor: Color;
+  /** Chess960-Startstellung (fehlt = normale Aufstellung). */
+  p960?: number;
 }
 
 export interface SyncResult extends MatchStart {
@@ -167,7 +170,7 @@ export function isToken(x: unknown, len: number): x is string {
  * Version des Nachrichtenformats. Zusammen mit dem Hash der Spiellogik ergibt sie das
  * Kompatibilitätskennzeichen in `hello`: nur gleiche Kennzeichen spielen miteinander.
  */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 export const compatTag = (rulesHash: string): string => `p${PROTOCOL_VERSION}:${rulesHash}`;
 
 /** Sitz in einer Partie: Gastgeber oder Gast. */
@@ -272,7 +275,8 @@ export function replaySync(rawStart: unknown, rawActions: unknown): SyncResult |
 
   const w: PlayerSide = { name: cleanName(rawStart.w.name), loadout: sanitizeLoadout(rawStart.w.loadout) };
   const b: PlayerSide = { name: cleanName(rawStart.b.name), loadout: sanitizeLoadout(rawStart.b.loadout) };
-  let state = newGame(w.loadout, b.loadout);
+  const p960 = pos960(rawStart.p960);
+  let state = newGame(w.loadout, b.loadout, p960);
   const actions: Action[] = [];
 
   for (const raw of rawActions) {
@@ -284,7 +288,7 @@ export function replaySync(rawStart: unknown, rawActions: unknown): SyncResult |
     actions.push(action);
   }
 
-  return { w, b, hostColor: rawStart.hostColor, state, actions };
+  return { w, b, hostColor: rawStart.hostColor, ...(p960 !== undefined ? { p960 } : {}), state, actions };
 }
 
 /**
@@ -356,7 +360,7 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
   const at = typeof raw.at === 'number' && Number.isFinite(raw.at) ? raw.at : 0;
   const synced = replaySync(raw.start, raw.actions);
   if (!synced) return null;
-  const start: MatchStart = { w: synced.w, b: synced.b, hostColor: synced.hostColor };
+  const start: MatchStart = { w: synced.w, b: synced.b, hostColor: synced.hostColor, ...(synced.p960 !== undefined ? { p960: synced.p960 } : {}) };
   let state = synced.state;
   const end = raw.end;
   const reason = isRecord(end) ? parseResultReason(end.reason) : null;

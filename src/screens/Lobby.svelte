@@ -7,6 +7,7 @@
   import { TIME_CONTROLS } from '../lib/clock';
   import { FORMATS, app } from '../lib/session.svelte';
   import { hostStart, leave, copy, share } from '../lib/online.svelte';
+  import StartPos from './StartPos.svelte';
 
   const tr = $derived(t(prefs.lang));
   let watchCopied = $state(false);
@@ -112,6 +113,7 @@
         <span class="cfg-val tnum">{timeControlName(app.onlineTc, prefs.lang)}</span>
       {/if}
     </div>
+    {#if !app.ranked}<StartPos readonly={!app.isHost} />{/if}
   </div>
 
   {#if app.onlineFormat === 'free'}

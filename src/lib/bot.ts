@@ -3,7 +3,7 @@
 // Pure TypeScript, zero DOM dependencies, deterministic when seeded.
 
 import {
-  play, playKnown, searchStep, positionKey, cloneState, legalActions, inCheck, evolved, isShielded, isFrozen,
+  castleOf, play, playKnown, searchStep, positionKey, cloneState, legalActions, inCheck, evolved, isShielded, isFrozen,
   EVOS, fileOf, rankOf, other,
   type State, type Action, type Color, type Kind,
 } from '../core/chess.ts';
@@ -515,7 +515,8 @@ function championReadinessBonus(s: State, c: Color, hasPiece: boolean): number {
 
 function isCaptureAction(s: State, a: Action): boolean {
   if (a.t === 'move') {
-    if (s.board[a.to] !== null) return true;
+    const v = s.board[a.to];
+    if (v !== null) return v.c !== s.turn; // Chess960: Rochade zieht den König auf den eigenen Turm
     const p = s.board[a.from];
     return !!p && p.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to);
   }
@@ -526,7 +527,7 @@ function isCaptureAction(s: State, a: Action): boolean {
 function captureVictimValue(s: State, a: Action): number {
   if (a.t === 'move') {
     const victim = s.board[a.to];
-    if (victim) return PIECE_VALUE[victim.k];
+    if (victim && victim.c !== s.turn) return PIECE_VALUE[victim.k];
     const p = s.board[a.from];
     if (p && p.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to)) return PIECE_VALUE.p;
   } else if (a.t === 'champ') {
@@ -570,7 +571,7 @@ function scoreActionForOrdering(
 
     if (mover) {
       // Castling.
-      if (mover.k === 'k' && Math.abs(a.to - a.from) === 2) score += 450;
+      if (castleOf(s, a)) score += 450;
 
       // Evolution charge progress.
       const evoDef = s.loadout[mover.c].evo === mover.k ? EVOS[mover.k] : undefined;

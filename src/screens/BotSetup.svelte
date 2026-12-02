@@ -6,6 +6,7 @@
   import { BOTS, botById } from '../lib/bots';
   import BotPortrait from '../lib/BotPortrait.svelte';
   import MirrorPreview from './MirrorPreview.svelte';
+  import StartPos from './StartPos.svelte';
   import { FORMATS, app } from '../lib/session.svelte';
   import { beginBotSetup } from '../lib/play.svelte';
 
@@ -87,6 +88,7 @@
         {/each}
       </div>
     </div>
+    <StartPos />
   </div>
 
   {#if app.botFormat === 'mirror'}

@@ -216,8 +216,8 @@ export function sameLoadout(a: Loadout, b: Loadout): boolean {
 }
 
 /** Spielt alle Aktionen ab der Startstellung durch: `[Start, nach Aktion 1, ...]`. */
-export function replayStates(w: Loadout, b: Loadout, actions: Action[]): State[] {
-  let cur = newGame(w, b);
+export function replayStates(w: Loadout, b: Loadout, actions: Action[], n960?: number): State[] {
+  let cur = newGame(w, b, n960);
   const out: State[] = [cur];
   for (const a of actions) {
     const next = play(cur, a);

@@ -78,7 +78,7 @@
   const col = (sq: number) => (flipped ? 7 - fileOf(sq) : fileOf(sq));
   const row = (sq: number) => (flipped ? rankOf(sq) : 7 - rankOf(sq));
   const sqOf = (c: number, r: number) => (flipped ? r * 8 + (7 - c) : (7 - r) * 8 + c);
-  const isCapture = (to: number) => !!s.board[to] || (sel !== null && s.board[sel]?.k === 'p' && to === s.ep);
+  const isCapture = (to: number) => (!!s.board[to] && s.board[to]!.c !== s.turn) || (sel !== null && s.board[sel]?.k === 'p' && to === s.ep);
   const visualY = (y: number, size: number, isTouch: boolean) => (isTouch ? y - size * 0.45 : y);
 
   /** Pfeilspitze als offener Winkel an (tx, ty) in Richtung (dx, dy) (Einheitsvektor). */

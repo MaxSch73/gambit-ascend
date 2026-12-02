@@ -4,7 +4,7 @@ import type { RankedRecord } from '../core/ranked';
 import type { NetErrorKey } from './i18n';
 import { play, sanitizeLoadout, other, type Color } from '../core/chess';
 import { applyCatchup, checkSeatProof, cleanName, commitLoadout, compatTag, deriveMatchKey, isToken, makeNonce, parseMatchRecord, seatProof, validateRemoteAct, verifyCommit, type MatchRecord, type MatchStart, type PlayerSide } from './protocol';
-import { combineMirrorSeed, createDraft, draftBan, draftPick, draftProgress, rollMirrorLoadout, type GameFormat } from './modes';
+import { combineMirrorSeed, seed960, createDraft, draftBan, draftPick, draftProgress, rollMirrorLoadout, type GameFormat } from './modes';
 import { clockAdvanceMove, clockRemaining, clockStop, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timeoutResult, type TimeControlId } from './clock';
 import { isValidEmoteId } from './emotes';
 import { readJson, readSession, readText, writeJson, writeSession } from './storage';
@@ -60,7 +60,7 @@ export async function sendHello() {
     match: app.game?.id ?? null,
   });
   if (app.isHost && app.screen === 'lobby') {
-    cur.send('lobby-cfg', { format: app.onlineFormat, tc: app.onlineTc });
+    cur.send('lobby-cfg', { format: app.onlineFormat, tc: app.onlineTc, c960: app.c960 });
   }
 }
 
@@ -239,7 +239,7 @@ export async function openRoom(code: string, host: boolean) {
     app.peerGone = false;
     app.disconnectedAt = null;
     if (app.isHost && app.screen === 'lobby') {
-      connNet.send('lobby-cfg', { format: app.onlineFormat, tc: app.onlineTc });
+      connNet.send('lobby-cfg', { format: app.onlineFormat, tc: app.onlineTc, c960: app.c960 });
     }
   });
 
@@ -252,6 +252,7 @@ export async function openRoom(code: string, host: boolean) {
     if (gen !== roomGen || app.isHost || !d || typeof d !== 'object') return;
     if (isGameFormat(d.format)) app.onlineFormat = d.format;
     if (isTimeControlId(d.tc)) app.onlineTc = d.tc;
+    app.c960 = d.c960 === true;
   });
 
   connNet.on('resume', (d) => {
@@ -335,6 +336,7 @@ export async function openRoom(code: string, host: boolean) {
       d.hostColor === 'w'
         ? { w: hostSide, b: guestSide, hostColor: 'w' }
         : { w: guestSide, b: hostSide, hostColor: 'b' };
+    if (d.c960 === true) start.p960 = seed960(hostNonce, mine.nonce);
     pendingGuest = { id: d.matchId, start, key: deriveMatchKey(d.matchId, hostNonce, mine.nonce), format: fmt, tc };
     revealedUnstarted = true;
     app.netErrorKey = null;
@@ -368,6 +370,7 @@ export async function openRoom(code: string, host: boolean) {
       pm.hostColor === 'w'
         ? { w: hostSide, b: guestSide, hostColor: 'w' }
         : { w: guestSide, b: hostSide, hostColor: 'b' };
+    if (pm.c960) start.p960 = seed960(pm.mine.nonce, guestNonce);
     connNet.send('start', { matchId: pm.id });
     app.netErrorKey = null;
     begin(start, pm.id, deriveMatchKey(pm.id, pm.mine.nonce, guestNonce), pm.format, pm.tc);
@@ -417,6 +420,7 @@ export async function openRoom(code: string, host: boolean) {
       guestName: myName,
       hostNonce: d.nonce,
       guestNonce,
+      c960: d.c960 === true,
     };
     app.netErrorKey = null;
     connNet.send('draft-ready', { matchId: d.matchId, name: myName, nonce: guestNonce });
@@ -555,9 +559,10 @@ export function hostStart(hostColor: Color) {
       guestName: app.peerName ?? app.tr.defaultOpponent,
       hostNonce,
       guestNonce: '',
+      c960: app.c960,
     };
     app.netErrorKey = null;
-    app.net.send('draft-start', { matchId, hostColor, tc: app.onlineTc, name: myName, nonce: hostNonce });
+    app.net.send('draft-start', { matchId, hostColor, tc: app.onlineTc, name: myName, nonce: hostNonce, c960: app.c960 });
     app.screen = 'draft';
     return;
   }
@@ -568,7 +573,7 @@ export function hostStart(hostColor: Color) {
   const myName = cleanName(app.name, app.tr.defaultPlayer);
   const fmt: 'free' | 'mirror' = app.onlineFormat === 'mirror' ? 'mirror' : 'free';
   // Commitment des Gasts jetzt einfrieren: Ein später geschicktes (Konter-Loadout) zählt nicht.
-  pendingHost = { id: matchId, hostColor, name: myName, mine, guestCommit: app.peerCommit, format: fmt, tc: app.onlineTc };
+  pendingHost = { id: matchId, hostColor, name: myName, mine, guestCommit: app.peerCommit, format: fmt, tc: app.onlineTc, c960: app.c960 };
   app.starting = true;
   app.netErrorKey = null;
   clearTimeout(app.startTimer);
@@ -588,6 +593,7 @@ export function hostStart(hostColor: Color) {
     expect: app.peerCommit,
     format: fmt,
     tc: app.onlineTc,
+    c960: app.c960,
   });
   nonce = makeNonce();
   void sendHello();
@@ -669,8 +675,9 @@ export function initOnlineEffects() {
   $effect(() => {
     const fmt = app.onlineFormat;
     const tc = app.onlineTc;
+    const c960 = app.c960;
     if (app.screen === 'lobby' && app.isHost && app.peerConnected && app.net && !app.net.closed) {
-      app.net.send('lobby-cfg', { format: fmt, tc });
+      app.net.send('lobby-cfg', { format: fmt, tc, c960 });
     }
   });
 }

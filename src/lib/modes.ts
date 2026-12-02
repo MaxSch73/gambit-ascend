@@ -26,6 +26,11 @@ export function combineMirrorSeed(seedA: string, seedB: string): string {
   return sha256Sync(`s27-mirror-seed|${first.length}:${first}|${second.length}:${second}`);
 }
 
+/** Chess960-Startstellung (0–959) aus den Nonces beider Spieler; beide rechnen dieselbe Nummer. */
+export function seed960(seedA: string, seedB: string): number {
+  return parseInt(sha256Sync('s27-960|' + combineMirrorSeed(seedA, seedB)).slice(0, 8), 16) % 960;
+}
+
 /**
  * Deterministischer Loadout-Würfel für Spiegel-Matches aus beliebigem Seed.
  * Garantiert eine gültige Evolution, einen anderen Helden (`evo !== hero`) und einen Champion.

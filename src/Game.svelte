@@ -107,7 +107,7 @@
   let analysis = $state<'idle' | 'running' | 'done'>('idle');
   let analyzeGen = 0;
 
-  const states = $derived(replayStates(s.loadout.w, s.loadout.b, actions));
+  const states = $derived(replayStates(s.loadout.w, s.loadout.b, actions, s.c960?.n));
   const activePly = $derived(viewPly === null ? s.history.length : Math.min(viewPly, s.history.length));
   const viewingHistory = $derived(viewPly !== null && viewPly < s.history.length);
   const display = $derived(viewingHistory && states[activePly] ? states[activePly] : s);
@@ -267,7 +267,7 @@
   }
 
   function copyReplay() {
-    const token = encodeReplay({ w: s.loadout.w, b: s.loadout.b, names, actions });
+    const token = encodeReplay({ w: s.loadout.w, b: s.loadout.b, names, actions, p960: s.c960?.n });
     void copyText(location.origin + location.pathname + REPLAY_HASH_PREFIX + token, 'link');
   }
 

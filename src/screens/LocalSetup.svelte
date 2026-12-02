@@ -3,6 +3,7 @@
   import { formatDesc, formatName, t, timeControlName } from '../lib/i18n';
   import { TIME_CONTROLS } from '../lib/clock';
   import MirrorPreview from './MirrorPreview.svelte';
+  import StartPos from './StartPos.svelte';
   import { FORMATS, app } from '../lib/session.svelte';
   import { beginLocalSetup } from '../lib/play.svelte';
 
@@ -50,6 +51,7 @@
         {/each}
       </div>
     </div>
+    <StartPos />
   </div>
 
   {#if app.localFormat === 'mirror'}
