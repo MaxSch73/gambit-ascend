@@ -3,6 +3,7 @@
 Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) und [STAND.md](STAND.md) lesen. Agenten arbeiten direkt auf `main`, jeder Push geht live. Was wann gebaut wurde, steht in `git log`.
 
 ## Zuletzt erledigt
+- **Ausbau Phase 1 (Spielgefühl)** nach [docs/PROMPT-AUSBAU.md](docs/PROMPT-AUSBAU.md): Bewegungssystem in `src/Board.svelte` (Web Animations API, Figuren-ID als Schlüssel), Zustandsanimationen und Restzug-Zähler in `src/lib/PieceView.svelte`, Bewegungs-Tokens in `src/app.css`, Bot-Denkzeit `humanThinkMs` in `src/lib/ui.ts`, Vibration als Einstellung. Ungeprüft: 60 fps mit 4× CPU-Drosselung, Klangabstimmung pro Fähigkeit. Nächster Schritt: Phase 2 (S2, S3, S1 …).
 - **Balance**: Simulation `scripts/balance-sim.ts` (`npm run sim`), schnellerer Bot, Kartenwerte angepasst. Methode und Änderungen: Abschnitt „Balance“ in `STAND.md`, Werte in `src/core/chess.ts`.
 - **Regelentscheidungen des Nutzers**: Versteinerte Figuren greifen nicht an. Der Kundschafter darf mit versteinerten eigenen Figuren tauschen (steht im Kartentext). Die Kaiserin gilt für alle eigenen Damen. Zeitablauf gegen einen blanken König ist Remis.
 - **Uhr**: läuft erst ab dem ersten Zug, mehr Bedenkzeiten (`TIME_CONTROLS` in `src/lib/clock.ts`).
