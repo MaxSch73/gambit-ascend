@@ -1,21 +1,22 @@
 <script lang="ts">
-  // Lernen: Tutorial, Kampagne und Rätsel mit Stand. Alles ist direkt anwählbar, der nächste offene Punkt ist hervorgehoben.
+  // Lernen: Grundkurs, Tutorial, Kampagne und Rätsel in Pfadreihenfolge. Zählung nur über learnProgress, alles direkt anwählbar.
   import { prefs } from '../lib/prefs.svelte';
   import { t } from '../lib/i18n';
-  import { CHAPTERS } from '../lib/campaign';
-  import { PUZZLES, TUTORIAL_PUZZLES } from '../lib/puzzles';
+  import { learnProgress } from '../lib/progress';
+  import { readBasicsSolved } from '../lib/basics';
   import { app, readSolved } from '../lib/session.svelte';
   import { resetOnboarding } from '../lib/onboarding.svelte';
 
   const tr = $derived(t(prefs.lang));
-  const solved = new Set(readSolved());
-  const tutorial = { done: TUTORIAL_PUZZLES.filter((p) => solved.has(p.id)).length, total: TUTORIAL_PUZZLES.length };
-  const items = $derived([
-    { href: '#puzzles/tutorial', title: tr.modeTutorialTitle, desc: tr.modeTutorialDesc, done: tutorial.done, total: tutorial.total },
-    { href: '#campaign', title: tr.modeCampaignTitle, desc: tr.modeCampaignDesc, done: app.campaignDone, total: CHAPTERS.length },
-    { href: '#puzzles', title: tr.modePuzzlesTitle, desc: tr.modePuzzlesDesc, done: solved.size, total: PUZZLES.length },
-  ]);
-  const next = $derived(items.findIndex((i) => i.done < i.total));
+  const lp = $derived(learnProgress(readSolved(), readBasicsSolved(), app.campaignDone));
+  const items = $derived(
+    [
+      { id: 'basics', href: '#puzzles/basics', title: tr.modeBasicsTitle, desc: tr.modeBasicsDesc, ...lp.basics },
+      { id: 'tutorial', href: '#puzzles/tutorial', title: tr.modeTutorialTitle, desc: tr.modeTutorialDesc, ...lp.tutorial },
+      { id: 'campaign', href: '#campaign', title: tr.modeCampaignTitle, desc: tr.modeCampaignDesc, ...lp.campaign },
+      { id: 'puzzles', href: '#puzzles', title: tr.modePuzzlesTitle, desc: tr.modePuzzlesDesc, ...lp.puzzles },
+    ].filter((it) => it.total > 0), // Grundkurs ohne Inhalt entfällt
+  );
 </script>
 
 <section class="page">
@@ -24,9 +25,9 @@
   <ol class="list">
     {#each items as it, i}
       <li>
-        <a href={it.href} class:next={i === next}>
+        <a href={it.href} class:next={it.id === lp.next}>
           <span class="n tnum" aria-hidden="true">{i + 1}</span>
-          <b>{it.title}{#if i === next}<span class="badge">{tr.learnNext}</span>{/if}</b>
+          <b>{it.title}{#if it.id === lp.next}<span class="badge">{it.id === 'basics' ? tr.homeRecommended : tr.learnNext}</span>{/if}</b>
           <small>{it.desc}</small>
           <span class="stat tnum" aria-label={tr.learnProgressAria}>{it.done} / {it.total}</span>
         </a>

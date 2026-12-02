@@ -33,7 +33,7 @@ check('format ist die Umkehrung von parse', () => {
     { kind: 'home' }, { kind: 'play' }, { kind: 'room', code: 'abc123' },
     { kind: 'menu', page: 'localSetup', mode: 'all' }, { kind: 'menu', page: 'queue', mode: 'all' },
     { kind: 'menu', page: 'leaderboard', mode: 'all' }, { kind: 'menu', page: 'campaign', mode: 'all' },
-    { kind: 'menu', page: 'puzzles', mode: 'all' }, { kind: 'menu', page: 'puzzles', mode: 'rush' },
+    { kind: 'menu', page: 'puzzles', mode: 'all' }, { kind: 'menu', page: 'puzzles', mode: 'rush' }, { kind: 'menu', page: 'puzzles', mode: 'basics' },
     { kind: 'menu', page: 'learn', mode: 'all' }, { kind: 'menu', page: 'settings', mode: 'all' }, { kind: 'menu', page: 'online', mode: 'all' },
   ];
   for (const r of routes) assert.deepEqual(parseHash(formatHash(r)), r, formatHash(r));

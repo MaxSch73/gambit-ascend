@@ -2,7 +2,7 @@
 // Bestehende Formate bleiben gültig: `#room=<code>` (Einladung) und `#replay=<daten>` (Replay, siehe replay.ts).
 import { REPLAY_HASH_PREFIX } from './replay.ts';
 
-export type PuzzleMode = 'all' | 'tutorial' | 'daily' | 'rush';
+export type PuzzleMode = 'all' | 'tutorial' | 'daily' | 'rush' | 'basics';
 export type MenuPage = 'localSetup' | 'botSetup' | 'campaign' | 'queue' | 'leaderboard' | 'puzzles' | 'learn' | 'settings' | 'online';
 export type Route =
   | { kind: 'home' }
@@ -15,7 +15,7 @@ const PAGES: Record<string, MenuPage> = {
   local: 'localSetup', bot: 'botSetup', campaign: 'campaign', ranked: 'queue', leaderboard: 'leaderboard', puzzles: 'puzzles',
   learn: 'learn', settings: 'settings', online: 'online',
 };
-const MODES: readonly PuzzleMode[] = ['all', 'tutorial', 'daily', 'rush'];
+const MODES: readonly PuzzleMode[] = ['all', 'tutorial', 'daily', 'rush', 'basics'];
 
 /** `play` steht für alles Flüchtige (Partie, Auswahl, Übergabe, Draft): ohne laufende Partie führt es zum Start. */
 export function parseHash(hash: string): Route {

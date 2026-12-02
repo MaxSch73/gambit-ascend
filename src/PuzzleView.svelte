@@ -3,6 +3,7 @@
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { CHAMPS, EVOS, HEROES, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
+  import { BASICS_KEY, BASICS_TASKS, lessonStartingWith } from './lib/basics';
   import { PUZZLES, TUTORIAL_PUZZLES, actionMatches, buildPuzzleState, type CardSlot, type Puzzle } from './lib/puzzles';
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, nextStreak, rushOrder } from './lib/rushPuzzles';
   import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind } from './lib/ui';
@@ -18,11 +19,14 @@
   import { play as sfx } from './lib/sound';
   import { readJson, writeJson } from './lib/storage';
 
-  type Mode = 'all' | 'tutorial' | 'daily' | 'rush';
-  let { onback, mode = 'all' }: { onback: () => void; mode?: Mode } = $props();
+  type Mode = 'all' | 'tutorial' | 'daily' | 'rush' | 'basics';
+  let { onback, mode: reqMode = 'all' }: { onback: () => void; mode?: Mode } = $props();
+  // ohne Grundkurs-Inhalt fällt #puzzles/basics auf die Rätselliste zurück
+  // svelte-ignore state_referenced_locally
+  const mode: Mode = reqMode === 'basics' && BASICS_TASKS.length === 0 ? 'all' : reqMode;
 
-  const STORAGE_KEY = 's27:puzzles';
-  const VALID_IDS = new Set(PUZZLES.map((p) => p.id));
+  const STORAGE_KEY = mode === 'basics' ? BASICS_KEY : 's27:puzzles';
+  const VALID_IDS = new Set((mode === 'basics' ? BASICS_TASKS : PUZZLES).map((p) => p.id));
 
   function loadSolved(): string[] {
     return readJson<string[]>(STORAGE_KEY, [], (raw) =>
@@ -34,7 +38,7 @@
   const today = dayNumber(new Date());
   // svelte-ignore state_referenced_locally
   const list: Puzzle[] =
-    mode === 'tutorial' ? tutorialList : mode === 'daily' ? [dailyPuzzle(new Date())] : mode === 'rush' ? rushOrder(POOL) : [...PUZZLES];
+    mode === 'basics' ? [...BASICS_TASKS] : mode === 'tutorial' ? [...tutorialList] : mode === 'daily' ? [dailyPuzzle(new Date())] : mode === 'rush' ? rushOrder(POOL) : [...PUZZLES];
 
   const DAILY_KEY = 's27:daily';
   const RUSH_KEY = 's27:rushBest';
@@ -52,8 +56,6 @@
   let rushOver = $state(false);
   let rushBest = $state(readJson<number>(RUSH_KEY, 0, (r) => (typeof r === 'number' && r >= 0 ? r : 0)));
   const rushLeft = $derived(Math.max(0, Math.ceil((rushEnd - rushNow) / 1000)));
-  // svelte-ignore state_referenced_locally
-  let intro = $state(mode === 'tutorial');
 
   let solvedIds = $state<string[]>(loadSolved());
   const initialIndex = (() => {
@@ -62,6 +64,10 @@
     return idx >= 0 ? idx : 0;
   })();
 
+  // Tutorial: Karte vor jeder Aufgabe erklären; Grundkurs: Erklärung vor der ersten Aufgabe jeder Lektion
+  const introFor = (p: Puzzle) => mode === 'tutorial' || (mode === 'basics' && !!lessonStartingWith(p.id));
+  // svelte-ignore state_referenced_locally
+  let intro = $state(introFor(list[initialIndex]));
   let activeIdx = $state(initialIndex);
   let s = $state<State>(buildPuzzleState(list[initialIndex].setup));
   let stepIdx = $state(0);
@@ -152,7 +158,7 @@
     clearTimeout(replyTimer);
     activeIdx = idx;
     s = buildPuzzleState(list[idx].setup);
-    intro = mode === 'tutorial';
+    intro = introFor(list[idx]);
     stepIdx = 0;
     sel = null;
     abil = null;
@@ -306,7 +312,7 @@
       <span>{tr.back}</span>
     </button>
     <div class="pz-title-wrap">
-      <h2>{mode === 'tutorial' ? tr.tutorialTitle : mode === 'daily' ? tr.dailyTitle : mode === 'rush' ? tr.rushTitle : tr.modePuzzlesTitle}</h2>
+      <h2>{mode === 'basics' ? tr.basicsTitle : mode === 'tutorial' ? tr.tutorialTitle : mode === 'daily' ? tr.dailyTitle : mode === 'rush' ? tr.rushTitle : tr.modePuzzlesTitle}</h2>
       {#if mode === 'daily'}
         <span class="pz-prog tnum" class:done={dailyDone}>{tr.dailyStreak} {streak}</span>
       {:else if mode === 'rush'}
@@ -380,6 +386,16 @@
           {/if}
           <button type="button" class="btn primary next-btn" onclick={startRush}>{rushOver ? tr.rushAgain : tr.rushStart}</button>
         </div>
+      {:else if intro && mode === 'basics'}
+        {@const lesson = lessonStartingWith(puzzle.id)}
+        {#if lesson}
+          <div class="card-box mode-box">
+            <span class="slot-row"><span class="slot-name">{tr.basicsTitle}</span><span class="card-sub tnum">{tr.tutorialStep} {activeIdx + 1} / {list.length}</span></span>
+            <h3>{lesson.title[prefs.lang]}</h3>
+            <p class="card-rule">{lesson.intro[prefs.lang]}</p>
+            <button type="button" class="btn primary next-btn" onclick={() => (intro = false)}>{tr.tutorialTry}</button>
+          </div>
+        {/if}
       {:else if intro}
         <div class="card-box {puzzle.slot} mode-box">
           <span class="slot-row">
@@ -482,7 +498,7 @@
           {#if mode === 'daily'}
             <p class="all-done">{tr.dailyStreak} {streak}. {tr.dailyComeBack}</p>
           {:else if allSolved && mode !== 'rush'}
-            <p class="all-done">{mode === 'tutorial' ? tr.tutorialDone : tr.puzzleAllSolved}</p>
+            <p class="all-done">{mode === 'basics' ? tr.basicsDone : mode === 'tutorial' ? tr.tutorialDone : tr.puzzleAllSolved}</p>
           {/if}
           {#if mode !== 'daily' && mode !== 'rush'}
           <button type="button" class="btn primary next-btn" onclick={nextPuzzle}>
@@ -514,7 +530,7 @@
           <span>{tr.puzzleHint}</span>
         </button>
         <button type="button" class="btn" onclick={resetCurrent}>{tr.puzzleReset}</button>
-        {#if mode === 'all' || mode === 'tutorial'}
+        {#if mode === 'all' || mode === 'tutorial' || mode === 'basics'}
         <button type="button" class="btn" onclick={nextPuzzle}>
           <span>{tr.puzzleNext}</span>
           <span class="bic"><Icon name="next" /></span>

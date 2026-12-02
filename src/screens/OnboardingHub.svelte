@@ -3,6 +3,7 @@
   import { prefs } from '../lib/prefs.svelte';
   import { t } from '../lib/i18n';
   import { TUTORIAL_PUZZLES } from '../lib/puzzles';
+  import { BASICS_TASKS } from '../lib/basics';
   import { app, readSolved } from '../lib/session.svelte';
   import { LEVELS, LEVEL_BOT, type Level } from '../lib/onboarding';
   import { markStep, onb, setLevel, skipOnboarding } from '../lib/onboarding.svelte';
@@ -65,6 +66,7 @@
                 {/each}
               </div>
             {:else if r.id === 'tutorial'}
+              {#if BASICS_TASKS.length && onb.level === 'neu'}<a href="#puzzles/basics">{tr.modeBasicsTitle}: {tr.homeRecommended}</a>{/if}
               <a href="#puzzles/tutorial">{r.desc}</a>
             {:else if r.id === 'campaign'}
               <a href="#campaign">{r.desc}</a>
