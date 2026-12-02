@@ -233,6 +233,9 @@ const DE = {
   joinPlaceholder: 'Raum-Code oder Link',
   joinAria: 'Raum-Code oder Einladungslink',
   joinBtn: 'Beitreten',
+  p2pNote: 'Online-Partien verbinden die Browser direkt: Dein Gegner sieht dabei deine IP-Adresse.',
+  imprint: 'Impressum',
+  privacy: 'Datenschutz',
 
   // Bot-Modus
   modeBotTitle: 'Gegen den Computer',
@@ -589,6 +592,9 @@ const EN: Dict = {
   joinPlaceholder: 'Room code or link',
   joinAria: 'Room code or invite link',
   joinBtn: 'Join',
+  p2pNote: 'Online games connect the browsers directly: your opponent can see your IP address.',
+  imprint: 'Imprint',
+  privacy: 'Privacy',
 
   // Bot mode
   modeBotTitle: 'Play the computer',

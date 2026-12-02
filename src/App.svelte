@@ -1904,6 +1904,10 @@
           <input placeholder={tr.joinPlaceholder} aria-label={tr.joinAria} bind:value={joinInput} />
           <button type="submit" disabled={!parseRoom(joinInput)}>{tr.joinBtn}</button>
         </form>
+        <p class="legal">
+          {tr.p2pNote}
+          <a href="datenschutz.html">{tr.privacy}</a> · <a href="impressum.html">{tr.imprint}</a>
+        </p>
       </div>
     </section>
   {:else if screen === 'localSetup'}
@@ -2552,6 +2556,15 @@
   .pill.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
 
   /* Bots mit Charakter */
+  .legal {
+    margin: 0.5rem 0 0;
+    font-size: 0.8rem;
+    opacity: 0.7;
+    text-align: center;
+  }
+  .legal a {
+    color: inherit;
+  }
   .bot-row { grid-column: 1 / -1; }
   .bots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .bot-card {

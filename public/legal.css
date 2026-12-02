@@ -1,0 +1,6 @@
+body { margin: 0; background: #1d1611; color: #eadfcf; font: 16px/1.6 system-ui, sans-serif; }
+main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1, h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; }
+h1 { font-size: 1.8rem; }
+h2 { font-size: 1.2rem; margin-top: 2rem; }
+a { color: #f2c14e; }
