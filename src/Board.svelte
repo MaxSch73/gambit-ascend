@@ -522,13 +522,14 @@
   .sq.last-hero { background-image: linear-gradient(var(--mk-last-hero, rgb(47 107 216 / .32)), var(--mk-last-hero, rgb(47 107 216 / .32))); }
   .sq.last-champ { background-image: linear-gradient(var(--mk-last-champ, rgb(178 42 64 / .32)), var(--mk-last-champ, rgb(178 42 64 / .32))); }
   .sq.sel { background-image: linear-gradient(var(--mk-sel), var(--mk-sel)); }
-  .sq.check {
-    background-image: radial-gradient(circle, rgb(216 67 47) 0, rgb(216 67 47 / .85) 38%, rgb(216 67 47 / .25) 62%, rgb(216 67 47 / 0) 74%);
-    background-repeat: no-repeat; background-position: center; background-size: 100% 100%;
+  .sq.check { overflow: hidden; }
+  .sq.check::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle, rgb(216 67 47) 0, rgb(216 67 47 / .85) 38%, rgb(216 67 47 / .25) 62%, rgb(216 67 47 / 0) 74%);
     animation: check-pulse var(--dur-l) var(--ease);
   }
-  /* Schach: das Königsfeld schlägt einmal aus */
-  @keyframes check-pulse { 0% { background-size: 20% 20%; } 55% { background-size: 140% 140%; } 100% { background-size: 100% 100%; } }
+  /* Schach: das Königsfeld schlägt einmal aus (nur transform, kein Neuzeichnen pro Bild) */
+  @keyframes check-pulse { 0% { transform: scale(.2); } 55% { transform: scale(1.4); } 100% { transform: scale(1); } }
   .sq:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink-dark), inset 0 0 0 4px var(--ink); }
 
   .sq.move::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--mk-move); }
@@ -617,10 +618,10 @@
   /* Ohne Bewegung: sofortige Zustandswechsel, der Endzustand bleibt sichtbar */
   @media (prefers-reduced-motion: reduce) {
     .board { transition: none; }
-    .fx-layer, .sq.check { animation: none; }
+    .fx-layer, .sq.check::before { animation: none; }
     .pc.mated > :global(.pv) { animation-duration: 0s; animation-delay: 0s; }
   }
   :global(.no-motion) .board { transition: none; }
-  :global(.no-motion) :is(.fx-layer, .sq.check) { animation: none; }
+  :global(.no-motion) .fx-layer, :global(.no-motion) .sq.check::before { animation: none; }
   :global(.no-motion) .pc.mated > :global(.pv) { animation-duration: 0s; animation-delay: 0s; }
 </style>
