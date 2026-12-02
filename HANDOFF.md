@@ -10,7 +10,7 @@ Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) un
 - **Ausbau Phase 2 (Sicherheit)**: S1–S5, S7–S9 aus [docs/AUDIT.md](docs/AUDIT.md) umgesetzt. Gewertete Partien: signierte Züge, Edge Function `supabase/functions/ranked` wertet mit `src/core/ranked.ts`, Ablauf in [docs/ONLINE.md](docs/ONLINE.md). Schema und Function hat der Nutzer eingespielt. Offen: Test mit zwei echten Konten; S6 (`.env` raus, wartet auf GitHub-Variablen `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` vom Nutzer); S10 (Impressum/Datenschutz, wartet auf Name und Anschrift des Nutzers). Nach Änderungen an `chess.ts`, `ranked.ts` oder `clock.ts`: `npm run fn:deploy`.
 - **Ausbau Phase 1 (Spielgefühl)** nach [docs/PROMPT-AUSBAU.md](docs/PROMPT-AUSBAU.md): Bewegungssystem in `src/Board.svelte` (Web Animations API, Figuren-ID als Schlüssel), Zustandsanimationen und Restzug-Zähler in `src/lib/PieceView.svelte`, Bewegungs-Tokens in `src/app.css`, Bot-Denkzeit `humanThinkMs` in `src/lib/ui.ts`, Vibration als Einstellung. Ungeprüft: 60 fps mit 4× CPU-Drosselung, Klangabstimmung pro Fähigkeit. Nächster Schritt: Phase 2 (S2, S3, S1 …).
 - **Balance**: Simulation `scripts/balance-sim.ts` (`npm run sim`), schnellerer Bot, Kartenwerte angepasst. Methode und Änderungen: Abschnitt „Balance“ in `STAND.md`, Werte in `src/core/chess.ts`.
-- **Regelentscheidungen des Nutzers**: Versteinerte Figuren greifen nicht an. Der Kundschafter darf mit versteinerten eigenen Figuren tauschen (steht im Kartentext). Die Kaiserin gilt für alle eigenen Damen. Zeitablauf gegen einen blanken König ist Remis.
+- **Regelentscheidungen des Nutzers**: Versteinerte Figuren greifen nicht an. Der Kundschafter darf mit versteinerten eigenen Figuren tauschen (steht im Kartentext). Die Kaiserin gilt für alle eigenen Damen. Zeitablauf ist Remis, wenn der Gegner nur König oder König plus einen Läufer oder Springer hat (FIDE, Dezember 2026).
 - **Uhr**: läuft erst ab dem ersten Zug, mehr Bedenkzeiten (`TIME_CONTROLS` in `src/lib/clock.ts`).
 - **UI**: Figuren-Set unabhängig vom Brett-Theme wählbar, Kreise erst beim Loslassen der Maus, größere Kartenleiste und Figuren-Icons, Menü-Knopf in der Partie braucht einen zweiten Klick.
 - **Bot**: Fällt der Worker aus (z. B. 404 nach einem Deploy), rechnet der Haupt-Thread (`src/lib/botClient.ts`).
@@ -21,7 +21,6 @@ Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) un
 - **Gamification (Credits, Packs)**: nur überlegt, nicht gebaut. Vorschlag: Packs nur mit Optik (Bretter, Figuren-Sets), nie mit Karten, sonst entsteht eine Meta.
 - **Kundschafter**: Der Bot setzt ihn jetzt ein (Heuristik in `src/lib/bot.ts`), die Simulation deutet eher auf eine schwache Karte. Vor Kartenänderungen braucht es mehr Partien und das OK des Nutzers.
 - **Kartenleiste** mit größerer Schrift: im breiten Layout und online (`?net=local`) noch nicht geprüft.
-- **Zeitablauf-Remis**: Nur der blanke König zählt als ungenügendes Material, nicht König plus Läufer oder Springer wie bei FIDE.
 - **Analyse (Phase 5)**: Die Rechenzeit der Analyse ist pro Halbzug begrenzt, darum schwanken Bewertungen leicht zwischen zwei Läufen. Ohne Worker (strenge CSP, sehr alte Browser) rechnet die Analyse im Haupt-Thread und blockiert die Seite einige Sekunden.
 - Weitere Ideen in [IDEEN.md](IDEEN.md).
 

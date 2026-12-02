@@ -16,7 +16,7 @@
 - **Prämoves (`src/Game.svelte`)**: Während der Gegner zieht, lässt sich ein eigener Zug vormerken (rot markiert, Esc löscht). Er wird ausgeführt, sobald er legal ist.
 - **Konto, gewertete Partien, Rangliste (`src/lib/account.svelte.ts`, `src/AccountPanel.svelte`, `supabase/schema.sql`)**: Login per E-Mail/Passwort oder Google, Warteschlange nach Elo, Server-Elo und Rangliste über Supabase. Gewertet wird serverseitig: signierte Züge, Nachspielen mit `chess.ts` in der Edge Function `ranked` (`src/core/ranked.ts`, getestet in `tests/ranked.test.ts`). Ohne eingetragenes Projekt ausgeblendet, Einrichtung in [docs/ONLINE.md](docs/ONLINE.md).
 - **Schachuhren, Abbruch-Timer, Remis-Angebot & Reaktionen (`src/lib/clock.ts`, `src/lib/emotes.ts`, `src/EmoteBar.svelte`)**:
-  - Bedenkzeiten laut `TIME_CONTROLS` in `src/lib/clock.ts`, Zehntelsekunden unter 10 s, P2P-Uhrensynchronisation (±4 s Toleranz). Die Uhr startet erst mit dem ersten Zug. Zeitüberschreitung gegen einen blanken König ist Remis (`timeoutResult`).
+  - Bedenkzeiten laut `TIME_CONTROLS` in `src/lib/clock.ts`, Zehntelsekunden unter 10 s, P2P-Uhrensynchronisation (±4 s Toleranz). Die Uhr startet erst mit dem ersten Zug. Zeitüberschreitung ist Remis, wenn der Gegner nur König oder König plus einen Läufer oder Springer hat (`timeoutResult`).
   - 60-Sekunden-Abbruch-Timer im Online-P2P bei getrenntem Gegner.
   - Freiwilliges Remis-Angebot (`Remis anbieten` mit Bestätigung lokal und über P2P).
   - Zurückhaltende Schachclub-Kurzreaktionen (Emotes) mit 3-Sekunden-Sperre und Stummschalten im Online-P2P.

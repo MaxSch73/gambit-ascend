@@ -441,7 +441,7 @@ await test('clock: P2P-Latenz-Toleranz (±4000 ms) fängt Netzverzögerung ab un
   assert.equal(clockAdvanceMove(c0, 'w', 5_000, Number.POSITIVE_INFINITY).ms.w, 298_000);
 });
 
-await test('clock: FIDE-Zeitüberschreitung gegen blanken König ergibt Remis (timeoutResult)', () => {
+await test('clock: FIDE-Zeitüberschreitung gegen König allein oder mit einer Leichtfigur ergibt Remis (timeoutResult)', () => {
   // Weiß läuft die Zeit ab, aber Schwarz hat NUR noch den König -> Remis!
   const loneBlackKing = createPosition({
     pieces: [
@@ -459,18 +459,23 @@ await test('clock: FIDE-Zeitüberschreitung gegen blanken König ergibt Remis (t
     winner: 'w',
     reason: 'timeout',
   });
-  // Hat der Gegner mindestens noch eine Figur (z. B. Bauer oder Springer), gewinnt er auf Zeit
-  const blackHasKnight = createPosition({
+  // FIDE: König plus ein Läufer oder Springer kann nicht matt setzen -> Remis
+  const withBlack = (...extra: { sq: number; k: 'n' | 'b' | 'p' | 'r' }[]) => createPosition({
     pieces: [
       { sq: sq('e1'), c: 'w', k: 'k' },
       { sq: sq('e8'), c: 'b', k: 'k' },
-      { sq: sq('g8'), c: 'b', k: 'n' },
+      ...extra.map((p) => ({ ...p, c: 'b' as const })),
     ],
   });
-  assert.deepEqual(timeoutResult(blackHasKnight, 'w'), {
-    winner: 'b',
-    reason: 'timeout',
-  });
+  const draw = { winner: null, reason: 'timeout-material' };
+  const blackWins = { winner: 'b', reason: 'timeout' };
+  assert.deepEqual(timeoutResult(withBlack({ sq: sq('g8'), k: 'n' }), 'w'), draw);
+  assert.deepEqual(timeoutResult(withBlack({ sq: sq('c8'), k: 'b' }), 'w'), draw);
+  // Mehr Material (zwei Leichtfiguren, Bauer, Turm) gewinnt auf Zeit
+  assert.deepEqual(timeoutResult(withBlack({ sq: sq('g8'), k: 'n' }, { sq: sq('b8'), k: 'n' }), 'w'), blackWins);
+  assert.deepEqual(timeoutResult(withBlack({ sq: sq('c8'), k: 'b' }, { sq: sq('g8'), k: 'n' }), 'w'), blackWins);
+  assert.deepEqual(timeoutResult(withBlack({ sq: sq('a7'), k: 'p' }), 'w'), blackWins);
+  assert.deepEqual(timeoutResult(withBlack({ sq: sq('a8'), k: 'r' }), 'w'), blackWins);
 });
 
 await test('clock: formatClock (MM:SS und Zehntelsekunden unter 10 s)', () => {
