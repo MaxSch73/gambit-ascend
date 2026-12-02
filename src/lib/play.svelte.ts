@@ -11,7 +11,11 @@ import type { ReplayData } from './replay';
 import { BOT_RATING, rate } from './elo';
 import { botById, botReaction, defaultBot, type BotId, type BotEvent } from './bots';
 import { CHAPTERS } from './campaign';
-import { humanThinkMs } from './ui';
+import { humanThinkMs, replayStates } from './ui';
+import { ACH_KEY, gameFacts, readAch, updateAch } from './achievements';
+import { readBasicsSolved, BASICS_TASKS } from './basics';
+import { dailyStatus } from './progress';
+import { dayNumber } from './puzzles';
 import { writeJson, writeText } from './storage';
 import { markStep } from './onboarding.svelte';
 import { type DraftSession, CAMPAIGN_KEY, BOT_ELO_KEY, LAST_BOT_KEY, app } from './session.svelte';
@@ -458,6 +462,17 @@ export function initPlayEffects() {
     app.game = { ...g, bot: { ...g.bot, delta: r - cur.rating } };
   });
 
+  // Erfolge: jede beendete Partie mit eigener Seite (Bot, online) wird genau einmal ausgewertet (ach markiert sie)
+  $effect(() => {
+    const g = app.game;
+    if (!g?.s.result || !g.me || g.ach !== undefined || app.screen !== 'game') return;
+    const lo = g.s.loadout;
+    const facts = gameFacts(replayStates(lo.w, lo.b, g.actions), g.actions, g.me);
+    const { next, fresh } = updateAch(readAch(), { game: facts, ...progressInput() }, dayNumber(new Date()));
+    writeJson(ACH_KEY, next);
+    app.game = { ...g, ach: fresh };
+  });
+
   // Kampagne: Sieg schaltet das nächste Kapitel frei
   $effect(() => {
     const g = app.game;
@@ -552,4 +567,14 @@ export function initPlayEffects() {
     return () => clearInterval(id);
   });
 
+}
+
+/** Fortschritt für die Erfolge (Grundkurs, Kampagne, Tagesrätsel-Serie). */
+export function progressInput() {
+  const solved = new Set(readBasicsSolved());
+  return {
+    basicsDone: BASICS_TASKS.length > 0 && BASICS_TASKS.every((t) => solved.has(t.id)),
+    campaignDone: app.campaignDone >= CHAPTERS.length,
+    dailyStreak: dailyStatus().streak,
+  };
 }

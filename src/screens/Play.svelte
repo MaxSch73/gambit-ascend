@@ -1,7 +1,7 @@
 <script lang="ts">
   import Game, { type ClockView, type DrawControl, type EmoteControl } from '../Game.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { botLevelName, champCopy, evoCopy, formatName, formatResultReason, heroCopy, t, timeControlName, winsText } from '../lib/i18n';
+  import { achCopy, botLevelName, champCopy, evoCopy, formatName, formatResultReason, heroCopy, t, timeControlName, winsText } from '../lib/i18n';
   import { abandonRemaining, clockRemaining } from '../lib/clock';
   import { botById } from '../lib/bots';
   import { other } from '../core/chess';
@@ -112,6 +112,9 @@
         </tbody>
       </table>
     {/if}
+    {#if app.game.ach?.length}
+      <p class="ach-new"><span>{tr.achNew}</span> {app.game.ach.map((id) => achCopy(id, prefs.lang).name).join(' · ')} <a href="#learn">{tr.achTitle}</a></p>
+    {/if}
     {#if app.netError}<p class="neterr small" role="alert">{app.netError}</p>{/if}
     {#if canRestart}
       <button type="button" class="primary result-main" disabled={busy} onclick={() => restart(false)}>
@@ -182,4 +185,7 @@
     color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; border-radius: 4px;
   }
   .result-x:hover { color: var(--ink); background: var(--panel-2); }
+  .ach-new { margin: 10px 0 0; font-size: 14px; color: var(--ink-2); }
+  .ach-new span { font: 700 12px var(--ui); color: var(--evo-hi); margin-right: 4px; }
+  .ach-new a { color: var(--muted); margin-left: 6px; }
 </style>

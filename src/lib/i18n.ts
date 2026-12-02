@@ -1,4 +1,5 @@
 // Vollständige, reine Lokalisierung (DE / EN) ohne DOM-Abhängigkeiten.
+import type { AchId } from './achievements';
 import type { Color, GameResult, Kind, ResultReason } from '../core/chess.ts';
 import type { BotLevel, KeyMoment } from './bot.ts';
 import type { GameFormat } from './modes.ts';
@@ -104,6 +105,31 @@ const PRESET_NAMES: Record<Lang, Record<PresetId, string>> = {
 export const pieceName = (k: Kind, lang: Lang): string => PIECE_NAMES[lang][k];
 export const evoCopy = (k: Kind, lang: Lang) => EVO_COPY[lang][k];
 export const heroCopy = (k: Kind, lang: Lang) => HERO_COPY[lang][k];
+const ACH_COPY: Record<Lang, Record<AchId, { name: string; desc: string }>> = {
+  de: {
+    firstWin: { name: 'Erster Sieg', desc: 'Eine Partie gegen den Computer oder online gewonnen.' },
+    mateRam: { name: 'Mauerbrecher', desc: 'Mit dem Rammbock matt gesetzt.' },
+    seerQueen: { name: 'Steinerne Dame', desc: 'Mit dem Seher die gegnerische Dame versteinert.' },
+    basics: { name: 'Grundkurs fertig', desc: 'Alle Aufgaben des Grundkurses gelöst.' },
+    campaign: { name: 'Kampagne geschafft', desc: 'Alle Kapitel der Kampagne gewonnen.' },
+    allCards: { name: 'Alles probiert', desc: 'Jede Evolution, jeden Helden und jeden Champion einmal in einer Partie eingesetzt.' },
+    daily3: { name: 'Drei Tage', desc: 'Das Tagesrätsel drei Tage in Folge gelöst.' },
+    daily7: { name: 'Eine Woche', desc: 'Das Tagesrätsel sieben Tage in Folge gelöst.' },
+    daily30: { name: 'Ein Monat', desc: 'Das Tagesrätsel dreißig Tage in Folge gelöst.' },
+  },
+  en: {
+    firstWin: { name: 'First win', desc: 'Won a game against the computer or online.' },
+    mateRam: { name: 'Wall breaker', desc: 'Delivered mate with the Battering Ram.' },
+    seerQueen: { name: 'Queen of stone', desc: "Petrified the opponent's queen with the Seer." },
+    basics: { name: 'Basics done', desc: 'Solved every task of the basics course.' },
+    campaign: { name: 'Campaign complete', desc: 'Won every chapter of the campaign.' },
+    allCards: { name: 'Tried it all', desc: 'Used every evolution, hero and champion in a game at least once.' },
+    daily3: { name: 'Three days', desc: 'Solved the daily puzzle three days in a row.' },
+    daily7: { name: 'One week', desc: 'Solved the daily puzzle seven days in a row.' },
+    daily30: { name: 'One month', desc: 'Solved the daily puzzle thirty days in a row.' },
+  },
+};
+export const achCopy = (id: AchId, lang: Lang) => ACH_COPY[lang][id];
 export const champCopy = (k: 'k' | 'q', lang: Lang) => CHAMP_COPY[lang][k];
 export const themeName = (id: ThemeId, lang: Lang): string => THEME_NAMES[lang][id];
 export const presetName = (id: PresetId, lang: Lang): string => PRESET_NAMES[lang][id];
@@ -229,6 +255,11 @@ const DE = {
   settingsFigurines: 'Figurinen in der Zugliste',
   settingsCardText: 'Kartentext in der Partie',
   settingsFocus: 'Fokus-Modus in der Partie (Taste F)',
+  achTitle: 'Erfolge',
+  achNew: 'Neuer Erfolg',
+  achLead: 'Abzeichen für besondere Momente. Sie liegen nur in diesem Browser.',
+  achEarned: 'erreicht',
+  achOpen: 'offen',
   focusExit: 'Fokus beenden',
   focusExitTitle: 'Fokus-Modus beenden (Taste F)',
   onlineLead: 'Du spielst direkt gegen einen Freund. Einer erstellt den Raum und schickt den Link, der andere gibt den Code ein.',
@@ -676,6 +707,11 @@ const EN: Dict = {
   settingsFigurines: 'Figurines in the move list',
   settingsCardText: 'Card text during the game',
   settingsFocus: 'Focus mode during the game (key F)',
+  achTitle: 'Achievements',
+  achNew: 'New achievement',
+  achLead: 'Badges for special moments. They are stored in this browser only.',
+  achEarned: 'earned',
+  achOpen: 'open',
   focusExit: 'Exit focus',
   focusExitTitle: 'Exit focus mode (key F)',
   onlineLead: 'You play directly against a friend. One of you creates the room and sends the link, the other enters the code.',

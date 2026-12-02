@@ -6,6 +6,18 @@
   import { readBasicsSolved } from '../lib/basics';
   import { app, readSolved } from '../lib/session.svelte';
   import { resetOnboarding } from '../lib/onboarding.svelte';
+  import { ACH_KEY, ACHIEVEMENTS, readAch, updateAch } from '../lib/achievements';
+  import { achCopy } from '../lib/i18n';
+  import { progressInput } from '../lib/play.svelte';
+  import { dayNumber } from '../lib/puzzles';
+  import { writeJson } from '../lib/storage';
+
+  // Fortschritts-Erfolge (Grundkurs, Kampagne, Serie) beim Öffnen nachtragen; Partie-Erfolge kommen beim Partieende
+  const ach = (() => {
+    const r = updateAch(readAch(), progressInput(), dayNumber(new Date()));
+    if (r.fresh.length) writeJson(ACH_KEY, r.next);
+    return r.next;
+  })();
 
   const tr = $derived(t(prefs.lang));
   const lp = $derived(learnProgress(readSolved(), readBasicsSolved(), app.campaignDone));
@@ -44,6 +56,16 @@
       </button>
     </li>
   </ol>
+
+  <h2 id="achievements">{tr.achTitle} <span class="tnum cnt">{ACHIEVEMENTS.filter((id) => ach.earned[id] !== undefined).length} / {ACHIEVEMENTS.length}</span></h2>
+  <p class="muted">{tr.achLead}</p>
+  <ul class="ach">
+    {#each ACHIEVEMENTS as id}
+      {@const c = achCopy(id, prefs.lang)}
+      {@const got = ach.earned[id] !== undefined}
+      <li class:got><b>{c.name}</b><small>{c.desc}</small><span class="st">{got ? tr.achEarned : tr.achOpen}</span></li>
+    {/each}
+  </ul>
 </section>
 
 <style>
@@ -65,4 +87,13 @@
   a.next { box-shadow: inset 3px 0 0 var(--evo); background: linear-gradient(90deg, #e8b84a1f, transparent 60%); }
   a.next .n { background: var(--evo); color: var(--on-evo); }
   .badge { display: inline-block; font: 700 11px var(--ui); padding: 2px 10px; border-radius: var(--r-pill); background: var(--evo); color: var(--on-evo); margin-left: 8px; vertical-align: 2px; }
+  h2 { font: 400 24px/1.2 var(--display); margin: 22px 0 0; display: flex; gap: 10px; align-items: baseline; }
+  .cnt { font: 500 14px var(--mono); color: var(--muted); }
+  .ach { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .ach li { display: grid; grid-template-columns: 1fr; align-content: start; gap: 4px; padding: 12px 14px; border-radius: var(--r-m); border: 1px dashed var(--line); color: var(--muted); }
+  .ach li.got { border: 1px solid var(--evo-edge); background: var(--panel); color: var(--ink); }
+  .ach b { font-weight: 700; font-size: 16px; }
+  .ach small { grid-column: 1; font-size: 13px; line-height: 1.4; }
+  .ach .st { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+  .ach li.got .st { color: var(--evo-hi); }
 </style>

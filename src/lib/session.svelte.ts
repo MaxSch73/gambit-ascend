@@ -18,6 +18,7 @@ import { sanitizeProgress } from './campaign';
 import { readJson, readSession, readText } from './storage';
 import type { Net } from '../net';
 import type { PuzzleMode } from './route';
+import type { AchId } from './achievements';
 /** Online-Partien tragen `id` und `key` (geheimer Partieschlüssel für den Sitz-Nachweis). */
 export type GameSession = {
   s: State;
@@ -33,6 +34,8 @@ export type GameSession = {
   bot?: { level: BotLevel; id?: BotId; delta?: number };
   /** Kapitel der Kampagne (Index in CHAPTERS). */
   campaign?: number;
+  /** Nach Partieende: in dieser Partie neu erreichte Erfolge (gesetzt = schon ausgewertet). */
+  ach?: AchId[];
 };
 /** Ein verschicktes Commitment samt dem, was es verbirgt. */
 export type Sent = { lo: Loadout; nonce: string; commit: string };
