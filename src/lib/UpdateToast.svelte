@@ -1,8 +1,10 @@
 <script lang="ts">
   // Registriert den Service Worker (nur im Build) und meldet eine wartende neue Version.
-  // Umgeschaltet wird erst auf Klick, damit keine laufende Partie mitten im Zug neu lädt.
+  // Auf der Startseite wird sofort umgeschaltet (sonst sähe man dort bis zum Klick die alte Version);
+  // überall sonst erst auf Klick, damit keine Partie, Lobby oder Rätselserie mitten drin neu lädt.
   import { t } from './i18n';
   import { prefs } from './prefs.svelte';
+  import { app } from './session.svelte';
 
   let waiting = $state<ServiceWorker | null>(null);
   const sw = 'serviceWorker' in navigator ? navigator.serviceWorker : null;
@@ -23,10 +25,17 @@
       .catch(() => {});
   }
 
+  let switching = false;
   function reload() {
+    if (switching) return;
+    switching = true;
     sw?.addEventListener('controllerchange', () => location.reload());
     waiting?.postMessage('skip');
   }
+
+  $effect(() => {
+    if (waiting && app.screen === 'home') reload();
+  });
 </script>
 
 {#if waiting}
