@@ -64,6 +64,8 @@
 </script>
 
 <h1 class="sr">Gambit Ascend</h1>
+<!-- App.svelte zeigt Play nur mit Partie; die Prüfung hier engt den Typ ein -->
+{#if app.game}
 <Game
   s={app.game.s}
   actions={app.game.actions}
@@ -127,6 +129,7 @@
       <button type="button" class="ghost" onclick={toMenu}>{app.game.start ? tr.leaveRoom : tr.mainMenu}</button>
     </div>
   </div>
+{/if}
 {/if}
 
 <style>

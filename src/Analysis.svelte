@@ -82,7 +82,7 @@
 
   let hover = $state<number | null>(null);
   let svg: SVGSVGElement | undefined = $state();
-  function plyAt(e: PointerEvent): number {
+  function plyAt(e: MouseEvent): number {
     const r = svg!.getBoundingClientRect();
     return Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1))));
   }

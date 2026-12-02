@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc --noEmit -p .
+      # Typprüfung der .svelte-Dateien; per npx, weil svelte-check als Peer noch TypeScript < 7 verlangt
+      - run: npx --yes svelte-check@4.7.9 --threshold error
       - run: npm test
       - run: npm run build
         env:

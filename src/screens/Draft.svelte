@@ -32,6 +32,7 @@
 
 <section class="pick">
   <h1 class="sr">Gambit Ascend</h1>
+  {#if app.draftSession}
   <DraftBoard
     draft={app.draftSession.state}
     myColor={draftMyColor}
@@ -39,6 +40,7 @@
     onban={handleDraftBan}
     onpick={handleDraftPick}
   />
+  {/if}
   <div class="row actions">
     <button type="button" class="ghost" onclick={leaveDraft}>{tr.back}</button>
   </div>

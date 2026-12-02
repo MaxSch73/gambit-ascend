@@ -22,7 +22,9 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 ## Prüfbefehle (vor „fertig“)
 ```
 npx tsc --noEmit -p .
+npx --yes svelte-check@4.7.9 --threshold error
 npm test
 npm run build
 ```
+`npm test` bricht beim ersten Fehler ab: dann jede `tests/*.test.ts` einzeln laufen lassen. Vor dem Push zusätzlich `npm run smoke`.
 Oberfläche im Browser prüfen: `npx vite preview`, zwei Tabs mit `?net=local` für den Online-Ablauf.
