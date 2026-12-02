@@ -220,7 +220,7 @@ test('abilityHint liefert DE und EN Hinweise für alle Zustände (inkl. CHAMP_FI
   fr.board[sq('h8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
   fr.board[sq('d4')] = { id: 3, c: 'w', k: 'r', charge: 0 };
   fr.frozen = [{ id: 3, until: 5 }];
-  assert.equal(abilityHint(fr, sq('d4'), legalActions(fr), 'en'), 'Frozen, can’t move this turn');
+  assert.equal(abilityHint(fr, sq('d4'), legalActions(fr), 'en'), 'Petrified, can’t move this turn');
 
   // Kaiserin / Empress Königsschritt
   const ql = empty(newGame({ ...NONE, champ: 'q' }, NONE));

@@ -249,7 +249,7 @@ test('abilityHint erklärt präzise alle neuen Regeln (DE & EN)', () => {
     loadout: { w: { ...NONE, hero: 'r' } },
     frozen: [{ id: 3, until: 5 }],
   });
-  assert.equal(abilityHint(fr, sq('d4'), legalActions(fr)), 'Eingefroren, kann in diesem Zug nicht ziehen');
+  assert.equal(abilityHint(fr, sq('d4'), legalActions(fr)), 'Versteinert, kann in diesem Zug nicht ziehen');
 
   // Kaiserin mit Königsschritt-Beschränkung
   const ql = createPosition({
