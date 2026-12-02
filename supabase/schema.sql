@@ -256,14 +256,14 @@ language sql security definer set search_path = public stable as $$
   where games > 0 order by rating desc, games desc limit least(greatest(p_limit, 1), 200);
 $$;
 
--- Gewinnrate je Karte aus echten gewerteten Partien (für die Balance)
+-- Gewinnrate je Karte aus echten gewerteten Partien (für die Balance); Spiegel-Partien zählen nicht (beide Seiten gleiches Loadout)
 create or replace function public.card_winrates()
 returns table (slot text, kind text, games bigint, score numeric)
 language sql security definer set search_path = public stable as $$
   with sides as (
-    select loadout_w as lo, case result when 'w' then 1 when 'd' then 0.5 else 0 end as s from public.matches where status = 'done' and loadout_w is not null
+    select loadout_w as lo, case result when 'w' then 1 when 'd' then 0.5 else 0 end as s from public.matches where status = 'done' and format <> 'mirror' and loadout_w is not null
     union all
-    select loadout_b, case result when 'b' then 1 when 'd' then 0.5 else 0 end from public.matches where status = 'done' and loadout_b is not null
+    select loadout_b, case result when 'b' then 1 when 'd' then 0.5 else 0 end from public.matches where status = 'done' and format <> 'mirror' and loadout_b is not null
   )
   select k.slot, sides.lo->>k.slot, count(*), round(avg(sides.s), 3)
   from sides cross join (values ('evo'), ('hero'), ('champ')) as k(slot)

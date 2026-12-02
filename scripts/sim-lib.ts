@@ -71,14 +71,16 @@ export function applyLine(line: readonly string[]): State | null {
   return s;
 }
 
-/** Grundbuch: die lichess-Eröffnungen aus src/lib/openings.ts, gekürzt auf höchstens 12 Halbzüge, nur gültige, ohne Doppelte. */
+/** Grundbuch: die lichess-Eröffnungen aus src/lib/openings.ts, gekürzt auf höchstens 12 Halbzüge, nur gültige und ausgeglichene (Bewertung unter einem Bauern), ohne Doppelte. */
 export function baseLines(minPlies = 4, maxPlies = 12): string[][] {
   const seen = new Set<string>();
   const out: string[][] = [];
   for (const [moves] of OPENING_BOOK) {
     const line = moves.split(' ').slice(0, maxPlies);
     const key = line.join(' ');
-    if (line.length < minPlies || seen.has(key) || !applyLine(line)) continue;
+    const s = applyLine(line);
+    // nur ausgeglichene Enden: Gambits und Randlinien geben sonst einer Seite einen Vorteil am Start
+    if (line.length < minPlies || seen.has(key) || !s || Math.abs(evaluate(s)) >= 80) continue;
     seen.add(key);
     out.push(line);
   }

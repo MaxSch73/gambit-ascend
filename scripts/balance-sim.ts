@@ -28,6 +28,7 @@
 // vorne oder hinten liegt) und erklären nur das Muster, sie messen keine Wirkung.
 // Kennzahlen je Karte („Warum“): Zeitpunkt des ersten Einsatzes, Änderung der Bot-Bewertung und des Materials in den
 // WINDOW Halbzügen nach dem Einsatz, Ergebnis bei früh (≤ EARLY_PLY) / spät / nie, Partielänge, Endgründe.
+// Grenzen: Im Draft-Modus ist Weiß immer der erste Draft-Platz (Anzugsvorteil, Pickreihenfolge und Zufall nicht trennbar).
 // Alle Optionen erreichen die Worker über workerData (process.argv sehen Worker nicht).
 
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -90,7 +91,8 @@ function applyLineOn(s: State, line: string[]): State {
 function runJob(job: Job, o: Opts, book: string[][]): Result {
   const { level, depth } = STRENGTHS[job.strength];
   const pair = job.g >> 1; // beide Partien eines Paars teilen Eröffnung (und bei Karten- und Mixed-Läufen die Loadouts)
-  const pairSeed = mixSeed(o.seed, SLOT_ID[job.slot], pair, String(job.a).charCodeAt(0), String(job.b).charCodeAt(0));
+  const pairSeed = mixSeed(o.seed, SLOT_ID[job.slot], pair, (job.a ?? '-').charCodeAt(0), (job.b ?? '-').charCodeAt(0));
+  const offset = mixSeed(o.seed, SLOT_ID[job.slot], (job.a ?? '-').charCodeAt(0), (job.b ?? '-').charCodeAt(0)) % book.length; // je Paarung andere Eröffnungsreihenfolge, sonst teilen alle Zellen dieselben
   const aWhite = (job.g & 1) === 0;
   let la: Loadout, lb: Loadout;
   if (job.slot === 'mixed') [la, lb] = [randomLoadout(mulberry32(pairSeed)), randomLoadout(mulberry32(pairSeed ^ 0x5bd1e995))];
@@ -101,7 +103,7 @@ function runJob(job: Job, o: Opts, book: string[][]): Result {
   const black = job.slot === 'draft' || aWhite ? lb : la;
   let s: State = newGame(white, black);
   if (o.champPly !== null) s.champReady = { w: o.champPly, b: o.champPly };
-  s = applyLineOn(s, book[pair % book.length]);
+  s = applyLineOn(s, book[(pair + offset) % book.length]);
 
   const tracked = job.slot === 'evo' || job.slot === 'hero' || job.slot === 'champ';
   const side = { w: blank(), b: blank() };
@@ -129,8 +131,8 @@ function runJob(job: Job, o: Opts, book: string[][]): Result {
       for (const p of s.board) if (p && !seen.has(p.id) && evolved(s, p)) { seen.add(p.id); note(p.c, ply, ev, mat); }
     }
   }
-  if (tracked) {
-    const ev = clamp(s.result ? (s.result.winner === 'w' ? 1000 : s.result.winner === 'b' ? -1000 : 0) : evaluate(s)), mat = material(s);
+  if (tracked && !s.result) { // endet die Partie im Fenster, bleibt Δ leer (NaN): Mattwerte würden das Mittel dominieren
+    const ev = clamp(evaluate(s)), mat = material(s);
     for (const c of ['w', 'b'] as const) if (side[c].first >= 0 && !posted[c]) post(c, ev, mat);
   }
   let winner: Color | null = s.result ? s.result.winner : null;
@@ -149,7 +151,8 @@ function runJob(job: Job, o: Opts, book: string[][]): Result {
 // hängen daher von der Rechnerlast ab: lieber wenige Worker (etwa ein Worker je physischem Kern).
 
 function runBotGame(job: BotJob, o: Opts, book: string[][]): BotGame {
-  const rnd = mulberry32((o.seed * 7919 + job.g * 104729 + job.a.length * 31 + job.b.charCodeAt(0)) >>> 0);
+  const h = (t: string) => [...t].reduce((x, c) => Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  const rnd = mulberry32(mixSeed(o.seed, job.g >> 1, h(job.a), h(job.b))); // beide Partien eines Paars: gleiche Loadouts
   const lo = randomLoadout(rnd);
   const aWhite = (job.g & 1) === 0;
   let s: State = applyLineOn(newGame(lo, lo), book[(job.g >> 1) % book.length]);
@@ -214,7 +217,7 @@ const label = (slot: Slot, c: Card) => {
   return CHAMPS[c as 'k' | 'q'].name;
 };
 const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
-const mean = (xs: number[]) => (xs.length ? sum(xs) / xs.length : NaN);
+const mean = (xs: number[]) => { const ys = xs.filter((x) => !Number.isNaN(x)); return ys.length ? sum(ys) / ys.length : NaN; };
 const num = (x: number, d = 1) => (Number.isNaN(x) ? '—' : x.toFixed(d));
 const pawns = (cp: number) => (Number.isNaN(cp) ? '—' : (cp >= 0 ? '+' : '') + (cp / 100).toFixed(2));
 /** Punkte in % mit Intervall und Signifikanzhinweis gegenüber 50 %. */
@@ -285,6 +288,7 @@ function reportSlots(results: Result[], o: Opts, P: (s?: string) => void): void 
     }
     P('');
     P(`Warum: Einsatz und Wirkung (Bewertung und Material in Bauern aus Sicht der Karte, ${WINDOW} Halbzüge nach dem ersten Einsatz; Ergebnis nach Einsatzzeitpunkt: früh = bis Halbzug ${EARLY_PLY}, spät = danach, nie; Zahl in Klammern = Partien).\n`);
+    P('Δ-Spalten sind beschreibend: ohne Kontrollgruppe (gleiche Stellung ohne Einsatz), Partien mit Ende im Fenster fehlen, und die Bot-Bewertung kennt Held- und Champion-Figuren selbst.\n');
     P('| Karte | Einsatz/Partie | Partien mit Einsatz | Ø erster Einsatz (Halbzug) | Δ Bewertung | Δ Material | Punkte früh | Punkte spät | Punkte nie | Ø Länge | Endgründe |');
     P('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |');
     for (const x of opts) {
@@ -313,6 +317,7 @@ function reportMixed(results: Result[], o: Opts, mode: Mode, P: (s?: string) => 
     P(`## ${title} · Bot ${st} · ${rs.length} Partien · Ø ${num(mean(rs.map((r) => r.plies)), 0)} Halbzüge\n`);
     P(`Anzugsvorteil: Weiß ${fmtW(wPts, rs.length)}${mark(wPts, rs.length)} Punkte (Siege ${wins}, Niederlagen ${losses}, Remis ${rs.length - wins - losses}). Enden: ${reasonText(rs, 5)}.\n`);
     // Je Partie zwei Sichten (Weiß, Schwarz): eigenes Loadout, gegnerisches Loadout, Punkte
+    P('Lesehilfe: Selbstduelle (gleiche Karte auf beiden Seiten) sind ausgeschlossen, die Diagonale bleibt leer. Die Seiten eines Paars (gleiche Eröffnung und Loadouts, Farben getauscht) sind korreliert, die Intervalle daher eher zu eng. Bei sehr vielen Zellen sind einzelne ▲/▼ allein durch Zufall zu erwarten; nur Zellen mit großem n und deutlichem Abstand zu 50 % ernst nehmen.\n');
     const sides = rs.flatMap((r) => (['w', 'b'] as const).map((c) => ({ me: r.lo[c], opp: r.lo[other(c)], score: c === 'w' ? r.scoreW : 1 - r.scoreW })));
     for (const slot of ['evo', 'hero', 'champ'] as const) {
       const cards = OPTIONS[slot].filter((c) => c !== null);
@@ -320,8 +325,8 @@ function reportMixed(results: Result[], o: Opts, mode: Mode, P: (s?: string) => 
       P(`| Karte | gesamt (Partien) | ${cards.map((c) => label(slot, c)).join(' | ')} |`);
       P(`| --- | ---: |${cards.map(() => ' ---: |').join('')}`);
       for (const x of cards) {
-        const mine = sides.filter((v) => v.me[slot] === x);
-        const row = cards.map((y) => wm(mine.filter((v) => v.opp[slot] === y).map((v) => v.score)));
+        const mine = sides.filter((v) => v.me[slot] === x && v.opp[slot] !== x);
+        const row = cards.map((y) => (x === y ? '—' : wm(mine.filter((v) => v.opp[slot] === y).map((v) => v.score))));
         P(`| ${label(slot, x)} | ${wm(mine.map((v) => v.score))} (${mine.length}) | ${row.join(' | ')} |`);
       }
       P('');
@@ -371,17 +376,17 @@ async function fetchDb(): Promise<DbRow[]> {
 function reportDb(rows: DbRow[], results: Result[], o: Opts, P: (s?: string) => void): void {
   P('## Echte Gewinnraten (Datenbank, gewertete Partien) neben der Simulation\n');
   if (!rows.length) { P('Die Datenbankfunktion card_winrates() lieferte 0 Zeilen: noch keine gewerteten Partien.\n'); return; }
-  P('Echte Partien: Menschen mit frei gewählten Karten, Punkte je Partie mit der Karte. Simulation: Bot gegen Bot; „Slot“ = Mittel gegen alle anderen Optionen des Slots, „gemischt“ = zufällige Loadouts (erster gewählter Mixed-Modus). Abweichungen zeigen, wo Bot und Menschen eine Karte verschieden nutzen.\n');
+  P('Echte Partien: Menschen mit frei gewählten Karten, Punkte je Partie mit der Karte. Simulation: Bot gegen Bot; „Slot“ = Mittel gegen alle anderen Optionen des Slots, „mixed“/„draft“ = zufällige Loadouts bzw. Draft-Näherung. Abweichungen zeigen, wo Bot und Menschen eine Karte verschieden nutzen. Menschen wählen Karten nach Stärke und Können (Selbstselektion), der Vergleich ist daher nicht gleichwertig; ▲/▼ steht nur bei „echt“ zur Orientierung.\n');
   const slotSt = o.strengths.filter((st) => results.some((r) => r.job.strength === st && (o.slots as string[]).includes(r.job.slot)));
-  const mixSt = o.modes.length ? o.strengths : [];
-  P(`| Slot | Karte | echte Partien | echt Punkte |${[...slotSt.map((st) => `Sim ${st} Slot`), ...mixSt.map((st) => `Sim ${st} gemischt`)].map((h) => ' ' + h + ' |').join('')}`);
-  P(`| --- | --- | ---: | ---: |${' ---: |'.repeat(slotSt.length + mixSt.length)}`);
+  const mixCols = o.modes.flatMap((m) => o.strengths.map((st) => ({ m, st })));
+  P(`| Slot | Karte | echte Partien | echt Punkte |${[...slotSt.map((st) => `Sim ${st} Slot`), ...mixCols.map((c) => `Sim ${c.st} ${c.m}`)].map((h) => ' ' + h + ' |').join('')}`);
+  P(`| --- | --- | ---: | ---: |${' ---: |'.repeat(slotSt.length + mixCols.length)}`);
   for (const r of rows) {
     const slot = r.slot as Slot;
     if (!(slot in OPTIONS)) continue;
     const kind = r.kind as Card;
     const sim = slotSt.map((st) => wm(cardScore(results.filter((q) => q.job.strength === st && q.job.slot === slot), kind, slot)));
-    const mixed = mixSt.map((st) => wm(results.filter((q) => q.job.strength === st && q.job.slot === o.modes[0])
+    const mixed = mixCols.map(({ m, st }) => wm(results.filter((q) => q.job.strength === st && q.job.slot === m)
       .flatMap((q) => (['w', 'b'] as const).filter((c) => q.lo[c][slot] === kind).map((c) => (c === 'w' ? q.scoreW : 1 - q.scoreW)))));
     P(`| ${slot} | ${label(slot, kind)} | ${r.games} | ${fmtW(r.score * r.games, r.games)}${mark(r.score * r.games, r.games)} |${[...sim, ...mixed].map((c) => ' ' + c + ' |').join('')}`);
   }
@@ -433,15 +438,24 @@ if (!isMainThread) {
   const evenInt = (k: string, d: string) => Math.max(2, Number(arg(k, d)) & ~1);
   const mixedFlag = argv.find((a) => a === '--mixed' || a.startsWith('--mixed='));
   const mixedArg = mixedFlag ? mixedFlag.slice(8) || 'random' : '';
+  const fail = (msg: string): never => { console.error(msg); process.exit(2); };
+  const list = (k: string, d: string, ok: (s: string) => boolean) => {
+    const xs = arg(k, d).split(',').filter((s) => s !== '');
+    const bad = xs.filter((s) => !ok(s));
+    if (bad.length) fail(`--${k}: unbekannt: ${bad.join(', ')}`);
+    return xs;
+  };
+  const numArg = (k: string, d: string) => { const v = Number(arg(k, d)); if (!Number.isFinite(v)) fail(`--${k} braucht eine Zahl`); return v; };
+  if (mixedArg && !['random', 'draft', 'both'].includes(mixedArg)) fail(`--mixed: random, draft oder both erwartet, nicht "${mixedArg}"`);
   const o: Opts = {
     games: evenInt('games', bots ? '20' : '32'),
-    strengths: arg('strengths', 'weak,strong').split(',').filter((s) => s in STRENGTHS),
-    slots: arg('slots', 'evo,hero,champ').split(',').filter((s): s is Slot => s in OPTIONS),
+    strengths: list('strengths', 'weak,strong', (s) => s in STRENGTHS),
+    slots: list('slots', 'evo,hero,champ', (s) => s in OPTIONS) as Slot[],
     modes: mixedArg === 'both' ? ['mixed', 'draft'] : mixedArg === 'draft' ? ['draft'] : mixedArg ? ['mixed'] : [],
     mixedGames: evenInt('mixed-games', '400'),
     workers: Math.max(1, Number(arg('workers', String(bots ? Math.max(1, Math.floor(availableParallelism() / 2) - 1) : Math.max(1, availableParallelism() - 1))))),
-    maxPlies: Number(arg('max-plies', '160')),
-    seed: Number(arg('seed', '1')),
+    maxPlies: numArg('max-plies', '160'),
+    seed: numArg('seed', '1'),
     champPly: arg('champ-ply', '') === '' ? null : Number(arg('champ-ply', '')),
     db: argv.includes('--db'),
     dbTest: argv.includes('--db-test'),
