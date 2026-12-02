@@ -2,3 +2,4 @@ node_modules
 dist
 Stockfish/
 lichessrepos/
+supabase/functions/_shared/

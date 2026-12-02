@@ -1,23 +1,51 @@
 # Online-Funktionen einrichten (Konto, Warteschlange, Rangliste)
 
-Die Seite läuft ohne Server. Konten, gewertete Partien und die Rangliste brauchen ein kostenloses Supabase-Projekt. Solange keins eingetragen ist, blendet die Seite diese Funktionen aus. Die Partie selbst läuft weiter direkt zwischen den Browsern (`src/net.ts`). Supabase vermittelt nur die Gegner und speichert die Elo.
+Die Seite läuft ohne eigenen Server. Konten, gewertete Partien und die Rangliste brauchen ein kostenloses Supabase-Projekt. Solange keins eingetragen ist, blendet die Seite diese Funktionen aus. Die Partie selbst läuft weiter direkt zwischen den Browsern (`src/net.ts`). Supabase vermittelt die Gegner, prüft die Züge gewerteter Partien und speichert die Elo.
 
 ## Einmalig einrichten
 1. Auf supabase.com ein kostenloses Projekt anlegen.
-2. Im Projekt **SQL Editor** öffnen, den Inhalt von [`supabase/schema.sql`](../supabase/schema.sql) einfügen und ausführen. Erneutes Ausführen schadet nicht.
+2. Im Projekt **SQL Editor** öffnen, den Inhalt von [`supabase/schema.sql`](../supabase/schema.sql) einfügen und ausführen. Erneutes Ausführen schadet nicht, auch nach jeder Änderung an der Datei: wieder komplett ausführen.
 3. **Authentication → Sign In / Providers → Email**: „Confirm email“ ausschalten, sonst braucht jede Registrierung eine Bestätigungsmail. Der eingebaute Mailversand von Supabase schafft nur wenige Mails pro Stunde.
 4. **Authentication → URL Configuration**: Als „Site URL“ die Adresse der GitHub-Pages-Seite eintragen, und dieselbe Adresse unter „Redirect URLs“.
 5. Optional Google-Login: **Authentication → Providers → Google** aktivieren. Dafür braucht es in der Google Cloud Console einen OAuth-Client. Supabase zeigt dort die Redirect-URL, die man bei Google einträgt.
-6. **Project Settings → API**: „Project URL“ und den „anon public“-Key in die Datei `.env` im Repo eintragen:
+6. **Project Settings → API**: „Project URL“ und den „anon public“-Key eintragen, lokal in `.env` (Vorlage: `.env.example`) und für den Deploy als GitHub-Actions-Variablen gleichen Namens (**Settings → Secrets and variables → Actions → Variables**):
    ```
    VITE_SUPABASE_URL=https://xxxx.supabase.co
    VITE_SUPABASE_ANON_KEY=eyJ...
    ```
-   Der anon-Key ist für den Browser gedacht und darf öffentlich sein. Geschützt wird über die Row-Level-Security in `schema.sql`. Der `service_role`-Key gehört **nie** ins Repo.
+   Der anon-Key ist für den Browser gedacht und darf öffentlich sein. Geschützt wird über die Row-Level-Security in `schema.sql`. Der `service_role`-Key gehört **nie** ins Repo und nie in eine `VITE_`-Variable.
+7. **Edge Function „ranked“** (wertet gewertete Partien): einmalig `npx supabase login` und `npx supabase link --project-ref <ref>`, dann bei jeder Änderung an `src/core/chess.ts`, `src/core/ranked.ts`, `src/lib/clock.ts` oder `supabase/functions/ranked/`:
+   ```
+   npm run fn:deploy
+   ```
+   Das kopiert die Spiellogik nach `supabase/functions/_shared/` (nicht eingecheckt) und deployt mit `--no-verify-jwt`, weil die Funktion Spieler selbst prüft und der Cron-Aufruf kein JWT hat. Danach ein Geheimnis für den Cron-Aufruf setzen (beliebige lange Zufallszeichenkette):
+   ```
+   npx supabase secrets set SWEEP_SECRET=<zufall>
+   ```
+8. **Zeitkontrolle im Hintergrund**: Im SQL Editor dieselbe Zufallszeichenkette und die Projekt-URL im Vault ablegen (einmalig):
+   ```sql
+   select vault.create_secret('https://xxxx.supabase.co', 'ga_project_url');
+   select vault.create_secret('<zufall>', 'ga_sweep_secret');
+   ```
+   Der Cron-Job `ga-ranked-sweep` aus `schema.sql` ruft damit jede Minute die Edge Function auf. Ohne diesen Schritt werden Partien, die durch Zeit oder Verlassen enden, erst gewertet, wenn ein Spieler die Seite noch offen hat.
+9. Optional Captcha (Cloudflare Turnstile): bei Cloudflare ein Turnstile-Widget für die Seiten-Domain anlegen. Den geheimen Schlüssel in Supabase unter **Authentication → Attack Protection → Captcha** eintragen, den Site-Key als `VITE_TURNSTILE_SITEKEY` in `.env` und als GitHub-Actions-Variable. Beides gleichzeitig: Ist das Captcha in Supabase an, aber kein Site-Key im Build, schlägt jeder Login fehl.
 
 ## Wie es funktioniert
-- **Warteschlange**: `join_queue` sucht einen Gegner mit gleicher Bedenkzeit und gleichem Format und ähnlicher Elo. Das Fenster wächst mit der Wartezeit. Gefunden wird eine Partie mit Raumcode, Weiß eröffnet den Raum und startet automatisch.
-- **Wertung**: Beide melden nach der Partie das Ergebnis (`report_result`). Stimmen die Meldungen überein, verbucht der Server die Elo (K = 40 für die ersten 20 Partien, danach 20). Widersprechen sie sich, gibt es keine Wertung. Meldet nur einer, gilt seine Meldung nach 10 Minuten.
-- **Bekannte Grenze**: Der Server spielt die Züge nicht nach. Wer betrügen will, braucht einen Gegner, der nie meldet. Abhilfe bei Bedarf: eine Edge Function, die die Züge mit `src/core/chess.ts` nachrechnet.
-- **Balance aus echten Partien**: `select * from card_winrates();` im SQL Editor zeigt die Gewinnrate je Karte aus gewerteten Partien. Die Bot-Simulation läuft zusätzlich jeden Montag als GitHub-Action („Balance-Simulation“).
+- **Warteschlange**: `join_queue` sucht einen Gegner mit gleicher Bedenkzeit, gleichem Format und ähnlicher Elo. Das Fenster wächst mit der Wartezeit. Wer sucht, frischt alle 2 s sein Lebenszeichen auf (`poll_queue`). Wer 20 s schweigt (Tab zu, Rechner im Ruhezustand), fällt aus der Suche; beim Schließen des Tabs verlässt man sie sofort.
+- **Partiestart**: Beide Seiten erzeugen ein Schlüsselpaar und binden den öffentlichen Schlüssel an ihre Seite (`register_key`). Nach dem Aufdecken melden beide die Karten (`report_setup`), angenommen nur bis zum ersten Zug von Schwarz. Gewertet wird nur, wenn beide Meldungen übereinstimmen. Das steht fest, bevor jemand weiß, wie die Partie ausgeht.
+- **Züge**: Jeder Zug, jede Aufgabe und jede Remis-Zustimmung wird vom Spieler signiert und mit Signatur an den Gegner geschickt. Der Gegner nimmt nur Züge mit gültiger Signatur an. Beide Clients schicken alle signierten Einträge an die Edge Function „ranked“, die sie prüft und in `match_records` speichert.
+- **Wertung**: Die Edge Function spielt die Züge mit derselben `src/core/chess.ts` nach (`judge()` in `src/core/ranked.ts`). Sie wertet bei Matt, Patt, Remis-Regeln, Aufgabe, beidseitigem Remis, illegalem Zug, abgelaufener Zeit (aus den Ankunftszeiten beim Server, mit Puffer für die Netzlatenz) und bei Abwesenheit (wer am Zug ist und 90 s kein Lebenszeichen schickt). Ein Ergebnis meldet niemand.
+- **Warum ein Verlierer die Wertung nicht verhindern kann**: Wer nicht mehr einreicht, verliert auf Zeit, denn der Gegner reicht seine Züge weiter ein. Wer dem Server einen anderen Zug meldet als dem Gegner, hat zwei Signaturen für denselben Halbzug erzeugt. Der Gegner reicht die andere ein, und die Doppel-Signatur verliert.
+- **Elo**: K = 40 für die ersten 20 Partien, danach 20. Dieselbe Paarung zählt höchstens dreimal in 24 Stunden (gegen Elo-Farming mit zwei Konten).
+- **Aufräumen**: `finalize_stale()` läuft per `pg_cron` jede Minute. Sie entfernt Geister aus der Warteschlange und bricht Partien ab, die nach 6 Stunden noch laufen.
+- **Namen**: eindeutig ohne Groß- und Kleinschreibung, mit kurzer Sperrliste gegen Namen, die nach Betreiber aussehen.
+- **Balance aus echten Partien**: `select * from card_winrates();` im SQL Editor zeigt die Gewinnrate je Karte aus gewerteten Partien. Die Karten stammen aus den geprüften Meldungen beider Spieler. Die Bot-Simulation läuft zusätzlich jeden Montag als GitHub-Action („Balance-Simulation“).
 - **Kosten**: Der Gratis-Tarif reicht für einige hundert Spieler. Ein Gratis-Projekt pausiert nach einer Woche ohne Zugriffe und lässt sich im Dashboard wieder starten.
+
+## Prüfen mit zwei Konten
+Zwei Browser (oder ein normales und ein privates Fenster), zwei Konten, beide in die Suche mit gleicher Bedenkzeit. Eine Partie spielen, ein Spieler gibt auf oder wird mattgesetzt. Danach im SQL Editor:
+```sql
+select status, result, delta_w, delta_b, equivocated from matches order by created_at desc limit 1;
+select ply, kind, by, at from match_records where match_id = (select id from matches order by created_at desc limit 1) order by ply;
+```
+`status` muss `done` sein, ohne dass jemand ein Ergebnis gemeldet hat. Zweiter Test: der Verlierer schließt mitten in der Partie den Tab, der andere wartet. Nach spätestens 90 s plus einer Cron-Minute ist die Partie gewertet.

@@ -1,0 +1,165 @@
+// Gewertete Partien: signierte Züge und das Urteil des Servers.
+// Läuft im Browser und unverändert in der Edge Function (supabase/functions/ranked), darum nur WebCrypto,
+// kein DOM. Die Partie selbst läuft P2P; der Server spielt die signierten Züge mit `play()` nach.
+//
+// Sicherheitsidee: Jeder Zug wird vom Zieher signiert, sein öffentlicher Schlüssel ist beim Server an sein
+// Konto gebunden. Beide Clients reichen alle Züge ein, die sie kennen. Wer schweigt, verliert auf Zeit;
+// wer dem Server einen anderen Zug meldet als dem Gegner, hat zwei Signaturen für denselben Halbzug
+// erzeugt und verliert ebenfalls. So kann ein Verlierer die Wertung nicht mehr verhindern.
+
+import { newGame, play, other, type Action, type Color, type Loadout } from './chess.ts';
+import { getTimeControl, isTimeControlId, timeoutResult } from '../lib/clock.ts';
+
+export type RecordKind = 'act' | 'draw';
+/** Ein signierter Eintrag: ein Zug (inkl. Aufgabe) oder die Zustimmung zu Remis bei Halbzug `ply`. */
+export interface RankedRecord { ply: number; kind: RecordKind; by: Color; action?: Action; sig: string }
+
+/** Feste Textform einer Aktion, unabhängig von der Reihenfolge der Felder im JSON. */
+export function actionKey(a: Action): string {
+  switch (a.t) {
+    case 'move': return `m:${a.from}:${a.to}:${a.promo ?? ''}`;
+    case 'hero': return `h:${a.from}:${a.target ?? ''}`;
+    case 'champ': return `c:${a.from}:${a.to}`;
+    case 'resign': return `r:${a.c}`;
+  }
+}
+
+/** Was signiert wird. Partie-ID und Halbzug verhindern, dass eine Signatur anderswo wiederverwendet wird. */
+export function recordText(match: string, r: Pick<RankedRecord, 'ply' | 'kind' | 'by' | 'action'>): string {
+  return `ga1|${match}|${r.ply}|${r.kind}|${r.by}|${r.kind === 'act' && r.action ? actionKey(r.action) : ''}`;
+}
+
+const sqOk = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 64;
+const colorOk = (c: unknown): c is Color => c === 'w' || c === 'b';
+
+/** Eintrag aus dem Netz in eine gültige Form bringen oder verwerfen. Ob der Zug legal ist, entscheidet `play()`. */
+export function parseRecord(raw: unknown): RankedRecord | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!Number.isInteger(r.ply) || (r.ply as number) < 0 || (r.ply as number) > 2000) return null;
+  if (!colorOk(r.by) || typeof r.sig !== 'string' || r.sig.length > 200) return null;
+  const ply = r.ply as number;
+  if (r.kind === 'draw') return { ply, kind: 'draw', by: r.by, sig: r.sig };
+  if (r.kind !== 'act' || !r.action || typeof r.action !== 'object') return null;
+  const a = r.action as Record<string, unknown>;
+  let action: Action | null = null;
+  if (a.t === 'move' && sqOk(a.from) && sqOk(a.to)) {
+    if (a.promo === undefined || a.promo === null) action = { t: 'move', from: a.from, to: a.to };
+    else if (a.promo === 'n' || a.promo === 'b' || a.promo === 'r' || a.promo === 'q') action = { t: 'move', from: a.from, to: a.to, promo: a.promo };
+  } else if (a.t === 'hero' && sqOk(a.from)) {
+    if (a.target === undefined || a.target === null) action = { t: 'hero', from: a.from };
+    else if (sqOk(a.target)) action = { t: 'hero', from: a.from, target: a.target };
+  } else if (a.t === 'champ' && sqOk(a.from) && sqOk(a.to)) {
+    action = { t: 'champ', from: a.from, to: a.to };
+  } else if (a.t === 'resign' && colorOk(a.c)) {
+    action = { t: 'resign', c: a.c };
+  }
+  return action ? { ply, kind: 'act', by: r.by, action, sig: r.sig } : null;
+}
+
+// ---------- Signaturen (ECDSA P-256, überall in WebCrypto vorhanden) ----------
+
+const ALG = { name: 'ECDSA', namedCurve: 'P-256' } as const;
+const SIG = { name: 'ECDSA', hash: 'SHA-256' } as const;
+const b64 = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const utf8 = (s: string) => new TextEncoder().encode(s);
+
+/** Neues Schlüsselpaar; privat als JWK, damit es ein Neuladen des Tabs übersteht (sessionStorage). */
+export async function newKeyPair(): Promise<{ pub: string; priv: JsonWebKey }> {
+  const kp = await crypto.subtle.generateKey(ALG, true, ['sign', 'verify']);
+  return { pub: b64(await crypto.subtle.exportKey('spki', kp.publicKey)), priv: await crypto.subtle.exportKey('jwk', kp.privateKey) };
+}
+
+export async function signText(priv: JsonWebKey, text: string): Promise<string> {
+  const key = await crypto.subtle.importKey('jwk', priv, ALG, false, ['sign']);
+  return b64(await crypto.subtle.sign(SIG, key, utf8(text)));
+}
+
+export async function verifyText(pub: string, text: string, sig: string): Promise<boolean> {
+  try {
+    const key = await crypto.subtle.importKey('spki', unb64(pub), ALG, false, ['verify']);
+    return await crypto.subtle.verify(SIG, key, unb64(sig), utf8(text));
+  } catch {
+    return false;
+  }
+}
+
+// ---------- Urteil ----------
+
+/** Puffer für Netzlatenz zwischen P2P-Uhr und Server-Zeitstempeln. */
+export const GRACE_MS = 15_000;
+/** Ohne Bedenkzeit: so lange darf ein einzelner Zug dauern. */
+export const NO_CLOCK_MOVE_MS = 10 * 60_000;
+/** Wer am Zug ist und so lange kein Lebenszeichen schickt, hat die Partie verlassen. */
+export const ABSENT_MS = 90_000;
+/** Ohne ersten Zug wird die Partie nach dieser Zeit ohne Wertung abgebrochen. */
+export const ABORT_MS = 10 * 60_000;
+
+export interface JudgeInput {
+  lo: Record<Color, Loadout>;
+  /** Signaturgeprüfte Züge mit erster Ankunftszeit beim Server (ms). */
+  acts: { ply: number; by: Color; action: Action; at: number }[];
+  draws: { ply: number; by: Color }[];
+  /** Hat eine Seite zwei verschiedene Züge für denselben Halbzug signiert? */
+  equivocated: Color | null;
+  tc: string;
+  startedAt: number;
+  now: number;
+  /** Letztes Lebenszeichen je Seite (ms) oder null. */
+  seen: Record<Color, number | null>;
+}
+
+export type Verdict =
+  | { result: 'w' | 'b' | 'd'; reason: string }
+  | { result: 'abort'; reason: string }
+  | { result: null; ply: number };
+
+const res = (w: Color | null): 'w' | 'b' | 'd' => w ?? 'd';
+
+export function judge(x: JudgeInput): Verdict {
+  if (x.equivocated) return { result: other(x.equivocated), reason: 'equivocation' };
+  // Aufgaben vor dem Zug desselben Halbzugs: Wer aufgibt, gibt die Stellung vor diesem Zug auf.
+  const acts = [...x.acts].sort((a, b) => a.ply - b.ply || (a.action.t === 'resign' ? -1 : 1));
+  let s = newGame(x.lo.w, x.lo.b);
+  let lastAt: number | null = null;
+  const spent: Record<Color, number> = { w: 0, b: 0 };
+  const moves: Record<Color, number> = { w: 0, b: 0 };
+  for (const a of acts) {
+    if (a.ply !== s.ply) break; // Lücke: alles danach zählt (noch) nicht
+    const mover = a.action.t === 'resign' ? a.action.c : s.turn;
+    if (a.by !== mover) continue;
+    const n = play(s, a.action);
+    if (!n) return { result: other(a.by), reason: 'illegal' };
+    if (a.action.t !== 'resign') {
+      // Uhr ruht vor dem ersten Zug (wie in src/lib/clock.ts), danach zählt die Zeit seit dem vorigen Zug
+      if (lastAt !== null) spent[a.by] += Math.max(0, a.at - lastAt);
+      moves[a.by]++;
+      lastAt = a.at;
+    }
+    s = n;
+    if (s.result) return { result: res(s.result.winner), reason: s.result.reason };
+  }
+  const agreed = (c: Color) => x.draws.some((d) => d.by === c && d.ply === s.ply);
+  if (agreed('w') && agreed('b')) return { result: 'd', reason: 'Remis nach Vereinbarung' };
+
+  if (lastAt === null) {
+    return x.now - x.startedAt > ABORT_MS ? { result: 'abort', reason: 'no-moves' } : { result: null, ply: s.ply };
+  }
+  const turn = s.turn;
+  const waited = x.now - lastAt;
+  let left: number;
+  if (isTimeControlId(x.tc) && x.tc !== 'none') {
+    const tc = getTimeControl(x.tc);
+    left = tc.initialMs + tc.incrementMs * moves[turn] - spent[turn] - waited;
+  } else {
+    left = NO_CLOCK_MOVE_MS - waited;
+  }
+  const seen = x.seen[turn];
+  const absent = waited > ABSENT_MS && (seen === null || x.now - seen > ABSENT_MS);
+  if (left < -GRACE_MS || absent) {
+    const r = timeoutResult(s, turn);
+    return { result: res(r.winner), reason: absent ? 'absent' : r.reason };
+  }
+  return { result: null, ply: s.ply };
+}

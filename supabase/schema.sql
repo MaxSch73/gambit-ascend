@@ -23,12 +23,23 @@ create policy "eigener name" on public.profiles for update using (auth.uid() = i
 revoke update on public.profiles from anon, authenticated;
 grant update (name) on public.profiles to authenticated;
 
+-- Namen sind eindeutig (ohne Groß-/Kleinschreibung). Vorhandene Doppel bekommen einmalig ein Kürzel angehängt.
+update public.profiles p set name = left(p.name, 15) || '-' || left(p.id::text, 4)
+  where exists (select 1 from public.profiles q where lower(q.name) = lower(p.name) and q.created_at < p.created_at);
+create unique index if not exists profiles_name_ci on public.profiles (lower(name));
+-- Kurze Sperrliste gegen Namen, die nach Betreiber aussehen. Gilt für neue Namen (not valid).
+alter table public.profiles drop constraint if exists profiles_name_ok;
+alter table public.profiles add constraint profiles_name_ok
+  check (name !~* '(admin|moderat|support|offiziell|official|system|gambit.?ascend)') not valid;
+
 -- Neues Konto bekommt automatisch ein Profil (Name aus der Registrierung oder „Spieler-xxxx“)
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare n text := left(trim(coalesce(new.raw_user_meta_data->>'name', new.raw_user_meta_data->>'full_name', '')), 20);
 begin
-  if char_length(n) < 2 then n := 'Spieler-' || left(new.id::text, 4); end if;
+  if char_length(n) < 2 or n ~* '(admin|moderat|support|offiziell|official|system|gambit.?ascend)' then n := 'Spieler'; end if;
+  -- Name vergeben? Dann Kürzel aus der Konto-ID anhängen
+  if exists (select 1 from public.profiles where lower(name) = lower(n)) then n := left(n, 15) || '-' || left(new.id::text, 4); end if;
   insert into public.profiles (id, name) values (new.id, n) on conflict (id) do nothing;
   return new;
 end $$;
@@ -43,6 +54,8 @@ create table if not exists public.queue (
   rating int not null,
   joined_at timestamptz not null default now()
 );
+-- Lebenszeichen: poll_queue frischt es auf; wer länger als 20 s schweigt (Tab zu), fällt aus der Suche
+alter table public.queue add column if not exists last_seen timestamptz not null default now();
 alter table public.queue enable row level security; -- keine Policies: nur über Funktionen
 
 create table if not exists public.matches (
@@ -66,11 +79,35 @@ create table if not exists public.matches (
   created_at timestamptz not null default now(),
   finished_at timestamptz
 );
+-- Gewertete Partien: Signaturschlüssel, gemeldete Karten und Lebenszeichen je Seite, Doppel-Signatur
+alter table public.matches add column if not exists key_w text;
+alter table public.matches add column if not exists key_b text;
+alter table public.matches add column if not exists setup_w jsonb;
+alter table public.matches add column if not exists setup_b jsonb;
+alter table public.matches add column if not exists seen_w timestamptz;
+alter table public.matches add column if not exists seen_b timestamptz;
+alter table public.matches add column if not exists equivocated text check (equivocated in ('w', 'b'));
 create index if not exists matches_white on public.matches (white, created_at desc);
 create index if not exists matches_black on public.matches (black, created_at desc);
 alter table public.matches enable row level security;
 drop policy if exists "eigene partien" on public.matches;
 create policy "eigene partien" on public.matches for select using (auth.uid() in (white, black));
+
+-- Signierte Züge gewerteter Partien. Schreiben darf nur die Edge Function „ranked“ (service_role), lesen die Beteiligten.
+create table if not exists public.match_records (
+  match_id uuid not null references public.matches on delete cascade,
+  ply int not null check (ply between 0 and 2000),
+  kind text not null check (kind in ('act', 'draw')),
+  by text not null check (by in ('w', 'b')),
+  action jsonb,
+  sig text not null,
+  at timestamptz not null default now(),
+  primary key (match_id, ply, kind, by)
+);
+alter table public.match_records enable row level security;
+drop policy if exists "eigene zuege" on public.match_records;
+create policy "eigene zuege" on public.match_records for select
+  using (exists (select 1 from public.matches m where m.id = match_id and auth.uid() in (m.white, m.black)));
 
 -- Elo verbuchen (K = 40 für die ersten 20 Partien, danach 20), Partie abschließen
 create or replace function public.apply_result(p_match uuid, p_res text) returns void
@@ -81,6 +118,13 @@ declare
 begin
   select * into mt from public.matches where id = p_match for update;
   if not found or mt.status <> 'active' then return; end if;
+  -- Gegen Elo-Farming: dieselbe Paarung zählt höchstens 3-mal in 24 Stunden
+  if (select count(*) from public.matches where status = 'done' and delta_w <> 0
+        and finished_at > now() - interval '24 hours'
+        and ((white = mt.white and black = mt.black) or (white = mt.black and black = mt.white))) >= 3 then
+    update public.matches set status = 'done', result = p_res, delta_w = 0, delta_b = 0, finished_at = now() where id = p_match;
+    return;
+  end if;
   select * into pw from public.profiles where id = mt.white for update;
   select * into pb from public.profiles where id = mt.black for update;
   sw := case p_res when 'w' then 1 when 'b' then 0 else 0.5 end;
@@ -97,21 +141,16 @@ begin
     delta_w = dw, delta_b = db, finished_at = now() where id = p_match;
 end $$;
 revoke execute on function public.apply_result(uuid, text) from public, anon, authenticated;
+grant execute on function public.apply_result(uuid, text) to service_role;
 
--- Hängende Partien abschließen: eine einzelne Meldung gilt nach 10 Minuten, ganz ohne Meldung verfällt die Partie nach 6 Stunden.
--- ponytail: Ergebnis per Übereinstimmung beider Spieler statt Nachrechnen der Züge auf dem Server.
--- Wer betrügen will, braucht einen Gegner, der nie meldet. Upgrade: Edge Function, die die Züge mit chess.ts nachspielt.
+-- Aufräumen (pg_cron jede Minute, siehe unten): Geister aus der Warteschlange, hängende Partien.
+-- Gewertet wird nur in der Edge Function „ranked“, die die signierten Züge mit chess.ts nachspielt.
 create or replace function public.finalize_stale() returns void
 language plpgsql security definer set search_path = public as $$
-declare r record;
 begin
-  for r in select id, coalesce(claim_w, claim_b) as c from public.matches
-           where status = 'active' and (claim_w is null) <> (claim_b is null) and claimed_at < now() - interval '10 minutes'
-  loop
-    perform public.apply_result(r.id, r.c);
-  end loop;
+  delete from public.queue where last_seen < now() - interval '20 seconds';
   update public.matches set status = 'abandoned', finished_at = now()
-    where status = 'active' and claim_w is null and claim_b is null and created_at < now() - interval '6 hours';
+    where status = 'active' and created_at < now() - interval '6 hours';
 end $$;
 revoke execute on function public.finalize_stale() from public, anon, authenticated;
 
@@ -142,41 +181,69 @@ begin
 end $$;
 
 -- Noch in der Schlange? Dann null. Sonst die frischeste eigene Partie der letzten 2 Minuten.
-create or replace function public.poll_queue() returns uuid
-language sql security definer set search_path = public stable as $$
-  select case when exists (select 1 from public.queue where user_id = auth.uid()) then null else (
-    select id from public.matches where auth.uid() in (white, black) and status = 'active'
-      and created_at > now() - interval '2 minutes' order by created_at desc limit 1) end;
-$$;
+-- Frischt dabei das Lebenszeichen auf.
+drop function if exists public.poll_queue();
+create function public.poll_queue() returns uuid
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.queue set last_seen = now() where user_id = auth.uid();
+  if found then return null; end if;
+  return (select id from public.matches where auth.uid() in (white, black) and status = 'active'
+    and created_at > now() - interval '2 minutes' order by created_at desc limit 1);
+end $$;
 
 create or replace function public.leave_queue() returns void
 language sql security definer set search_path = public as $$
   delete from public.queue where user_id = auth.uid();
 $$;
 
--- Ergebnis melden. Stimmen beide Meldungen überein, wird sofort gewertet; widersprechen sie sich, gibt es keine Wertung.
-create or replace function public.report_result(p_match uuid, p_res text, p_loadout_w jsonb, p_loadout_b jsonb) returns void
+-- Die alte Ergebnis-Meldung (Übereinstimmung beider Spieler) ist ersetzt durch signierte Züge, siehe Edge Function „ranked“.
+drop function if exists public.report_result(uuid, text, jsonb, jsonb);
+
+-- Öffentlichen Schlüssel für die Zugsignaturen an die eigene Seite binden. Nur einmal je Partie.
+create or replace function public.register_key(p_match uuid, p_key text) returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := auth.uid(); mt public.matches;
 begin
-  if p_res not in ('w', 'b', 'd') then raise exception 'ungültig'; end if;
+  if p_key !~ '^[A-Za-z0-9+/=]{80,200}$' then raise exception 'ungültig'; end if;
+  select * into mt from public.matches where id = p_match for update;
+  if not found or mt.status <> 'active' then raise exception 'keine laufende partie'; end if;
+  if me = mt.white then update public.matches set key_w = coalesce(key_w, p_key) where id = p_match;
+  elsif me = mt.black then update public.matches set key_b = coalesce(key_b, p_key) where id = p_match;
+  else raise exception 'nicht beteiligt'; end if;
+end $$;
+
+-- Karten beider Seiten melden (nach dem Aufdecken, spätestens vor dem ersten Zug von Schwarz). Widersprechen sich die
+-- Meldungen, wird die Partie nicht gewertet. Speist auch card_winrates().
+create or replace function public.report_setup(p_match uuid, p_lo jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); mt public.matches; c text;
+begin
+  -- Nur die gültige Kurzform {w: {evo, hero, champ}, b: {...}}, Werte wie sanitizeLoadout() in chess.ts
+  -- Typ zuerst und getrennt prüfen: jsonb_object_keys() wirft bei Nicht-Objekten, OR wertet nicht der Reihe nach aus
+  if jsonb_typeof(p_lo) is distinct from 'object' then raise exception 'ungültig'; end if;
+  if exists (select 1 from jsonb_object_keys(p_lo) k where k not in ('w', 'b')) then raise exception 'ungültig'; end if;
+  foreach c in array array['w', 'b'] loop
+    if jsonb_typeof(p_lo->c) is distinct from 'object' then raise exception 'ungültig'; end if;
+    if exists (select 1 from jsonb_object_keys(p_lo->c) k where k not in ('evo', 'hero', 'champ'))
+      or coalesce(p_lo->c->>'evo', 'p') !~ '^[pnbr]$' or coalesce(p_lo->c->>'hero', 'p') !~ '^[pnbr]$'
+      or coalesce(p_lo->c->>'champ', 'k') !~ '^[kq]$'
+    then raise exception 'ungültig'; end if;
+  end loop;
   select * into mt from public.matches where id = p_match for update;
   if not found or mt.status <> 'active' then return; end if;
-  if me = mt.white then
-    update public.matches set claim_w = p_res, claimed_at = coalesce(claimed_at, now()) where id = p_match;
-  elsif me = mt.black then
-    update public.matches set claim_b = p_res, claimed_at = coalesce(claimed_at, now()) where id = p_match;
-  else
-    raise exception 'nicht beteiligt';
-  end if;
-  -- Loadouts nur für die Kartenstatistik, darum nur gültige Kurzform übernehmen
-  if jsonb_typeof(p_loadout_w) = 'object' and jsonb_typeof(p_loadout_b) = 'object' and pg_column_size(p_loadout_w) + pg_column_size(p_loadout_b) < 400 then
-    update public.matches set loadout_w = coalesce(loadout_w, p_loadout_w), loadout_b = coalesce(loadout_b, p_loadout_b) where id = p_match;
-  end if;
+  -- Nur bis zum ersten Zug von Schwarz: Wer später merkt, dass er verliert, kann keinen Widerspruch mehr erzeugen.
+  if (select count(*) from public.match_records where match_id = p_match and kind = 'act') >= 2 then return; end if;
+  if me = mt.white then update public.matches set setup_w = coalesce(setup_w, p_lo) where id = p_match;
+  elsif me = mt.black then update public.matches set setup_b = coalesce(setup_b, p_lo) where id = p_match;
+  else raise exception 'nicht beteiligt'; end if;
   select * into mt from public.matches where id = p_match;
-  if mt.claim_w is not null and mt.claim_b is not null then
-    if mt.claim_w = mt.claim_b then perform public.apply_result(p_match, mt.claim_w);
-    else update public.matches set status = 'disputed', finished_at = now() where id = p_match;
+  -- Gewertet wird nur mit zwei übereinstimmenden Meldungen; fehlt eine, verfällt die Partie ohne Wertung.
+  if mt.setup_w is not null and mt.setup_b is not null then
+    if mt.setup_w <> mt.setup_b then
+      update public.matches set status = 'disputed', finished_at = now() where id = p_match;
+    else
+      update public.matches set loadout_w = mt.setup_w->'w', loadout_b = mt.setup_w->'b' where id = p_match;
     end if;
   end if;
 end $$;
@@ -206,7 +273,22 @@ $$;
 
 -- Funktionen sind in Postgres standardmäßig für PUBLIC ausführbar: erst entziehen, dann gezielt erlauben
 revoke execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.report_result(uuid, text, jsonb, jsonb), public.handle_new_user() from public, anon;
+  public.register_key(uuid, text), public.report_setup(uuid, jsonb), public.handle_new_user() from public, anon;
 grant execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.report_result(uuid, text, jsonb, jsonb) to authenticated;
+  public.register_key(uuid, text), public.report_setup(uuid, jsonb) to authenticated;
+
+-- ---------- Zeitgesteuert (pg_cron) ----------
+-- Aufräumen jede Minute, auch wenn gerade niemand sucht. cron.schedule mit gleichem Namen ersetzt den Job.
+create extension if not exists pg_cron;
+select cron.schedule('ga-finalize-stale', '* * * * *', 'select public.finalize_stale()');
+-- Partien auf Zeit und Abwesenheit prüfen: ruft die Edge Function „ranked“ auf. Braucht pg_net und zwei
+-- Einträge im Vault (Schritt 8 in docs/ONLINE.md). Fehlen sie, schlägt nur dieser Job fehl.
+create extension if not exists pg_net;
+select cron.schedule('ga-ranked-sweep', '* * * * *', $cron$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'ga_project_url') || '/functions/v1/ranked',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-sweep-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'ga_sweep_secret')),
+    body := '{"sweep": true}'::jsonb)
+$cron$);
 grant execute on function public.leaderboard(int), public.card_winrates() to anon, authenticated;

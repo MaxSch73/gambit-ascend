@@ -24,17 +24,54 @@
     msg = null;
     try {
       const err = await fn();
-      msg = err === 'confirm' ? tr.accConfirmMail : err ?? okMsg;
+      msg = err === 'confirm' ? tr.accConfirmMail : err === 'name-taken' ? tr.accNameTaken : err === 'name-blocked' ? tr.accNameBlocked : err ?? okMsg;
     } catch (e) {
       msg = e instanceof Error ? e.message : String(e);
     }
     busy = false;
   }
 
+  // Captcha (Cloudflare Turnstile) nur, wenn ein Site-Key eingetragen ist; Einrichtung in docs/ONLINE.md
+  const SITEKEY = (import.meta.env?.VITE_TURNSTILE_SITEKEY as string | undefined) ?? '';
+  type Turnstile = { render(el: HTMLElement, o: object): string; reset(id: string): void; remove(id: string): void };
+  let captcha = $state<string | undefined>(undefined);
+  let captchaBox = $state<HTMLDivElement | null>(null);
+  let widget: string | null = null;
+  const ts = () => (window as unknown as { turnstile?: Turnstile }).turnstile;
+  $effect(() => {
+    const box = captchaBox;
+    if (!SITEKEY || !box) return;
+    const show = () => {
+      widget = ts()!.render(box, {
+        sitekey: SITEKEY, theme: 'dark', language: prefs.lang,
+        callback: (tok: string) => (captcha = tok), 'expired-callback': () => (captcha = undefined),
+      });
+    };
+    if (ts()) show();
+    else {
+      const sc = document.createElement('script');
+      sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      sc.async = true;
+      sc.onload = show;
+      document.head.append(sc);
+    }
+    return () => { if (widget) ts()?.remove(widget); widget = null; };
+  });
+  /** Ein Token gilt nur einmal: nach jedem Versuch neu holen. */
+  async function withCaptcha(fn: (tok?: string) => Promise<string | null>): Promise<string | null> {
+    try {
+      return await fn(captcha);
+    } finally {
+      captcha = undefined;
+      if (widget) ts()?.reset(widget);
+    }
+  }
+  const needCaptcha = $derived(!!SITEKEY && !captcha);
+
   function submit(e: SubmitEvent) {
     e.preventDefault();
-    if (mode === 'up') void run(() => signUp(email.trim(), password, name.trim()));
-    else void run(() => signIn(email.trim(), password));
+    if (mode === 'up') void run(() => withCaptcha((tok) => signUp(email.trim(), password, name.trim(), tok)));
+    else void run(() => withCaptcha((tok) => signIn(email.trim(), password, tok)));
   }
 </script>
 
@@ -68,14 +105,15 @@
       {/if}
       <label>{tr.accEmail}<input type="email" bind:value={email} required autocomplete="email" /></label>
       <label>{tr.accPassword}<input type="password" bind:value={password} required minlength="6" autocomplete={mode === 'up' ? 'new-password' : 'current-password'} /></label>
-      <button type="submit" class="primary" disabled={busy}>{mode === 'in' ? tr.accSignIn : tr.accSignUp}</button>
+      {#if SITEKEY}<div class="captcha" bind:this={captchaBox}></div>{/if}
+      <button type="submit" class="primary" disabled={busy || needCaptcha}>{mode === 'in' ? tr.accSignIn : tr.accSignUp}</button>
     </form>
     <div class="links">
       <button type="button" class="txt" onclick={() => { mode = mode === 'in' ? 'up' : 'in'; msg = null; }}>
         {mode === 'in' ? tr.accToSignUp : tr.accToSignIn}
       </button>
       {#if mode === 'in'}
-        <button type="button" class="txt" disabled={!email.includes('@') || busy} onclick={() => void run(() => resetPassword(email.trim()), tr.accResetSent)}>{tr.accForgot}</button>
+        <button type="button" class="txt" disabled={!email.includes('@') || busy || needCaptcha} onclick={() => void run(() => withCaptcha((tok) => resetPassword(email.trim(), tok)), tr.accResetSent)}>{tr.accForgot}</button>
       {/if}
     </div>
   {/if}
@@ -109,5 +147,6 @@
   .stats div { display: grid; text-align: center; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
   .stats b { font-size: 18px; }
   .stats small { color: var(--muted); font-size: 12px; }
+  .captcha { min-height: 65px; }
   .msg { margin: 0; font-size: 14px; color: var(--ink); background: var(--panel-2); padding: 8px 10px; border-radius: 5px; }
 </style>

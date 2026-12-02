@@ -7,9 +7,11 @@
   import RulesDrawer from './RulesDrawer.svelte';
   import AccountPanel from './AccountPanel.svelte';
   import {
-    account, initAccount, joinQueue, leaderboard, leaveQueue, loadMatch, onlineEnabled, pollQueue, reportResult,
+    account, initAccount, joinQueue, leaderboard, leaveQueue, leaveQueueOnExit, loadMatch, matchKeys, onlineEnabled,
+    pollQueue, registerKey, reportSetup, submitRanked,
     type Profile, type RankedMatch,
   } from './lib/account.svelte';
+  import { actionKey, newKeyPair, recordText, signText, verifyText, type RankedRecord } from './core/ranked';
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon from './lib/Icon.svelte';
   import { pieceUrl } from './lib/pieces';
@@ -161,7 +163,15 @@
   >('home');
   let showAccount = $state(false);
   // Gewertete Partie übersteht Neuladen des Tabs (sessionStorage, nur für denselben Raum)
-  let ranked = $state<(RankedMatch & { reported?: boolean }) | null>(
+  /**
+   * Gewertete Partie. `key`: eigenes Signaturpaar (privat nur in sessionStorage), `gameId`: die gewertete Partie im
+   * Raum (Revanchen zählen nicht), `recs`: alle bekannten signierten Einträge, `sent`: so viele davon hat der Server,
+   * `done`: der Server hat entschieden.
+   */
+  let ranked = $state<(RankedMatch & {
+    key?: { pub: string; priv: JsonWebKey }; oppKey?: string; gameId?: string;
+    recs?: RankedRecord[]; sent?: number; done?: boolean;
+  }) | null>(
     (() => {
       try {
         const r = JSON.parse(readSession('s27:ranked') ?? 'null');
@@ -209,7 +219,9 @@
     const m = await loadMatch(id);
     if (!m) return;
     queueSince = null;
-    ranked = m;
+    // Signaturschlüssel an die eigene Seite binden. Klappt das nicht, läuft die Partie, wird aber nicht gewertet.
+    const key = await newKeyPair().then(async (k) => (await registerKey(m.id, k.pub), k)).catch(() => undefined);
+    ranked = { ...m, key };
     onlineFormat = m.format as GameFormat;
     onlineTc = m.tc as TimeControlId;
     // Weiß eröffnet den Raum und startet die Partie automatisch
@@ -373,18 +385,88 @@
     game = { ...game!, campaign: idx };
   }
 
-  // Gewertete Partie: Ergebnis genau einmal melden (Elo rechnet der Server, wenn beide übereinstimmen)
+  // ---------- Gewertete Partie: signierte Züge an den Server (src/core/ranked.ts, Edge Function „ranked“) ----------
+  // Jeder eigene Zug wird signiert und mit Signatur an den Gegner geschickt; Züge des Gegners gelten nur mit gültiger
+  // Signatur. Beide reichen alles beim Server ein, der nachspielt und wertet. Ein Ergebnis melden muss niemand.
+  const rankedOn = (g: typeof game) => !!ranked?.key && !ranked.done && !!g?.id && g.id === ranked.gameId;
+  const rankedLive = $derived(!!ranked?.key && !ranked.done && !!ranked.gameId);
+
+  // Erste Partie im Raum ist die gewertete: Karten melden, sobald sie aufgedeckt sind
   $effect(() => {
     const g = game;
     const r = ranked;
-    if (!r || r.reported || !g?.id || !g.s.result) return;
-    ranked = { ...r, reported: true };
-    void reportResult(r.id, g.s.result.winner, g.s.loadout).catch(() => {});
+    if (!r || r.gameId || !g?.id || !g.me) return;
+    ranked = { ...r, gameId: g.id };
+    if (r.key) setupSent = reportSetup(r.id, g.s.loadout).catch(() => {});
+  });
+  /** Karten müssen beim Server sein, bevor der erste eigene Zug ankommt (report_setup nimmt sie nur bis Halbzug 2). */
+  let setupSent: Promise<void> = Promise.resolve();
+
+  async function oppKey(): Promise<string | null> {
+    for (let i = 0; i < 10; i++) {
+      const r = ranked;
+      if (!r) return null;
+      if (r.oppKey) return r.oppKey;
+      const k = (await matchKeys(r.id).catch(() => null))?.[other(r.color)];
+      if (k) {
+        if (ranked?.id === r.id) ranked = { ...ranked, oppKey: k };
+        return k;
+      }
+      await new Promise((res) => setTimeout(res, 1000));
+    }
+    return null;
+  }
+  async function signRec(rec: Omit<RankedRecord, 'sig'>): Promise<RankedRecord> {
+    const r = ranked!;
+    return { ...rec, sig: await signText(r.key!.priv, recordText(r.id, rec)) };
+  }
+  async function checkRec(rec: RankedRecord): Promise<boolean> {
+    const id = ranked?.id, k = await oppKey();
+    return !!id && !!k && verifyText(k, recordText(id, rec), rec.sig);
+  }
+  function addRecs(recs: RankedRecord[]) {
+    if (!ranked || !recs.length) return;
+    ranked = { ...ranked, recs: [...(ranked.recs ?? []), ...recs] };
+    void flushRanked();
+  }
+  /** Signatur zu Aktion Nr. i (Index = Halbzug, die Aufgabe ist immer die letzte Aktion). */
+  function sigFor(i: number, a: Action): string {
+    return ranked?.recs?.find((r) => r.kind === 'act' && r.ply === i && r.action && actionKey(r.action) === actionKey(a))?.sig ?? '';
+  }
+  let flushing = false;
+  async function flushRanked() {
+    const r = ranked;
+    if (!r?.key || r.done || flushing) return;
+    const batch = (r.recs ?? []).slice(r.sent ?? 0, (r.sent ?? 0) + 60);
+    flushing = true;
+    try {
+      await setupSent;
+      const status = await submitRanked(r.id, batch);
+      if (ranked?.id === r.id) ranked = { ...ranked, sent: (ranked.sent ?? 0) + batch.length, done: status !== 'active' };
+    } catch {
+      // nächster Versuch beim nächsten Zug oder Lebenszeichen
+    } finally {
+      flushing = false;
+    }
+    if (ranked?.id === r.id && !ranked.done && (ranked.recs?.length ?? 0) > (ranked.sent ?? 0)) void flushRanked();
+  }
+  // Lebenszeichen alle 20 s, auch nach Partieende, bis der Server entschieden hat (Zeit, Abwesenheit)
+  $effect(() => {
+    if (!rankedLive) return;
+    const iv = setInterval(() => void flushRanked(), 20_000);
+    return () => clearInterval(iv);
+  });
+
+  // Tab zu während der Suche: sofort aus der Warteschlange
+  $effect(() => {
+    const exit = () => { if (queueSince !== null) leaveQueueOnExit(); };
+    addEventListener('pagehide', exit);
+    return () => removeEventListener('pagehide', exit);
   });
 
   // Gewertete Partie: Gastgeber (Weiß) startet automatisch, sobald der Gegner da ist
   $effect(() => {
-    if (!ranked || ranked.reported || screen !== 'lobby' || !isHost || !peerConnected || starting || game) return;
+    if (!ranked || ranked.gameId || screen !== 'lobby' || !isHost || !peerConnected || starting || game) return;
     if (onlineFormat !== 'draft' && !peerCommit) return;
     hostStart('w');
   });
@@ -398,6 +480,7 @@
 
   const forfeitSecs = $derived.by<number | null>(() => {
     if (!game?.start || game.s.result || !peerGone || disconnectedAt === null) return null;
+    if (rankedOn(game) && game.s.turn === game.me) return null;
     return Math.ceil(abandonRemaining(disconnectedAt, clockNow) / 1000);
   });
 
@@ -542,7 +625,14 @@
     if (g.id) {
       if (!peerConnected || !seatShown || peerGone) return;
       drawOffer = 'outgoing';
-      net?.send('draw-offer', { match: g.id });
+      if (rankedOn(g) && g.me) {
+        void signRec({ ply: g.s.ply, kind: 'draw', by: g.me }).then((rec) => {
+          addRecs([rec]);
+          net?.send('draw-offer', { match: g.id, sig: rec.sig });
+        });
+      } else {
+        net?.send('draw-offer', { match: g.id });
+      }
     } else {
       // Lokal: Banner für den Gegner zur Bestätigung
       drawOffer = 'incoming';
@@ -553,7 +643,15 @@
     const g = game;
     if (!g || g.s.result || drawOffer !== 'incoming') return;
     drawOffer = 'none';
-    if (g.id && peerConnected && seatShown) net?.send('draw-reply', { match: g.id, accept });
+    if (accept && rankedOn(g) && g.me) {
+      // Gewertet: Zustimmung signieren, damit der Server das Remis werten kann
+      void signRec({ ply: g.s.ply, kind: 'draw', by: g.me }).then((rec) => {
+        addRecs([rec]);
+        if (peerConnected && seatShown) net?.send('draw-reply', { match: g.id, accept, sig: rec.sig });
+      });
+    } else if (g.id && peerConnected && seatShown) {
+      net?.send('draw-reply', { match: g.id, accept });
+    }
     if (accept) finishGame({ winner: null, reason: 'Remis nach Vereinbarung' });
   }
 
@@ -768,7 +866,8 @@
           return;
         }
       }
-      if (cur.start && peerGone && disconnectedAt !== null && isAbandoned(disconnectedAt, now)) {
+      // Gewertet und selbst am Zug: kein Sieg durch Warten, sondern weiterziehen. Dann läuft beim Server seine Uhr.
+      if (cur.start && peerGone && disconnectedAt !== null && isAbandoned(disconnectedAt, now) && !(rankedOn(cur) && cur.s.turn === cur.me)) {
         disconnectedAt = null;
         finishGame({ winner: cur.me, reason: 'Gegner getrennt' });
       }
@@ -878,7 +977,11 @@
   function maybeCatchup(cur: Net) {
     const g = game;
     if (!g?.id || !peerConnected || !seatShown || peerN === null || g.actions.length <= peerN) return;
-    cur.send('catchup', { match: g.id, from: peerN, actions: g.actions.slice(peerN) });
+    const from = peerN;
+    const actions = g.actions.slice(from);
+    cur.send('catchup', rankedOn(g)
+      ? { match: g.id, from, actions, sigs: actions.map((a, i) => sigFor(from + i, a)) }
+      : { match: g.id, from, actions });
     peerN = g.actions.length;
   }
 
@@ -1040,16 +1143,33 @@
       maybeCatchup(connNet);
     });
 
-    connNet.on('catchup', (d) => {
+    connNet.on('catchup', (d) => { actQueue = actQueue.then(() => onCatchup(d)); });
+    async function onCatchup(d: any) {
       const g = game;
       if (gen !== roomGen || !peerConnected || !g?.id || !g.me || !d || d.match !== g.id || d.from !== g.actions.length) return;
-      const res = applyCatchup(g.s, g.me, d.actions);
+      let raw: unknown = d.actions;
+      if (rankedOn(g) && Array.isArray(raw)) {
+        // Gewertet: nur der signierte Anfang zählt
+        const all = applyCatchup(g.s, g.me, raw).actions;
+        const recs: RankedRecord[] = [];
+        let s = g.s;
+        for (const [i, a] of all.entries()) {
+          const rec: RankedRecord = { ply: s.ply, kind: 'act', by: a.t === 'resign' ? a.c : s.turn, action: a, sig: String(d.sigs?.[i] ?? '') };
+          if (!(await checkRec(rec))) break;
+          recs.push(rec);
+          s = play(s, a) ?? s;
+        }
+        if (game !== g) return;
+        addRecs(recs);
+        raw = all.slice(0, recs.length);
+      }
+      const res = applyCatchup(g.s, g.me, raw);
       if (res.actions.length) {
         drawOffer = 'none';
         game = { ...g, s: res.state, actions: [...g.actions, ...res.actions] };
         if (clock && res.state.result) clock = clockStop(clock, Date.now());
       }
-    });
+    }
 
     connNet.on('busy', () => {
       if (gen !== roomGen) return;
@@ -1219,10 +1339,21 @@
       finishDraftIfDone(updated);
     });
 
-    connNet.on('act', (d) => {
+    // Nacheinander abarbeiten: Signaturprüfung ist asynchron, ein Zug darf den nächsten nicht überholen
+    let actQueue = Promise.resolve();
+    connNet.on('act', (d) => { actQueue = actQueue.then(() => onRemoteAct(d)); });
+    async function onRemoteAct(d: any) {
       const g = game;
       if (gen !== roomGen || !peerConnected || !g?.id || !g.me) return;
       const res = validateRemoteAct(g.s, g.me, d?.a, d?.ply);
+      if (res.ok && rankedOn(g)) {
+        const rec: RankedRecord = {
+          ply: g.s.ply, kind: 'act', by: res.action.t === 'resign' ? res.action.c : g.s.turn, action: res.action,
+          sig: typeof d?.sig === 'string' ? d.sig : '',
+        };
+        if (!(await checkRec(rec)) || game !== g) return;
+        addRecs([rec]);
+      }
       if (res.ok) {
         drawOffer = 'none';
         const now = Date.now();
@@ -1235,7 +1366,7 @@
         }
         game = { ...g, s: res.next, actions: [...g.actions, res.action] };
       }
-    });
+    }
 
     connNet.on('flag', (d) => {
       const g = game;
@@ -1249,16 +1380,27 @@
       }
     });
 
-    connNet.on('draw-offer', (d) => {
+    /** Gewertet: Remis-Signatur des Gegners für den aktuellen Halbzug prüfen und aufheben. */
+    async function oppDrawOk(g: NonNullable<typeof game>, sig: unknown): Promise<boolean> {
+      if (!rankedOn(g) || !g.me) return true;
+      const rec: RankedRecord = { ply: g.s.ply, kind: 'draw', by: other(g.me), sig: typeof sig === 'string' ? sig : '' };
+      if (!(await checkRec(rec)) || game !== g) return false;
+      addRecs([rec]);
+      return true;
+    }
+
+    connNet.on('draw-offer', async (d) => {
       const g = game;
       if (gen !== roomGen || !peerConnected || !g?.id || g.s.result || !d || d.match !== g.id) return;
+      if (!(await oppDrawOk(g, d.sig))) return;
       if (drawOffer === 'none') drawOffer = 'incoming';
     });
 
-    connNet.on('draw-reply', (d) => {
+    connNet.on('draw-reply', async (d) => {
       const g = game;
       if (gen !== roomGen || !peerConnected || !g?.id || g.s.result || !d || d.match !== g.id) return;
       if (drawOffer !== 'outgoing') return;
+      if (d.accept === true && !(await oppDrawOk(g, d.sig))) return;
       drawOffer = 'none';
       if (d.accept === true) finishGame({ winner: null, reason: 'Remis nach Vereinbarung' });
     });
@@ -1429,8 +1571,15 @@
     clock = nextClock && n.result ? clockStop(nextClock, now) : nextClock;
     game = { ...g, s: n, actions: [...g.actions, a] };
     // Ohne bestätigten Gegner bleibt der Zug lokal; nach dem Wiederverbinden holt `catchup` ihn nach.
-    if (g.id && peerConnected && seatShown) {
-      net?.send('act', sentMs !== undefined ? { ply, a, ms: sentMs } : { ply, a });
+    const payload = sentMs !== undefined ? { ply, a, ms: sentMs } : { ply, a };
+    if (rankedOn(g)) {
+      // Gewertet: erst signieren, dann senden (der Gegner nimmt nur signierte Züge an)
+      void signRec({ ply, kind: 'act', by: a.t === 'resign' ? a.c : g.s.turn, action: a }).then((rec) => {
+        addRecs([rec]);
+        if (game?.id === g.id && peerConnected && seatShown) net?.send('act', { ...payload, sig: rec.sig });
+      });
+    } else if (g.id && peerConnected && seatShown) {
+      net?.send('act', payload);
     }
   }
 

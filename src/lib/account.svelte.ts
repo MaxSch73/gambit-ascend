@@ -2,6 +2,7 @@
 // Die Bibliothek wird erst beim ersten Gebrauch geladen, damit Offline-Spieler sie nie herunterladen.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Color, Loadout } from '../core/chess.ts';
+import type { RankedRecord } from '../core/ranked.ts';
 
 // Öffentliche Projektdaten: Der anon-Key ist für den Browser gedacht, geschützt wird über RLS (supabase/schema.sql).
 const URL = (import.meta.env?.VITE_SUPABASE_URL as string | undefined) ?? '';
@@ -64,14 +65,14 @@ export async function refreshProfile(): Promise<void> {
 const redirect = () => location.origin + location.pathname;
 
 /** Fehlertext oder null bei Erfolg. */
-export async function signUp(email: string, password: string, name: string): Promise<string | null> {
-  const { data, error } = await (await sb()).auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: redirect() } });
+export async function signUp(email: string, password: string, name: string, captchaToken?: string): Promise<string | null> {
+  const { data, error } = await (await sb()).auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: redirect(), captchaToken } });
   if (error) return error.message;
   return data.session ? null : 'confirm';
 }
 
-export async function signIn(email: string, password: string): Promise<string | null> {
-  const { error } = await (await sb()).auth.signInWithPassword({ email, password });
+export async function signIn(email: string, password: string, captchaToken?: string): Promise<string | null> {
+  const { error } = await (await sb()).auth.signInWithPassword({ email, password, options: { captchaToken } });
   return error ? error.message : null;
 }
 
@@ -80,8 +81,8 @@ export async function signInGoogle(): Promise<string | null> {
   return error ? error.message : null;
 }
 
-export async function resetPassword(email: string): Promise<string | null> {
-  const { error } = await (await sb()).auth.resetPasswordForEmail(email, { redirectTo: redirect() });
+export async function resetPassword(email: string, captchaToken?: string): Promise<string | null> {
+  const { error } = await (await sb()).auth.resetPasswordForEmail(email, { redirectTo: redirect(), captchaToken });
   return error ? error.message : null;
 }
 
@@ -92,7 +93,8 @@ export async function signOut(): Promise<void> {
 export async function rename(name: string): Promise<string | null> {
   if (!account.userId) return 'auth';
   const { error } = await (await sb()).from('profiles').update({ name }).eq('id', account.userId);
-  if (error) return error.message;
+  // 23505: Name vergeben (eindeutiger Index), 23514: Sperrliste (supabase/schema.sql)
+  if (error) return error.code === '23505' ? 'name-taken' : error.code === '23514' ? 'name-blocked' : error.message;
   await refreshProfile();
   return null;
 }
@@ -124,10 +126,43 @@ export async function loadMatch(id: string): Promise<RankedMatch | null> {
   return { id: data.id, room: data.room, tc: data.tc, format: data.format, color, opponent: opp };
 }
 
-export async function reportResult(id: string, winner: Color | null, lo: Record<Color, Loadout>): Promise<void> {
-  await (await sb()).rpc('report_result', { p_match: id, p_res: winner ?? 'd', p_loadout_w: lo.w, p_loadout_b: lo.b });
-  // Gewertet wird erst, wenn beide gemeldet haben: kurz warten, dann neue Elo holen
-  setTimeout(() => void refreshProfile(), 2500);
+/** Tab wird geschlossen: Suche sofort verlassen (keepalive überlebt das Entladen). Sonst fällt man nach 20 s raus. */
+export function leaveQueueOnExit(): void {
+  if (!client) return;
+  void client.auth.getSession().then(({ data }) => {
+    const token = data.session?.access_token;
+    if (!token) return;
+    void fetch(`${URL}/rest/v1/rpc/leave_queue`, {
+      method: 'POST', keepalive: true, body: '{}',
+      headers: { apikey: KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    }).catch(() => {});
+  });
+}
+
+// ---------- Gewertete Partie: Schlüssel, Karten, signierte Züge (src/core/ranked.ts) ----------
+
+export async function registerKey(match: string, pub: string): Promise<void> {
+  const { error } = await (await sb()).rpc('register_key', { p_match: match, p_key: pub });
+  if (error) throw error;
+}
+
+/** Öffentliche Schlüssel beider Seiten, sobald registriert. */
+export async function matchKeys(match: string): Promise<Record<Color, string | null>> {
+  const { data } = await (await sb()).from('matches').select('key_w, key_b').eq('id', match).maybeSingle();
+  return { w: data?.key_w ?? null, b: data?.key_b ?? null };
+}
+
+export async function reportSetup(match: string, lo: Record<Color, Loadout>): Promise<void> {
+  await (await sb()).rpc('report_setup', { p_match: match, p_lo: lo });
+}
+
+/** Signierte Einträge an die Edge Function „ranked“; liefert den Status der Partie beim Server. */
+export async function submitRanked(match: string, records: RankedRecord[]): Promise<string> {
+  const { data, error } = await (await sb()).functions.invoke('ranked', { body: { match, records } });
+  if (error) throw error;
+  const status = (data as { status?: string } | null)?.status ?? 'active';
+  if (status !== 'active') void refreshProfile();
+  return status;
 }
 
 export async function leaderboard(): Promise<Profile[]> {
