@@ -26,7 +26,7 @@
   });
 </script>
 
-<header class="top">
+<header class="top" class:ingame={busy}>
   {#if busy}
     <span class="logo static">{tr.brand} <em>Ascend</em></span>
   {:else}
@@ -137,8 +137,12 @@
   :global(.menu a small) { grid-column: 1; color: var(--muted); font-size: 13px; line-height: 1.35; }
   :global(.menu a i) { grid-row: 1 / 3; grid-column: 2; font-size: 12px; font-style: normal; color: var(--evo-hi); }
   @media (max-width: 720px) {
-    .top { padding: 0 12px 0 16px; }
+    .top { padding: 0 10px 0 14px; gap: 2px; }
     .grps { display: none; }
     .lbl { display: none; }
+    .logo { font-size: 19px; margin-right: 4px; }
+    .tool { padding: 0 8px; min-width: 36px; }
+    /* In Partie, Draft und Lobby fehlt die Tab-Leiste, dafür steht das Einstellungs-Symbol oben: Anmelden ist dort entbehrlich. */
+    .ingame .acct { display: none; }
   }
 </style>
