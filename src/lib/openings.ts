@@ -11,7 +11,7 @@ export interface OpeningInfo {
 
 type RawOpening = readonly [uciMoves: string, eco: string, de: string, en: string];
 
-const OPENING_BOOK: readonly RawOpening[] = [
+export const OPENING_BOOK: readonly RawOpening[] = [
   ["e2e4", "B00", "Königsbauernspiel", "King's Pawn Game"],
   ["d2d4", "A40", "Damenbauernspiel", "Queen's Pawn Game"],
   ["c2c4", "A10", "Englische Eröffnung", "English Opening"],
