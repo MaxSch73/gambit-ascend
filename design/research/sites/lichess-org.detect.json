@@ -1,0 +1,82 @@
+{
+  "url": "https://lichess.org/",
+  "title": "Nur einen Moment…",
+  "lang": "de-de",
+  "frameworks": [],
+  "motion": [],
+  "aiBuilderHints": [],
+  "slopHints": {
+    "gradientTextElements": 0,
+    "tailwindDefaultAccentElements": 0,
+    "emojiInHeadings": 0,
+    "numberedSectionHeadings": 0,
+    "note": "Hinweise für das Slop-Audit, keine Urteile. Entscheidend ist der Screenshot."
+  },
+  "typography": {
+    "fontSources": [],
+    "loadedFonts": [],
+    "fontFaceUrls": [],
+    "h1": {
+      "family": "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"Noto Sans\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+      "size": "40px",
+      "weight": "600",
+      "lineHeight": "50px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "h2": {
+      "family": "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"Noto Sans\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+      "size": "24px",
+      "weight": "600",
+      "lineHeight": "30px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "body": {
+      "family": "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"Noto Sans\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+      "size": "16px",
+      "weight": "400",
+      "lineHeight": "24px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "button": null
+  },
+  "colors": {
+    "bodyBackground": "transparent",
+    "bodyText": "#313131",
+    "h1": "#313131",
+    "link": "#0000ee",
+    "buttonBackground": null,
+    "rootVariables": {}
+  },
+  "media": {
+    "images": 1,
+    "lazyImages": 0,
+    "videos": 0,
+    "canvases": 0,
+    "inlineSvgs": 0
+  },
+  "motionHints": {
+    "runningAnimations": 0,
+    "respectsReducedMotion": true
+  },
+  "performance": {
+    "resources": 5,
+    "transferKB": {
+      "total": 410,
+      "scripts": 228,
+      "css": 0,
+      "images": 10,
+      "fonts": 0
+    },
+    "domContentLoadedMs": 444,
+    "loadMs": 1100,
+    "note": "transferSize ist bei fremden Ressourcen ohne Timing-Allow-Origin oft 0. Für echte Werte Lighthouse nutzen."
+  },
+  "third_party_hosts": [
+    "brunhild.challenges.cloudflare.com",
+    "challenges.cloudflare.com"
+  ],
+  "frames": 2
+}

@@ -1,0 +1,137 @@
+{
+  "url": "https://grail-app.com/",
+  "title": "Grail: Real-world quests, every day",
+  "lang": "en",
+  "frameworks": [],
+  "motion": [
+    "Lenis"
+  ],
+  "aiBuilderHints": [],
+  "slopHints": {
+    "gradientTextElements": 0,
+    "tailwindDefaultAccentElements": 0,
+    "emojiInHeadings": 0,
+    "numberedSectionHeadings": 0,
+    "note": "Hinweise für das Slop-Audit, keine Urteile. Entscheidend ist der Screenshot."
+  },
+  "typography": {
+    "fontSources": [
+      "Selbst gehostet (@font-face)"
+    ],
+    "loadedFonts": [
+      "Switzer 100 900 normal",
+      "PP Pangaia 300 normal"
+    ],
+    "fontFaceUrls": [
+      "/fonts/Switzer-Variable.woff2",
+      "/fonts/PPPangaia-Light.woff2"
+    ],
+    "h1": {
+      "family": "\"PP Pangaia\", Georgia, \"Times New Roman\", serif, Georgia, serif",
+      "size": "145.222px",
+      "weight": "300",
+      "lineHeight": "127.795px",
+      "letterSpacing": "-1.45222px",
+      "transform": "uppercase"
+    },
+    "h2": {
+      "family": "Switzer, -apple-system, \"SF Pro Display\", system-ui, sans-serif",
+      "size": "24px",
+      "weight": "700",
+      "lineHeight": "normal",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "body": {
+      "family": "Switzer, -apple-system, \"SF Pro Display\", system-ui, sans-serif",
+      "size": "15px",
+      "weight": "400",
+      "lineHeight": "20.25px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "button": {
+      "family": "Switzer, -apple-system, \"SF Pro Display\", system-ui, sans-serif",
+      "size": "16px",
+      "weight": "400",
+      "lineHeight": "normal",
+      "letterSpacing": "normal",
+      "transform": "none"
+    }
+  },
+  "colors": {
+    "bodyBackground": "#000000",
+    "bodyText": "#000000",
+    "h1": "#ffffff",
+    "link": "#eeeeee",
+    "buttonBackground": "transparent",
+    "rootVariables": {
+      "--bg-primary": "#fff",
+      "--bg-secondary": "#f2f2f7",
+      "--bg-grouped": "#f2f2f7",
+      "--bg-card": "#00000008",
+      "--text-primary": "#000",
+      "--text-secondary": "#8e8e93",
+      "--text-tertiary": "#c7c7cc",
+      "--text-quaternary": "#d1d1d6",
+      "--tint": "#007aff",
+      "--tint-light": "#007aff1a",
+      "--destructive": "#ff3b30",
+      "--destructive-light": "#ff3b301a",
+      "--warning": "#ff9500",
+      "--success": "#34c759",
+      "--glass-bg": "#fffc",
+      "--glass-border": "#0000000f",
+      "--glass-blur": "20px",
+      "--separator": "#3c3c431f",
+      "--radius-card": "20px",
+      "--radius-button": "12px",
+      "--radius-input": "10px",
+      "--radius-progress": "4px",
+      "--spacing-xs": "4px",
+      "--spacing-sm": "8px",
+      "--spacing-md": "12px",
+      "--spacing-lg": "16px",
+      "--spacing-xl": "24px",
+      "--spacing-2xl": "32px",
+      "--spacing-3xl": "40px",
+      "--font-sans": "\"Switzer\", -apple-system, \"SF Pro Display\", system-ui, sans-serif",
+      "--font-serif": "Georgia, \"Times New Roman\", serif",
+      "--font-mono": "\"SF Mono\", ui-monospace, \"Menlo\", monospace",
+      "--shell-bg": "#eeeae3",
+      "--shell-text": "#1c1c1e",
+      "--shell-text-secondary": "#1c1c1e80",
+      "--landing-bg": "#fafaf8",
+      "--landing-bg-warm": "#f0ede6",
+      "--landing-text": "#18181b",
+      "--landing-text-secondary": "#71717a",
+      "--landing-text-tertiary": "#a1a1aa"
+    }
+  },
+  "media": {
+    "images": 26,
+    "lazyImages": 21,
+    "videos": 0,
+    "canvases": 4,
+    "inlineSvgs": 1
+  },
+  "motionHints": {
+    "runningAnimations": 25,
+    "respectsReducedMotion": true
+  },
+  "performance": {
+    "resources": 27,
+    "transferKB": {
+      "total": 584,
+      "scripts": 130,
+      "css": 126,
+      "images": 167,
+      "fonts": 109
+    },
+    "domContentLoadedMs": 1224,
+    "loadMs": 1224,
+    "note": "transferSize ist bei fremden Ressourcen ohne Timing-Allow-Origin oft 0. Für echte Werte Lighthouse nutzen."
+  },
+  "third_party_hosts": [],
+  "frames": 2
+}

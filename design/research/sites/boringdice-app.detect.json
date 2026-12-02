@@ -1,0 +1,115 @@
+{
+  "url": "https://boringdice.app/",
+  "title": "Boring Dice — Dice Roller App",
+  "lang": "en-US",
+  "frameworks": [
+    "Next.js"
+  ],
+  "motion": [],
+  "aiBuilderHints": [],
+  "slopHints": {
+    "gradientTextElements": 0,
+    "tailwindDefaultAccentElements": 0,
+    "emojiInHeadings": 0,
+    "numberedSectionHeadings": 0,
+    "note": "Hinweise für das Slop-Audit, keine Urteile. Entscheidend ist der Screenshot."
+  },
+  "typography": {
+    "fontSources": [
+      "Selbst gehostet (@font-face)"
+    ],
+    "loadedFonts": [
+      "Inter 500 normal",
+      "Inter 600 normal",
+      "Inter Fallback normal normal",
+      "Bricolage Grotesque 500 normal",
+      "Bricolage Grotesque 700 normal",
+      "Bricolage Grotesque 800 normal",
+      "Bricolage Grotesque Fallback normal normal"
+    ],
+    "fontFaceUrls": [
+      "../media/2c55a0e60120577a-s.0bjc5tiuqdqro.woff2",
+      "../media/9c72aa0f40e4eef8-s.0m6w47a4e5dy9.woff2",
+      "../media/ad66f9afd8947f86-s.11u06r12fd6v_.woff2",
+      "../media/5476f68d60460930-s.0wxq9webf.ew4.woff2",
+      "../media/2bbe8d2671613f1f-s.067x_6k0k23tk.woff2",
+      "../media/1bffadaabf893a1e-s.16ipb6fqu393i.woff2",
+      "../media/83afe278b6a6bb3c-s.p.0q-301v4kxxnr.woff2",
+      "../media/2c55a0e60120577a-s.0bjc5tiuqdqro.woff2",
+      "../media/9c72aa0f40e4eef8-s.0m6w47a4e5dy9.woff2",
+      "../media/ad66f9afd8947f86-s.11u06r12fd6v_.woff2",
+      "../media/5476f68d60460930-s.0wxq9webf.ew4.woff2",
+      "../media/2bbe8d2671613f1f-s.067x_6k0k23tk.woff2",
+      "../media/1bffadaabf893a1e-s.16ipb6fqu393i.woff2",
+      "../media/83afe278b6a6bb3c-s.p.0q-301v4kxxnr.woff2",
+      "../media/2c55a0e60120577a-s.0bjc5tiuqdqro.woff2",
+      "../media/9c72aa0f40e4eef8-s.0m6w47a4e5dy9.woff2",
+      "../media/ad66f9afd8947f86-s.11u06r12fd6v_.woff2",
+      "../media/5476f68d60460930-s.0wxq9webf.ew4.woff2",
+      "../media/2bbe8d2671613f1f-s.067x_6k0k23tk.woff2",
+      "../media/1bffadaabf893a1e-s.16ipb6fqu393i.woff2"
+    ],
+    "h1": {
+      "family": "\"Bricolage Grotesque\", \"Bricolage Grotesque Fallback\"",
+      "size": "40px",
+      "weight": "700",
+      "lineHeight": "48px",
+      "letterSpacing": "0.5px",
+      "transform": "none"
+    },
+    "h2": {
+      "family": "\"Bricolage Grotesque\", \"Bricolage Grotesque Fallback\"",
+      "size": "32px",
+      "weight": "700",
+      "lineHeight": "40px",
+      "letterSpacing": "0.5px",
+      "transform": "none"
+    },
+    "body": {
+      "family": "Inter, \"Inter Fallback\"",
+      "size": "18px",
+      "weight": "500",
+      "lineHeight": "28.8px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "button": null
+  },
+  "colors": {
+    "bodyBackground": "#ffffff",
+    "bodyText": "#6c6354",
+    "h1": "#ed5724",
+    "link": "#ed5724",
+    "buttonBackground": null,
+    "rootVariables": {}
+  },
+  "media": {
+    "images": 6,
+    "lazyImages": 0,
+    "videos": 0,
+    "canvases": 0,
+    "inlineSvgs": 11
+  },
+  "motionHints": {
+    "runningAnimations": 0,
+    "respectsReducedMotion": false
+  },
+  "performance": {
+    "resources": 22,
+    "transferKB": {
+      "total": 642,
+      "scripts": 348,
+      "css": 96,
+      "images": 196,
+      "fonts": 88
+    },
+    "domContentLoadedMs": 1409,
+    "loadMs": 2449,
+    "note": "transferSize ist bei fremden Ressourcen ohne Timing-Allow-Origin oft 0. Für echte Werte Lighthouse nutzen."
+  },
+  "third_party_hosts": [
+    "umami-production-3f41.up.railway.app",
+    "www.datocms-assets.com"
+  ],
+  "frames": 2
+}

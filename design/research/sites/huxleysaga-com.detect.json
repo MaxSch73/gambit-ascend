@@ -1,0 +1,146 @@
+{
+  "url": "https://www.huxleysaga.com/",
+  "title": "Huxley | Home",
+  "lang": "en",
+  "frameworks": [
+    "Nuxt"
+  ],
+  "motion": [
+    "Lenis",
+    "Three.js",
+    "CSS Scroll-driven Animations",
+    "View Transitions"
+  ],
+  "aiBuilderHints": [],
+  "slopHints": {
+    "gradientTextElements": 0,
+    "tailwindDefaultAccentElements": 0,
+    "emojiInHeadings": 1,
+    "numberedSectionHeadings": 2,
+    "note": "Hinweise für das Slop-Audit, keine Urteile. Entscheidend ist der Screenshot."
+  },
+  "typography": {
+    "fontSources": [
+      "Selbst gehostet (@font-face)"
+    ],
+    "loadedFonts": [
+      "NB Architekt Light 300 normal",
+      "NB Architekt Regular 400 normal"
+    ],
+    "fontFaceUrls": [
+      "../fonts/nb_architekt_light-webfont.woff2",
+      "../fonts/nb_architekt_regular-webfont.woff2"
+    ],
+    "h1": {
+      "family": "\"NB Architekt Light\", sans-serif",
+      "size": "78.3014px",
+      "weight": "300",
+      "lineHeight": "70.4712px",
+      "letterSpacing": "1.6px",
+      "transform": "none"
+    },
+    "h2": {
+      "family": "\"NB Architekt Light\", sans-serif",
+      "size": "30.2466px",
+      "weight": "300",
+      "lineHeight": "30.2466px",
+      "letterSpacing": "1.92px",
+      "transform": "none"
+    },
+    "body": {
+      "family": "\"NB Architekt Regular\", sans-serif",
+      "size": "12px",
+      "weight": "400",
+      "lineHeight": "16.8px",
+      "letterSpacing": "12%",
+      "transform": "none"
+    },
+    "button": {
+      "family": "\"Times New Roman\"",
+      "size": "16px",
+      "weight": "400",
+      "lineHeight": "normal",
+      "letterSpacing": "normal",
+      "transform": "none"
+    }
+  },
+  "colors": {
+    "bodyBackground": "#000000",
+    "bodyText": "#000000",
+    "h1": "#ffffff",
+    "link": "#ffffff",
+    "buttonBackground": "#ffffff",
+    "rootVariables": {
+      "--white": "#fff",
+      "--white-0": "hsla(0,0%,100%,0)",
+      "--white-5": "hsla(0,0%,100%,.05)",
+      "--white-10": "hsla(0,0%,100%,.1)",
+      "--white-15": "hsla(0,0%,100%,.15)",
+      "--white-20": "hsla(0,0%,100%,.2)",
+      "--white-25": "hsla(0,0%,100%,.25)",
+      "--white-30": "hsla(0,0%,100%,.3)",
+      "--white-35": "hsla(0,0%,100%,.35)",
+      "--white-40": "hsla(0,0%,100%,.4)",
+      "--white-45": "hsla(0,0%,100%,.45)",
+      "--white-50": "hsla(0,0%,100%,.5)",
+      "--white-55": "hsla(0,0%,100%,.55)",
+      "--white-60": "hsla(0,0%,100%,.6)",
+      "--white-65": "hsla(0,0%,100%,.65)",
+      "--white-70": "hsla(0,0%,100%,.7)",
+      "--white-75": "hsla(0,0%,100%,.75)",
+      "--white-80": "hsla(0,0%,100%,.8)",
+      "--white-85": "hsla(0,0%,100%,.85)",
+      "--white-90": "hsla(0,0%,100%,.9)",
+      "--white-95": "hsla(0,0%,100%,.95)",
+      "--black": "#000",
+      "--black-0": "transparent",
+      "--black-5": "rgb(0 0 0/5%)",
+      "--black-10": "rgba(0,0,0,.1)",
+      "--black-15": "rgba(0,0,0,.15)",
+      "--black-20": "rgba(0,0,0,.2)",
+      "--black-25": "rgba(0,0,0,.25)",
+      "--black-30": "rgba(0,0,0,.3)",
+      "--black-35": "rgba(0,0,0,.35)",
+      "--black-40": "rgba(0,0,0,.4)",
+      "--black-45": "rgba(0,0,0,.45)",
+      "--black-50": "rgba(0,0,0,.5)",
+      "--black-55": "rgba(0,0,0,.55)",
+      "--black-60": "rgba(0,0,0,.6)",
+      "--black-65": "rgba(0,0,0,.65)",
+      "--black-70": "rgba(0,0,0,.7)",
+      "--black-75": "rgba(0,0,0,.75)",
+      "--black-80": "rgba(0,0,0,.8)",
+      "--black-85": "rgba(0,0,0,.85)"
+    }
+  },
+  "media": {
+    "images": 68,
+    "lazyImages": 66,
+    "videos": 3,
+    "canvases": 1,
+    "inlineSvgs": 89
+  },
+  "motionHints": {
+    "runningAnimations": 415,
+    "respectsReducedMotion": true
+  },
+  "performance": {
+    "resources": 99,
+    "transferKB": {
+      "total": 642,
+      "scripts": 581,
+      "css": 60,
+      "images": 0,
+      "fonts": 26
+    },
+    "domContentLoadedMs": 694,
+    "loadMs": 854,
+    "note": "transferSize ist bei fremden Ressourcen ohne Timing-Allow-Origin oft 0. Für echte Werte Lighthouse nutzen."
+  },
+  "third_party_hosts": [
+    "a2.storyblok.com",
+    "app.storyblok.com",
+    "www.googletagmanager.com"
+  ],
+  "frames": 12
+}

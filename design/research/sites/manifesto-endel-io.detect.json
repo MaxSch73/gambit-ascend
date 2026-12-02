@@ -1,0 +1,85 @@
+{
+  "url": "https://manifesto.endel.io/",
+  "title": "Endel Manifesto",
+  "lang": null,
+  "frameworks": [
+    "Next.js"
+  ],
+  "motion": [],
+  "aiBuilderHints": [],
+  "slopHints": {
+    "gradientTextElements": 0,
+    "tailwindDefaultAccentElements": 0,
+    "emojiInHeadings": 0,
+    "numberedSectionHeadings": 0,
+    "note": "Hinweise für das Slop-Audit, keine Urteile. Entscheidend ist der Screenshot."
+  },
+  "typography": {
+    "fontSources": [],
+    "loadedFonts": [
+      "Roboto 400 normal"
+    ],
+    "fontFaceUrls": [],
+    "h1": null,
+    "h2": null,
+    "body": {
+      "family": "Roboto, sans-serif",
+      "size": "16px",
+      "weight": "400",
+      "lineHeight": "18.4px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "button": {
+      "family": "Roboto, sans-serif",
+      "size": "24px",
+      "weight": "400",
+      "lineHeight": "27.6px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    }
+  },
+  "colors": {
+    "bodyBackground": "#000000",
+    "bodyText": "#ffffff",
+    "h1": null,
+    "link": "#ffffff",
+    "buttonBackground": "#4d4d4d",
+    "rootVariables": {
+      "--endel-animation-function": "ease-in-out"
+    }
+  },
+  "media": {
+    "images": 1,
+    "lazyImages": 0,
+    "videos": 0,
+    "canvases": 0,
+    "inlineSvgs": 8
+  },
+  "motionHints": {
+    "runningAnimations": 1,
+    "respectsReducedMotion": false
+  },
+  "performance": {
+    "resources": 31,
+    "transferKB": {
+      "total": 366,
+      "scripts": 210,
+      "css": 156,
+      "images": 0,
+      "fonts": 0
+    },
+    "domContentLoadedMs": 1280,
+    "loadMs": 2010,
+    "note": "transferSize ist bei fremden Ressourcen ohne Timing-Allow-Origin oft 0. Für echte Werte Lighthouse nutzen."
+  },
+  "third_party_hosts": [
+    "fonts.googleapis.com",
+    "fonts.gstatic.com",
+    "region1.analytics.google.com",
+    "stats.g.doubleclick.net",
+    "www.google.at",
+    "www.googletagmanager.com"
+  ],
+  "frames": 2
+}

@@ -1,0 +1,143 @@
+{
+  "url": "https://www.chess.com/",
+  "title": "Chess.com - Play Chess Online - Free Games",
+  "lang": "en-US",
+  "frameworks": [],
+  "motion": [],
+  "aiBuilderHints": [],
+  "slopHints": {
+    "gradientTextElements": 0,
+    "tailwindDefaultAccentElements": 0,
+    "emojiInHeadings": 0,
+    "numberedSectionHeadings": 0,
+    "note": "Hinweise für das Slop-Audit, keine Urteile. Entscheidend ist der Screenshot."
+  },
+  "typography": {
+    "fontSources": [
+      "Selbst gehostet (@font-face)"
+    ],
+    "loadedFonts": [
+      "Chess Sans 700 normal",
+      "Chess Sans 800 normal"
+    ],
+    "fontFaceUrls": [
+      "/bundles/web/fonts/chess-sans/ChessSans-Bold.19a3983f.woff2",
+      "/bundles/web/fonts/chess-sans/ChessSans-ExtraBold.3b60f736.woff2",
+      "/bundles/web/fonts/chessglyph-v3/chessglyph-v3.3e78f81f.woff2",
+      "/bundles/web/fonts/chess-note/ChessNote-Regular.d118c6e8.woff2"
+    ],
+    "h1": {
+      "family": "\"Chess Sans\", sans-serif",
+      "size": "42px",
+      "weight": "800",
+      "lineHeight": "48px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "h2": {
+      "family": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, Helvetica, Arial, sans-serif",
+      "size": "14px",
+      "weight": "600",
+      "lineHeight": "16px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "body": {
+      "family": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, Helvetica, Arial, sans-serif",
+      "size": "14px",
+      "weight": "400",
+      "lineHeight": "20.02px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "button": {
+      "family": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, Helvetica, Arial, sans-serif",
+      "size": "14px",
+      "weight": "600",
+      "lineHeight": "15.9992px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    }
+  },
+  "colors": {
+    "bodyBackground": "#302e2b",
+    "bodyText": "#312e2b",
+    "h1": "#ffffff",
+    "link": "#ffffff",
+    "buttonBackground": "transparent",
+    "rootVariables": {
+      "--color-aqua-25": "#EAFFFA",
+      "--color-aqua-50": "#DDFFF5",
+      "--color-aqua-75": "#CCFFEC",
+      "--color-aqua-100": "#ADFBD8",
+      "--color-aqua-200": "#62F6CA",
+      "--color-aqua-300": "#26C2A3",
+      "--color-aqua-400": "#109888",
+      "--color-aqua-500": "#10777C",
+      "--color-aqua-600": "#09505F",
+      "--color-aqua-700": "#073745",
+      "--color-aqua-800": "#042733",
+      "--color-aqua-900": "#051C26",
+      "--color-blue-25": "#CEF5FF",
+      "--color-blue-50": "#B2F0FF",
+      "--color-blue-75": "#83DEFC",
+      "--color-blue-100": "#4DC3EA",
+      "--color-blue-200": "#009FD9",
+      "--color-blue-300": "#008CD1",
+      "--color-blue-400": "#0069AB",
+      "--color-blue-500": "#0B548C",
+      "--color-blue-600": "#083A66",
+      "--color-blue-700": "#072A4F",
+      "--color-blue-800": "#071B36",
+      "--color-blue-900": "#081325",
+      "--color-brown-25": "#FFFEF5",
+      "--color-brown-50": "#FBF7EC",
+      "--color-brown-75": "#FBF3D8",
+      "--color-brown-100": "#FBEBC1",
+      "--color-brown-200": "#F9D983",
+      "--color-brown-300": "#E2B664",
+      "--color-brown-400": "#CA9350",
+      "--color-brown-500": "#9D6C3E",
+      "--color-brown-600": "#6A4632",
+      "--color-brown-700": "#543426",
+      "--color-brown-800": "#40241A",
+      "--color-brown-900": "#301B17",
+      "--color-fuchsia-25": "#FFD4D4",
+      "--color-fuchsia-50": "#FFB5B9",
+      "--color-fuchsia-75": "#FF949D",
+      "--color-fuchsia-100": "#FF788A"
+    }
+  },
+  "media": {
+    "images": 46,
+    "lazyImages": 6,
+    "videos": 1,
+    "canvases": 0,
+    "inlineSvgs": 20
+  },
+  "motionHints": {
+    "runningAnimations": 1,
+    "respectsReducedMotion": true
+  },
+  "performance": {
+    "resources": 233,
+    "transferKB": {
+      "total": 2104,
+      "scripts": 1749,
+      "css": 352,
+      "images": 1,
+      "fonts": 206
+    },
+    "domContentLoadedMs": 1268,
+    "loadMs": 1353,
+    "note": "transferSize ist bei fremden Ressourcen ohne Timing-Allow-Origin oft 0. Für echte Werte Lighthouse nutzen."
+  },
+  "third_party_hosts": [
+    "cdn.cookielaw.org",
+    "challenges.cloudflare.com",
+    "geolocation.onetrust.com",
+    "images.chesscomfiles.com",
+    "o90235.ingest.sentry.io"
+  ],
+  "frames": 6
+}

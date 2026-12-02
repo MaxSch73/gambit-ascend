@@ -1,0 +1,155 @@
+{
+  "url": "https://marvelsnap.com/",
+  "title": "Marvel Snap – Dominate the Marvel Multiverse in High‑Speed Card Battles – MARVEL SNAP is a fast‑paced card battle game. In the game, you will be able to choose members from the Marvel multiverse to build your own super hero team.",
+  "lang": "en-US",
+  "frameworks": [
+    "WordPress"
+  ],
+  "motion": [],
+  "aiBuilderHints": [
+    "Generator-Meta: WordPress 6.8.3"
+  ],
+  "slopHints": {
+    "gradientTextElements": 4,
+    "tailwindDefaultAccentElements": 0,
+    "emojiInHeadings": 0,
+    "numberedSectionHeadings": 0,
+    "note": "Hinweise für das Slop-Audit, keine Urteile. Entscheidend ist der Screenshot."
+  },
+  "typography": {
+    "fontSources": [
+      "Selbst gehostet (@font-face)"
+    ],
+    "loadedFonts": [
+      "pageHome 400 italic",
+      "pageHome 400 normal",
+      "Roboto Regular 400 normal",
+      "RoBotBold 700 normal"
+    ],
+    "fontFaceUrls": [
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/CCElephantmenTall_W10_Italic.ttf",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/CCElephantmenTall_W10_Italic.ttf",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/ccultimatum-bold-italic.woff2",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/cc-elephantman-tall-italic.ttf",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/cc-elephantman-tall-italic.ttf",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/Roboto_Regular.ttf",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/Roboto-Medium.ttf",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/Roboto-Bold.ttf",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/font_ja.otf",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/font_tl.ttf",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/kr_zw.otf",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/SourceHanSansCN-Regular.d31c45a8.otf",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/SourceHanSansCN-Regular.d31c45a8.otf",
+      "/wp-content/themes/marvel-snap-2025/dist/assets/fonts/SourceHanSansCN-Regular.d31c45a8.otf"
+    ],
+    "h1": null,
+    "h2": {
+      "family": "pageHome",
+      "size": "56.2718px",
+      "weight": "700",
+      "lineHeight": "56.2718px",
+      "letterSpacing": "normal",
+      "transform": "uppercase"
+    },
+    "body": {
+      "family": "Helvetica, Arial, \"Hiragino Sans GB\", STXihei, \"Microsoft YaHei\", \"WenQuanYi Micro Hei\", Hind, \"MS Gothic\", \"Apple SD Gothic Neo\", NanumBarunGothic, sans-serif",
+      "size": "16px",
+      "weight": "400",
+      "lineHeight": "20px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "button": {
+      "family": "Helvetica, Arial, \"Hiragino Sans GB\", STXihei, \"Microsoft YaHei\", \"WenQuanYi Micro Hei\", Hind, \"MS Gothic\", \"Apple SD Gothic Neo\", NanumBarunGothic, sans-serif",
+      "size": "16px",
+      "weight": "400",
+      "lineHeight": "normal",
+      "letterSpacing": "normal",
+      "transform": "none"
+    }
+  },
+  "colors": {
+    "bodyBackground": "#f8f4f7",
+    "bodyText": "#000000",
+    "h1": null,
+    "link": "#37cd8f",
+    "buttonBackground": "transparent",
+    "rootVariables": {
+      "--osano-clear-dialog-background": "rgba(24,13,67,0)",
+      "--osano-button-border-color": "#fff",
+      "--osano-dialog-type": "bar",
+      "--osano-display-position": "bottom",
+      "--osano-info-dialog-position": "right",
+      "--osano-widget-position": "right",
+      "--osano-opt-out-widget-position": "left",
+      "--osano-button-background-color": "#7A3FF1",
+      "--osano-button-foreground-color": "#FFFFFF",
+      "--osano-dialog-background-color": "#180D43",
+      "--osano-dialog-foreground-color": "#FFFFFF",
+      "--osano-info-dialog-overlay-color": "rgba(0,0,0,0.45)",
+      "--osano-link-color": "#37CD8F",
+      "--osano-toggle-off-track-color": "#7A3FF1",
+      "--osano-toggle-off-thumb-color": "#FFFFFF",
+      "--osano-toggle-on-track-color": "#37CD8F",
+      "--osano-toggle-on-thumb-color": "#FFFFFF",
+      "--osano-widget-color": "#37cd8f",
+      "--osano-widget-outline-color": "#29246a",
+      "--osano-widget-fill-color": "#fff",
+      "--osano-focus-outline-color": "Highlight",
+      "--osano-button-close-color": "var(--osano-dialog-foreground-color)",
+      "--osano-button-accept-background-color": "var(--osano-button-background-color)",
+      "--osano-button-accept-border-color": "var(--osano-button-border-color, var(--osano-button-foreground-color))",
+      "--osano-button-accept-foreground-color": "var(--osano-button-foreground-color)",
+      "--osano-button-deny-background-color": "#7A3FF1",
+      "--osano-button-deny-border-color": "var(--osano-button-border-color, var(--osano-button-foreground-color))",
+      "--osano-button-deny-foreground-color": "#FFFFFF",
+      "--osano-button-reject-all-background-color": "var(--osano-button-background-color)",
+      "--osano-button-reject-all-background-color-hover": "var(--osano-button-background-color-hover, var(--osano-button-background-color-contrast))",
+      "--osano-button-reject-all-border-color": "var(--osano-button-border-color, var(--osano-button-foreground-color))",
+      "--osano-button-reject-all-foreground-color": "var(--osano-button-foreground-color)",
+      "--osano-button-manage-background-color": "var(--osano-button-background-color)",
+      "--osano-button-manage-border-color": "var(--osano-button-border-color, var(--osano-button-foreground-color))",
+      "--osano-button-manage-foreground-color": "var(--osano-button-foreground-color)",
+      "--osano-info-dialog-link-color": "var(--osano-link-color)",
+      "--osano-info-dialog-button-close-color": "var(--osano-info-dialog-foreground-color, var(--osano-dialog-foreground-color))",
+      "--osano-info-dialog-toggle-off-track-color": "var(--osano-toggle-off-track-color)",
+      "--osano-info-dialog-toggle-off-thumb-color": "var(--osano-toggle-off-thumb-color)",
+      "--osano-info-dialog-toggle-on-track-color": "var(--osano-toggle-on-track-color)"
+    }
+  },
+  "media": {
+    "images": 19,
+    "lazyImages": 6,
+    "videos": 0,
+    "canvases": 0,
+    "inlineSvgs": 5
+  },
+  "motionHints": {
+    "runningAnimations": 0,
+    "respectsReducedMotion": false
+  },
+  "performance": {
+    "resources": 41,
+    "transferKB": {
+      "total": 859,
+      "scripts": 407,
+      "css": 453,
+      "images": 0,
+      "fonts": 154
+    },
+    "domContentLoadedMs": 1082,
+    "loadMs": 3915,
+    "note": "transferSize ist bei fremden Ressourcen ohne Timing-Allow-Origin oft 0. Für echte Werte Lighthouse nutzen."
+  },
+  "third_party_hosts": [
+    "cdn.jsdelivr.net",
+    "cmp.osano.com",
+    "d2fstzkj6h0nvg.cloudfront.net",
+    "onelinksmartscript.appsflyer.com",
+    "pagead2.googlesyndication.com",
+    "region1.google-analytics.com",
+    "www.googletagmanager.com",
+    "www.youtube.com"
+  ],
+  "frames": 6
+}

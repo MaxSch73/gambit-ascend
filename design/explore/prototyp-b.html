@@ -1,0 +1,372 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Gambit Ascend · Prototyp B</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--table:#170f1c;--panel:#241829;--panel-2:#2f2036;--line:#46314f;--ink:#f6ecdc;--muted:#bdacc0;--evo:#e8b84a;--evo-hi:#f4c860;--hero:#2f6bd8;--hero-hi:#9dbdf6;--champ:#b22a40;--champ-hi:#ee7183;--ok:#8fd19e;
+--sq-light:#ecd9b4;--sq-dark:#8c5b45;--coord-l:#5a3a28;--coord-d:#fbf4e6;--mk-last:rgb(232 184 74/.5);--mk-sel:rgb(232 184 74/.8);
+--display:'Young Serif',Georgia,serif;--ui:'Schibsted Grotesk',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;--ease:cubic-bezier(.22,1,.36,1);color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--table);color:var(--ink);font:16px/1.5 var(--ui);min-height:100vh;overflow-x:clip;background-image:radial-gradient(ellipse 60% 50% at 50% 0%,#4a2a4f66,transparent 70%)}
+button{font:inherit;color:inherit;cursor:pointer}a{color:inherit}:focus-visible{outline:2px solid var(--evo-hi);outline-offset:3px}
+h1,h2,h3{font-family:var(--display);font-weight:400;margin:0}
+[hidden]{display:none!important}
+section.scr{display:none}body[data-s=neu] #neu,body[data-s=wieder] #wieder,body[data-s=onb] #onb,body[data-s=lernen] #lernen,body[data-s=raetsel] #raetsel,body[data-s=mehr] #mehr,body[data-s=partie] #partie,body[data-s=tutorial] #tutorial{display:block}
+/* Kopfleiste */
+.top{position:relative;z-index:30;height:56px;display:flex;align-items:center;gap:6px;padding:0 28px}
+.logo{font:400 22px var(--display);text-decoration:none;white-space:nowrap;margin-right:18px}.logo em{font-style:normal;color:var(--evo-hi)}
+.grps{display:flex;gap:2px}.grp{position:relative;display:flex;align-items:center;border-radius:99px}.grp>a,.top .lk{padding:8px 4px 8px 14px;text-decoration:none;font-size:15px;color:var(--muted);border-radius:99px 0 0 99px}
+.grp>a[aria-current]{color:var(--ink)}.grp>a[aria-current]+button{color:var(--ink)}
+.grp>a:hover,.grp>button:hover,.top .lk:hover{color:var(--ink)}.grp:hover{background:var(--panel)}
+.grp>button{background:none;border:0;padding:8px 12px 8px 4px;color:var(--muted);border-radius:0 99px 99px 0;display:grid;place-items:center}.grp>button svg{transition:transform .25s var(--ease)}.grp>button[aria-expanded=true] svg{transform:rotate(180deg)}
+.grp.cur::after{content:'';position:absolute;left:14px;right:14px;bottom:-1px;height:2px;border-radius:2px;background:var(--evo)}
+.top .lk{padding:8px 14px;border-radius:99px;display:inline-block}
+.menu{position:absolute;top:calc(100% + 8px);left:0;width:340px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 30px 50px -20px #000}
+.menu a,.menu .row{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:10px 12px;border-radius:10px;text-decoration:none;align-items:center}
+.menu a:hover,.menu a:focus-visible{background:var(--panel-2)}.menu b{font-weight:600;font-size:15px}.menu small{grid-column:1;color:var(--muted);font-size:13px;line-height:1.35}.menu i{grid-row:1/3;grid-column:2;font:500 12px var(--mono);font-style:normal;color:var(--evo-hi)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 8px}
+.join{display:flex;gap:8px;padding:6px 12px 8px}.join label{display:grid;gap:3px;font-size:12px;color:var(--muted);flex:1}.join input{padding:9px 12px;border-radius:99px;border:2px solid var(--line);background:var(--table);color:var(--ink);font:inherit;width:100%}.join button{align-self:end;padding:9px 16px;border-radius:99px;border:0;background:var(--evo);color:#231606;font-weight:700}
+.sp{flex:1}.tools{display:flex;align-items:center;gap:2px}.tools button,.tools a{background:none;border:0;padding:8px 12px;border-radius:99px;color:var(--muted);font-size:14px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:40px}.tools button:hover,.tools a:hover{background:var(--panel);color:var(--ink)}
+.acc{border:2px solid var(--line)!important;color:var(--ink)!important}
+.mtop,.tabs{display:none}
+/* Buttons */
+.btn{font:700 18px var(--ui);padding:15px 40px;border-radius:99px;border:0;background:var(--evo);color:#231606;box-shadow:0 4px 0 #8f6a14;transition:transform .25s var(--ease),box-shadow .25s var(--ease);text-decoration:none;display:inline-block;text-align:center}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 0 #8f6a14}.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #8f6a14}
+.btn.ghost{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}.btn.ghost:hover{background:var(--panel)}.btn.sm{font-size:15px;padding:10px 22px}
+/* Karten */
+.card{--c1:#f0c25a;--c2:#d9a23a;--fg:#231606;--fg2:#33230a;position:relative;width:250px;padding:14px 16px;border-radius:16px;color:var(--fg);text-align:left;border:0;transform:translate(var(--x,0),var(--y,0));transition:transform .6s var(--ease)}
+/* nur die Kartenplatte ist gedreht, der Text steht gerade */
+.card::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:16px;background:linear-gradient(170deg,var(--c1),var(--c2));box-shadow:0 0 0 1px #0004,0 24px 28px -16px #000c;transform:rotate(var(--rot,0deg));transition:transform .6s var(--ease)}
+.card.hero{--c1:#2f6bd8;--c2:#1b43a0;--fg:#fff;--fg2:#eaf0ff}.card.champ{--c1:#c4304c;--c2:#7e1527;--fg:#fff;--fg2:#ffe9ed}
+.card header{display:flex;align-items:center;gap:10px}.card .med{width:36px;height:36px;flex:none;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 2px #0003}.card .med img{width:27px;height:27px}.card .kind{font:700 12px var(--ui);color:var(--fg2)}
+.card h3{margin:10px 0 6px;font-size:24px;line-height:1.05}.card p{margin:0;font-size:13.5px;line-height:1.42}.card .cost{display:block;margin-top:4px}.card footer{margin-top:8px;padding-top:6px;border-top:1px dashed #0004;font:700 12px var(--mono);color:var(--fg2)}
+.fan{position:relative;height:250px;margin:0 0 30px;display:flex;justify-content:center;align-items:flex-end;overflow-x:clip}
+.fan .card{position:absolute;bottom:0;width:260px}.fan .f1{--x:-260px;--y:22px;--rot:-5deg}.fan .f1 p,.fan .f3 p,.fan .f1 footer,.fan .f3 footer{display:none}.fan .f2{--x:0;z-index:2}.fan .f3{--x:260px;--y:22px;--rot:5deg}
+@keyframes deal{from{transform:translate(0,40px)}}.fan .card{animation:deal .9s var(--ease) both}.fan .f1{animation-delay:.05s}.fan .f3{animation-delay:.1s}.fan .card:hover{--y:-14px;z-index:9}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Start */
+.wrap{max-width:1000px;margin:0 auto;padding:0 24px;text-align:center}
+.hero-h{font-size:clamp(28px,3vw,40px);line-height:1.1;margin:24px auto 22px;max-width:22em}.hero-h .e{color:var(--evo-hi)}.hero-h .h{color:var(--hero-hi)}.hero-h .c{color:var(--champ-hi)}
+.hub{max-width:760px;margin:0 auto 26px;padding:16px 20px;border-radius:18px;background:var(--panel);border:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:6px 20px;text-align:left;align-items:center}
+.hub h2{font-size:20px}.hub .prog{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}.hub .prog i{height:6px;border-radius:6px;background:var(--line)}.hub .prog i.d{background:var(--evo)}
+.hub .st{color:var(--muted);font-size:14px}.hub .act{display:flex;gap:10px;align-items:center;grid-row:1/3;grid-column:2}.hub .skip{background:none;border:0;color:var(--muted);text-decoration:underline;padding:10px;font-size:14px;min-height:44px}.hub .skip:hover{color:var(--ink)}
+.h2{font-size:22px;margin:0 0 12px}
+.bots{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:0 auto 22px;max-width:860px}.bot{display:grid;justify-items:center;gap:2px;padding:10px 6px;border-radius:16px;background:var(--panel);border:2px solid transparent;position:relative}.bot.on{border-color:var(--evo);background:var(--panel-2)}
+.bot .por{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:30px;color:#170f1c;background:linear-gradient(140deg,var(--a),var(--b))}.bot .nm{font-weight:700}.bot .elo{font:500 12px var(--mono);color:var(--muted)}
+.bot em{position:absolute;top:-9px;font:700 11px var(--ui);font-style:normal;padding:2px 9px;border-radius:99px;background:var(--evo);color:#231606}
+.startrow{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap}.startrow label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}.startrow input,.fld input{padding:11px 14px;border-radius:99px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;width:160px}
+.again{max-width:860px;margin:0 auto 26px;text-align:left}.again .rowc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mini{display:grid;gap:2px;padding:12px 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line);text-decoration:none;min-height:64px}.mini:hover{background:var(--panel-2)}.mini b{font-weight:600}.mini small{color:var(--muted);font-size:13px}.mini span{font:700 12px var(--ui);color:var(--evo-hi)}
+.more{display:none}
+.foot{text-align:center;padding:30px 24px 32px;font-size:13px;color:var(--muted)}.foot a{margin-left:14px}
+/* Listenseiten */
+.page{max-width:760px;margin:0 auto;padding:18px 24px 60px}.crumb{font-size:14px;color:var(--muted);margin-bottom:6px}.crumb a{text-decoration:none}.crumb a:hover{color:var(--ink)}
+.page h1{font-size:clamp(30px,3.4vw,42px);margin-bottom:6px}.page .sub{color:var(--muted);margin:0 0 20px}
+.list{display:grid;border-top:1px solid var(--line)}.li{display:grid;grid-template-columns:44px 1fr auto;gap:0 14px;align-items:center;padding:14px 8px;min-height:72px;background:none;border-bottom:1px solid var(--line);text-decoration:none}
+.li:hover{background:var(--panel-2)}.li .n{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 16px var(--mono);background:var(--panel-2);color:var(--muted)}
+.li b{font-weight:600;font-size:17px}.li small{grid-column:2;color:var(--muted);font-size:14px;line-height:1.35}.li .stat{grid-row:1/3;grid-column:3;font:500 13px var(--mono);color:var(--muted);text-align:right}
+.li.next{box-shadow:inset 3px 0 0 var(--evo);background:linear-gradient(90deg,#e8b84a1f,transparent 60%)}.li.next .n{background:var(--evo);color:#231606}.badge{display:inline-block;font:700 11px var(--ui);padding:2px 10px;border-radius:99px;background:var(--evo);color:#231606;margin-left:8px;vertical-align:2px}
+.li.simple{grid-template-columns:1fr auto}.li.simple small{grid-column:1}.li.simple .stat{grid-column:2}
+.sech{font:700 13px var(--ui);color:var(--muted);margin:26px 0 10px}
+/* Onboarding */
+.onb{display:grid;grid-template-columns:300px 1fr;gap:28px;max-width:960px;margin:0 auto;padding:18px 24px 60px;align-items:start}
+.steps{display:grid;gap:8px;margin:0;padding:0;list-style:none}.steps button{width:100%;display:grid;grid-template-columns:36px 1fr;gap:0 12px;align-items:center;text-align:left;padding:12px 14px;border-radius:14px;background:var(--panel);border:2px solid transparent;min-height:60px}
+.steps button.on{border-color:var(--evo);background:var(--panel-2)}.steps .n{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:700 14px var(--mono);background:var(--line)}.steps .d .n{background:var(--ok);color:#10261a}.steps small{grid-column:2;color:var(--muted);font-size:13px}.steps b{font-weight:600}
+.pn{padding:26px 28px;border-radius:20px;background:var(--panel);border:1px solid var(--line)}.pn h2{font-size:28px;margin-bottom:8px}.pn p{color:var(--muted);margin:0 0 18px;max-width:52ch}
+.ans{display:grid;gap:10px;margin-bottom:20px}.ans button{text-align:left;padding:16px 18px;border-radius:14px;border:2px solid var(--line);background:var(--table);font-size:17px;min-height:56px}.ans button:hover{border-color:var(--muted)}.ans button[aria-pressed=true]{border-color:var(--evo);background:var(--panel-2)}
+.pn .act{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.note{font-size:14px;color:var(--hero-hi);background:#2f6bd833;padding:10px 14px;border-radius:12px;margin:0 0 18px}
+/* Partie */
+.game{display:grid;grid-template-columns:minmax(0,min(660px,calc(100vh - 200px))) 400px;gap:44px;justify-content:center;padding:6px 32px 30px;align-items:start}
+.strip{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:5px 4px;font-size:16px;min-height:44px}.strip small{color:var(--muted);font-size:13px}.strip .tg{margin-left:auto;font:700 12px var(--ui);padding:3px 12px;border-radius:99px;background:var(--evo);color:#231606}
+.strip .por{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:19px;color:#170f1c;background:linear-gradient(140deg,var(--a),var(--b))}
+.cap{display:flex;align-items:center}.cap:empty{display:none}.cap img{width:20px;height:20px;margin-right:-6px;padding:1px;border-radius:50%;background:var(--sq-light)}.cap b{font:700 13px var(--mono);margin-left:12px;color:var(--muted)}
+.clk{font:700 15px var(--mono);padding:4px 10px;border-radius:8px;background:var(--panel-2)}.clk.on{background:var(--evo);color:#231606}.strip.opp .clk{margin-left:auto}.strip .tg+.clk{margin-left:0}
+.chips{display:flex;gap:6px;align-items:center;margin-left:6px}
+.bw{border-radius:10px;overflow:hidden;box-shadow:0 30px 50px -26px #000,0 0 0 6px var(--panel-2)}
+.board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1}.sq{position:relative;background:var(--sq-light)}.sq.d{background:var(--sq-dark)}
+.sq img{position:absolute;inset:5%;width:90%;height:90%;pointer-events:none;z-index:1}.sq.last::after,.sq.sel::after{content:'';position:absolute;inset:0;background:var(--mk-last)}.sq.sel::after{background:var(--mk-sel)}
+.sq .rk,.sq .fl{position:absolute;font:600 clamp(8px,1.1vw,12px)/1 var(--mono);color:var(--coord-l);z-index:2}.sq.d .rk,.sq.d .fl{color:var(--coord-d)}.sq .rk{top:4%;left:5%}.sq .fl{bottom:4%;right:6%}
+.sq .pips{position:absolute;left:0;right:0;bottom:3%;display:flex;justify-content:center;gap:8%;z-index:2}.sq .pips b{width:11%;aspect-ratio:1;border-radius:50%;background:var(--evo-hi);box-shadow:0 0 0 1px #0007}
+.sq .dia{position:absolute;left:6%;top:6%;width:17%;aspect-ratio:1;background:var(--hero);transform:rotate(45deg) scale(.8);z-index:2;box-shadow:0 0 0 1px #fff8}
+.sq .crown{position:absolute;left:5%;top:5%;width:24%;aspect-ratio:1;z-index:2;background:var(--champ-hi);clip-path:polygon(0 85%,0 25%,25% 55%,50% 10%,75% 55%,100% 25%,100% 85%)}
+.sq .aim{position:absolute;inset:26%;border:3px solid var(--hero-hi);transform:rotate(45deg);z-index:3;animation:aimp 1.6s var(--ease) infinite}@keyframes aimp{0%,100%{transform:rotate(45deg) scale(1);opacity:1}50%{transform:rotate(45deg) scale(1.18);opacity:.6}}
+.handh{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 12px}.handh h2{font-size:20px}.handh span{font-size:13px;color:var(--muted)}
+.hand-d{display:grid;justify-items:center;gap:8px}.hand-d .card{width:360px;padding:12px 16px}.hand-d .card h3{font-size:22px;margin:8px 0 4px}.hand-d .f1{--rot:-1.6deg;--x:-12px}.hand-d .f2{--rot:1.2deg;--x:10px}.hand-d .f3{--rot:-.8deg;--x:-4px}
+.hand-d .card.on{--x:-30px;--rot:0deg}.hand-d .card.on::before{box-shadow:0 0 0 3px var(--ink),0 24px 28px -16px #000c}.odet{margin:0 4px 12px;padding:10px 14px;border-radius:12px;background:var(--panel);font-size:14px}.odet b{font-family:var(--display);font-weight:400;font-size:17px;display:block}.hand-d .card:hover{--y:-3px}
+.hand-m{display:none}
+.aimtxt{margin:16px 0 12px;font-size:14px;padding:10px 14px;border-radius:12px;background:#2f6bd833;color:var(--hero-hi)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.acts .btn{font-size:15px;padding:11px;background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}.acts .btn:hover{background:var(--panel)}
+.moves{margin:14px 4px 0;font:500 13.5px var(--mono),"Segoe UI Symbol","DejaVu Sans",sans-serif;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}.moves b{font-weight:500;color:var(--ink)}.moves .last{color:var(--evo-hi)}
+.turn-t{margin:10px 4px 0;color:var(--muted);font-size:14px}
+/* Startseite: Zeit, Karten, Chips */
+.ch{--c:var(--evo);--f:#231606;display:inline-block;position:relative;border:0;font:700 12px var(--ui);padding:3px 10px;border-radius:99px;background:var(--c);color:var(--f)}.ch.hero{--c:var(--hero);--f:#fff}.ch.champ{--c:var(--champ);--f:#fff}
+button.ch::after{content:'';position:absolute;inset:-8px -3px}
+.time{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}.time div{display:flex;gap:6px}.time button{white-space:nowrap;min-height:44px;padding:0 14px;border-radius:99px;border:2px solid var(--line);background:var(--panel);font-size:14px}.time button[aria-pressed=true]{border-color:var(--evo);background:var(--panel-2);color:var(--ink)}
+.picks{max-width:760px;margin:14px auto 26px;text-align:left}.picks summary{list-style:none;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-height:44px;cursor:pointer;font-size:14px;color:var(--muted)}.picks summary::-webkit-details-marker{display:none}.picks .chg{margin-left:auto;color:var(--ink);text-decoration:underline}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:6px 0 10px}.pick fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.pick legend{font:700 13px var(--ui);color:var(--muted);padding:0;margin-bottom:6px}.pick button{min-height:44px;padding:0 14px;border-radius:99px;border:2px solid var(--line);background:var(--panel);font-size:14px}.pick button[aria-pressed=true]{border-color:var(--evo);background:var(--panel-2)}
+.more h2{margin-top:6px}.more .join{padding:16px 0 6px}.more .join label{font-size:13px}
+/* Mobil */
+@media(max-width:899px){
+ .top{display:none}.mtop{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 16px;position:relative;z-index:5}
+ .mtop .logo{font-size:20px;margin:0}.mtop button{background:none;border:2px solid var(--line);border-radius:99px;min-height:40px;padding:0 14px;font-size:14px}
+ body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}body[data-s=partie]{padding-bottom:0}body[data-s=partie] .mtop,body[data-s=partie] .tabs{display:none}
+ .tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:#1d1322f2;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(8px)}
+ .tabs a{flex:1;min-height:60px;display:grid;justify-items:center;align-content:center;gap:2px;text-decoration:none;font-size:12px;color:var(--muted)}.tabs a svg{width:22px;height:22px}.tabs a[aria-current]{color:var(--evo-hi)}
+ /* Mobil: drei Karten nebeneinander statt überlappend, nichts wird beschnitten */
+ .fanw{display:none}
+ .wrap{padding:0 16px}.hero-h{font-size:28px;margin:4px auto 16px}
+ .hub{grid-template-columns:1fr;padding:14px 16px}.hub .act{grid-row:auto;grid-column:1;margin-top:6px}.hub .act .btn{flex:1}
+ .bots{grid-template-columns:repeat(3,1fr);gap:8px}.bot .por{width:44px;height:44px;font-size:26px}
+ .startrow{flex-direction:column;gap:12px}.startrow label,.time{width:100%;max-width:340px;justify-content:space-between}.startrow .btn{width:100%;max-width:340px}.time div{flex:1;justify-content:flex-end}.time button{padding:0 9px}.time{gap:4px}.time div{gap:4px}.pick{grid-template-columns:1fr}.picks .chg{margin-left:0}
+ .again .rowc{grid-template-columns:1fr;gap:0}.mini{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}.more{display:block;text-align:left;margin:26px auto 0;max-width:760px}
+ .page{padding:8px 16px 40px}.li{min-height:72px}
+ .onb{grid-template-columns:1fr;padding:8px 16px 40px;gap:16px}.steps{grid-template-columns:repeat(4,1fr);gap:6px}.steps button{grid-template-columns:1fr;justify-items:center;text-align:center;padding:10px 4px;min-height:64px}.steps small,.steps b{grid-column:1;font-size:12px}.steps small{display:none}.pn{padding:20px 18px}.pn .act .btn{flex:1}
+ /* Partie mobil: Brett volle Breite, Hand unter dem Brett ohne Überlappung, alles im ersten Bildschirm */
+ .game{display:block;padding:0 0 12px}.game main{padding:0 6px}.bw{border-radius:6px;box-shadow:0 0 0 4px var(--panel-2);margin:0}.strip{padding:4px 8px}
+ .moves,.handh,.hand-d,.aimtxt.d,.odet,.strip .tg{display:none}.chips{order:5;flex-basis:100%;margin:0 0 2px}.rail{padding:10px 10px 0}
+ .hand-m{display:block}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+ .tile small{font:600 12px var(--ui)}.tile{--c1:#f0c25a;--c2:#d9a23a;--fg:#231606;border:0;border-radius:12px;padding:8px 6px;min-height:80px;display:grid;justify-items:center;align-content:center;gap:2px;background:linear-gradient(170deg,var(--c1),var(--c2));color:var(--fg);box-shadow:0 0 0 1px #0004;font-size:14px;font-family:var(--display);line-height:1.1;text-align:center}
+ .tile.hero{--c1:#2f6bd8;--c2:#1b43a0;--fg:#fff}.tile.champ{--c1:#c4304c;--c2:#7e1527;--fg:#fff}.tile .med{width:26px;height:26px;border-radius:50%;background:#fff;display:grid;place-items:center}.tile .med img{width:20px;height:20px}
+ .tile[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink);transform:translateY(-3px)}
+ .det{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--panel);font-size:13.5px;line-height:1.4;min-height:84px}.det b{font-family:var(--display);font-weight:400;font-size:16px;display:block}.det span{color:var(--muted)}
+ .aimtxt{margin:8px 0}.acts .btn{min-height:44px}.turn-t{display:none}
+}
+@media(min-width:900px) and (max-width:1180px){.game{grid-template-columns:minmax(0,min(560px,calc(100vh - 200px))) 340px;gap:24px}.hand-d .card{width:310px}.top{padding:0 14px}.tools button span,.tools a span{display:none}}
+@media(min-width:900px){.dropdown-m{display:none}}
+</style></head><body data-s="neu">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
+<symbol id="i-puz" viewBox="0 0 24 24"><path d="M9 3h3v3a2 2 0 1 0 4 0V3h5v6h-3a2 2 0 1 0 0 4h3v8H3V9h3a2 2 0 1 0 0-4H3V3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" transform="scale(.9) translate(1.3 1.3)"/></symbol>
+<symbol id="i-learn" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5z M7 12v5c3 2.5 7 2.5 10 0v-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></symbol>
+<symbol id="i-chev" viewBox="0 0 20 20"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-snd" viewBox="0 0 20 20"><path d="M3 7.5h3.2L10 4.5v11l-3.8-3H3z" fill="currentColor"/><path d="M12.5 7a4 4 0 0 1 0 6" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round"/></symbol>
+<symbol id="i-set" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+</defs></svg>
+
+<!-- Desktop-Kopfleiste -->
+<header class="top" id="top"><a class="logo" href="#neu" data-home>Gambit <em>Ascend</em></a>
+<nav class="grps" aria-label="Hauptmenü">
+ <div class="grp" data-g="spielen"><a href="#neu" data-home>Spielen</a><button aria-expanded="false" aria-label="Spielen: Untermenü" aria-controls="m-spielen"><svg width="14" height="14"><use href="#i-chev"/></svg></button>
+  <div class="menu" id="m-spielen" hidden>
+   <a href="#neu" data-home><b>Gegen Bot</b><small>Bots mit eigenem Stil, sofort los</small></a>
+   <a href="#partie"><b>Zu zweit spielen</b><small>Abwechselnd an einem Gerät</small></a>
+   <a href="#partie"><b>Online spielen</b><small>Raum erstellen und Link verschicken</small></a>
+   <a href="#partie"><b>Gewertet spielen</b><small>Gegner mit ähnlicher Elo finden, das Ergebnis zählt für die Rangliste.</small></a>
+   <hr><form class="join" onsubmit="location.hash='#partie';return false"><label>Raumcode<input placeholder="Raum-Code oder Link" aria-label="Raum-Code oder Einladungslink"></label><button>Beitreten</button></form>
+  </div></div>
+ <div class="grp" data-g="raetsel"><a href="#raetsel">Rätsel</a><button aria-expanded="false" aria-label="Rätsel: Untermenü" aria-controls="m-raetsel"><svg width="14" height="14"><use href="#i-chev"/></svg></button>
+  <div class="menu" id="m-raetsel" hidden>
+   <a href="#raetsel"><b>Alle Rätsel</b><small>Aufgaben zu allen Karten und ihren Kombinationen</small><i>0 / 20</i></a>
+   <a href="#raetsel"><b>Tagesrätsel</b><small>Ein Rätsel pro Tag, für alle dasselbe.</small></a>
+   <a href="#raetsel"><b>Puzzle Rush</b><small>3 Minuten, 3 Leben: so viele Rätsel wie möglich.</small></a>
+  </div></div>
+ <div class="grp" data-g="lernen"><a href="#lernen">Lernen</a><button aria-expanded="false" aria-label="Lernen: Untermenü" aria-controls="m-lernen"><svg width="14" height="14"><use href="#i-chev"/></svg></button>
+  <div class="menu" id="m-lernen" hidden>
+   <a href="#puzzles/tutorial"><b>Tutorial</b><small>Jede Karte erklärt und gleich ausprobiert.</small><i>0 / 10</i></a>
+   <a href="#lernen"><b>Kampagne</b><small>Kapitel für Kapitel gegen den Bot, jedes führt neue Karten ein.</small><i>0 / 8</i></a>
+   <a href="#raetsel"><b>Rätsel</b><small>Aufgaben zu allen Karten und ihren Kombinationen</small><i>0 / 20</i></a>
+   <hr><a href="#lernen"><b>Regeln</b><small>Kartentexte und Grundregeln</small></a>
+   <a href="#neu" data-reset><b>Einführung wiederholen</b><small>Die vier Schritte noch einmal von vorn</small></a>
+  </div></div>
+ <div class="grp" data-g="rang"><a href="#raetsel">Rangliste</a></div>
+</nav><div class="sp"></div>
+<div class="tools"><button aria-label="Ton ausschalten" title="Ton aus"><svg width="18" height="18"><use href="#i-snd"/></svg></button><a href="#mehr" aria-label="Einstellungen"><svg width="18" height="18"><use href="#i-set"/></svg><span>Einstellungen</span></a><button>Regeln</button><button class="acc">Anmelden</button></div></header>
+<header class="mtop"><a class="logo" href="#neu" data-home>Gambit <em>Ascend</em></a><button>Anmelden</button></header>
+<nav class="tabs" aria-label="Hauptmenü mobil"><a href="#neu" data-home data-t="neu"><svg><use href="#i-play"/></svg>Spielen</a><a href="#raetsel" data-t="raetsel"><svg><use href="#i-puz"/></svg>Rätsel</a><a href="#lernen" data-t="lernen"><svg><use href="#i-learn"/></svg>Lernen</a><a href="#mehr" data-t="mehr"><svg><use href="#i-more"/></svg>Mehr</a></nav>
+
+<main>
+<!-- Startseite neu / wiederkehrend -->
+<section class="scr" id="neu"><div class="wrap">
+ <h1 class="hero-h">Schach, aber mit <span class="e">Evolutionen</span>, <span class="h">Helden</span> und <span class="c">Champions</span>.</h1>
+ <h2 class="h2">Gegner wählen</h2><div class="bots" data-bots></div>
+ <div class="startrow"><label>Dein Name <input value="Spieler" data-name></label>
+  <div class="time" role="group" aria-label="Bedenkzeit"><span>Bedenkzeit</span><div data-time></div></div>
+  <button class="btn" data-start>Partie starten</button></div>
+ <details class="picks"><summary><span>Deine Karten (Standardauswahl):</span><span data-picks></span><span class="chg">Ändern</span></summary><div class="pick" data-pick></div></details>
+ <div class="hub" id="hub" aria-label="Einführung"><div><h2 id="hubT">Neu hier? In vier Schritten startklar</h2><div class="st" id="hubS">0 von 4</div></div><div class="act"><button class="btn sm" id="hubGo">Los geht's</button><button class="skip" id="hubSkip">Überspringen</button></div><div class="prog" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+ <div class="fanw"><h2 class="h2">Evolution, Held, Champion</h2><div class="fan" data-fan></div></div>
+ <div class="more"><h2 class="h2">Anders spielen</h2><div class="list">
+  <a class="li simple" href="#partie"><b>Zu zweit spielen</b><small>Abwechselnd an einem Gerät</small></a>
+  <a class="li simple" href="#partie"><b>Online spielen</b><small>Raum erstellen und Link verschicken</small></a>
+  <a class="li simple" href="#partie"><b>Gewertet spielen</b><small>Gegner mit ähnlicher Elo finden, das Ergebnis zählt für die Rangliste.</small></a></div>
+  <form class="join" onsubmit="location.hash='#partie';return false"><label>Raumcode<input placeholder="Raum-Code oder Link" aria-label="Raum-Code oder Einladungslink"></label><button>Beitreten</button></form></div>
+ <div class="foot">Online-Partien verbinden die Browser direkt: Dein Gegner sieht dabei deine IP-Adresse.<br><a href="#neu">Impressum</a><a href="#neu">Datenschutz</a></div>
+</div></section>
+
+<section class="scr" id="wieder"><div class="wrap">
+ <h1 class="hero-h">Schach, aber mit <span class="e">Evolutionen</span>, <span class="h">Helden</span> und <span class="c">Champions</span>.</h1>
+ <h2 class="h2">Gegner wählen</h2><div class="bots" data-bots></div>
+ <div class="startrow"><label>Dein Name <input value="Max" data-name></label>
+  <div class="time" role="group" aria-label="Bedenkzeit"><span>Bedenkzeit</span><div data-time></div></div>
+  <button class="btn" data-start>Partie starten</button></div>
+ <details class="picks"><summary><span>Deine Karten (Standardauswahl):</span><span data-picks></span><span class="chg">Ändern</span></summary><div class="pick" data-pick></div></details>
+ <div class="again"><h2 class="h2">Weiterspielen</h2><div class="rowc">
+  <a class="mini" href="#raetsel"><span>Tagesrätsel</span><b>Heute noch offen</b><small>Serie: 4</small></a>
+  <a class="mini" href="#lernen"><span>Kampagne</span><b>Kapitel 3 spielen</b><small>2 von 8 geschafft</small></a>
+  <a class="mini" href="#partie"><span>Revanche</span><b>Gegen Kasimir</b><small>Zuletzt gespielt</small></a></div></div>
+ <div class="fanw"><h2 class="h2">Evolution, Held, Champion</h2><div class="fan" data-fan></div></div>
+ <div class="more"><h2 class="h2">Anders spielen</h2><div class="list">
+  <a class="li simple" href="#partie"><b>Zu zweit spielen</b><small>Abwechselnd an einem Gerät</small></a>
+  <a class="li simple" href="#partie"><b>Online spielen</b><small>Raum erstellen und Link verschicken</small></a>
+  <a class="li simple" href="#partie"><b>Gewertet spielen</b><small>Gegner mit ähnlicher Elo finden, das Ergebnis zählt für die Rangliste.</small></a></div>
+  <form class="join" onsubmit="location.hash='#partie';return false"><label>Raumcode<input placeholder="Raum-Code oder Link" aria-label="Raum-Code oder Einladungslink"></label><button>Beitreten</button></form></div>
+ <div class="foot">Online-Partien verbinden die Browser direkt: Dein Gegner sieht dabei deine IP-Adresse.<br><a href="#wieder">Impressum</a><a href="#wieder">Datenschutz</a></div>
+</div></section>
+
+<!-- Onboarding -->
+<section class="scr" id="onb"><div class="page" style="max-width:960px;padding-bottom:0"><div class="crumb"><a href="#neu" data-home>Spielen</a> › Einführung</div><h1>In vier Schritten startklar</h1><p class="sub" id="onbS">0 von 4 erledigt. Alles ist überspringbar, nichts wird gesperrt.</p></div>
+ <div class="onb"><ol class="steps" id="steps"></ol><div class="pn" id="pn"></div></div></section>
+
+<section class="scr" id="lernen"><div class="page"><h1>Lernen</h1><p class="sub">Der Weg von der ersten Karte bis zur Kampagne. Alles ist direkt anwählbar.</p>
+ <div class="list">
+  <a class="li next" href="#puzzles/tutorial"><span class="n">1</span><b>Tutorial<span class="badge">Empfohlen</span></b><small>Jede Karte erklärt und gleich ausprobiert.</small><span class="stat">0 / 10</span></a>
+  <a class="li" href="#lernen"><span class="n">2</span><b>Kampagne</b><small>Kapitel für Kapitel gegen den Bot, jedes führt neue Karten ein.</small><span class="stat">0 / 8</span></a>
+  <a class="li" href="#raetsel"><span class="n">3</span><b>Rätsel</b><small>Aufgaben zu allen Karten und ihren Kombinationen</small><span class="stat">0 / 20</span></a></div>
+ <h2 class="h2" style="margin-top:28px">Nachschlagen</h2><div class="list">
+  <a class="li simple" href="#lernen"><b>Regeln</b><small>Kartentexte und Grundregeln</small></a>
+  <a class="li simple" href="#neu" data-reset><b>Einführung wiederholen</b><small>Die vier Schritte noch einmal von vorn</small></a></div></div></section>
+
+<section class="scr" id="tutorial"><div class="page"><div class="crumb"><a href="#lernen">Lernen</a> › Tutorial</div><h1>Tutorial</h1><p class="sub">Zu jeder Karte eine kleine Aufgabe. Du steigst bei der nächsten offenen wieder ein. 0 von 10 gelöst.</p>
+ <div class="list">
+  <a class="li next" href="#tutorial"><span class="n">1</span><b>Veteran<span class="badge">Nächste Aufgabe</span></b><small>Evolution · Bauer</small><span class="stat">offen</span></a>
+  <a class="li" href="#tutorial"><span class="n">2</span><b>Wilder Sprung</b><small>Evolution · Springer</small><span class="stat">offen</span></a>
+  <a class="li" href="#tutorial"><span class="n">3</span><b>Farbwechsler</b><small>Evolution · Läufer</small><span class="stat">offen</span></a>
+  <a class="li" href="#tutorial"><span class="n">4</span><b>Rammbock</b><small>Evolution · Turm</small><span class="stat">offen</span></a>
+  <a class="li" href="#tutorial"><span class="n">5</span><b>Schildträger</b><small>Held · Bauer</small><span class="stat">offen</span></a>
+  <a class="li" href="#tutorial"><span class="n">6</span><b>Kundschafter</b><small>Held · Springer</small><span class="stat">offen</span></a>
+  <a class="li" href="#tutorial"><span class="n">7</span><b>Seher</b><small>Held · Läufer</small><span class="stat">offen</span></a>
+  <a class="li" href="#tutorial"><span class="n">8</span><b>Bollwerk</b><small>Held · Turm</small><span class="stat">offen</span></a>
+  <a class="li" href="#tutorial"><span class="n">9</span><b>Monarch</b><small>Champion · König</small><span class="stat">offen</span></a>
+  <a class="li" href="#tutorial"><span class="n">10</span><b>Kaiserin</b><small>Champion · Dame</small><span class="stat">offen</span></a></div></div></section>
+
+<section class="scr" id="raetsel"><div class="page"><h1>Rätsel</h1><p class="sub">Aufgaben zu allen Karten und ihren Kombinationen</p>
+ <div class="list">
+  <a class="li simple" href="#raetsel"><b>Alle Rätsel</b><small>Löse sie in beliebiger Reihenfolge.</small><span class="stat">0 / 20</span></a>
+  <a class="li next simple" href="#raetsel"><b>Tagesrätsel<span class="badge">Heute</span></b><small>Ein Rätsel pro Tag, für alle dasselbe.</small><span class="stat">Serie: 0</span></a>
+  <a class="li simple" href="#raetsel"><b>Puzzle Rush</b><small>3 Minuten, 3 Leben: so viele Rätsel wie möglich.</small><span class="stat">Rekord: 0</span></a></div></div></section>
+
+<section class="scr" id="mehr"><div class="page"><h1>Mehr</h1><p class="sub">Einstellungen, Regeln und Konto.</p>
+ <div class="list">
+  <a class="li simple" href="#mehr"><b>Rangliste</b><small>Die besten Spieler nach Elo.</small></a>
+  <a class="li simple" href="#mehr"><b>Einstellungen</b><small>Ton, Brett, Figuren und Sprache</small></a>
+  <a class="li simple" href="#mehr"><b>Regeln</b><small>Kartentexte und Grundregeln</small></a>
+  <a class="li simple" href="#mehr"><b>Anmelden</b><small>Für gewertete Partien, kostenlos.</small></a></div>
+ <div class="foot" style="padding-top:36px">Online-Partien verbinden die Browser direkt: Dein Gegner sieht dabei deine IP-Adresse.<br><a href="#mehr">Impressum</a><a href="#mehr">Datenschutz</a></div></div></section>
+
+<!-- Partie -->
+<section class="scr" id="partie"><div class="game"><div class="gm"><main>
+ <div class="strip opp"><span class="por" style="--a:#6c8ebf;--b:#2b3a67" aria-hidden="true">♗</span><b>Kasimir</b><small>1300</small><span class="cap" data-cap="b" role="group" aria-label="Von Kasimir geschlagen"></span><span class="chips" data-opp role="group" aria-label="Karten von Kasimir"></span><span class="clk" data-clk="b" aria-label="Uhr Kasimir"></span></div>
+ <div class="bw"><div class="board" id="board"></div></div>
+ <div class="strip"><span class="por" style="--a:#e8b84a;--b:#a9762a" aria-hidden="true">S</span><b>Spieler</b><small>Weiß</small><span class="cap" data-cap="w" role="group" aria-label="Von dir geschlagen"></span><span class="tg">Du bist am Zug</span><span class="clk on" data-clk="w" aria-label="Deine Uhr"></span></div>
+ <div class="moves"><span>1. <b>e4</b> <b>e5</b></span><span>2. <b>♗c4</b> <b>♘c6</b></span><span>3. <b>d3</b> <b>♘f6</b></span><span>4. <b>♘d2</b> <b>♗c5</b></span><span>5. <b>♗xf7+</b> <b>♔xf7</b></span><span>6. <b>♘gf3</b> <b class="last">♖e8</b></span></div></main></div>
+ <aside class="rail"><div class="handh"><h2>Deine Karten</h2><span>Kasimirs Karten: Chips über dem Brett</span></div>
+  <div class="odet" id="odet" aria-live="polite" hidden></div>
+  <div class="hand-d" id="handD"></div>
+  <div class="hand-m"><div class="tiles" id="tiles"></div><div class="det" id="det" aria-live="polite"></div></div>
+  <div class="aimtxt" id="aim">Wähle einen eigenen Turm, Läufer oder Springer, einen Springerzug entfernt</div>
+  <div class="acts"><button class="btn">Aufgeben</button><a class="btn" href="#neu" data-home>Menü</a></div><p class="turn-t">Du bist am Zug</p></aside></div></section>
+</main>
+<script>
+var P='../../src/assets/pieces/merida/',FEN='r1bqr3/pppp1kpp/2n2n2/2b1p3/4P3/3P1N2/PPPN1PPP/R1BQK2R';
+// Kartentexte wie in src/core/chess.ts (EVOS, HEROES, CHAMPS)
+function mk(k,kind,n,p,f,s,img,c){return {k:k,kind:kind,n:n,p:p,f:f,s:s,img:img,c:c}}
+var HF='Noch einmal einsetzbar, statt eines Zugs',CF='Bereit ab Halbzug 16';
+var DB={evo:[
+ mk('evo','Evolution · Bauer','Veteran','Darf einmal pro Aufladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).','Ladung 0/1','Ladung 0/1','wP'),
+ mk('evo','Evolution · Springer','Wilder Sprung','Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).','Ladung 0/4','Ladung 0/4','wN'),
+ mk('evo','Evolution · Läufer','Farbwechsler','Darf zusätzlich 1 Feld gerade auf ein leeres Feld ziehen und so die Feldfarbe wechseln.','Ladung 0/3','Ladung 0/3','wB'),
+ mk('evo','Evolution · Turm','Rammbock','Darf beim Ziehen über genau eine eigene Figur hinweg.','Ladung 0/3','Ladung 0/3','wR')],
+ hero:[
+ mk('hero','Held · Bauer','Schildträger','Er und die eigenen Figuren direkt links und rechts können in den nächsten 2 gegnerischen Zügen nicht geschlagen werden.',HF,'1× einsetzbar','wP'),
+ mk('hero','Held · Springer','Kundschafter','Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (auch versteinert, ohne Schach).',HF,'1× einsetzbar','wN'),
+ mk('hero','Held · Läufer','Seher','Versteinert die erste gegnerische Figur (nicht König) auf einer Diagonale für 2 Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.',HF,'1× einsetzbar','wB'),
+ mk('hero','Held · Turm','Bollwerk','Unschlagbar für die nächsten 2 gegnerischen Züge.',HF,'1× einsetzbar','wR')],
+ champ:[
+ mk('champ','Champion · König','Monarch','Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld (ohne zu springen), auch aus dem Schach.',CF,'Ab Halbzug 16','wK','Nachteil: Gleitet er vor der Rochade, ist sie verloren.'),
+ mk('champ','Champion · Dame','Kaiserin','Springt in diesem Zug wie ein Springer (auch schlagend, ohne Schach).',CF,'Ab Halbzug 16','wQ','Nachteil: Danach zieht sie 2 eigene Züge lang nur wie ein König.')]};
+var OPP=[DB.evo[2],DB.hero[3],DB.champ[0]];
+var BOTS=[['Pip','390','♙','#f2c14e','#e07a5f'],['Ludo','790','♘','#e07a5f','#9b2c2c'],['Wilma','1070','♖','#81b29a','#2f5d50'],['Kasimir','1300','♗','#6c8ebf','#2b3a67'],['Nova','1500','♕','#b388eb','#4a2c7a'],['Sela','1790','♔','#d4af37','#3d3d3d']];
+var TIMES=[['Ohne',0],['5 Min',5],['10 Min',10],['15 Min',15]];
+var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+var S={start:'neu',bot:3,picks:[3,1,1],time:10,sel:1,lvl:null,done:[0,0,0,0],active:0};
+function hand(){return [DB.evo[S.picks[0]],DB.hero[S.picks[1]],DB.champ[S.picks[2]]]}
+function cardH(c,i){return '<article class="card '+c.k+' f'+(i+1)+'"><header><span class="med"><img alt="" src="'+P+c.img+'.svg"></span><span class="kind">'+c.kind+'</span></header><h3>'+c.n+'</h3><p>'+c.p+(c.c?'<b class="cost">'+c.c+'</b>':'')+'</p>'+(c.f?'<footer>'+c.f+'</footer>':'')+'</article>'}
+$$('[data-fan]').forEach(function(f){f.innerHTML=hand().map(cardH).join('')});
+// Standardauswahl der Karten (ehrlich angezeigt, änderbar) und Bedenkzeit
+$$('[data-pick]').forEach(function(el){el.innerHTML=[['Evolution','evo'],['Held','hero'],['Champion','champ']].map(function(g,gi){return '<fieldset><legend>'+g[0]+'</legend>'+DB[g[1]].map(function(c,oi){return '<button type="button" data-g="'+gi+'" data-o="'+oi+'">'+c.n+'</button>'}).join('')+'</fieldset>'}).join('')});
+$$('[data-time]').forEach(function(el){el.innerHTML=TIMES.map(function(x){return '<button type="button" data-t="'+x[1]+'">'+x[0]+'</button>'}).join('')});
+function fmt(s){return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
+function sync(){
+ $$('[data-pick] button').forEach(function(b){b.setAttribute('aria-pressed',S.picks[+b.dataset.g]===+b.dataset.o)});
+ $$('[data-picks]').forEach(function(el){el.innerHTML=hand().map(function(c){return '<span class="ch '+c.k+'">'+c.n+'</span>'}).join(' ')});
+ $$('[data-time] button').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.t===S.time)});
+ $$('.clk').forEach(function(c){c.hidden=!S.time;c.textContent=fmt(S.time*60-(c.dataset.clk==='w'?73:41))});
+ renderHand(S.sel)}
+// Geschlagene Figuren und Materialvorteil aus der Stellung
+function caps(fen){var V={p:1,n:3,b:3,r:5,q:9},FULL={p:8,n:2,b:2,r:2,q:1},cnt={w:{},b:{}},m={w:0,b:0},out={w:'',b:''};
+ fen.split('').forEach(function(ch){if(/[a-z]/i.test(ch)){var c=ch===ch.toUpperCase()?'w':'b',k=ch.toLowerCase();cnt[c][k]=(cnt[c][k]||0)+1}});
+ ['q','r','b','n','p'].forEach(function(k){['w','b'].forEach(function(c){var have=cnt[c][k]||0,o=c==='w'?'b':'w';m[c]+=have*V[k];for(var i=0;i<FULL[k]-have;i++)out[o]+='<img alt="" src="'+P+c+k.toUpperCase()+'.svg">'})});
+ var d=m.w-m.b;if(d>0)out.w+='<b>+'+d+'</b>';if(d<0)out.b+='<b>+'+(-d)+'</b>';
+ $$('[data-cap]').forEach(function(e){e.innerHTML=out[e.dataset.cap]})}
+caps(FEN);
+$$('[data-opp]').forEach(function(el){el.innerHTML=OPP.map(function(c,i){return '<button type="button" class="ch '+c.k+'" data-oc="'+i+'" aria-label="Karte von Kasimir: '+c.n+'">'+c.n+'</button>'}).join('')});
+// Bots
+function renderBots(){$$('[data-bots]').forEach(function(b){b.innerHTML=BOTS.map(function(x,i){return '<button class="bot'+(i==S.bot?' on':'')+'" aria-pressed="'+(i==S.bot)+'" data-i="'+i+'" style="--a:'+x[3]+';--b:'+x[4]+'">'+(S.rec===i?'<em>Empfohlen</em>':'')+'<span class="por">'+x[2]+'</span><span class="nm">'+x[0]+'</span><span class="elo">'+x[1]+'</span></button>'}).join('')})}
+document.addEventListener('click',function(e){var b=e.target.closest('.bot');if(b){S.bot=+b.dataset.i;renderBots()}
+ var pk=e.target.closest('[data-pick] button');if(pk){S.picks[+pk.dataset.g]=+pk.dataset.o;sync()}
+ var tm=e.target.closest('[data-time] button');if(tm){S.time=+tm.dataset.t;sync()}
+ var oc=e.target.closest('[data-oc]');if(oc){var c=OPP[+oc.dataset.oc],x='<b>Kasimir · '+c.n+'</b>'+c.p+(c.c?' <span>'+c.c+'</span>':'');$('#det').innerHTML=x;$('#odet').innerHTML=x;$('#odet').hidden=false}
+ if(e.target.closest('[data-start]'))location.hash='#partie';
+ if(e.target.closest('[data-reset]')){S.start='neu';S.done=[0,0,0,0];S.lvl=null;S.rec=undefined;renderBots();hub()}
+ var h=e.target.closest('[data-home]');if(h){e.preventDefault();location.hash='#'+S.start}
+ var t=e.target.closest('.grp>button');
+ if(t){var o=t.getAttribute('aria-expanded')!=='true';closeMenus();if(o){t.setAttribute('aria-expanded','true');$('#'+t.getAttribute('aria-controls')).hidden=false}}
+ else if(!e.target.closest('.menu'))closeMenus()});
+function closeMenus(){$$('.grp>button').forEach(function(b){b.setAttribute('aria-expanded','false')});$$('.menu').forEach(function(m){m.hidden=true})}
+document.addEventListener('keydown',function(e){var k=e.key;
+ if(k==='Escape'){var o=$('.grp>button[aria-expanded=true]');closeMenus();if(o)o.focus();return}
+ if(k!=='ArrowDown'&&k!=='ArrowUp'&&k!=='Home'&&k!=='End')return;
+ var tg=e.target.closest('.grp>button'),mn=e.target.closest('.menu'),its,i,n;
+ if(tg&&(k==='ArrowDown'||k==='ArrowUp')){e.preventDefault();if(tg.getAttribute('aria-expanded')!=='true')tg.click();its=$$('a,input,button',$('#'+tg.getAttribute('aria-controls')));its[k==='ArrowUp'?its.length-1:0].focus();return}
+ if(mn&&!(e.target.tagName==='INPUT'&&(k==='Home'||k==='End'))){e.preventDefault();its=$$('a,input,button',mn);n=its.length;i=its.indexOf(document.activeElement);
+  i=k==='ArrowDown'?(i+1)%n:k==='ArrowUp'?(i-1+n)%n:k==='Home'?0:n-1;its[i].focus()}});
+// Hub
+function hub(){var n=S.done.filter(Boolean).length;
+ $$('#hub .prog i').forEach(function(i,k){i.className=S.done[k]?'d':''});
+ $('#hubS').textContent=n+' von 4';$('#hubT').textContent=n?'Weiter bei Schritt '+(S.done.indexOf(0)+1):'Neu hier? In vier Schritten startklar';$('#hubGo').textContent=n?'Weiter':"Los geht's";
+ $('#onbS').textContent=n+' von 4 erledigt. Alles ist überspringbar, nichts wird gesperrt.'}
+$('#hubGo').onclick=function(){S.active=Math.max(0,S.done.indexOf(0));location.hash='#onb';renderOnb()};
+$('#hubSkip').onclick=function(){S.start='wieder';location.hash='#wieder'};
+// Onboarding
+var ST=[['Spielstärke','Ein Klick, optional'],['Karten-Tutorial','Jede Karte ausprobieren'],['Erste Bot-Partie','Mit Standardkarten'],['Kampagne','Kapitel 1 starten']];
+var LV=[['Schach ist neu für mich',0],['Ich kenne die Regeln',1],['Ich spiele regelmäßig',3]];
+function renderOnb(){
+ $('#steps').innerHTML=ST.map(function(s,i){var rec=(i==1&&S.lvl!==null&&S.lvl<2);return '<li><button class="'+(i==S.active?'on ':'')+(S.done[i]?'d':'')+'" data-s="'+i+'" aria-current="'+(i==S.active?'step':'false')+'"><span class="n">'+(S.done[i]?'✓':i+1)+'</span><b>'+s[0]+(rec?'<span class="badge">Empfohlen</span>':'')+'</b><small>'+s[1]+'</small></button></li>'}).join('');
+ var a=S.active,h='';
+ if(a==0)h='<h2>Wie gut kennst du Schach?</h2><p>Das ist keine Wertung. Ein Klick wählt nur einen passenden Bot für dich vor.</p><div class="ans">'+LV.map(function(l,i){return '<button data-l="'+i+'" aria-pressed="'+(S.lvl===i)+'">'+l[0]+'</button>'}).join('')+'</div>';
+ if(a==1)h='<h2>Karten-Tutorial</h2><p>Zu jeder Karte eine kleine Aufgabe. Du steigst bei der nächsten offenen wieder ein.</p>'+(S.lvl!==null?'<p class="note">Vorgewählt: '+BOTS[LV[S.lvl][1]][0]+'.'+(S.lvl<2?' Das Tutorial ist für dich empfohlen.':' Das Tutorial ist optional.')+'</p>':'')+'<div class="note">0 von 10 Aufgaben gelöst</div>';
+ if(a==2)h='<h2>Deine erste Partie</h2><p>'+BOTS[S.bot][0]+' ist vorgewählt. Deine Karten stehen als Standardauswahl bereit und lassen sich auf der Startseite ändern. Der Hinweiskasten erklärt dir die erste Fähigkeit.</p>';
+ if(a==3)h='<h2>Kampagne</h2><p>Kapitel für Kapitel gegen den Bot, jedes führt neue Karten ein.</p>';
+ var act=a==0?'':a==1?'<a class="btn sm" href="#puzzles/tutorial">Tutorial öffnen</a>':a==2?'<a class="btn sm" href="#partie">Partie starten</a>':'<a class="btn sm" href="#lernen">Kampagne, Kapitel 1</a>';
+ $('#pn').innerHTML=h+'<div class="act">'+act+'<button class="btn ghost sm" data-n>Überspringen</button></div>';
+ hub()}
+$('#steps').onclick=function(e){var b=e.target.closest('[data-s]');if(b){S.active=+b.dataset.s;renderOnb()}};
+$('#pn').onclick=function(e){var l=e.target.closest('[data-l]');if(l){S.lvl=+l.dataset.l;S.bot=LV[S.lvl][1];S.rec=S.bot;renderBots();S.done[0]=1;S.active=1;renderOnb();return}
+ if(e.target.closest('[data-n]')){if(S.active<3){S.active++;renderOnb()}else{S.start='wieder';location.hash='#wieder'}}};
+// Partie
+function renderHand(sel){S.sel=sel;var H=hand();$('#handD').innerHTML=H.map(function(c,i){return cardH(c,i).replace('<article class="card ','<article tabindex="0" data-c="'+i+'" class="card '+(i==sel?'on ':''))}).join('');
+ $('#tiles').innerHTML=H.map(function(c,i){return '<button class="tile '+c.k+'" data-c="'+i+'" aria-pressed="'+(i==sel)+'"><span class="med"><img alt="" src="'+P+c.img+'.svg"></span>'+c.n+'<small>'+c.s+'</small></button>'}).join('');
+ var c=H[sel];$('#det').innerHTML='<b>'+c.n+'</b>'+c.p+(c.c?' <span>'+c.c+'</span>':'');$('#odet').hidden=true}
+$('.rail').addEventListener('click',function(e){var c=e.target.closest('[data-c]');if(c)renderHand(+c.dataset.c)});
+function drawBoard(el,fen,o){var rows=fen.split('/'),h='';for(var ri=0;ri<8;ri++){var rank=8-ri,f=0,row=rows[ri];for(var k=0;k<row.length;k++){var ch=row[k];if(/\d/.test(ch)){for(var n=0;n<+ch;n++)h+=sq(f++,rank,'')}else h+=sq(f++,rank,ch)}}
+ function sq(f,r,p){var id='abcdefgh'[f]+r,dark=(f+r-1)%2===0,c='sq'+(dark?' d':'');if(o.last.indexOf(id)>-1)c+=' last';if(o.sel===id)c+=' sel';var s='<div class="'+c+'">';
+  if(p){var w=p===p.toUpperCase(),u=p.toUpperCase();s+='<img alt="" src="'+P+(w?'w':'b')+u+'.svg">';if(u==='R')s+='<i class="pips"><b></b><b></b><b></b></i>';if(u==='N')s+='<i class="dia"></i>';if(u==='Q')s+='<i class="crown"></i>'}
+  if(o.aim.indexOf(id)>-1)s+='<i class="aim"></i>';if(f===0)s+='<span class="rk">'+r+'</span>';if(r===1)s+='<span class="fl">'+'abcdefgh'[f]+'</span>';return s+'</div>'}el.innerHTML=h}
+drawBoard($('#board'),FEN,{last:['h8','e8'],sel:'d2',aim:['f3']});
+// Route
+function route(){var s=(location.hash||'#neu').slice(1);if(s==='puzzles/tutorial')s='tutorial';if(!/^(neu|wieder|onb|lernen|tutorial|raetsel|mehr|partie)$/.test(s))s='neu';
+ if(s==='neu'&&S.start==='wieder')s='wieder';document.body.dataset.s=s;closeMenus();
+ var grp={neu:'spielen',wieder:'spielen',onb:'spielen',partie:'spielen',lernen:'lernen',tutorial:'lernen',raetsel:'raetsel',mehr:''}[s];
+ $$('.grp').forEach(function(g){var on=g.dataset.g===grp;g.classList.toggle('cur',on);var a=$('a',g);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ var tm={neu:'neu',wieder:'neu',onb:'neu',lernen:'lernen',tutorial:'lernen',raetsel:'raetsel',mehr:'mehr'}[s];$$('.tabs a').forEach(function(a){if(a.dataset.t===tm)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});scrollTo(0,0)}
+addEventListener('hashchange',route);renderBots();renderOnb();hub();sync();
+(function(){var q=location.hash.slice(1);if(q==='wieder')S.start='wieder';route()})();
+</script></body></html>

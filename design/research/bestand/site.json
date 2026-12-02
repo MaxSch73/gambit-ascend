@@ -1,0 +1,44 @@
+{
+  "start_url": "http://localhost:4190/",
+  "pages_captured": 3,
+  "pages_failed": [],
+  "pages_not_captured_limit": 0,
+  "skipped_by_robots": [],
+  "pages": [
+    {
+      "url": "http://localhost:4190/",
+      "slug": "index",
+      "title": "Gambit Ascend",
+      "words": 146,
+      "images": 0,
+      "screenshot": "index-desktop.jpg"
+    },
+    {
+      "url": "http://localhost:4190/datenschutz.html",
+      "slug": "datenschutz-html",
+      "title": "Datenschutz · Gambit Ascend",
+      "words": 213,
+      "images": 0,
+      "screenshot": "datenschutz-html-desktop.jpg"
+    },
+    {
+      "url": "http://localhost:4190/impressum.html",
+      "slug": "impressum-html",
+      "title": "Impressum · Gambit Ascend",
+      "words": 30,
+      "images": 0,
+      "screenshot": "impressum-html-desktop.jpg"
+    }
+  ],
+  "contact": {
+    "emails": [],
+    "phones": []
+  },
+  "social_links": [],
+  "booking_systems_detected": [],
+  "json_ld_types": [],
+  "third_party_hosts": [],
+  "images_saved": 0,
+  "docs_saved": 0,
+  "contact_sheet": "contact-bestand.jpg"
+}

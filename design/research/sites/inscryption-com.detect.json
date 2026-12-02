@@ -1,0 +1,127 @@
+{
+  "url": "https://www.inscryption.com/gate",
+  "title": "Inscryption - Out Now on PC, Playstation, Xbox, and Nintendo Switch",
+  "lang": "en",
+  "frameworks": [
+    "Next.js"
+  ],
+  "motion": [],
+  "aiBuilderHints": [],
+  "slopHints": {
+    "gradientTextElements": 0,
+    "tailwindDefaultAccentElements": 0,
+    "emojiInHeadings": 0,
+    "numberedSectionHeadings": 0,
+    "note": "Hinweise für das Slop-Audit, keine Urteile. Entscheidend ist der Screenshot."
+  },
+  "typography": {
+    "fontSources": [
+      "Selbst gehostet (@font-face)"
+    ],
+    "loadedFonts": [
+      "marksman normal normal",
+      "heavyweight normal normal"
+    ],
+    "fontFaceUrls": [
+      "/fonts/marksman-webfont.woff2",
+      "/fonts/Heavyweight.woff2",
+      "/fonts/vicioushunger.woff2"
+    ],
+    "h1": null,
+    "h2": null,
+    "body": {
+      "family": "Helvetica, Arial, \"Hiragino Sans GB\", STXihei, \"Microsoft YaHei\", \"WenQuanYi Micro Hei\", Hind, \"MS Gothic\", \"Apple SD Gothic Neo\", NanumBarunGothic, sans-serif",
+      "size": "16px",
+      "weight": "400",
+      "lineHeight": "20px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "button": {
+      "family": "Helvetica, Arial, \"Hiragino Sans GB\", STXihei, \"Microsoft YaHei\", \"WenQuanYi Micro Hei\", Hind, \"MS Gothic\", \"Apple SD Gothic Neo\", NanumBarunGothic, sans-serif",
+      "size": "16px",
+      "weight": "700",
+      "lineHeight": "16px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    }
+  },
+  "colors": {
+    "bodyBackground": "#000000",
+    "bodyText": "#dee9aa",
+    "h1": null,
+    "link": "#c10016",
+    "buttonBackground": "#c10016",
+    "rootVariables": {
+      "--osano-clear-dialog-background": "rgba(0,0,0,0)",
+      "--osano-theme": "classic",
+      "--osano-button-border-color": "var(--osano-button-foreground-color)",
+      "--osano-dialog-type": "bar",
+      "--osano-display-position": "bottom",
+      "--osano-info-dialog-position": "right",
+      "--osano-widget-position": "left",
+      "--osano-opt-out-widget-position": "left",
+      "--osano-button-background-color": "#c10016",
+      "--osano-button-foreground-color": "#FFFFFF",
+      "--osano-dialog-background-color": "#282828",
+      "--osano-dialog-foreground-color": "#FFFFFF",
+      "--osano-info-dialog-overlay-color": "rgba(0,0,0,0.45)",
+      "--osano-link-color": "#c10016",
+      "--osano-toggle-off-track-color": "#555555",
+      "--osano-toggle-off-thumb-color": "#FFFFFF",
+      "--osano-toggle-on-track-color": "#37CD8F",
+      "--osano-toggle-on-thumb-color": "#616161",
+      "--osano-widget-color": "#37cd8f",
+      "--osano-widget-outline-color": "#29246a",
+      "--osano-widget-fill-color": "#fff",
+      "--osano-focus-outline-color": "Highlight",
+      "--osano-pill-background-color": "#EBE0FE",
+      "--osano-pill-foreground-color": "#3E1A7F",
+      "--osano-button-close-color": "var(--osano-dialog-foreground-color)",
+      "--osano-button-accept-background-color": "var(--osano-button-background-color)",
+      "--osano-button-accept-border-color": "var(--osano-button-border-color, var(--osano-button-foreground-color))",
+      "--osano-button-accept-foreground-color": "var(--osano-button-foreground-color)",
+      "--osano-button-deny-background-color": "var(--osano-button-background-color)",
+      "--osano-button-deny-border-color": "var(--osano-button-border-color, var(--osano-button-foreground-color))",
+      "--osano-button-deny-foreground-color": "var(--osano-button-foreground-color)",
+      "--osano-button-reject-all-background-color": "var(--osano-button-background-color)",
+      "--osano-button-reject-all-background-color-hover": "var(--osano-button-background-color-hover, var(--osano-button-background-color-contrast))",
+      "--osano-button-reject-all-border-color": "var(--osano-button-border-color, var(--osano-button-foreground-color))",
+      "--osano-button-reject-all-foreground-color": "var(--osano-button-foreground-color)",
+      "--osano-button-manage-background-color": "var(--osano-button-background-color)",
+      "--osano-button-manage-border-color": "var(--osano-button-border-color, var(--osano-button-foreground-color))",
+      "--osano-button-manage-foreground-color": "var(--osano-button-foreground-color)",
+      "--osano-info-dialog-link-color": "var(--osano-link-color)",
+      "--osano-info-dialog-link-color-hover": "var(--osano-link-color-hover)"
+    }
+  },
+  "media": {
+    "images": 10,
+    "lazyImages": 7,
+    "videos": 0,
+    "canvases": 0,
+    "inlineSvgs": 3
+  },
+  "motionHints": {
+    "runningAnimations": 2,
+    "respectsReducedMotion": true
+  },
+  "performance": {
+    "resources": 72,
+    "transferKB": {
+      "total": 648,
+      "scripts": 327,
+      "css": 271,
+      "images": 49,
+      "fonts": 84
+    },
+    "domContentLoadedMs": 766,
+    "loadMs": 1218,
+    "note": "transferSize ist bei fremden Ressourcen ohne Timing-Allow-Origin oft 0. Für echte Werte Lighthouse nutzen."
+  },
+  "third_party_hosts": [
+    "cmp.osano.com",
+    "res.cloudinary.com"
+  ],
+  "frames": 2
+}

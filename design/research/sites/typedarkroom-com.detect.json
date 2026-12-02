@@ -1,0 +1,87 @@
+{
+  "url": "https://typedarkroom.com/",
+  "title": "Type Darkroom",
+  "lang": null,
+  "frameworks": [],
+  "motion": [],
+  "aiBuilderHints": [],
+  "slopHints": {
+    "gradientTextElements": 0,
+    "tailwindDefaultAccentElements": 0,
+    "emojiInHeadings": 0,
+    "numberedSectionHeadings": 0,
+    "note": "Hinweise für das Slop-Audit, keine Urteile. Entscheidend ist der Screenshot."
+  },
+  "typography": {
+    "fontSources": [],
+    "loadedFonts": [
+      "Sixtyfour 400 normal",
+      "Workbench 400 normal",
+      "Arial Narrow normal normal",
+      "Arial Narrow Bold normal normal"
+    ],
+    "fontFaceUrls": [],
+    "h1": {
+      "family": "Sixtyfour, sans-serif",
+      "size": "112px",
+      "weight": "400",
+      "lineHeight": "156.8px",
+      "letterSpacing": "0.1792px",
+      "transform": "uppercase"
+    },
+    "h2": {
+      "family": "Sixtyfour, sans-serif",
+      "size": "22.4px",
+      "weight": "400",
+      "lineHeight": "31.36px",
+      "letterSpacing": "0.1792px",
+      "transform": "uppercase"
+    },
+    "body": {
+      "family": "\"Arial Narrow Bold\", sans-serif",
+      "size": "22.4px",
+      "weight": "400",
+      "lineHeight": "26.88px",
+      "letterSpacing": "0.1792px",
+      "transform": "none"
+    },
+    "button": null
+  },
+  "colors": {
+    "bodyBackground": "#ff1515",
+    "bodyText": "#1a0000",
+    "h1": "#1a0000",
+    "link": "#ff1515",
+    "buttonBackground": null,
+    "rootVariables": {}
+  },
+  "media": {
+    "images": 1,
+    "lazyImages": 0,
+    "videos": 0,
+    "canvases": 8,
+    "inlineSvgs": 3
+  },
+  "motionHints": {
+    "runningAnimations": 1,
+    "respectsReducedMotion": false
+  },
+  "performance": {
+    "resources": 7,
+    "transferKB": {
+      "total": 16160,
+      "scripts": 0,
+      "css": 161,
+      "images": 15999,
+      "fonts": 154
+    },
+    "domContentLoadedMs": 489,
+    "loadMs": 8636,
+    "note": "transferSize ist bei fremden Ressourcen ohne Timing-Allow-Origin oft 0. Für echte Werte Lighthouse nutzen."
+  },
+  "third_party_hosts": [
+    "fonts.googleapis.com",
+    "fonts.gstatic.com"
+  ],
+  "frames": 4
+}

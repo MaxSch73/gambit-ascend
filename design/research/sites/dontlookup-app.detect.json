@@ -1,0 +1,100 @@
+{
+  "url": "https://www.dontlookup.app/",
+  "title": "Don't Look Up — a game about keeping everyone looking down",
+  "lang": "en",
+  "frameworks": [],
+  "motion": [
+    "Three.js"
+  ],
+  "aiBuilderHints": [],
+  "slopHints": {
+    "gradientTextElements": 0,
+    "tailwindDefaultAccentElements": 0,
+    "emojiInHeadings": 0,
+    "numberedSectionHeadings": 0,
+    "note": "Hinweise für das Slop-Audit, keine Urteile. Entscheidend ist der Screenshot."
+  },
+  "typography": {
+    "fontSources": [
+      "Selbst gehostet (@font-face)"
+    ],
+    "loadedFonts": [
+      "Marsipan 400 normal",
+      "Nunito 400 800 normal"
+    ],
+    "fontFaceUrls": [
+      "/assets/fonts/Marsipan-Regular.woff2",
+      "/assets/fonts/luckiest-guy-latin.woff2",
+      "/assets/fonts/luckiest-guy-latin-ext.woff2",
+      "/assets/fonts/nunito-latin.woff2",
+      "/assets/fonts/nunito-latin-ext.woff2"
+    ],
+    "h1": null,
+    "h2": null,
+    "body": {
+      "family": "Nunito, ui-rounded, \"SF Pro Rounded\", system-ui, sans-serif",
+      "size": "12px",
+      "weight": "400",
+      "lineHeight": "18px",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "button": {
+      "family": "Nunito, ui-rounded, \"SF Pro Rounded\", system-ui, sans-serif",
+      "size": "16px",
+      "weight": "400",
+      "lineHeight": "normal",
+      "letterSpacing": "normal",
+      "transform": "none"
+    }
+  },
+  "colors": {
+    "bodyBackground": "#f4f3ef",
+    "bodyText": "#14140f",
+    "h1": null,
+    "link": "#14140f",
+    "buttonBackground": "transparent",
+    "rootVariables": {
+      "--paper": "#f4f3ef",
+      "--ink": "#14140f",
+      "--red": "#c0342a",
+      "--btn-h": "44px",
+      "--convert": "#9abeef",
+      "--follow": "#2b5a9b",
+      "--y1": "#f8e08a",
+      "--y2": "#f2c31a",
+      "--y3": "#c98f06",
+      "--btn-r": "14px",
+      "--display": "'Marsipan', 'Luckiest Guy', ui-rounded, \"SF Pro Rounded\", system-ui, sans-serif",
+      "--body": "'Nunito', ui-rounded, \"SF Pro Rounded\", system-ui, sans-serif",
+      "--font": "var(--body)",
+      "--hand": "var(--body)"
+    }
+  },
+  "media": {
+    "images": 58,
+    "lazyImages": 0,
+    "videos": 0,
+    "canvases": 1,
+    "inlineSvgs": 8
+  },
+  "motionHints": {
+    "runningAnimations": 66,
+    "respectsReducedMotion": true
+  },
+  "performance": {
+    "resources": 36,
+    "transferKB": {
+      "total": 23880,
+      "scripts": 258,
+      "css": 74,
+      "images": 805,
+      "fonts": 74
+    },
+    "domContentLoadedMs": 654,
+    "loadMs": 785,
+    "note": "transferSize ist bei fremden Ressourcen ohne Timing-Allow-Origin oft 0. Für echte Werte Lighthouse nutzen."
+  },
+  "third_party_hosts": [],
+  "frames": 2
+}

@@ -1,0 +1,116 @@
+{
+  "url": "https://stripe.press/",
+  "title": "Stripe Press",
+  "lang": null,
+  "frameworks": [
+    "Next.js"
+  ],
+  "motion": [
+    "Barba.js",
+    "Three.js",
+    "CSS Scroll-driven Animations"
+  ],
+  "aiBuilderHints": [],
+  "slopHints": {
+    "gradientTextElements": 0,
+    "tailwindDefaultAccentElements": 0,
+    "emojiInHeadings": 0,
+    "numberedSectionHeadings": 0,
+    "note": "Hinweise für das Slop-Audit, keine Urteile. Entscheidend ist der Screenshot."
+  },
+  "typography": {
+    "fontSources": [
+      "Selbst gehostet (@font-face)"
+    ],
+    "loadedFonts": [
+      "Cardinal Fruit normal normal",
+      "Cardinal Fruit 300 normal",
+      "Cardinal Fruit 400 italic",
+      "Suisse Mono 400 normal",
+      "Suisse normal normal",
+      "Suisse 400 italic",
+      "Ivar Headline normal normal"
+    ],
+    "fontFaceUrls": [
+      "/fonts/cardinalfruitweb-medium.woff2",
+      "/fonts/cardinalfruitweb-regular.woff2",
+      "/fonts/cardinalfruitweb-italic.woff2",
+      "/fonts/cardinalfruitweb-mediumitalic.woff2",
+      "/fonts/SuisseIntlMono-Regular.otf",
+      "/fonts/SuisseIntlMono-Thin.otf",
+      "/fonts/SuisseIntl-Regular.otf",
+      "/fonts/SuisseIntl-LightItalic.otf",
+      "/fonts/SuisseIntl-RegularItalic.otf",
+      "/fonts/SuisseIntl-Medium.otf",
+      "/fonts/SuisseIntl-MediumItalic.otf",
+      "/fonts/ivartext-italic-webfont.woff2",
+      "/fonts/ivartext-regular-webfont.woff2",
+      "/fonts/ivartext-bold-webfont.woff2",
+      "/fonts/ivarheadline-regular-webfont.woff2"
+    ],
+    "h1": null,
+    "h2": {
+      "family": "\"Cardinal Fruit\", Georgia, serif",
+      "size": "52.5942px",
+      "weight": "400",
+      "lineHeight": "57.8537px",
+      "letterSpacing": "-1.57783px",
+      "transform": "none"
+    },
+    "body": {
+      "family": "\"Cardinal Fruit\"",
+      "size": "16px",
+      "weight": "400",
+      "lineHeight": "normal",
+      "letterSpacing": "normal",
+      "transform": "none"
+    },
+    "button": {
+      "family": "\"Suisse Mono\", \"SF Mono\", Monaco, Inconsolata, \"Fira Mono\", monospace",
+      "size": "11px",
+      "weight": "400",
+      "lineHeight": "normal",
+      "letterSpacing": "0.22px",
+      "transform": "uppercase"
+    }
+  },
+  "colors": {
+    "bodyBackground": "#e8e7e0",
+    "bodyText": "#000000",
+    "h1": null,
+    "link": "#0000ee",
+    "buttonBackground": "transparent",
+    "rootVariables": {}
+  },
+  "media": {
+    "images": 33,
+    "lazyImages": 6,
+    "videos": 1,
+    "canvases": 1,
+    "inlineSvgs": 37
+  },
+  "motionHints": {
+    "runningAnimations": 73,
+    "respectsReducedMotion": true
+  },
+  "performance": {
+    "resources": 138,
+    "transferKB": {
+      "total": 11811,
+      "scripts": 1054,
+      "css": 1512,
+      "images": 1766,
+      "fonts": 413
+    },
+    "domContentLoadedMs": 2068,
+    "loadMs": 2069,
+    "note": "transferSize ist bei fremden Ressourcen ohne Timing-Allow-Origin oft 0. Für echte Werte Lighthouse nutzen."
+  },
+  "third_party_hosts": [
+    "ipwho.is",
+    "plausible.io",
+    "stripe-press.assembly-api.com",
+    "stripe.press"
+  ],
+  "frames": 7
+}

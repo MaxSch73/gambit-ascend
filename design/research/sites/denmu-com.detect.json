@@ -1,0 +1,112 @@
+{
+  "url": "https://denmu.com/",
+  "title": "DENMU",
+  "lang": "en",
+  "frameworks": [
+    "Framer"
+  ],
+  "motion": [
+    "CSS Scroll-driven Animations",
+    "View Transitions"
+  ],
+  "aiBuilderHints": [
+    "Generator-Meta: Framer 97dac62"
+  ],
+  "slopHints": {
+    "gradientTextElements": 0,
+    "tailwindDefaultAccentElements": 0,
+    "emojiInHeadings": 0,
+    "numberedSectionHeadings": 0,
+    "note": "Hinweise für das Slop-Audit, keine Urteile. Entscheidend ist der Screenshot."
+  },
+  "typography": {
+    "fontSources": [
+      "Selbst gehostet (@font-face)"
+    ],
+    "loadedFonts": [
+      "Helvetica Now Display Medium 500 normal",
+      "Helvetica Now Display Regular 400 normal",
+      "Helvetica Now Display Medium Placeholder normal normal"
+    ],
+    "fontFaceUrls": [
+      "https://framerusercontent.com/assets/IVXY5mkDfw4ct15ejiMQhb73Ua8.woff2",
+      "https://framerusercontent.com/assets/7FjP4dAYILN4Fo3rglNFrAsUzSk.woff2",
+      "https://framerusercontent.com/assets/EjvJsmi6VH1SIHjfwQ1295XtFWQ.woff2",
+      "https://framerusercontent.com/assets/aF4jiasJv9sAvyjG09EEw9px8.woff2",
+      "https://framerusercontent.com/assets/5vvr9Vy74if2I6bQbJvbw7SY1pQ.woff2",
+      "https://framerusercontent.com/assets/EOr0mi4hNtlgWNn9if640EZzXCo.woff2",
+      "https://framerusercontent.com/assets/Y9k9QrlZAqio88Klkmbd8VoMQc.woff2",
+      "https://framerusercontent.com/assets/OYrD2tBIBPvoJXiIHnLoOXnY9M.woff2",
+      "https://framerusercontent.com/assets/JeYwfuaPfZHQhEG8U5gtPDZ7WQ.woff2",
+      "https://framerusercontent.com/assets/GrgcKwrN6d3Uz8EwcLHZxwEfC4.woff2",
+      "https://framerusercontent.com/assets/b6Y37FthZeALduNqHicBT6FutY.woff2",
+      "https://framerusercontent.com/assets/H89BbHkbHDzlxZzxi8uPzTsp90.woff2",
+      "https://framerusercontent.com/assets/u6gJwDuwB143kpNK1T1MDKDWkMc.woff2",
+      "https://framerusercontent.com/assets/43sJ6MfOPh1LCJt46OvyDuSbA6o.woff2",
+      "https://framerusercontent.com/assets/wccHG0r4gBDAIRhfHiOlq6oEkqw.woff2",
+      "https://framerusercontent.com/assets/WZ367JPwf9bRW6LdTHN8rXgSjw.woff2",
+      "https://framerusercontent.com/assets/ia3uin3hQWqDrVloC1zEtYHWw.woff2",
+      "https://framerusercontent.com/assets/2A4Xx7CngadFGlVV4xrO06OBHY.woff2",
+      "https://framerusercontent.com/assets/CfMzU8w2e7tHgF4T4rATMPuWosA.woff2",
+      "https://framerusercontent.com/assets/867QObYax8ANsfX4TGEVU9YiCM.woff2"
+    ],
+    "h1": null,
+    "h2": null,
+    "body": {
+      "family": "\"Helvetica Now Display Medium\", \"Helvetica Now Display Medium Placeholder\", sans-serif",
+      "size": "12px",
+      "weight": "500",
+      "lineHeight": "12px",
+      "letterSpacing": "normal",
+      "transform": "uppercase"
+    },
+    "button": {
+      "family": "sans-serif",
+      "size": "12px",
+      "weight": "400",
+      "lineHeight": "normal",
+      "letterSpacing": "normal",
+      "transform": "none"
+    }
+  },
+  "colors": {
+    "bodyBackground": "#000000",
+    "bodyText": "#000000",
+    "h1": null,
+    "link": "#0000ee",
+    "buttonBackground": "transparent",
+    "rootVariables": {}
+  },
+  "media": {
+    "images": 17,
+    "lazyImages": 12,
+    "videos": 4,
+    "canvases": 0,
+    "inlineSvgs": 2
+  },
+  "motionHints": {
+    "runningAnimations": 7,
+    "respectsReducedMotion": false
+  },
+  "performance": {
+    "resources": 36,
+    "transferKB": {
+      "total": 30995,
+      "scripts": 362,
+      "css": 85,
+      "images": 341,
+      "fonts": 85
+    },
+    "domContentLoadedMs": 645,
+    "loadMs": 1165,
+    "note": "transferSize ist bei fremden Ressourcen ohne Timing-Allow-Origin oft 0. Für echte Werte Lighthouse nutzen."
+  },
+  "third_party_hosts": [
+    "api.framer.com",
+    "app.framerstatic.com",
+    "events.framer.com",
+    "framer.com",
+    "framerusercontent.com"
+  ],
+  "frames": 12
+}

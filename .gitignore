@@ -6,3 +6,8 @@ supabase/functions/_shared/
 supabase/.temp/
 VITE_TURNSTILE_SECRET_KEY.txt
 .env
+
+# Fremde Seiten-Screenshots aus der Design-Recherche
+design/research/shots/
+# Lighthouse-Berichte
+*.report.html
