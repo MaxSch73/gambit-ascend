@@ -1,337 +1,200 @@
-// Headless deterministic Bot-vs-Bot round-robin balance simulator for Gambit Ascend.
-// Usage:
-//   node --no-warnings scripts/balance-sim.ts [gamesPerPair] [--level=1|2|3] [--depth=N] [--budget=N] [--max-plies=N] [--seed=N] [--compact]
+// Balance-Simulation für Gambit Ascend: Bot gegen Bot, Karte gegen Karte, parallel in Worker-Threads.
+//
+//   npm run sim -- [--games=32] [--strengths=weak,strong] [--slots=evo,hero,champ] [--workers=N] [--max-plies=160] [--seed=1]
+//
+// Pro Slot (Evolution, Held, Champion) spielt jede Karte (plus „ohne“ als Referenz) gegen jede andere.
+// Die übrigen Slots sind auf beiden Seiten gleich und wechseln je Partiepaar, damit nur der getestete Slot zählt.
+// Startvarianz kommt aus einem kleinen Eröffnungsbuch; jede Eröffnung wird mit vertauschten Farben gespielt.
+// Der Bot sucht mit fester Tiefe statt Zeitbudget: Ergebnisse sind reproduzierbar, egal wie ausgelastet der Rechner ist.
 
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { availableParallelism } from 'node:os';
 import {
   newGame, play, evolved, EVOS, HEROES, CHAMPS,
   type State, type Loadout, type Color, type Kind,
 } from '../src/core/chess.ts';
 import { evaluate, pickBotMove, type BotLevel } from '../src/lib/bot.ts';
 
-interface NamedLoadout {
-  name: string;
-  loadout: Loadout;
-}
+type Slot = 'evo' | 'hero' | 'champ';
+type Card = Kind | null;
 
-// Statistically orthogonal 9-loadout roster:
-// Every Evo (p,n,b,r) appears twice (once with Monarch, once with Empress),
-// every Hero (p,n,b,r) appears twice (once with Monarch, once with Empress),
-// every Champion (k,q) appears 4 times (once with each Evo and each Hero),
-// plus Classical baseline.
-const FULL_ROSTER: NamedLoadout[] = [
-  { name: 'Classical',     loadout: { evo: null, hero: null, champ: null } },
-  { name: 'Phalanx',       loadout: { evo: 'p',  hero: 'p',  champ: 'k' } },
-  { name: 'Vorhut',        loadout: { evo: 'p',  hero: 'n',  champ: 'q' } },
-  { name: 'Blitz-Sprung',  loadout: { evo: 'n',  hero: 'b',  champ: 'q' } },
-  { name: 'Eiserne Lanze', loadout: { evo: 'n',  hero: 'r',  champ: 'k' } },
-  { name: 'Schattenläufer',loadout: { evo: 'b',  hero: 'n',  champ: 'k' } },
-  { name: 'Farbwall',      loadout: { evo: 'b',  hero: 'p',  champ: 'q' } },
-  { name: 'Sturmramme',    loadout: { evo: 'r',  hero: 'r',  champ: 'q' } },
-  { name: 'Belagerung',    loadout: { evo: 'r',  hero: 'b',  champ: 'k' } },
+const STRENGTHS: Record<string, { level: BotLevel; depth: number }> = {
+  weak: { level: 1, depth: 1 },   // Einsteiger: 1 Halbzug, zufällige Wahl unter fast gleich guten Zügen
+  mid: { level: 2, depth: 2 },
+  strong: { level: 2, depth: 3 },
+};
+
+const OPTIONS: Record<Slot, Card[]> = {
+  evo: [null, 'p', 'n', 'b', 'r'],
+  hero: [null, 'p', 'n', 'b', 'r'],
+  champ: [null, 'k', 'q'],
+};
+
+// Kurze Standard-Eröffnungen (4 Halbzüge), damit die Partien nicht alle gleich beginnen.
+const BOOK = [
+  'e2e4 e7e5 g1f3 b8c6', 'e2e4 c7c5 g1f3 d7d6', 'e2e4 e7e6 d2d4 d7d5', 'e2e4 c7c6 d2d4 d7d5',
+  'd2d4 d7d5 c2c4 e7e6', 'd2d4 g8f6 c2c4 g7g6', 'd2d4 g8f6 c2c4 e7e6', 'c2c4 e7e5 b1c3 g8f6',
+  'g1f3 d7d5 g2g3 g8f6', 'e2e4 e7e5 f1c4 g8f6', 'd2d4 d7d5 c1f4 g8f6', 'e2e4 d7d5 e4d5 d8d5',
+  'e2e4 g7g6 d2d4 f8g7', 'd2d4 f7f5 g1f3 g8f6', 'b2b3 e7e5 c1b2 b8c6', 'e2e4 e7e5 b1c3 g8f6',
 ];
 
-// Compact 5-loadout roster still covering all 4 Evos, all 4 Heroes, both Champions, and Classical.
-const COMPACT_ROSTER: NamedLoadout[] = [
-  { name: 'Classical',     loadout: { evo: null, hero: null, champ: null } },
-  { name: 'Phalanx',       loadout: { evo: 'p',  hero: 'p',  champ: 'k' } },
-  { name: 'Blitz-Sprung',  loadout: { evo: 'n',  hero: 'b',  champ: 'q' } },
-  { name: 'Schattenläufer',loadout: { evo: 'b',  hero: 'n',  champ: 'q' } },
-  { name: 'Eiserne Ramme', loadout: { evo: 'r',  hero: 'r',  champ: 'k' } },
-];
-
-interface StatsBucket {
-  games: number;
-  wins: number;
-  draws: number;
-  losses: number;
-  totalPlies: number;
-  heroUses: number;
-  champUses: number;
-  evoUnlocks: number;
-}
-
-const emptyBucket = (): StatsBucket => ({
-  games: 0,
-  wins: 0,
-  draws: 0,
-  losses: 0,
-  totalPlies: 0,
-  heroUses: 0,
-  champUses: 0,
-  evoUnlocks: 0,
-});
-
-interface GameReport {
-  winner: Color | null;
-  reason: string;
+interface Job { strength: string; slot: Slot; a: Card; b: Card; g: number; seed: number; maxPlies: number }
+interface Result {
+  job: Job;
+  scoreA: number; // 1 / 0.5 / 0 aus Sicht von Karte a
   plies: number;
-  heroUsed: Record<Color, number>;
-  champUsed: Record<Color, number>;
-  evoUnlocked: Record<Color, number>;
+  reason: string;
+  aWhite: boolean;
+  use: Record<'a' | 'b', number>; // Held benutzt (0/1), Champion-Einsätze bzw. Evolutionen freigeschaltet
 }
 
-interface SimConfig {
-  gamesPerPair: number;
-  level: BotLevel;
-  depth: number;
-  budgetMs: number;
-  maxPlies: number;
-  seed: number;
-  compact: boolean;
-}
+const sqOf = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
 
-function parseArgs(argv: string[]): SimConfig {
-  let gamesPerPair = 2;
-  let level: BotLevel = 1;
-  let depth = 1;
-  let budgetMs = 45;
-  let maxPlies = 130;
-  let seed = 2027;
-  let compact = false;
-
-  for (const arg of argv) {
-    if (/^\d+$/.test(arg)) {
-      gamesPerPair = Math.max(1, Number(arg));
-    } else if (arg === '--compact') {
-      compact = true;
-    } else if (arg.startsWith('--level=')) {
-      const v = Number(arg.slice(8));
-      if (v === 1 || v === 2 || v === 3) level = v;
-    } else if (arg.startsWith('--depth=')) {
-      depth = Math.max(1, Math.min(5, Number(arg.slice(8)) || 1));
-    } else if (arg.startsWith('--budget=')) {
-      budgetMs = Math.max(5, Number(arg.slice(9)) || 45);
-    } else if (arg.startsWith('--max-plies=')) {
-      maxPlies = Math.max(20, Number(arg.slice(12)) || 130);
-    } else if (arg.startsWith('--seed=')) {
-      seed = Number(arg.slice(7)) || 2027;
-    }
-  }
-
-  return { gamesPerPair, level, depth, budgetMs, maxPlies, seed, compact };
-}
-
-function playBotGame(
-  white: Loadout,
-  black: Loadout,
-  cfg: SimConfig,
-  gameSeed: number,
-): GameReport {
-  let s: State = newGame(white, black);
-  const heroUsed: Record<Color, number> = { w: 0, b: 0 };
-  const champUsed: Record<Color, number> = { w: 0, b: 0 };
-  const evoUnlocked: Record<Color, number> = { w: 0, b: 0 };
-  const evolvedIds = new Set<number>();
-
-  while (!s.result && s.ply < cfg.maxPlies) {
-    const mover = s.turn;
-    const res = pickBotMove(s, cfg.level, {
-      timeBudgetMs: cfg.budgetMs,
-      maxDepth: cfg.depth,
-      seed: (gameSeed ^ Math.imul(s.ply + 17, 1597334677)) >>> 0,
-    });
-    if (!res) break;
-
-    const act = res.action;
-    if (act.t === 'hero') heroUsed[mover]++;
-    if (act.t === 'champ') champUsed[mover]++;
-
-    const next = play(s, act);
-    if (!next) break;
-
-    // Detect newly evolved pieces on the board.
-    for (let i = 0; i < 64; i++) {
-      const p = next.board[i];
-      if (p && !evolvedIds.has(p.id) && evolved(next, p)) {
-        evolvedIds.add(p.id);
-        evoUnlocked[p.c]++;
-      }
-    }
-
-    s = next;
-  }
-
-  if (s.result) {
-    return {
-      winner: s.result.winner,
-      reason: s.result.reason,
-      plies: s.ply,
-      heroUsed,
-      champUsed,
-      evoUnlocked,
-    };
-  }
-
-  // Max-plies adjudication: award win on clear material/positional advantage (>= 250cp).
-  const ev = evaluate(s);
-  if (ev >= 250) {
-    return { winner: 'w', reason: 'Adjudication', plies: s.ply, heroUsed, champUsed, evoUnlocked };
-  }
-  if (ev <= -250) {
-    return { winner: 'b', reason: 'Adjudication', plies: s.ply, heroUsed, champUsed, evoUnlocked };
-  }
-  return { winner: null, reason: 'Max-Plies Remis', plies: s.ply, heroUsed, champUsed, evoUnlocked };
-}
-
-function recordSide(
-  bucket: StatsBucket,
-  side: Color,
-  report: GameReport,
-): void {
-  bucket.games++;
-  bucket.totalPlies += report.plies;
-  if (report.winner === null) bucket.draws++;
-  else if (report.winner === side) bucket.wins++;
-  else bucket.losses++;
-  bucket.heroUses += report.heroUsed[side];
-  bucket.champUses += report.champUsed[side];
-  bucket.evoUnlocks += report.evoUnlocked[side];
-}
-
-function cardLabel(slot: 'evo' | 'hero' | 'champ', k: Kind): string {
-  if (slot === 'evo') return EVOS[k]?.name ?? k;
-  if (slot === 'hero') return HEROES[k]?.name ?? k;
-  return CHAMPS[k as 'k' | 'q']?.name ?? k;
-}
-
-function loadoutSummary(l: Loadout): string {
-  if (!l.evo && !l.hero && !l.champ) return '— / — / —';
-  const e = l.evo ? cardLabel('evo', l.evo) : '—';
-  const h = l.hero ? cardLabel('hero', l.hero) : '—';
-  const c = l.champ ? cardLabel('champ', l.champ) : '—';
-  return `${e} / ${h} / ${c}`;
-}
-
-function scorePct(b: StatsBucket): string {
-  if (b.games === 0) return '0.0%';
-  return (((b.wins + b.draws * 0.5) / b.games) * 100).toFixed(1) + '%';
-}
-
-function avg(total: number, games: number): string {
-  return games === 0 ? '0.0' : (total / games).toFixed(1);
-}
-
-function pct(total: number, games: number): string {
-  return games === 0 ? '0%' : Math.round((total / games) * 100) + '%';
-}
-
-function main(): void {
-  const cfg = parseArgs(process.argv.slice(2));
-  const roster = cfg.compact ? COMPACT_ROSTER : FULL_ROSTER;
-  const t0 = performance.now();
-
-  const loadoutStats = new Map<string, { entry: NamedLoadout; bucket: StatsBucket }>();
-  for (const entry of roster) {
-    loadoutStats.set(entry.name, { entry, bucket: emptyBucket() });
-  }
-
-  const cardStats = new Map<string, { slot: string; name: string; bucket: StatsBucket }>();
-  const ensureCard = (key: string, slot: string, name: string): StatsBucket => {
-    let found = cardStats.get(key);
-    if (!found) {
-      found = { slot, name, bucket: emptyBucket() };
-      cardStats.set(key, found);
-    }
-    return found.bucket;
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
 
-  let totalGames = 0;
-  let whiteWins = 0;
-  let blackWins = 0;
-  let draws = 0;
-  let totalPlies = 0;
-  const reasons = new Map<string, number>();
+/** Übrige Slots für ein Partiepaar: gleich für beide Seiten, Evolution und Held nie auf derselben Figur. */
+function fillOthers(slot: Slot, a: Card, b: Card, rnd: () => number): [Loadout, Loadout] {
+  const pick = <T>(xs: T[]) => xs[Math.floor(rnd() * xs.length)];
+  const kinds: Kind[] = ['p', 'n', 'b', 'r'];
+  const base: Loadout = { evo: null, hero: null, champ: pick(['k', 'q'] as const) };
+  if (slot === 'evo') base.hero = pick(kinds.filter((k) => k !== a && k !== b));
+  if (slot === 'hero') base.evo = pick(kinds.filter((k) => k !== a && k !== b));
+  if (slot === 'champ') {
+    base.evo = pick(kinds);
+    base.hero = pick(kinds.filter((k) => k !== base.evo));
+  }
+  return [{ ...base, [slot]: a }, { ...base, [slot]: b }];
+}
 
-  for (let i = 0; i < roster.length; i++) {
-    for (let j = i + 1; j < roster.length; j++) {
-      for (let g = 0; g < cfg.gamesPerPair; g++) {
-        // Alternate colors every game so pairs play symmetrically as White & Black.
-        const swap = (g & 1) === 1;
-        const wEntry = swap ? roster[j] : roster[i];
-        const bEntry = swap ? roster[i] : roster[j];
-        const gameSeed = (cfg.seed + totalGames * 7919) >>> 0;
+function runJob(job: Job): Result {
+  const { level, depth } = STRENGTHS[job.strength];
+  // Beide Partien eines Paars (g, g+1) teilen Eröffnung und übrige Slots, nur die Farben wechseln.
+  const pairSeed = (job.seed * 1000003 + (job.g >> 1) * 7919 + job.slot.length * 31 + String(job.a).charCodeAt(0) * 131 + String(job.b).charCodeAt(0)) >>> 0;
+  const [la, lb] = fillOthers(job.slot, job.a, job.b, mulberry32(pairSeed));
+  const aWhite = (job.g & 1) === 0;
+  let s: State = aWhite ? newGame(la, lb) : newGame(lb, la);
+  for (const mv of BOOK[(job.g >> 1) % BOOK.length].split(' ')) s = play(s, { t: 'move', from: sqOf(mv.slice(0, 2)), to: sqOf(mv.slice(2, 4)) })!;
 
-        const report = playBotGame(wEntry.loadout, bEntry.loadout, cfg, gameSeed);
-        totalGames++;
-        totalPlies += report.plies;
-        if (report.winner === 'w') whiteWins++;
-        else if (report.winner === 'b') blackWins++;
-        else draws++;
-        reasons.set(report.reason, (reasons.get(report.reason) ?? 0) + 1);
-
-        recordSide(loadoutStats.get(wEntry.name)!.bucket, 'w', report);
-        recordSide(loadoutStats.get(bEntry.name)!.bucket, 'b', report);
-
-        for (const [side, entry] of [['w', wEntry], ['b', bEntry]] as [Color, NamedLoadout][]) {
-          const lo = entry.loadout;
-          if (!lo.evo && !lo.hero && !lo.champ) {
-            recordSide(ensureCard('classical', 'Baseline', 'Classical'), side, report);
-          } else {
-            if (lo.evo) recordSide(ensureCard(`evo:${lo.evo}`, 'Evo', cardLabel('evo', lo.evo)), side, report);
-            if (lo.hero) recordSide(ensureCard(`hero:${lo.hero}`, 'Hero', cardLabel('hero', lo.hero)), side, report);
-            if (lo.champ) recordSide(ensureCard(`champ:${lo.champ}`, 'Champ', cardLabel('champ', lo.champ)), side, report);
-          }
-        }
-      }
+  const use: Record<Color, number> = { w: 0, b: 0 };
+  const seen = new Set<number>();
+  while (!s.result && s.ply < job.maxPlies) {
+    const res = pickBotMove(s, level, { timeBudgetMs: 1e9, maxDepth: depth, seed: (pairSeed + job.g ^ Math.imul(s.ply + 17, 1597334677)) >>> 0 });
+    if (!res) break;
+    const mover = s.turn;
+    if (job.slot === 'hero' && res.action.t === 'hero') use[mover] = 1;
+    if (job.slot === 'champ' && res.action.t === 'champ') use[mover]++;
+    s = play(s, res.action)!;
+    if (job.slot === 'evo') {
+      for (const p of s.board) if (p && !seen.has(p.id) && evolved(s, p)) { seen.add(p.id); use[p.c]++; }
     }
   }
-
-  const elapsedSec = ((performance.now() - t0) / 1000).toFixed(2);
-  const reasonSummary = [...reasons.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([r, n]) => `${r}: ${n}`)
-    .join(', ');
-
-  console.log('# Gambit Ascend — Balance Simulation Report\n');
-  console.log(
-    `- **Games:** ${totalGames} (${roster.length} loadouts, ${cfg.gamesPerPair} games/pair, color-swapped)`,
-  );
-  console.log(
-    `- **Config:** level=${cfg.level}, depth=${cfg.depth}, budget=${cfg.budgetMs}ms, maxPlies=${cfg.maxPlies}, seed=${cfg.seed}`,
-  );
-  console.log(
-    `- **Results:** White ${whiteWins} (${pct(whiteWins, totalGames)}) · Draws ${draws} (${pct(draws, totalGames)}) · Black ${blackWins} (${pct(blackWins, totalGames)})`,
-  );
-  console.log(`- **Avg Length:** ${avg(totalPlies, totalGames)} plies · **Elapsed:** ${elapsedSec}s`);
-  console.log(`- **Outcomes:** ${reasonSummary}\n`);
-
-  console.log('## Loadout Standings\n');
-  console.log('| Loadout | Cards (Evo / Hero / Champ) | Games | W | D | L | Score% | Avg Plies | Hero% | Champ/g | Evo⚡/g |');
-  console.log('| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
-
-  const sortedLoadouts = [...loadoutStats.values()].sort((a, b) => {
-    const sa = (a.bucket.wins + a.bucket.draws * 0.5) / Math.max(1, a.bucket.games);
-    const sb = (b.bucket.wins + b.bucket.draws * 0.5) / Math.max(1, b.bucket.games);
-    return sb - sa;
-  });
-
-  for (const { entry, bucket } of sortedLoadouts) {
-    console.log(
-      `| ${entry.name} | ${loadoutSummary(entry.loadout)} | ${bucket.games} | ${bucket.wins} | ${bucket.draws} | ${bucket.losses} | ${scorePct(bucket)} | ${avg(bucket.totalPlies, bucket.games)} | ${pct(bucket.heroUses, bucket.games)} | ${avg(bucket.champUses, bucket.games)} | ${avg(bucket.evoUnlocks, bucket.games)} |`,
-    );
+  let winner: Color | null = s.result ? s.result.winner : null;
+  let reason = s.result ? s.result.reason : 'Zuglimit Remis';
+  if (!s.result) {
+    // ponytail: Abbruch nach Zuglimit mit grober Bewertung (≥ 2,5 Bauern), echte Endspielsuche wäre genauer
+    const ev = evaluate(s);
+    if (Math.abs(ev) >= 250) { winner = ev > 0 ? 'w' : 'b'; reason = 'Zuglimit Wertung'; }
   }
+  const aColor: Color = aWhite ? 'w' : 'b';
+  const scoreA = winner === null ? 0.5 : winner === aColor ? 1 : 0;
+  return { job, scoreA, plies: s.ply, reason, aWhite, use: { a: use[aColor], b: use[aColor === 'w' ? 'b' : 'w'] } };
+}
 
-  console.log('\n## Per-Card Balance & Ability Frequency\n');
-  console.log('| Slot | Card | Games | W | D | L | Score% | Avg Plies | Usage / Unlocks |');
-  console.log('| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+// ---------- Auswertung ----------
 
-  const slotOrder: Record<string, number> = { Evo: 0, Hero: 1, Champ: 2, Baseline: 3 };
-  const sortedCards = [...cardStats.values()].sort((a, b) => {
-    if (slotOrder[a.slot] !== slotOrder[b.slot]) return slotOrder[a.slot] - slotOrder[b.slot];
-    const sa = (a.bucket.wins + a.bucket.draws * 0.5) / Math.max(1, a.bucket.games);
-    const sb = (b.bucket.wins + b.bucket.draws * 0.5) / Math.max(1, b.bucket.games);
-    return sb - sa;
-  });
+const label = (slot: Slot, c: Card) => {
+  if (c === null) return 'ohne';
+  if (slot === 'evo') return EVOS[c]!.name;
+  if (slot === 'hero') return HEROES[c]!.name;
+  return CHAMPS[c as 'k' | 'q'].name;
+};
 
-  for (const { slot, name, bucket } of sortedCards) {
-    let usage = '—';
-    if (slot === 'Evo') usage = `${avg(bucket.evoUnlocks, bucket.games)} ⚡/g`;
-    else if (slot === 'Hero') usage = `${pct(bucket.heroUses, bucket.games)} used`;
-    else if (slot === 'Champ') usage = `${avg(bucket.champUses, bucket.games)} /g`;
-    console.log(
-      `| ${slot} | ${name} | ${bucket.games} | ${bucket.wins} | ${bucket.draws} | ${bucket.losses} | ${scorePct(bucket)} | ${avg(bucket.totalPlies, bucket.games)} | ${usage} |`,
-    );
+/** Mittelwert und 95-%-Intervall (Normalnäherung über die Einzelergebnisse 0 / 0,5 / 1). */
+function ci(xs: number[]): { m: number; h: number } {
+  const n = xs.length;
+  if (!n) return { m: NaN, h: NaN };
+  const m = xs.reduce((s, x) => s + x, 0) / n;
+  const v = n > 1 ? xs.reduce((s, x) => s + (x - m) ** 2, 0) / (n - 1) : 0.25;
+  return { m, h: 1.96 * Math.sqrt(v / n) };
+}
+const fmt = ({ m, h }: { m: number; h: number }) => `${(m * 100).toFixed(0)}±${(h * 100).toFixed(0)}`;
+
+function report(results: Result[], strengths: string[], slots: Slot[], elapsed: number): void {
+  const total = results.length;
+  const white = results.filter((r) => (r.aWhite ? r.scoreA : 1 - r.scoreA) === 1).length;
+  const black = results.filter((r) => (r.aWhite ? r.scoreA : 1 - r.scoreA) === 0).length;
+  const reasons = new Map<string, number>();
+  for (const r of results) reasons.set(r.reason, (reasons.get(r.reason) ?? 0) + 1);
+  console.log('# Gambit Ascend: Balance-Simulation\n');
+  console.log(`Partien: ${total}, Dauer ${elapsed.toFixed(0)} s. Weiß gewinnt ${white}, Schwarz ${black}, Remis ${total - white - black}.`);
+  console.log(`Enden: ${[...reasons].sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join(', ')}.`);
+  console.log('Matrix: Punkte der Zeilenkarte gegen die Spaltenkarte in % (Sieg 1, Remis ½), ±95-%-Intervall.\n');
+
+  for (const st of strengths) {
+    for (const slot of slots) {
+      const rs = results.filter((r) => r.job.strength === st && r.job.slot === slot);
+      if (!rs.length) continue;
+      const opts = OPTIONS[slot];
+      const cell = (x: Card, y: Card) => rs.flatMap((r) =>
+        r.job.a === x && r.job.b === y ? [r.scoreA] : r.job.a === y && r.job.b === x ? [1 - r.scoreA] : []);
+      const plies = rs.reduce((s, r) => s + r.plies, 0) / rs.length;
+      console.log(`## ${slot} · Bot ${st} (Tiefe ${STRENGTHS[st].depth}) · ${rs.length} Partien · Ø ${plies.toFixed(0)} Halbzüge\n`);
+      console.log(`| Karte | ${opts.map((o) => label(slot, o)).join(' | ')} | **gesamt** | Nutzung/Partie | mit Nutzung | ohne Nutzung |`);
+      console.log(`| --- |${opts.map(() => ' ---: |').join('')} ---: | ---: | ---: | ---: |`);
+      for (const x of opts) {
+        const row = opts.map((y) => (x === y ? '—' : fmt(ci(cell(x, y)))));
+        const all = opts.flatMap((y) => (x === y ? [] : cell(x, y)));
+        // Partien dieser Karte (gegen alle anderen) als [Nutzung, Punkte]
+        const games = rs.flatMap((r) => (r.job.a === x ? [[r.use.a, r.scoreA]] : r.job.b === x ? [[r.use.b, 1 - r.scoreA]] : []));
+        const u = x === null ? '—' : (games.reduce((s, g) => s + g[0], 0) / games.length).toFixed(2);
+        const split = (used: boolean) => {
+          const xs = games.filter((g) => (g[0] > 0) === used).map((g) => g[1]);
+          return x === null || !xs.length ? '—' : `${fmt(ci(xs))} (${xs.length})`;
+        };
+        console.log(`| ${label(slot, x)} | ${row.join(' | ')} | **${fmt(ci(all))}** | ${u} | ${split(true)} | ${split(false)} |`);
+      }
+      console.log('');
+    }
   }
 }
 
-main();
+// ---------- Ablauf ----------
+
+if (!isMainThread) {
+  const jobs = workerData as Job[];
+  parentPort!.postMessage(jobs.map(runJob));
+} else {
+  const arg = (k: string, d: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
+  const games = Math.max(2, Number(arg('games', '32')) & ~1);
+  const strengths = arg('strengths', 'weak,strong').split(',').filter((s) => s in STRENGTHS);
+  const slots = arg('slots', 'evo,hero,champ').split(',').filter((s): s is Slot => s in OPTIONS);
+  const workers = Math.max(1, Number(arg('workers', String(Math.max(1, availableParallelism() - 1)))));
+  const maxPlies = Number(arg('max-plies', '160'));
+  const seed = Number(arg('seed', '1'));
+
+  const jobs: Job[] = [];
+  for (const strength of strengths) for (const slot of slots) {
+    const o = OPTIONS[slot];
+    for (let i = 0; i < o.length; i++) for (let j = i + 1; j < o.length; j++) {
+      for (let g = 0; g < games; g++) jobs.push({ strength, slot, a: o[i], b: o[j], g, seed, maxPlies });
+    }
+  }
+  const t0 = performance.now();
+  const chunks: Job[][] = Array.from({ length: Math.min(workers, jobs.length) }, () => []);
+  jobs.forEach((j, i) => chunks[i % chunks.length].push(j)); // reihum, damit alle Worker ähnlich lange rechnen
+  console.error(`${jobs.length} Partien auf ${chunks.length} Worker …`);
+  const parts = await Promise.all(chunks.map((c) => new Promise<Result[]>((res, rej) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: c });
+    w.once('message', res);
+    w.once('error', rej);
+  })));
+  report(parts.flat(), strengths, slots, (performance.now() - t0) / 1000);
+}

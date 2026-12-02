@@ -1,7 +1,7 @@
 <script lang="ts">
   import { inCheck, sqName, fileOf, rankOf, type State, type Action, type Kind } from './core/chess';
   import { pieceUrl } from './lib/pieces';
-  import { pieceStatus, squareAt, drawColor, toggleDrawing, type Drawing } from './lib/ui';
+  import { pieceStatus, squareAt, drawColor, toggleDrawing, previewDrawings, type Drawing } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
   import { pieceName, pieceWithColor, t } from './lib/i18n';
   import PieceView from './lib/PieceView.svelte';
@@ -155,7 +155,7 @@
       `${(x1 + ux * along + nx * side).toFixed(1)} ${(y1 + uy * along + ny * side).toFixed(1)}`;
     return `M${pt(start, w)} L${pt(end - hl, w)} L${pt(end - hl, hw)} L${pt(end, 0)} L${pt(end - hl, -hw)} L${pt(end - hl, -w)} L${pt(start, -w)}Z`;
   }
-  const shown = $derived(drawing && drawing.to >= 0 ? toggleDrawing(drawings, drawing) : drawings);
+  const shown = $derived(previewDrawings(drawings, drawing));
   $effect(() => { if (sel !== null) focusSq = sel; });
   $effect(() => () => clearTimeout(snapTimer));
 

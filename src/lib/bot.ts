@@ -3,7 +3,7 @@
 // Pure TypeScript, zero DOM dependencies, deterministic when seeded.
 
 import {
-  play, legalActions, inCheck, evolved, isShielded, isFrozen,
+  play, playKnown, legalActions, inCheck, evolved, isShielded, isFrozen,
   EVOS, fileOf, rankOf, other,
   type State, type Action, type Color, type Kind,
 } from '../core/chess.ts';
@@ -660,7 +660,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
     return false;
   };
 
-  const quiescence = (st: State, alpha: number, beta: number, qDepth: number, plyFromRoot: number): number => {
+  const quiescence = (st: State, legal: Action[], alpha: number, beta: number, qDepth: number, plyFromRoot: number): number => {
     nodes++;
     const sign = st.turn === 'w' ? 1 : -1;
 
@@ -674,7 +674,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
     if (standPat > alpha) alpha = standPat;
     if (qDepth <= 0 || checkTime()) return alpha;
 
-    const legal = legalActions(st);
+    // legal = legalActions(st), von playKnown mitgeliefert
     // Filter strictly to captures and queen promotions.
     const tactical: { action: Action; order: number; victimVal: number }[] = [];
     for (let i = 0; i < legal.length; i++) {
@@ -696,9 +696,9 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
 
     for (let i = 0; i < tactical.length; i++) {
       if (checkTime()) return alpha;
-      const next = play(st, tactical[i].action);
-      if (!next) continue;
-      const score = -quiescence(next, -beta, -alpha, qDepth - 1, plyFromRoot + 1);
+      const child = playKnown(st, tactical[i].action, legal);
+      if (!child) continue;
+      const score = -quiescence(child.state, child.legal, -beta, -alpha, qDepth - 1, plyFromRoot + 1);
       if (timedOut) return alpha;
       if (score >= beta) return beta;
       if (score > alpha) alpha = score;
@@ -707,7 +707,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
     return alpha;
   };
 
-  const negamax = (st: State, depth: number, alpha: number, beta: number, plyFromRoot: number): number => {
+  const negamax = (st: State, legal: Action[], depth: number, alpha: number, beta: number, plyFromRoot: number): number => {
     nodes++;
 
     if (st.result) {
@@ -716,14 +716,14 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
     }
 
     if (depth <= 0) {
-      if (maxQDepth > 0) return quiescence(st, alpha, beta, maxQDepth, plyFromRoot);
+      if (maxQDepth > 0) return quiescence(st, legal, alpha, beta, maxQDepth, plyFromRoot);
       const sign = st.turn === 'w' ? 1 : -1;
       return sign * evaluate(st);
     }
 
     if (checkTime()) return 0;
 
-    const actions = legalActions(st);
+    const actions = legal;
     if (actions.length === 0) {
       return inCheck(st, st.turn) ? -(MATE_SCORE - plyFromRoot) : 0;
     }
@@ -744,17 +744,17 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
     for (let i = 0; i < scored.length; i++) {
       if (checkTime()) return 0;
       const act = scored[i].action;
-      const next = play(st, act);
-      if (!next) continue;
+      const child = playKnown(st, act, actions);
+      if (!child) continue;
 
       let score: number;
       if (i === 0) {
-        score = -negamax(next, depth - 1, -beta, -alpha, plyFromRoot + 1);
+        score = -negamax(child.state, child.legal, depth - 1, -beta, -alpha, plyFromRoot + 1);
       } else {
         // Principal Variation Search (null-window scout first for sharp pruning).
-        score = -negamax(next, depth - 1, -alpha - 1, -alpha, plyFromRoot + 1);
+        score = -negamax(child.state, child.legal, depth - 1, -alpha - 1, -alpha, plyFromRoot + 1);
         if (!timedOut && score > alpha && score < beta) {
-          score = -negamax(next, depth - 1, -beta, -alpha, plyFromRoot + 1);
+          score = -negamax(child.state, child.legal, depth - 1, -beta, -alpha, plyFromRoot + 1);
         }
       }
 
@@ -811,8 +811,8 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
       }
 
       const act = orderedRoot[i].action;
-      const next = play(searchRoot, act);
-      if (!next) continue;
+      const child = playKnown(searchRoot, act, rootActions);
+      if (!child) continue;
 
       let score: number;
       if (cfg.varietyCp > 0) {
@@ -820,13 +820,13 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
         const wideAlpha = iterBestScore > -MATE_THRESHOLD
           ? Math.max(-INF, iterBestScore - cfg.varietyCp - 5)
           : alpha;
-        score = -negamax(next, depth - 1, -beta, -wideAlpha, 1);
+        score = -negamax(child.state, child.legal, depth - 1, -beta, -wideAlpha, 1);
       } else if (i === 0) {
-        score = -negamax(next, depth - 1, -beta, -alpha, 1);
+        score = -negamax(child.state, child.legal, depth - 1, -beta, -alpha, 1);
       } else {
-        score = -negamax(next, depth - 1, -alpha - 1, -alpha, 1);
+        score = -negamax(child.state, child.legal, depth - 1, -alpha - 1, -alpha, 1);
         if (!timedOut && score > alpha && score < beta) {
-          score = -negamax(next, depth - 1, -beta, -alpha, 1);
+          score = -negamax(child.state, child.legal, depth - 1, -beta, -alpha, 1);
         }
       }
 

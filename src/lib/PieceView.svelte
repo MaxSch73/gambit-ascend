@@ -52,16 +52,16 @@
   @keyframes evo-in { from { opacity: 0; transform: scale(1.2); box-shadow: inset 0 0 0 8cqw #fff1c4; } }
   .evo-mark {
     position: absolute; left: 50%; bottom: 2%;
-    width: clamp(14px, 26cqw, 20px); height: clamp(10px, 18cqw, 14px);
+    width: clamp(16px, 30cqw, 23px); height: clamp(11.5px, 20.5cqw, 16px);
     padding: 1px 3px; border-radius: 99px;
     background: var(--evo-lo); box-shadow: 0 0 0 1px var(--evo-hi);
     transform: translateX(-50%); color: var(--evo-hi);
   }
-  .pips { position: absolute; left: 26%; right: 26%; bottom: 5%; display: flex; gap: max(2px, 5cqw); }
-  .pips i { flex: 1; height: clamp(3px, 4.4cqw, 4.5px); border-radius: 1px; background: rgb(27 23 20 / .55); box-shadow: 0 0 0 1px rgb(241 233 218 / .3); }
+  .pips { position: absolute; left: 24%; right: 24%; bottom: 5%; display: flex; gap: max(2px, 5cqw); }
+  .pips i { flex: 1; height: clamp(3.5px, 5cqw, 5.5px); border-radius: 1.5px; background: rgb(27 23 20 / .55); box-shadow: 0 0 0 1px rgb(241 233 218 / .3); }
   .pips i.on { background: var(--evo); box-shadow: 0 0 0 1px var(--evo-lo); }
 
-  .b { position: relative; display: block; width: clamp(10px, 22cqw, 16px); height: clamp(10px, 22cqw, 16px); flex: none; }
+  .b { position: relative; display: block; width: clamp(11.5px, 25.5cqw, 19px); height: clamp(11.5px, 25.5cqw, 19px); flex: none; }
   .b.tl { position: absolute; top: 4.5%; left: 4.5%; }
   .tr-stack {
     position: absolute; top: 4.5%; right: 4.5%;
@@ -72,8 +72,8 @@
   .b.champ.ready { color: var(--champ); --icon-rim: var(--ink); }
   .b .n {
     position: absolute; left: 100%; top: 50%; transform: translate(2px, -50%);
-    font: 600 clamp(8.5px, 14.5cqw, 11px)/1.05 var(--ui); font-style: normal;
-    background: var(--champ); color: #fff; padding: 1px 3.5px; border-radius: 99px;
+    font: 600 clamp(9.5px, 16cqw, 12.5px)/1.05 var(--ui); font-style: normal;
+    background: var(--champ); color: #fff; padding: 1px 4px; border-radius: 99px;
     box-shadow: 0 0 0 1px rgb(27 23 20 / .6);
   }
   .b.frost { color: var(--hero-hi); }

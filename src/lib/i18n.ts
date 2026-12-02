@@ -51,16 +51,16 @@ const EVO_COPY: Record<Lang, Partial<Record<Kind, { name: string; text: string }
 
 const HERO_COPY: Record<Lang, Partial<Record<Kind, { name: string; text: string }>>> = {
   de: {
-    p: { name: 'Schildträger', text: 'Schützt sich selbst und eigene Figuren (nicht den König) direkt links und rechts für 1 gegnerischen Zug.' },
-    n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (ohne Schach).' },
-    b: { name: 'Seher', text: 'Versteinert die erste gegnerische Figur (nicht den König) auf einer Diagonale für 2 gegnerische Züge: eingefroren und unschlagbar.' },
-    r: { name: 'Bollwerk', text: 'Unschlagbar für die nächsten 2 gegnerischen Züge, darf dafür im nächsten eigenen Zug nicht ziehen.' },
+    p: { name: 'Schildträger', text: 'Schützt sich selbst und eigene Figuren (nicht den König) direkt links und rechts für 2 gegnerische Züge.' },
+    n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (auch versteinert, ohne Schach).' },
+    b: { name: 'Seher', text: 'Versteinert die erste gegnerische Figur (nicht den König) auf einer Diagonale für 2 gegnerische Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.' },
+    r: { name: 'Bollwerk', text: 'Unschlagbar für die nächsten 2 gegnerischen Züge.' },
   },
   en: {
-    p: { name: 'Shieldbearer', text: 'Shields itself and non-king allies directly to its left and right for 1 enemy turn.' },
-    n: { name: 'Scout', text: 'Swaps places with a friendly Rook, Bishop, or Knight within knight’s reach (without giving check).' },
-    b: { name: 'Seer', text: 'Petrifies the first enemy non-king piece along a diagonal for 2 enemy turns: frozen and uncapturable.' },
-    r: { name: 'Bulwark', text: 'Cannot be captured for the opponent’s next 2 turns, but cannot move on your next turn.' },
+    p: { name: 'Shieldbearer', text: 'Shields itself and non-king allies directly to its left and right for 2 enemy turns.' },
+    n: { name: 'Scout', text: 'Swaps places with a friendly Rook, Bishop, or Knight within knight’s reach (even if petrified, without giving check).' },
+    b: { name: 'Seer', text: 'Petrifies the first enemy non-king piece along a diagonal for 2 enemy turns: it cannot move, attack, or be captured.' },
+    r: { name: 'Bulwark', text: 'Cannot be captured for the opponent’s next 2 turns.' },
   },
 };
 
@@ -69,7 +69,7 @@ const CHAMP_COPY: Record<Lang, Record<'k' | 'q', { name: string; text: string; c
     k: {
       name: 'Monarch',
       text: 'Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld, ohne zu springen. Geht auch aus dem Schach heraus.',
-      cost: 'Keine Rochade.',
+      cost: 'Gleitet er vor der Rochade, ist sie verloren.',
     },
     q: {
       name: 'Kaiserin',
@@ -81,7 +81,7 @@ const CHAMP_COPY: Record<Lang, Record<'k' | 'q', { name: string; text: string; c
     k: {
       name: 'Monarch',
       text: 'Slides up to 2 squares straight or diagonally to an empty, safe square without jumping, even out of check.',
-      cost: 'No castling.',
+      cost: 'Sliding before castling gives up castling.',
     },
     q: {
       name: 'Empress',
@@ -178,6 +178,7 @@ const RESULT_REASONS_EN: Record<string, string> = {
   'Weiß gibt auf': 'White resigned',
   'Schwarz gibt auf': 'Black resigned',
   'Zeit abgelaufen': 'Time out',
+  'Zeit abgelaufen (ungenügendes Material)': 'Time out (insufficient material)',
   'Remis nach Vereinbarung': 'Draw by agreement',
   'Gegner getrennt': 'Opponent disconnected',
   'Verbindung getrennt': 'Connection lost',
@@ -205,6 +206,7 @@ const DE = {
   soundOffTitle: 'Ton aus',
   soundOnTitle: 'Ton an',
   themeTitle: 'Brettfarben wechseln',
+  piecesTitle: 'Figurensatz wechseln',
   langAria: 'Sprache: Deutsch, zu Englisch wechseln',
   langTitle: 'Switch to English',
   rules: 'Regeln',
@@ -271,9 +273,15 @@ const DE = {
   // Bedenkzeit & Remis
   timeControlLabel: 'Bedenkzeit',
   tcNone: 'Unbegrenzt',
+  tc2_1: '2+1',
+  tc3_0: '3+0',
+  tc3_2: '3+2',
+  tc5_0: '5+0',
   tc5_3: '5+3',
+  tc10_0: '10+0',
   tc10_5: '10+5',
   tc15_10: '15+10',
+  tc30_0: '30+0',
   timeOut: 'Zeit abgelaufen',
   offerDraw: 'Remis anbieten',
   drawOffered: 'Remis angeboten',
@@ -387,6 +395,7 @@ const DE = {
   peerDisconnected: 'Dein Gegner ist nicht verbunden. Sobald er den Link wieder öffnet, geht die Partie weiter.',
   resign: 'Aufgeben',
   confirmResign: 'Wirklich aufgeben?',
+  confirmLeave: 'Wirklich verlassen?',
   resultBtn: 'Ergebnis',
   flipBoardTitle: 'Brett drehen',
   flip: 'Drehen',
@@ -446,8 +455,8 @@ const DE = {
   legendChampReady: 'Rote Krone: Champion-Fähigkeit bereit.',
   legendKingOnly: 'Punkte: Kaiserin zieht gerade nur wie ein König.',
   legendShield: 'Blauer Rahmen mit Schild: kann gerade nicht geschlagen werden.',
-  legendFrozen: 'Schraffiert mit Schloss: versteinert oder eingefroren, darf nicht ziehen.',
-  legendBulwark: 'Schild und Schloss: unschlagbar und eingefroren (Bollwerk oder vom Seher versteinert).',
+  legendFrozen: 'Schraffiert mit Schloss: versteinert, zieht nicht und greift nicht an.',
+  legendBulwark: 'Schild und Schloss: vom Seher versteinert, unschlagbar und ohne Wirkung.',
   legendMoveDot: 'Punkt: legaler Zug auf ein freies Feld.',
   legendCapture: 'Ecken: legaler Schlagzug.',
   legendEvoMove: 'Goldener Punkt oder goldene Ecken: Zug, den erst die Evolution erlaubt.',
@@ -488,6 +497,7 @@ const EN: Dict = {
   soundOffTitle: 'Mute',
   soundOnTitle: 'Unmute',
   themeTitle: 'Switch board theme',
+  piecesTitle: 'Switch piece set',
   langAria: 'Language: English, switch to German',
   langTitle: 'Auf Deutsch wechseln',
   rules: 'Rules',
@@ -554,9 +564,15 @@ const EN: Dict = {
   // Time controls & draw offer
   timeControlLabel: 'Time control',
   tcNone: 'Unlimited',
+  tc2_1: '2+1',
+  tc3_0: '3+0',
+  tc3_2: '3+2',
+  tc5_0: '5+0',
   tc5_3: '5+3',
+  tc10_0: '10+0',
   tc10_5: '10+5',
   tc15_10: '15+10',
+  tc30_0: '30+0',
   timeOut: 'Time out',
   offerDraw: 'Offer draw',
   drawOffered: 'Draw offered',
@@ -670,6 +686,7 @@ const EN: Dict = {
   peerDisconnected: 'Your opponent isn’t connected. The game continues once they open the link again.',
   resign: 'Resign',
   confirmResign: 'Really resign?',
+  confirmLeave: 'Leave game?',
   resultBtn: 'Result',
   flipBoardTitle: 'Flip board',
   flip: 'Flip',
@@ -729,8 +746,8 @@ const EN: Dict = {
   legendChampReady: 'Red crown: Champion ability ready.',
   legendKingOnly: 'Dots: Empress can only move like a king right now.',
   legendShield: 'Blue frame with shield: cannot be captured right now.',
-  legendFrozen: 'Hatched with lock: petrified or frozen, cannot move.',
-  legendBulwark: 'Shield and lock: can’t be captured and can’t move (Bulwark, or petrified by Seer).',
+  legendFrozen: 'Hatched with lock: petrified, cannot move or attack.',
+  legendBulwark: 'Shield and lock: petrified by the Seer, can’t be captured and has no effect.',
   legendMoveDot: 'Dot: legal move to an empty square.',
   legendCapture: 'Corners: legal capture.',
   legendEvoMove: 'Gold dot or gold corners: a move only the Evolution allows.',
@@ -803,9 +820,15 @@ export function timeControlName(id: TimeControlId, lang: Lang): string {
   const d = DICT[lang];
   switch (id) {
     case 'none': return d.tcNone;
+    case '2+1': return d.tc2_1;
+    case '3+0': return d.tc3_0;
+    case '3+2': return d.tc3_2;
+    case '5+0': return d.tc5_0;
     case '5+3': return d.tc5_3;
+    case '10+0': return d.tc10_0;
     case '10+5': return d.tc10_5;
     case '15+10': return d.tc15_10;
+    case '30+0': return d.tc30_0;
   }
 }
 
@@ -821,6 +844,9 @@ export function keyMomentLabel(kind: KeyMoment['kind'], lang: Lang): string {
 
 export const themeAria = (name: string, lang: Lang) =>
   lang === 'de' ? `Brettfarben: ${name}, wechseln` : `Board colors: ${name}, change`;
+
+export const piecesAria = (name: string, lang: Lang) =>
+  lang === 'de' ? `Figuren: ${name}, wechseln` : `Pieces: ${name}, change`;
 
 export const connReadyText = (name: string, lang: Lang) =>
   lang === 'de' ? `${name} ist verbunden` : `${name} connected`;

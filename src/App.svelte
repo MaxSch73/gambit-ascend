@@ -7,11 +7,11 @@
   import RulesDrawer from './RulesDrawer.svelte';
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon from './lib/Icon.svelte';
-  import { prefs, nextTheme, toggleLang, toggleSound } from './lib/prefs.svelte';
+  import { pieceUrl } from './lib/pieces';
+  import { prefs, PIECE_SETS, nextPieces, nextTheme, toggleLang, toggleSound } from './lib/prefs.svelte';
   import {
-    botLevelName, champCopy, connReadyText, evoCopy, formatDesc, formatName, formatResultReason,
-    heroCopy, netErrorText, pieceName, t, themeAria, themeName as getThemeName, timeControlName,
-    winsText, type NetErrorKey,
+    botLevelName, champCopy, connReadyText, evoCopy, formatDesc, formatName, formatResultReason, heroCopy,
+    netErrorText, pieceName, piecesAria, t, themeAria, themeName as getThemeName, timeControlName, winsText, type NetErrorKey,
   } from './lib/i18n';
   import { unlockAudio } from './lib/sound';
   import {
@@ -62,6 +62,7 @@
     isTimeControlId,
     P2P_CLOCK_TOLERANCE_MS,
     TIME_CONTROLS,
+    timeoutResult,
     type ClockState,
     type TimeControlId,
   } from './lib/clock';
@@ -606,7 +607,7 @@
         const flagged = clockCheckFlag(clock, now);
         if (flagged) {
           clock = clockStop({ ...clock, flagged, ms: { ...clock.ms, [flagged]: 0 } }, now);
-          finishGame({ winner: other(flagged), reason: 'Zeit abgelaufen' });
+          finishGame(timeoutResult(cur.s, flagged));
           if (cur.id && peerConnected && seatShown) net?.send('flag', { match: cur.id, c: flagged });
           return;
         }
@@ -765,7 +766,15 @@
     const rec = readJson(recKey(code, host), null, parseMatchRecord);
     if (rec) {
       applyStart(rec.start, rec.state, rec.actions, rec.id, rec.key, rec.format, rec.tc);
-      if (clock && rec.clock) clock = { ...clock, ...rec.clock, flagged: null };
+      if (clock && rec.clock) {
+        clock = {
+          ...clock,
+          ...rec.clock,
+          running: rec.state.result ? false : rec.clock.running,
+          flagged: null,
+          stopped: !!rec.state.result,
+        };
+      }
       peerGone = true;
       if (!rec.state.result) disconnectedAt = Date.now();
     }
@@ -1080,7 +1089,7 @@
       // Nur akzeptieren, wenn die Uhr auch lokal innerhalb der P2P-Toleranz abgelaufen ist.
       if (clockRemaining(clock, d.c, now) <= P2P_CLOCK_TOLERANCE_MS) {
         clock = clockStop({ ...clock, flagged: d.c, ms: { ...clock.ms, [d.c]: 0 } }, now);
-        finishGame({ winner: other(d.c), reason: 'Zeit abgelaufen' });
+        finishGame(timeoutResult(g.s, d.c));
       }
     });
 
@@ -1245,7 +1254,7 @@
       const adv = clockAdvanceMove(nextClock, g.s.turn, now);
       if (adv.flagged) {
         clock = clockStop(adv, now);
-        finishGame({ winner: other(adv.flagged), reason: 'Zeit abgelaufen' });
+        finishGame(timeoutResult(g.s, adv.flagged));
         if (g.id && peerConnected && seatShown) net?.send('flag', { match: g.id, c: adv.flagged });
         return;
       }
@@ -1307,6 +1316,7 @@
           : tr.connWaiting,
   );
   const curThemeName = $derived(getThemeName(prefs.board, prefs.lang));
+  const curPiecesName = $derived(PIECE_SETS.find((p) => p.id === prefs.pieces)?.name ?? 'Merida');
 
   $effect(() => {
     document.documentElement.classList.toggle('no-motion', !prefs.motion);
@@ -1472,6 +1482,15 @@
       title={tr.themeTitle}
     >
       <span class="swatch" data-board={prefs.board}></span><span class="lbl">{curThemeName}</span>
+    </button>
+    <button
+      type="button"
+      class="link"
+      onclick={nextPieces}
+      aria-label={piecesAria(curPiecesName, prefs.lang)}
+      title={tr.piecesTitle}
+    >
+      <img class="piece-ico" src={pieceUrl('w', 'n')} alt="" /><span class="lbl">{curPiecesName}</span>
     </button>
     <button
       type="button"
@@ -1922,10 +1941,14 @@
     background: conic-gradient(var(--sq-light) 0 25%, var(--sq-dark) 0 50%, var(--sq-light) 0 75%, var(--sq-dark) 0);
     box-shadow: 0 0 0 1px rgb(0 0 0 / .45);
   }
-  @media (max-width: 560px) {
+  .piece-ico { width: 18px; height: 18px; display: block; flex: none; }
+  @media (max-width: 640px) {
     .lbl { display: none; }
+  }
+  @media (max-width: 560px) {
     .top { padding: 0 8px 0 14px; }
-    .top nav { gap: 4px; }
+    .top nav { gap: 3px; }
+    .link { min-width: 32px; padding: 0 6px; }
   }
 
   main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 40px; }

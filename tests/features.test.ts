@@ -1,6 +1,7 @@
 // Tests für Modi, Schachuhr, Replay-Links/PGN und Emotes: node --no-warnings tests/features.test.ts
 import assert from 'node:assert/strict';
 import {
+  createPosition,
   legalActions,
   newGame,
   play,
@@ -38,6 +39,7 @@ import {
   getTimeControl,
   isAbandoned,
   isTimeControlId,
+  timeoutResult,
 } from '../src/lib/clock.ts';
 import {
   REPLAY_HASH_PREFIX,
@@ -316,37 +318,54 @@ await test('modes: Offener Draft — Doppel-Champion-Ban überspringt Champion-S
 // 2. clock.ts — Schachuhr, Inkrement, P2P-Clamping & 60s-Abbruch
 // ============================================================
 
-await test('clock: Zeitkontrollen & Initialwerte', () => {
+await test('clock: Zeitkontrollen & Uhr startet erst nach Zug 1 (Ruhe auf Ply 0)', () => {
   assert.deepEqual(
     TIME_CONTROLS.map((t) => t.id),
-    ['none', '5+3', '10+5', '15+10'],
+    ['none', '2+1', '3+0', '3+2', '5+0', '5+3', '10+0', '10+5', '15+10', '30+0'],
   );
-  assert.equal(isTimeControlId('5+3'), true);
-  assert.equal(isTimeControlId('3+0'), false);
+  assert.equal(isTimeControlId('2+1'), true);
+  assert.equal(isTimeControlId('3+0'), true);
+  assert.equal(isTimeControlId('30+0'), true);
+  assert.equal(isTimeControlId('99+0'), false);
+  assert.equal(getTimeControl('2+1').initialMs, 120_000);
+  assert.equal(getTimeControl('2+1').incrementMs, 1_000);
   assert.equal(getTimeControl('10+5').initialMs, 600_000);
   assert.equal(getTimeControl('10+5').incrementMs, 5_000);
+  assert.equal(getTimeControl('30+0').initialMs, 1_800_000);
+  assert.equal(getTimeControl('30+0').incrementMs, 0);
 
   const cNone = createClock('none', 1_000);
   assert.equal(cNone.running, false);
   assert.equal(clockRemaining(cNone, 'w', 50_000), 0);
   assert.equal(clockCheckFlag(cNone, 50_000), null);
 
+  // Vor Zug 1 (Ply 0) ruht die Uhr: Weiß verliert beim Kartenlesen keine Zeit und läuft nicht ab!
   const c5 = createClock('5+3', 1_000);
-  assert.equal(c5.running, true);
+  assert.equal(c5.running, false);
+  assert.equal(c5.stopped, false);
   assert.equal(c5.active, 'w');
   assert.equal(clockRemaining(c5, 'w', 1_000), 300_000);
   assert.equal(clockRemaining(c5, 'b', 1_000), 300_000);
-  assert.equal(clockRemaining(c5, 'w', 6_500), 294_500);
-  assert.equal(clockRemaining(c5, 'b', 6_500), 300_000);
+  assert.equal(clockRemaining(c5, 'w', 65_000), 300_000);
+  assert.equal(clockRemaining(c5, 'b', 65_000), 300_000);
+  assert.equal(clockCheckFlag(c5, 999_000), null);
+
+  // Aufgabe vor Zug 1: clockStop setzt stopped=true, danach startet kein verspäteter Zug die Uhr
+  const stoppedEarly = clockStop(c5, 5_000);
+  assert.equal(stoppedEarly.running, false);
+  assert.equal(stoppedEarly.stopped, true);
+  assert.deepEqual(clockAdvanceMove(stoppedEarly, 'w', 6_000), stoppedEarly);
 });
 
-await test('clock: Zugabschluss zieht Zeit ab, addiert Inkrement und wechselt Spieler', () => {
-  let c = createClock('5+3', 10_000);
-  // Weiß zieht nach 5 s: 300_000 - 5_000 + 3_000 = 298_000
-  c = clockAdvanceMove(c, 'w', 15_000);
+await test('clock: Zug 1 startet Schwarz-Uhr ohne Abzug/Inkrement; ab Zug 2 normaler Zeitabzug & Inkrement', () => {
+  let c = createClock('5+3', 1_000);
+  // Weiß zieht nach 9 s Bedenkzeit auf Ply 0: volle 300_000 ms bleiben, KEIN +3000 ms Inkrement, Schwarz-Uhr startet!
+  c = clockAdvanceMove(c, 'w', 10_000);
+  assert.equal(c.running, true);
+  assert.equal(c.stopped, false);
   assert.equal(c.active, 'b');
   assert.equal(c.flagged, null);
-  assert.equal(c.ms.w, 298_000);
+  assert.equal(c.ms.w, 300_000);
   assert.equal(c.ms.b, 300_000);
 
   // Falscher Spieler darf Uhr nicht verändern
@@ -354,21 +373,30 @@ await test('clock: Zugabschluss zieht Zeit ab, addiert Inkrement und wechselt Sp
   assert.deepEqual(same, c);
 
   // Schwarz zieht nach 12 s: 300_000 - 12_000 + 3_000 = 291_000
-  c = clockAdvanceMove(c, 'b', 27_000);
+  c = clockAdvanceMove(c, 'b', 22_000);
   assert.equal(c.active, 'w');
   assert.equal(c.ms.b, 291_000);
-  assert.equal(clockRemaining(c, 'w', 27_000), 298_000);
+  assert.equal(clockRemaining(c, 'w', 22_000), 300_000);
 
-  // Stop friert Restzeit ein
+  // Weiß zieht (2. Zug) nach 5 s: 300_000 - 5_000 + 3_000 = 298_000
+  c = clockAdvanceMove(c, 'w', 27_000);
+  assert.equal(c.active, 'b');
+  assert.equal(c.ms.w, 298_000);
+
+  // Stop friert Restzeit ein und markiert stopped=true
   const stopped = clockStop(c, 30_000);
   assert.equal(stopped.running, false);
-  assert.equal(stopped.ms.w, 295_000);
-  assert.equal(clockRemaining(stopped, 'w', 99_000), 295_000);
+  assert.equal(stopped.stopped, true);
+  assert.equal(stopped.ms.b, 288_000);
+  assert.equal(clockRemaining(stopped, 'b', 99_000), 288_000);
   assert.equal(clockCheckFlag(stopped, 999_000), null);
 });
 
 await test('clock: Zeitüberschreitung wird VOR dem Inkrement erkannt', () => {
-  const c0 = createClock('5+3', 0);
+  // Zug 1 von Weiß und Schwarz abgeschlossen -> Weiß ist bei t=0 mit vollen 300_000 ms am Zug
+  const c0 = clockAdvanceMove(clockAdvanceMove(createClock('5+3', 0), 'w', 0), 'b', 0);
+  assert.equal(c0.running, true);
+  assert.equal(c0.active, 'w');
   assert.equal(clockCheckFlag(c0, 299_999), null);
   assert.equal(clockCheckFlag(c0, 300_000), 'w');
   assert.equal(clockRemaining(c0, 'w', 350_000), 0);
@@ -377,6 +405,7 @@ await test('clock: Zeitüberschreitung wird VOR dem Inkrement erkannt', () => {
   const flagged = clockAdvanceMove(c0, 'w', 300_000);
   assert.equal(flagged.flagged, 'w');
   assert.equal(flagged.running, false);
+  assert.equal(flagged.stopped, true);
   assert.equal(flagged.ms.w, 0);
   assert.equal(clockCheckFlag(flagged, 301_000), 'w');
 
@@ -393,7 +422,7 @@ await test('clock: Zeitüberschreitung wird VOR dem Inkrement erkannt', () => {
 });
 
 await test('clock: P2P-Latenz-Toleranz (±4000 ms) fängt Netzverzögerung ab und verhindert Manipulation', () => {
-  const c0 = createClock('5+3', 0);
+  const c0 = clockAdvanceMove(clockAdvanceMove(createClock('5+3', 0), 'w', 0), 'b', 0);
   // Lokal nach 5 s: 300_000 - 5_000 + 3_000 = 298_000
   // Remote meldet 298_800 (800 ms Netzlatenz, innerhalb ±4000 ms) -> exakt übernommen
   const synced = clockAdvanceMove(c0, 'w', 5_000, 298_800);
@@ -410,6 +439,38 @@ await test('clock: P2P-Latenz-Toleranz (±4000 ms) fängt Netzverzögerung ab un
   // NaN / Infinity wird sicher ignoriert
   assert.equal(clockAdvanceMove(c0, 'w', 5_000, Number.NaN).ms.w, 298_000);
   assert.equal(clockAdvanceMove(c0, 'w', 5_000, Number.POSITIVE_INFINITY).ms.w, 298_000);
+});
+
+await test('clock: FIDE-Zeitüberschreitung gegen blanken König ergibt Remis (timeoutResult)', () => {
+  // Weiß läuft die Zeit ab, aber Schwarz hat NUR noch den König -> Remis!
+  const loneBlackKing = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('d1'), c: 'w', k: 'q' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+    ],
+  });
+  assert.deepEqual(timeoutResult(loneBlackKing, 'w'), {
+    winner: null,
+    reason: 'Zeit abgelaufen (ungenügendes Material)',
+  });
+  // Umgekehrt: Läuft Schwarz die Zeit ab, hat Weiß noch eine Dame -> Weiß gewinnt!
+  assert.deepEqual(timeoutResult(loneBlackKing, 'b'), {
+    winner: 'w',
+    reason: 'Zeit abgelaufen',
+  });
+  // Hat der Gegner mindestens noch eine Figur (z. B. Bauer oder Springer), gewinnt er auf Zeit
+  const blackHasKnight = createPosition({
+    pieces: [
+      { sq: sq('e1'), c: 'w', k: 'k' },
+      { sq: sq('e8'), c: 'b', k: 'k' },
+      { sq: sq('g8'), c: 'b', k: 'n' },
+    ],
+  });
+  assert.deepEqual(timeoutResult(blackHasKnight, 'w'), {
+    winner: 'b',
+    reason: 'Zeit abgelaufen',
+  });
 });
 
 await test('clock: formatClock (MM:SS und Zehntelsekunden unter 10 s)', () => {

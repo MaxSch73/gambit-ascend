@@ -30,7 +30,7 @@ const test = (name: string, fn: () => void) => {
   console.log('ok', name);
 };
 
-const isRebalancedEngine = CHAMP_FIRST_PLY === 16 && EVOS.r?.need === 2;
+const isRebalancedEngine = CHAMP_FIRST_PLY === 16;
 
 test('Vollständige Kartenabdeckung: jede Karte (4 Evo, 4 Held, 2 Champion) hat mindestens ein Puzzle', () => {
   const ids = new Set(PUZZLES.map((p) => p.id));
@@ -269,7 +269,7 @@ test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', ()
     assert.equal(play(s1, { t: 'move', from: parseSq('g6'), to: parseSq('e4') }), null, 'Lg6 darf Bollwerk-Turm nicht schlagen');
     const s2 = play(s1, p.steps[0].reply!)!;
     assert.ok(s2);
-    assert.ok(isFrozen(s2, s2.board[parseSq('e4')]!), 'Turm im eigenen Zug eingefroren');
+    assert.ok(isShielded(s2, s2.board[parseSq('e4')]!), 'Turm weiter geschützt');
     for (const unpin of p.steps[1].accept) {
       const s3 = play(s2, unpin)!;
       assert.ok(s3, 'Entfesselungszug legal');

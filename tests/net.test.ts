@@ -342,18 +342,25 @@ await test('parseMatchRecord prüft gespeicherte Partien vollständig', () => {
   assert.equal(parseMatchRecord({ id, key, start: { ...start, hostColor: 'x' }, actions }), null);
   assert.equal(parseMatchRecord({ id, key, start, actions })?.at, 0);
 
-  // Ende ohne Zug (Zeit, Remis, Abbruch) bleibt nach Neuladen erhalten
+  // Ende ohne Zug (Zeit, FIDE-Zeitremis gegen blanken König, Remis, Abbruch) bleibt nach Neuladen erhalten
   const end = { winner: 'b', reason: 'Zeit abgelaufen' };
   assert.deepEqual(parseMatchRecord({ id, key, start, actions, end })?.state.result, end);
+  const loneKingTimeout = { winner: null, reason: 'Zeit abgelaufen (ungenügendes Material)' };
+  assert.deepEqual(parseMatchRecord({ id, key, start, actions, end: loneKingTimeout })?.state.result, loneKingTimeout);
   assert.equal(parseMatchRecord({ id, key, start, actions, end: { winner: 'x', reason: 'r' } })?.state.result, null);
   assert.equal(parseMatchRecord({ id, key, start, actions, end: { winner: null, reason: 'x'.repeat(61) } })?.state.result, null);
 
-  // Bedenkzeit, Format und Uhrenstand überstehen Neuladen
+  // Bedenkzeit (inkl. neue Modi & ruhende Uhr auf Ply 0), Format und Uhrenstand überstehen Neuladen
   const clock = { ms: { w: 250_000, b: 290_000 }, active: 'w', lastTick: 1_000, running: true };
   const timed = parseMatchRecord({ id, key, start, actions, format: 'mirror', tc: '5+3', clock });
   assert.equal(timed?.format, 'mirror');
   assert.equal(timed?.tc, '5+3');
   assert.deepEqual(timed?.clock, clock);
+  const preMoveClock = { ms: { w: 120_000, b: 120_000 }, active: 'w', lastTick: 500, running: false };
+  const preMove = parseMatchRecord({ id, key, start, actions: [], format: 'free', tc: '2+1', clock: preMoveClock });
+  assert.equal(preMove?.tc, '2+1');
+  assert.deepEqual(preMove?.clock, preMoveClock);
+  assert.equal(parseMatchRecord({ id, key, start, actions, tc: '30+0', clock })?.tc, '30+0');
   const bad = parseMatchRecord({ id, key, start, actions, format: 'x', tc: '99+0', clock });
   assert.equal(bad?.format, undefined);
   assert.equal(bad?.tc, undefined);

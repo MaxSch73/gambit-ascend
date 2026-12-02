@@ -141,7 +141,7 @@ export const PUZZLES: readonly Puzzle[] = [
     setup: {
       pieces: [
         { sq: sq('g1'), c: 'w', k: 'k' },
-        { sq: sq('c5'), c: 'w', k: 'n', charge: 3 },
+        { sq: sq('c5'), c: 'w', k: 'n', charge: 4 },
         { sq: sq('f2'), c: 'w', k: 'p' },
         { sq: sq('g2'), c: 'w', k: 'p' },
         { sq: sq('h2'), c: 'w', k: 'p' },
@@ -223,7 +223,7 @@ export const PUZZLES: readonly Puzzle[] = [
     setup: {
       pieces: [
         { sq: sq('g1'), c: 'w', k: 'k' },
-        { sq: sq('e1'), c: 'w', k: 'r', charge: 2 },
+        { sq: sq('e1'), c: 'w', k: 'r', charge: 3 },
         { sq: sq('e5'), c: 'w', k: 'p' },
         { sq: sq('g2'), c: 'w', k: 'p' },
         { sq: sq('h2'), c: 'w', k: 'p' },
@@ -384,8 +384,8 @@ export const PUZZLES: readonly Puzzle[] = [
       en: 'Your Rook on e4 is pinned to your King on b1 by Bg6. Use Bulwark first, then step your King off the diagonal.',
     },
     hint: {
-      de: 'Setz das Bollwerk auf Te4 ein: 2 gegnerische Züge unschlagbar, 1 eigenen Zug unbeweglich. Danach zieh Kb1 nach a1 oder c1.',
-      en: 'Use Bulwark on Re4: it can’t be captured for 2 enemy turns and can’t move for 1 of yours. Then play Kb1-a1 or Kb1-c1.',
+      de: 'Setz das Bollwerk auf Te4 ein: 2 gegnerische Züge unschlagbar. Danach zieh Kb1 nach a1 oder c1.',
+      en: 'Use Bulwark on Re4: it can’t be captured for 2 enemy turns. Then play Kb1-a1 or Kb1-c1.',
     },
     success: {
       de: 'Richtig. Das Bollwerk hält zwei gegnerische Züge, also ist Te4 auch nach dem Königszug noch geschützt und kommt danach frei.',
@@ -571,7 +571,7 @@ export const PUZZLES: readonly Puzzle[] = [
         { sq: sq('h2'), c: 'w', k: 'p' },
         { sq: sq('d7'), c: 'w', k: 'q' },
         { sq: sq('g8'), c: 'b', k: 'k' },
-        { sq: sq('e5'), c: 'b', k: 'n', charge: 3 },
+        { sq: sq('e5'), c: 'b', k: 'n', charge: 4 },
         { sq: sq('f7'), c: 'b', k: 'p' },
         { sq: sq('g7'), c: 'b', k: 'p' },
         { sq: sq('h7'), c: 'b', k: 'p' },
@@ -645,7 +645,7 @@ export const PUZZLES: readonly Puzzle[] = [
     setup: {
       pieces: [
         { sq: sq('h2'), c: 'w', k: 'k' },
-        { sq: sq('b1'), c: 'w', k: 'r', charge: 2 },
+        { sq: sq('b1'), c: 'w', k: 'r', charge: 3 },
         { sq: sq('e3'), c: 'w', k: 'p' },
         { sq: sq('g2'), c: 'w', k: 'p' },
         { sq: sq('e6'), c: 'b', k: 'k' },
@@ -769,12 +769,12 @@ export const PUZZLES: readonly Puzzle[] = [
       en: 'Your Rook on h7 stands right next to Black’s King. Ra1-a8+ still fails to K×h7. Mate in 2.',
     },
     hint: {
-      de: 'Mach den Turm h7 mit dem Bollwerk unschlagbar. Er darf danach einen Zug nicht ziehen, bewacht aber weiter die 7. Reihe und die h-Linie.',
-      en: 'Make the Rook on h7 untouchable with Bulwark. It can’t move for one turn, but it still guards the 7th rank and the h-file.',
+      de: 'Mach den Turm h7 mit dem Bollwerk unschlagbar. Er bewacht weiter die 7. Reihe und die h-Linie.',
+      en: 'Make the Rook on h7 untouchable with Bulwark. It keeps guarding the 7th rank and the h-file.',
     },
     success: {
-      de: 'Matt. Der König darf den Bollwerk-Turm nicht schlagen, und Ta1-a8# sperrt ihn ein.',
-      en: 'Mate. The King can’t take the Bulwark Rook, and Ra1-a8# shuts him in.',
+      de: 'Matt. Der König darf den Bollwerk-Turm nicht schlagen, also setzt Ta1-a8# oder Th7-h8# matt.',
+      en: 'Mate. The King can’t take the Bulwark Rook, so Ra1-a8# or Rh7-h8# is mate.',
     },
     setup: {
       pieces: [
@@ -795,7 +795,7 @@ export const PUZZLES: readonly Puzzle[] = [
     },
     steps: [
       { accept: [hero('h7')], reply: mv('d6', 'd5') },
-      { accept: [mv('a1', 'a8')] },
+      { accept: [mv('a1', 'a8'), mv('h7', 'h8')] },
     ],
   },
   {
@@ -906,7 +906,7 @@ export const PUZZLES: readonly Puzzle[] = [
       pieces: [
         { sq: sq('f1'), c: 'w', k: 'k' },
         { sq: sq('g1'), c: 'w', k: 'b' },
-        { sq: sq('h1'), c: 'w', k: 'r', charge: 2 },
+        { sq: sq('h1'), c: 'w', k: 'r', charge: 3 },
         { sq: sq('f2'), c: 'w', k: 'n' },
         { sq: sq('g2'), c: 'w', k: 'p' },
         { sq: sq('h2'), c: 'w', k: 'p' },

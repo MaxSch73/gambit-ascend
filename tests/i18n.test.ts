@@ -7,8 +7,8 @@ import {
 import {
   DICT, botLevelName, champCopy, detectLang, draftRemainingPicksText, draftStepOfText,
   evoCopy, forfeitCountdownText, formatDesc, formatName, formatNotation, formatResultReason,
-  heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, presetName,
-  puzzleProgressText, slotChampRuleText, themeName, timeControlName,
+  heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, piecesAria, presetName,
+  puzzleProgressText, slotChampRuleText, themeAria, themeName, timeControlName,
   type Lang, type NetErrorKey, type PresetId, type ThemeId,
 } from '../src/lib/i18n.ts';
 import { abilityHint, parseNotation } from '../src/lib/ui.ts';
@@ -72,10 +72,12 @@ test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert und sp
     assert.equal(heroCopy(k, 'en')?.name, expectedEnHeroes[k]);
     assert.ok((heroCopy(k, 'en')?.text.length ?? 0) > 10);
   }
-  assert.match(heroCopy('n', 'de')!.text, /Turm, Läufer oder Springer/);
-  assert.match(heroCopy('n', 'en')!.text, /Rook, Bishop, or Knight/);
-  assert.match(heroCopy('b', 'de')!.text, /Versteinert.*2/);
-  assert.match(heroCopy('b', 'en')!.text, /Petrifies.*2/);
+  assert.match(heroCopy('n', 'de')!.text, /Turm, Läufer oder Springer.*auch versteinert/);
+  assert.match(heroCopy('n', 'en')!.text, /Rook, Bishop, or Knight.*even if petrified/);
+  assert.match(heroCopy('b', 'de')!.text, /Versteinert.*2.*greift nicht an/);
+  assert.match(heroCopy('b', 'en')!.text, /Petrifies.*2.*attack/);
+  assert.equal(heroCopy('r', 'de')!.text, 'Unschlagbar für die nächsten 2 gegnerischen Züge.');
+  assert.equal(heroCopy('r', 'en')!.text, 'Cannot be captured for the opponent’s next 2 turns.');
 
   const expectedEnChamps: Record<'k' | 'q', string> = { k: 'Monarch', q: 'Empress' };
   for (const k of Object.keys(CHAMPS) as ('k' | 'q')[]) {
@@ -86,8 +88,16 @@ test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert und sp
   }
   assert.match(champCopy('k', 'de').text, /Gleitet/);
   assert.match(champCopy('k', 'en').text, /Slides/);
+  assert.match(champCopy('k', 'de').cost, /Rochade/);
+  assert.match(champCopy('k', 'en').cost, /castling/);
   assert.match(champCopy('q', 'de').text, /ohne Schach/);
   assert.match(champCopy('q', 'en').text, /without giving check/);
+  assert.equal(DICT.de.confirmLeave, 'Wirklich verlassen?');
+  assert.equal(DICT.en.confirmLeave, 'Leave game?');
+  assert.match(DICT.de.legendFrozen, /greift nicht an/);
+  assert.match(DICT.en.legendFrozen, /cannot move or attack/);
+  assert.match(DICT.de.legendBulwark, /vom Seher versteinert/);
+  assert.match(DICT.en.legendBulwark, /petrified by the Seer/);
 
   // CHAMP_FIRST_PLY = 16 -> Move 9 / 9. Zug
   const firstMove = CHAMP_FIRST_PLY / 2 + 1;
@@ -102,6 +112,10 @@ test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert und sp
   assert.equal(themeName('walnut', 'en'), 'Walnut');
   assert.equal(themeName('slate', 'en'), 'Slate');
   assert.equal(themeName('tournament', 'en'), 'Tournament');
+  assert.equal(themeAria('Nussbaum', 'de'), 'Brettfarben: Nussbaum, wechseln');
+  assert.equal(themeAria('Walnut', 'en'), 'Board colors: Walnut, change');
+  assert.equal(piecesAria('Merida', 'de'), 'Figuren: Merida, wechseln');
+  assert.equal(piecesAria('Chessnut', 'en'), 'Pieces: Chessnut, change');
 
   for (const id of ['balanced', 'attack', 'fortress', 'classical'] as PresetId[]) {
     assert.ok(presetName(id, 'de').length > 0);
@@ -177,6 +191,7 @@ test('formatResultReason übersetzt alle Engine- & v2-Ergebnisgründe', () => {
     ['Weiß gibt auf', 'White resigned'],
     ['Schwarz gibt auf', 'Black resigned'],
     ['Zeit abgelaufen', 'Time out'],
+    ['Zeit abgelaufen (ungenügendes Material)', 'Time out (insufficient material)'],
     ['Remis nach Vereinbarung', 'Draw by agreement'],
     ['Gegner getrennt', 'Opponent disconnected'],
   ];
@@ -285,12 +300,14 @@ test('v2-Helfer für Formate, Bot, Uhr, Draft, Analyse & Puzzles funktionieren i
     assert.ok(botLevelName(lvl, 'de').length > 2);
     assert.ok(botLevelName(lvl, 'en').length > 2);
   }
-  for (const tc of ['none', '5+3', '10+5', '15+10'] as TimeControlId[]) {
+  for (const tc of ['none', '2+1', '3+0', '3+2', '5+0', '5+3', '10+0', '10+5', '15+10', '30+0'] as TimeControlId[]) {
     assert.ok(timeControlName(tc, 'de').length > 0);
     assert.ok(timeControlName(tc, 'en').length > 0);
   }
   assert.equal(timeControlName('none', 'de'), 'Unbegrenzt');
   assert.equal(timeControlName('none', 'en'), 'Unlimited');
+  assert.equal(timeControlName('2+1', 'de'), '2+1');
+  assert.equal(timeControlName('30+0', 'en'), '30+0');
 
   for (const kind of ['blunder', 'mistake', 'brilliant', 'turning'] as KeyMoment['kind'][]) {
     assert.ok(keyMomentLabel(kind, 'de').length > 3);

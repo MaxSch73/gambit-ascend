@@ -10,7 +10,7 @@
 - **KI-Bot im Web Worker (`src/lib/bot.ts`, `src/lib/botWorker.ts`, `src/lib/botClient.ts`)**: drei Spielstärken (`Einsteiger`, `Verein`, `Meister`), Farbwahl (`Weiß`, `Schwarz`, `Zufall`), alle drei Formate und Bedenkzeiten. Abgedeckt durch `tests/bot.test.ts`.
 - **Karten-Rätsel (`src/lib/puzzles.ts`, `src/PuzzleView.svelte`)**: zu jeder Karte mindestens ein kurzes, interaktives Rätsel (dazu Verteidigungsaufgaben und Kartenkombinationen, die Liste steht in `src/lib/puzzles.ts`) auf Deutsch und Englisch mit Fortschrittsspeicherung (`s27:puzzles`). Abgedeckt durch `tests/puzzles.test.ts`.
 - **Schachuhren, Abbruch-Timer, Remis-Angebot & Reaktionen (`src/lib/clock.ts`, `src/lib/emotes.ts`, `src/EmoteBar.svelte`)**:
-  - Bedenkzeiten `Unbegrenzt`, `5+3`, `10+5` und `15+10` mit Zehntelsekunden unter 10 s, P2P-Uhrensynchronisation (±4 s Toleranz) und Zeitüberschreitung.
+  - Bedenkzeiten laut `TIME_CONTROLS` in `src/lib/clock.ts`, Zehntelsekunden unter 10 s, P2P-Uhrensynchronisation (±4 s Toleranz). Die Uhr startet erst mit dem ersten Zug. Zeitüberschreitung gegen einen blanken König ist Remis (`timeoutResult`).
   - 60-Sekunden-Abbruch-Timer im Online-P2P bei getrenntem Gegner.
   - Freiwilliges Remis-Angebot (`Remis anbieten` mit Bestätigung lokal und über P2P).
   - Zurückhaltende Schachclub-Kurzreaktionen (Emotes) mit 3-Sekunden-Sperre und Stummschalten im Online-P2P.
@@ -31,6 +31,12 @@
 
 ## Offen
 - **P2P über fremde Netze**: Zwei getrennte Geräte hinter strengen Firmen- oder Mobilfunk-NATs sind noch nicht getestet (kein eigener TURN-Server).
-- **Menschliche Testpartien**: Die Großmeister-Balance ist simuliert (`scripts/balance-sim.ts`), braucht aber langfristig Feedback aus echten Partien.
+- **Menschliche Testpartien**: Die Balance ist simuliert (siehe „Balance“ unten), braucht aber langfristig Feedback aus echten Partien.
 - **Raum-Persistenz**: Partien liegen nur lokal bei den beiden Spielern. Löscht einer seine Website-Daten oder wechselt das Gerät, kann er die Partie nicht fortsetzen.
 - **Hörprobe**: Die Web-Audio-Töne wurden per Code geprüft, noch nicht systematisch auf verschiedenen Lautsprechern abgestimmt.
+
+## Balance
+- **Methode**: `npm run sim -- --games=32 --strengths=weak,strong --slots=evo,hero,champ` lässt den Bot (`src/lib/bot.ts`) Karte gegen Karte spielen, beide Farben, mehrere Eröffnungen, mehrere Bot-Stärken. Ausgabe: Punkte-Matrix mit 95-%-Intervall, Nutzung pro Partie und Punkte mit/ohne Einsatz. Die aktuellen Zahlen liefert immer ein neuer Lauf, hier stehen bewusst keine.
+- **Stockfish**: kennt nur Standardschach und kann die Fähigkeiten nicht durchsuchen. Deshalb simuliert der eigene Bot. `Stockfish/` liegt nur als lokale Referenz im Ordner (nicht im Repo).
+- **Dezember 2026 geändert** (Werte in `src/core/chess.ts`): Kaiserin längere Abklingzeit; Monarch darf wieder rochieren, Gleiten vom Königsfeld kostet die Rochade; Wilder Sprung und Rammbock brauchen mehr Ladung, Veteran weniger; Bollwerk ohne Zugsperre; vom Seher versteinerte Figuren greifen nicht mehr an (kein Schach, keine Deckung); Schildträger schützt 2 gegnerische Züge statt einem.
+- **Bekannte Grenze**: Der Bot nutzt den Kundschafter fast nie, dessen Werte sagen also wenig über die Karte. Mit 32 Partien pro Paarung liegen die Intervalle bei etwa ±13 Prozentpunkten; nur deutliche Ausreißer sind belastbar.

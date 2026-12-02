@@ -89,6 +89,8 @@
   let viewPly = $state<number | null>(null);
   let confirmResign = $state(false);
   let resignTimer: ReturnType<typeof setTimeout> | undefined;
+  let confirmLeave = $state(false);
+  let leaveTimer: ReturnType<typeof setTimeout> | undefined;
   let copied = $state<'link' | 'pgn' | null>(null);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   let moments = $state<{ idx: number; no: string; kind: KeyMoment['kind'] }[]>([]);
@@ -143,6 +145,7 @@
     if (lastLiveKey && lastLiveKey !== k) {
       viewPly = null;
       confirmResign = false;
+      confirmLeave = false;
     }
     lastLiveKey = k;
   });
@@ -164,6 +167,7 @@
 
   $effect(() => () => {
     clearTimeout(resignTimer);
+    clearTimeout(leaveTimer);
     clearTimeout(copyTimer);
   });
 
@@ -283,13 +287,36 @@
   function resign() {
     if (s.result || replay) return;
     if (!confirmResign) {
+      confirmLeave = false;
+      clearTimeout(leaveTimer);
       confirmResign = true;
       clearTimeout(resignTimer);
       resignTimer = setTimeout(() => (confirmResign = false), 3000);
       return;
     }
     confirmResign = false;
+    clearTimeout(resignTimer);
     onact({ t: 'resign', c: me ?? s.turn });
+  }
+
+  function leaveClick() {
+    if (s.result || replay) {
+      confirmLeave = false;
+      clearTimeout(leaveTimer);
+      onleave();
+      return;
+    }
+    if (!confirmLeave) {
+      confirmResign = false;
+      clearTimeout(resignTimer);
+      confirmLeave = true;
+      clearTimeout(leaveTimer);
+      leaveTimer = setTimeout(() => (confirmLeave = false), 3000);
+      return;
+    }
+    confirmLeave = false;
+    clearTimeout(leaveTimer);
+    onleave();
   }
 </script>
 
@@ -467,7 +494,9 @@
           <span class="bic"><Icon name="flip" /></span><span>{tr.flip}</span>
         </button>
       {/if}
-      <button type="button" class="btn" onclick={onleave}>{leaveLabel}</button>
+      <button type="button" class="btn" class:danger={confirmLeave && !s.result && !replay} onclick={leaveClick}>
+        {confirmLeave && !s.result && !replay ? tr.confirmLeave : leaveLabel}
+      </button>
     </div>
   </div>
 </div>
@@ -608,11 +637,11 @@
   }
 
   /* Breite Querformate (Laptop 1366×768, 1440×900, Full HD): Karten als eigene Spalte links vom Brett.
-     Die Spalte nimmt nur den freien Platz neben dem Brett; das Brett schrumpft erst, wenn weniger als 220px frei sind. */
-  @media (min-width: 1200px) and (min-aspect-ratio: 7/4) {
+     Die Spalte nutzt den freien Platz neben dem Brett; das Brett schrumpft erst, wenn weniger als 268px frei sind. */
+  @media (min-width: 1200px) and (min-aspect-ratio: 8/5) {
     .game {
       --side: 300px;
-      --cards: clamp(220px, calc(100vw - 100dvh - 292px), 400px);
+      --cards: clamp(268px, calc(100vw - 100dvh - 260px), 420px);
       --bs: min(calc(100dvh - var(--bar) - 32px), calc(100vw - var(--side) - var(--cards) - 68px));
       grid-template-columns: var(--cards) var(--bs) var(--side);
       grid-template-rows: auto minmax(0, 1fr) auto auto;

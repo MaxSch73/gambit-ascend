@@ -53,22 +53,22 @@ export interface PositionSpec {
 
 /** Evolution: passiv. Jede Figur dieser Art lädt sich durch Kampfladung auf (neues Feld in gegnerischer Hälfte, Schlagen oder Schach — max. +1 pro Zug). */
 export const EVOS: Partial<Record<Kind, { name: string; need: number; text: string }>> = {
-  p: { name: 'Veteran', need: 2, text: 'Darf einmal pro Aufladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).' },
-  n: { name: 'Wilder Sprung', need: 3, text: 'Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).' },
+  p: { name: 'Veteran', need: 1, text: 'Darf einmal pro Aufladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).' },
+  n: { name: 'Wilder Sprung', need: 4, text: 'Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).' },
   b: { name: 'Farbwechsler', need: 3, text: 'Darf zusätzlich 1 Feld gerade auf ein leeres Feld ziehen und so die Feldfarbe wechseln.' },
-  r: { name: 'Rammbock', need: 2, text: 'Darf beim Ziehen über genau eine eigene Figur hinweg.' },
+  r: { name: 'Rammbock', need: 3, text: 'Darf beim Ziehen über genau eine eigene Figur hinweg.' },
 };
 /** Held: aktive Fähigkeit statt eines Zugs, einmal pro Partie, nutzbar von jeder Figur dieser Art. */
 export const HEROES: Partial<Record<Kind, { name: string; text: string }>> = {
-  p: { name: 'Schildträger', text: 'Er und die eigenen Figuren direkt links und rechts können im nächsten gegnerischen Zug nicht geschlagen werden.' },
-  n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (ohne Schach).' },
-  b: { name: 'Seher', text: 'Versteinert die erste gegnerische Figur (nicht König) auf einer Diagonale für 2 Züge: eingefroren und unschlagbar.' },
-  r: { name: 'Bollwerk', text: 'Unschlagbar für die nächsten 2 gegnerischen Züge, darf dafür im nächsten eigenen Zug nicht ziehen.' },
+  p: { name: 'Schildträger', text: 'Er und die eigenen Figuren direkt links und rechts können in den nächsten 2 gegnerischen Zügen nicht geschlagen werden.' },
+  n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (auch versteinert, ohne Schach).' },
+  b: { name: 'Seher', text: 'Versteinert die erste gegnerische Figur (nicht König) auf einer Diagonale für 2 Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.' },
+  r: { name: 'Bollwerk', text: 'Unschlagbar für die nächsten 2 gegnerischen Züge.' },
 };
 /** Champion: König oder Dame, Fähigkeit mit Abklingzeit, dafür ein Nachteil. */
 export const CHAMPS: Record<'k' | 'q', { name: string; cooldown: number; text: string; cost: string }> = {
-  k: { name: 'Monarch', cooldown: 10, text: 'Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld (ohne zu springen), auch aus dem Schach.', cost: 'Keine Rochade.' },
-  q: { name: 'Kaiserin', cooldown: 8, text: 'Springt in diesem Zug wie ein Springer (auch schlagend, ohne Schach).', cost: 'Danach zieht sie 2 eigene Züge lang nur wie ein König.' },
+  k: { name: 'Monarch', cooldown: 10, text: 'Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld (ohne zu springen), auch aus dem Schach.', cost: 'Gleitet er vor der Rochade, ist sie verloren.' },
+  q: { name: 'Kaiserin', cooldown: 12, text: 'Springt in diesem Zug wie ein Springer (auch schlagend, ohne Schach).', cost: 'Danach zieht sie 2 eigene Züge lang nur wie ein König.' },
 };
 /** Ab diesem Halbzug sind Champions erstmals bereit (beide Seiten haben dann 8 Züge gemacht). */
 export const CHAMP_FIRST_PLY = 16;
@@ -210,7 +210,7 @@ export function newGame(white: Loadout, black: Loadout): State {
   const w = sanitizeLoadout(white), b = sanitizeLoadout(black);
   const s: State = {
     board, turn: 'w', ply: 0, ep: -1,
-    castle: { w: { k: w.champ !== 'k', q: w.champ !== 'k' }, b: { k: b.champ !== 'k', q: b.champ !== 'k' } },
+    castle: { w: { k: true, q: true }, b: { k: true, q: true } },
     loadout: { w, b }, heroUsed: { w: false, b: false },
     champReady: { w: CHAMP_FIRST_PLY, b: CHAMP_FIRST_PLY }, queenLimit: { w: 0, b: 0 },
     shield: [], frozen: [], nextId: id, history: [], last: [], halfmove: 0, posCounts: {}, result: null,
@@ -310,6 +310,7 @@ export const isFrozen = (s: State, p: Piece) => active(s.frozen, p.id, s.ply);
 /** Felder, die die Figur auf sq angreift (für Schlagzüge), ohne Schild/Fesselung. */
 function attacks(s: State, sq: number): number[] {
   const p = s.board[sq]!;
+  if (s.frozen.length && isFrozen(s, p)) return [];
   const f = fileOf(sq), r = rankOf(sq), out: number[] = [];
   const evo = evolved(s, p);
   const leap = (dirs: number[][]) => {
@@ -359,6 +360,7 @@ function attacks(s: State, sq: number): number[] {
 function pieceAttacks(s: State, from: number, target: number): boolean {
   const p = s.board[from]!;
   if (s.board[target]?.c === p.c) return false;
+  if (s.frozen.length && isFrozen(s, p)) return false; // versteinert: greift nicht an, gibt kein Schach
   const df = (target & 7) - (from & 7);
   const dr = (target >> 3) - (from >> 3);
   const adf = df < 0 ? -df : df;
@@ -489,7 +491,7 @@ function pseudoMoves(s: State, sq: number, checked: boolean): Action[] {
     }
   } else {
     for (const t of attacks(s, sq)) if (canTake(t)) add(t);
-    // Farbwechsler: 1 Feld gerade NUR auf leeres Feld (kein Schlagen, kein Schach)
+    // Farbwechsler: 1 Feld gerade NUR auf leeres Feld (kein Schlagen)
     if (p.k === 'b' && evolved(s, p)) {
       for (let d = 0; d < ORTHO.length; d++) {
         const t = at(f + ORTHO[d][0], r + ORTHO[d][1]);
@@ -607,20 +609,48 @@ function isCheckmateAfter(s: State, n: State): boolean {
   return !escaped;
 }
 
+/**
+ * Steht der eigene König nach dem normalen Zug `a` nicht im Schach? Führt den Zug auf `t` (einer leichten Kopie)
+ * aus und nimmt ihn sofort zurück. Ladung, Rochaderecht und Umwandlungsart ändern nichts an gegnerischen Angriffen.
+ */
+function kingSafeAfter(t: State, a: Extract<Action, { t: 'move' }>): boolean {
+  const b = t.board, p = b[a.from]!, cap = b[a.to];
+  let epSq = -1, epPiece: Piece | null = null, rFrom = -1, rTo = -1;
+  if (p.k === 'p' && a.to === t.ep && !cap && rankOf(a.from) !== rankOf(a.to)) {
+    epSq = rankOf(a.from) * 8 + fileOf(a.to);
+    epPiece = b[epSq];
+    b[epSq] = null;
+  }
+  if (p.k === 'k' && Math.abs(a.to - a.from) === 2) {
+    const home = p.c === 'w' ? 0 : 56;
+    if (a.to > a.from) { rFrom = home + 7; rTo = home + 5; } else { rFrom = home; rTo = home + 3; }
+    b[rTo] = b[rFrom];
+    b[rFrom] = null;
+  }
+  b[a.to] = p;
+  b[a.from] = null;
+  const ok = !inCheck(t, t.turn);
+  b[a.from] = p;
+  b[a.to] = cap;
+  if (rFrom >= 0) { b[rFrom] = b[rTo]; b[rTo] = null; }
+  if (epSq >= 0) b[epSq] = epPiece;
+  return ok;
+}
+
 /** Alle erlaubten Aktionen des Spielers am Zug (ohne Aufgeben). */
 export function legalActions(s: State): Action[] {
   if (s.result) return [];
   const out: Action[] = [];
   const checked = inCheck(s, s.turn);
   const opp = other(s.turn);
+  const scratch = cloneState(s, true); // eine Kopie für alle normalen Züge statt einer pro Zug
   for (let sq = 0; sq < 64; sq++) {
     const p = s.board[sq];
     if (!p || p.c !== s.turn) continue;
     const moves = pseudoMoves(s, sq, checked);
     for (let i = 0; i < moves.length; i++) {
-      const a = moves[i];
-      const n = perform(s, a, true);
-      if (!inCheck(n, s.turn)) out.push(a);
+      const a = moves[i] as Extract<Action, { t: 'move' }>;
+      if (kingSafeAfter(scratch, a)) out.push(a);
     }
     const abilities = abilityActions(s, sq, checked);
     for (let i = 0; i < abilities.length; i++) {
@@ -681,7 +711,16 @@ export function play(s: State, raw: unknown): State | null {
     n.result = { winner: other(a.c), reason: (a.c === 'w' ? 'Weiß' : 'Schwarz') + ' gibt auf' };
     return n;
   }
-  const legal = legalActions(s);
+  return playKnown(s, a, legalActions(s))?.state ?? null;
+}
+
+/**
+ * Wie `play()`, aber mit schon bekannter Zugliste `legal` (muss `legalActions(s)` sein) und mit der
+ * Zugliste des Folgezustands im Ergebnis. Für die Bot-Suche, die so jede Liste nur einmal berechnet.
+ * Nie für Eingaben vom Netz: die gehen über `play()`.
+ */
+export function playKnown(s: State, a: Action, legal: Action[]): { state: State; legal: Action[] } | null {
+  if (a.t === 'resign') return null;
   let found = false;
   for (let i = 0; i < legal.length; i++) {
     if (sameAction(a, legal[i])) { found = true; break; }
@@ -713,7 +752,7 @@ export function play(s: State, raw: unknown): State | null {
     else if (n.posCounts[key] >= 3) n.result = { winner: null, reason: 'Dreifache Stellungswiederholung' };
     else if (n.halfmove >= 100) n.result = { winner: null, reason: '50-Züge-Regel' };
   }
-  return n;
+  return { state: n, legal: n.result ? [] : nextLegal };
 }
 
 /** Wendet eine Aktion ohne Prüfung an (Zugrecht und Ply bleiben). */
@@ -781,11 +820,10 @@ function perform(s: State, a: Action, light = false): State {
       for (const df of [-1, 0, 1]) {
         const t = at(fileOf(a.from) + df, rankOf(a.from));
         const q = t >= 0 ? b[t] : null;
-        if (q && q.c === c && q.k !== 'k') n.shield.push({ id: q.id, until: ply + 2 });
+        if (q && q.c === c && q.k !== 'k') n.shield.push({ id: q.id, until: ply + 4 }); // 2 gegnerische Züge
       }
     } else if (p.k === 'r') {
       n.shield.push({ id: p.id, until: ply + 4 });
-      n.frozen.push({ id: p.id, until: ply + 3 });
     } else if (p.k === 'n') {
       touch(a.from); touch(a.target!);
       const tmp = b[a.from];

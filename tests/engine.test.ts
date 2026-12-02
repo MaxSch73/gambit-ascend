@@ -28,12 +28,12 @@ const test = (name: string, fn: () => void) => { fn(); count++; console.log('ok'
 test('Startstellung & Balance-Konstanten', () => {
   assert.equal(legalActions(newGame(NONE, NONE)).length, 20);
   assert.equal(CHAMP_FIRST_PLY, 16);
-  assert.equal(EVOS.p!.need, 2);
-  assert.equal(EVOS.n!.need, 3);
+  assert.equal(EVOS.p!.need, 1);
+  assert.equal(EVOS.n!.need, 4);
   assert.equal(EVOS.b!.need, 3);
-  assert.equal(EVOS.r!.need, 2);
+  assert.equal(EVOS.r!.need, 3);
   assert.equal(CHAMPS.k.cooldown, 10);
-  assert.equal(CHAMPS.q.cooldown, 8);
+  assert.equal(CHAMPS.q.cooldown, 12);
   assert.ok(HEROES.n!.text.includes('Turm, Läufer oder Springer'));
   assert.ok(HEROES.b!.text.includes('Versteinert'));
 });
@@ -70,7 +70,7 @@ test('createPosition: saubere Defaults, Optionen und sofort spielbar', () => {
     pieces: [
       { sq: sq('e1'), c: 'w', k: 'k' },
       { sq: sq('e8'), c: 'b', k: 'k' },
-      { sq: sq('d4'), c: 'w', k: 'n', charge: 3 },
+      { sq: sq('d4'), c: 'w', k: 'n', charge: 4 },
       { sq: sq('g5'), c: 'b', k: 'p' },
     ],
     loadout: { w: { evo: 'n', hero: null, champ: 'k' } },
@@ -243,7 +243,7 @@ test('Evo-Springer (Wilder Sprung): 3+1 Kamelsprung, Schach, Schlagen und Schild
     pieces: [
       { sq: sq('a1'), c: 'w', k: 'k' },
       { sq: sq('e8'), c: 'b', k: 'k' },
-      { sq: sq('d5'), c: 'w', k: 'n', charge: 3 },
+      { sq: sq('d5'), c: 'w', k: 'n', charge: 4 },
       { sq: sq('g6'), c: 'b', k: 'p' },
     ],
     loadout: { w: { ...NONE, evo: 'n' }, b: { ...NONE, hero: 'p' } },
@@ -254,7 +254,7 @@ test('Evo-Springer (Wilder Sprung): 3+1 Kamelsprung, Schach, Schlagen und Schild
     pieces: [
       { sq: sq('a1'), c: 'w', k: 'k' },
       { sq: sq('h8'), c: 'b', k: 'k' },
-      { sq: sq('d5'), c: 'w', k: 'n', charge: 3 },
+      { sq: sq('d5'), c: 'w', k: 'n', charge: 4 },
       { sq: sq('g6'), c: 'b', k: 'p', id: 4 },
     ],
     loadout: { w: { ...NONE, evo: 'n' } },
@@ -290,7 +290,7 @@ test('Evo-Turm (Rammbock): Schwelle 2, Sprung über genau 1 eigene Figur, nicht 
     pieces: [
       { sq: sq('h1'), c: 'w', k: 'k' },
       { sq: sq('e8'), c: 'b', k: 'k' },
-      { sq: sq('e1'), c: 'w', k: 'r', charge: 2 },
+      { sq: sq('e1'), c: 'w', k: 'r', charge: 3 },
       { sq: sq('e3'), c: 'w', k: 'p' },
       { sq: sq('c1'), c: 'b', k: 'p' },
     ],
@@ -305,7 +305,7 @@ test('Evo-Turm (Rammbock): Schwelle 2, Sprung über genau 1 eigene Figur, nicht 
     pieces: [
       { sq: sq('h1'), c: 'w', k: 'k' },
       { sq: sq('h8'), c: 'b', k: 'k' },
-      { sq: sq('a1'), c: 'w', k: 'r', charge: 2 },
+      { sq: sq('a1'), c: 'w', k: 'r', charge: 3 },
       { sq: sq('a2'), c: 'w', k: 'p' },
       { sq: sq('a4'), c: 'w', k: 'n' },
     ],
@@ -322,7 +322,9 @@ test('Schildträger: schützt links/rechts (nie König), verboten im Schach', ()
   illegal(s, { t: 'move', from: sq('d5'), to: sq('e4') });
   s = run(s, 'a7a6');
   illegal(s, { t: 'hero', from: sq('d2') }); // nur einmal pro Partie
-  s = run(s, 'a2a3', 'd5e4'); // Schutz ist abgelaufen
+  s = run(s, 'a2a3');
+  illegal(s, { t: 'move', from: sq('d5'), to: sq('e4') }); // 2. gegnerischer Zug: noch geschützt
+  s = run(s, 'a6a5', 'a3a4', 'd5e4'); // Schutz ist abgelaufen
 
   let k = createPosition({
     pieces: [
@@ -490,7 +492,7 @@ test('Bollwerk: exakte Ply-Dauer für Weiß und Schwarz, keine Rochade im Frost,
   s = run(s, { t: 'hero', from: sq('d4') }); // ply 0 -> 1
   illegal(s, { t: 'move', from: sq('d8'), to: sq('d4') });
   s = run(s, 'e8f8'); // ply 1 -> 2
-  illegal(s, { t: 'move', from: sq('d4'), to: sq('d5') });
+  assert.equal(isFrozen(s, s.board[sq('d4')]!), false, 'Bollwerk friert nicht mehr ein');
   s = run(s, 'e1f1'); // ply 2 -> 3
   assert.equal(isFrozen(s, s.board[sq('d4')]!), false);
   illegal(s, { t: 'move', from: sq('d8'), to: sq('d4') });
@@ -513,7 +515,7 @@ test('Bollwerk: exakte Ply-Dauer für Weiß und Schwarz, keine Rochade im Frost,
   b = run(b, { t: 'hero', from: sq('d5') });
   illegal(b, { t: 'move', from: sq('d1'), to: sq('d5') });
   b = run(b, 'e1f1');
-  illegal(b, { t: 'move', from: sq('d5'), to: sq('d4') });
+  assert.equal(isFrozen(b, b.board[sq('d5')]!), false);
   b = run(b, 'e8f8');
   illegal(b, { t: 'move', from: sq('d1'), to: sq('d5') });
   b = run(b, 'f1e1', 'f8e8', 'd1d5');
@@ -521,8 +523,8 @@ test('Bollwerk: exakte Ply-Dauer für Weiß und Schwarz, keine Rochade im Frost,
 
 test('Monarch: freies 2-Feld-Gleiten (blockiert durch eigene & gegnerische Figuren), Rettung aus Schach, CD 10, Ply 16', () => {
   const start = newGame({ ...NONE, champ: 'k' }, { ...NONE, champ: 'k' });
-  assert.deepEqual(start.castle.w, { k: false, q: false });
-  assert.deepEqual(start.castle.b, { k: false, q: false });
+  assert.deepEqual(start.castle.w, { k: true, q: true }); // Rochade erlaubt, erst Gleiten vom Königsfeld kostet sie
+  assert.deepEqual(start.castle.b, { k: true, q: true });
   assert.equal(start.champReady.w, 16);
 
   // Vor ply 16 gesperrt
@@ -573,7 +575,7 @@ test('Monarch: freies 2-Feld-Gleiten (blockiert durch eigene & gegnerische Figur
   illegal(esc, { t: 'champ', from: sq('g1'), to: sq('e1') }); // angegriffen
   illegal(esc, { t: 'champ', from: sq('g1'), to: sq('e3') }); // f2 blockiert Diagonale
   esc = run(esc, { t: 'champ', from: sq('g1'), to: sq('g3') }); // ply 16 -> 17, champReady.w = 36
-  assert.equal(esc.champReady.w, 36, 'Monarch CD = 10 -> 16 + 20 = 36');
+  assert.equal(esc.champReady.w, 16 + 2 * CHAMPS.k.cooldown, 'Monarch CD');
   esc = run(esc, { t: 'champ', from: sq('h8'), to: sq('f6') }); // ply 17 -> 18, champReady.b = 37
   assert.equal(esc.champReady.b, 37);
   illegal(esc, { t: 'champ', from: sq('g3'), to: sq('e3') }); // abklingend
@@ -692,7 +694,7 @@ test('Kaiserin: Ply 16, CD 8, kein Schach, verboten im Schach, exakte 2 Königsz
   });
   s = run(s, { t: 'champ', from: sq('e2'), to: sq('d4') }); // ply 16 -> 17, queenLimit.w = 21, champReady.w = 32
   assert.equal(s.queenLimit.w, 21);
-  assert.equal(s.champReady.w, 32, 'Kaiserin CD = 8 -> 16 + 16 = 32');
+  assert.equal(s.champReady.w, 16 + 2 * CHAMPS.q.cooldown, 'Kaiserin CD');
   s = run(s, 'f8e8'); // ply 17 -> 18
   illegal(s, { t: 'move', from: sq('d4'), to: sq('d7') }); // 1. eingeschränkter Zug
   s = run(s, 'd4d5'); // ply 18 -> 19
@@ -720,7 +722,7 @@ test('Kaiserin: Ply 16, CD 8, kein Schach, verboten im Schach, exakte 2 Königsz
   });
   b = run(b, { t: 'champ', from: sq('e7'), to: sq('d5') }); // ply 17 -> 18
   assert.equal(b.queenLimit.b, 22);
-  assert.equal(b.champReady.b, 33);
+  assert.equal(b.champReady.b, 17 + 2 * CHAMPS.q.cooldown);
   b = run(b, 'a1b1'); // 18 -> 19
   illegal(b, { t: 'move', from: sq('d5'), to: sq('d2') });
   b = run(b, 'd5d4', 'b1a1'); // 19 -> 21
@@ -741,9 +743,9 @@ test('Umwandlung: frische Ladung 0 und eigene Evolution per Kampfladung erreichb
   s = run(s, 'e7e8n');
   assert.equal(s.board[sq('e8')]?.k, 'n');
   assert.equal(s.board[sq('e8')]?.charge, 0);
-  // 3 neue Felder in der gegnerischen Hälfte: c7, d5, f6
-  s = run(s, 'h8g8', 'e8c7', 'g8h8', 'c7d5', 'h8g8', 'd5f6', 'g8h8');
-  assert.ok(evolved(s, s.board[sq('f6')]!), 'umgewandelter Springer evolviert nach 3 Kampfladungen');
+  // 4 neue Felder in der gegnerischen Hälfte: c7, d5, f6, d7
+  s = run(s, 'h8g8', 'e8c7', 'g8h8', 'c7d5', 'h8g8', 'd5f6', 'g8h8', 'f6d7', 'h8h7');
+  assert.ok(evolved(s, s.board[sq('d7')]!), 'umgewandelter Springer evolviert nach 4 Kampfladungen');
 
   // Bauern-Evo: Umwandlung löst keinen falschen ⚡-Marker aus
   let p = createPosition({

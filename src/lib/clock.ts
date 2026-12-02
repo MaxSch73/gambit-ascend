@@ -1,8 +1,18 @@
 // Reine Schachuhr-Logik mit Inkrement, Zeitüberschreitung, P2P-Toleranz und 60s-Abbruchtimer.
 // Vollständig deterministisch über explizite `now`-Zeitstempel (kein DOM, kein Date.now()).
-import { other, type Color } from '../core/chess.ts';
+import { other, type Color, type State } from '../core/chess.ts';
 
-export type TimeControlId = 'none' | '5+3' | '10+5' | '15+10';
+export type TimeControlId =
+  | 'none'
+  | '2+1'
+  | '3+0'
+  | '3+2'
+  | '5+0'
+  | '5+3'
+  | '10+0'
+  | '10+5'
+  | '15+10'
+  | '30+0';
 
 export interface TimeControl {
   readonly id: TimeControlId;
@@ -13,9 +23,15 @@ export interface TimeControl {
 
 export const TIME_CONTROLS: TimeControl[] = [
   { id: 'none', initialMs: 0, incrementMs: 0, label: '∞' },
+  { id: '2+1', initialMs: 2 * 60_000, incrementMs: 1_000, label: '2+1' },
+  { id: '3+0', initialMs: 3 * 60_000, incrementMs: 0, label: '3+0' },
+  { id: '3+2', initialMs: 3 * 60_000, incrementMs: 2_000, label: '3+2' },
+  { id: '5+0', initialMs: 5 * 60_000, incrementMs: 0, label: '5+0' },
   { id: '5+3', initialMs: 5 * 60_000, incrementMs: 3_000, label: '5+3' },
+  { id: '10+0', initialMs: 10 * 60_000, incrementMs: 0, label: '10+0' },
   { id: '10+5', initialMs: 10 * 60_000, incrementMs: 5_000, label: '10+5' },
   { id: '15+10', initialMs: 15 * 60_000, incrementMs: 10_000, label: '15+10' },
+  { id: '30+0', initialMs: 30 * 60_000, incrementMs: 0, label: '30+0' },
 ];
 
 /** Maximale Abweichung bei P2P-Uhrensynchronisation (fängt Netzlatenz ab, verhindert Manipulation). */
@@ -28,6 +44,7 @@ export interface ClockState {
   tc: TimeControlId;
   ms: Record<Color, number>;
   running: boolean;
+  stopped?: boolean;
   active: Color;
   lastTick: number;
   flagged: Color | null;
@@ -43,13 +60,14 @@ export function getTimeControl(id: TimeControlId): TimeControl {
   return TC_MAP.get(id) ?? TIME_CONTROLS[0];
 }
 
-/** Erzeugt eine neue Schachuhr. Bei Zeitkontrolle läuft sie sofort für Weiß; bei `'none'` ruht sie. */
+/** Erzeugt eine neue Schachuhr. Sie ruht vor dem 1. Zug (damit Weiß in Ruhe Karten lesen kann) und startet nach Zug 1. */
 export function createClock(tc: TimeControlId, now: number): ClockState {
   const def = getTimeControl(tc);
   return {
     tc: def.id,
     ms: { w: def.initialMs, b: def.initialMs },
-    running: def.id !== 'none',
+    running: false,
+    stopped: false,
     active: 'w',
     lastTick: now,
     flagged: null,
@@ -93,13 +111,25 @@ export function clockAdvanceMove(
       tc: c.tc,
       ms: { ...c.ms },
       running: false,
+      stopped: Boolean(c.stopped),
       active: other(mover),
       lastTick: now,
       flagged: null,
     };
   }
-  if (c.flagged !== null || !c.running || mover !== c.active) {
+  if (c.flagged !== null || c.stopped || mover !== c.active) {
     return { ...c, ms: { ...c.ms } };
+  }
+  if (!c.running) {
+    return {
+      tc: c.tc,
+      ms: { ...c.ms },
+      running: true,
+      stopped: false,
+      active: other(mover),
+      lastTick: now,
+      flagged: null,
+    };
   }
 
   const def = getTimeControl(c.tc);
@@ -112,6 +142,7 @@ export function clockAdvanceMove(
       tc: c.tc,
       ms: { ...c.ms, [mover]: 0 },
       running: false,
+      stopped: true,
       active: c.active,
       lastTick: now,
       flagged: mover,
@@ -129,6 +160,7 @@ export function clockAdvanceMove(
     tc: c.tc,
     ms: { ...c.ms, [mover]: nextMs },
     running: true,
+    stopped: false,
     active: other(mover),
     lastTick: now,
     flagged: null,
@@ -137,14 +169,24 @@ export function clockAdvanceMove(
 
 /** Hält die Uhr an (z. B. bei Partieende durch Matt, Remis oder Aufgabe) und friert die Restzeit ein. */
 export function clockStop(c: ClockState, now: number): ClockState {
-  if (!c.running) return { ...c, ms: { ...c.ms } };
+  if (!c.running) return { ...c, ms: { ...c.ms }, running: false, stopped: true };
   const rem = clockRemaining(c, c.active, now);
   return {
     ...c,
     ms: { ...c.ms, [c.active]: rem },
     running: false,
+    stopped: true,
     lastTick: now,
   };
+}
+
+/** Ergebnis bei Zeitüberschreitung (FIDE): Hat der Gegner nur noch den blanken König, ist es Remis. */
+export function timeoutResult(s: State, flagged: Color): { winner: Color | null; reason: string } {
+  const opp = other(flagged);
+  const oppHasMaterial = s.board.some((p) => p !== null && p.c === opp && p.k !== 'k');
+  return oppHasMaterial
+    ? { winner: opp, reason: 'Zeit abgelaufen' }
+    : { winner: null, reason: 'Zeit abgelaufen (ungenügendes Material)' };
 }
 
 /** Formatiert Restzeit: `MM:SS` ab 10 Sekunden, darunter mit Zehntelsekunden `0:08.4`. */

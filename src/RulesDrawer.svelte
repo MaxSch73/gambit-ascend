@@ -2,7 +2,7 @@
   import Picker from './Picker.svelte';
   import PieceView from './lib/PieceView.svelte';
   import Icon from './lib/Icon.svelte';
-  import { CHAMP_FIRST_PLY, type Loadout, type Kind } from './core/chess';
+  import { CHAMP_FIRST_PLY, EVOS, type Loadout, type Kind } from './core/chess';
   import type { PieceStatus } from './lib/ui';
   import { pieceUrl } from './lib/pieces';
   import { prefs, THEMES, PIECE_SETS, pieceSet, setPieces, setBoard, setLang, toggleMotion, toggleSound } from './lib/prefs.svelte';
@@ -56,9 +56,10 @@
   }
 
   const base: PieceStatus = { shield: false, frozen: false };
+  const nNeed = EVOS.n!.need;
   const legend = $derived<{ k: Kind; light: boolean; st: PieceStatus; text: string }[]>([
-    { k: 'n', light: true, st: { ...base, evo: { need: 3, charge: 2, full: false } }, text: tr.legendEvoCharge },
-    { k: 'n', light: false, st: { ...base, evo: { need: 3, charge: 3, full: true } }, text: tr.legendEvoFull },
+    { k: 'n', light: true, st: { ...base, evo: { need: nNeed, charge: nNeed - 1, full: false } }, text: tr.legendEvoCharge },
+    { k: 'n', light: false, st: { ...base, evo: { need: nNeed, charge: nNeed, full: true } }, text: tr.legendEvoFull },
     { k: 'b', light: true, st: { ...base, hero: true }, text: tr.legendHero },
     { k: 'k', light: false, st: { ...base, champ: { ready: false, wait: 3 } }, text: tr.legendChampWait },
     { k: 'k', light: true, st: { ...base, champ: { ready: true, wait: 0 } }, text: tr.legendChampReady },
@@ -125,8 +126,8 @@
     </div>
     <div class="set">
       <span>{tr.settingBoard}</span>
-      <div class="seg">
-        {#each THEMES as th}<button type="button" class:on={prefs.board === th.id} onclick={() => setBoard(th.id)}><i class="sw" data-board={th.id}></i>{themeName(th.id, prefs.lang)}</button>{/each}
+      <div class="seg" role="group" aria-label={tr.settingBoard}>
+        {#each THEMES as th}<button type="button" class:on={prefs.board === th.id} aria-pressed={prefs.board === th.id} onclick={() => setBoard(th.id)}><i class="sw" data-board={th.id}></i>{themeName(th.id, prefs.lang)}</button>{/each}
       </div>
     </div>
     <div class="set">

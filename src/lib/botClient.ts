@@ -1,6 +1,7 @@
 // Typed browser client for the Gambit-Ascend bot Web Worker.
 // Safely clones Svelte 5 $state proxies before postMessage, terminates busy workers
-// on cancel/dispose, and falls back gracefully when Web Workers are unavailable.
+// on cancel/dispose, and seamlessly falls back to async main-thread computation
+// whenever Web Workers are unavailable, blocked by CSP/file://, 404 after deploy, or time out.
 
 import type { State } from '../core/chess.ts';
 import type { BotLevel, BotResult, KeyMoment } from './bot.ts';
@@ -21,58 +22,156 @@ export interface BotClient {
   dispose(): void;
 }
 
-interface PendingEntry {
-  type: 'move' | 'analyze';
-  resolve: (value: unknown) => void;
+export interface BotClientOptions {
+  /** Safety timeout (ms) before a non-responding Worker request falls back locally. Default: 5000. */
+  watchdogMs?: number;
 }
+
+interface PendingEntry {
+  req: BotWorkerRequest;
+  resolve: (value: unknown) => void;
+  timer: ReturnType<typeof setTimeout> | null;
+  inFallback: boolean;
+}
+
+const DEFAULT_WATCHDOG_MS = 5000;
 
 /** Plain JSON clone so Svelte 5 reactive $state proxies never throw DataCloneError. */
 const plainClone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
-export function createBotClient(): BotClient {
+export function createBotClient(options?: BotClientOptions): BotClient {
+  const baseWatchdogMs = Math.max(20, options?.watchdogMs ?? DEFAULT_WATCHDOG_MS);
+
   let worker: Worker | null = null;
+  let workerHealthy = false;
+  let workerBroken = false;
   let disposed = false;
   let nextId = 1;
   const pending = new Map<number, PendingEntry>();
 
+  const clearEntryTimer = (entry: PendingEntry) => {
+    if (entry.timer !== null) {
+      clearTimeout(entry.timer);
+      entry.timer = null;
+    }
+  };
+
+  const settleEntryWithFallback = (id: number, entry: PendingEntry) => {
+    if (entry.inFallback) return;
+    clearEntryTimer(entry);
+    entry.inFallback = true;
+    entry.timer = setTimeout(() => {
+      if (disposed || !pending.has(id)) return;
+      pending.delete(id);
+      entry.timer = null;
+      try {
+        const resp = handleBotWorkerRequest(entry.req);
+        if (resp.type === 'move') entry.resolve(resp.result);
+        else entry.resolve(resp.moments);
+      } catch {
+        entry.resolve(entry.req.type === 'move' ? null : []);
+      }
+    }, 0);
+  };
+
+  const fallbackAllPending = () => {
+    for (const [id, entry] of pending.entries()) {
+      settleEntryWithFallback(id, entry);
+    }
+  };
+
   const settleAllCancelled = () => {
     for (const entry of pending.values()) {
-      entry.resolve(entry.type === 'move' ? null : []);
+      clearEntryTimer(entry);
+      entry.resolve(entry.req.type === 'move' ? null : []);
     }
     pending.clear();
   };
 
+  const terminateWorker = () => {
+    if (worker) {
+      const w = worker;
+      worker = null;
+      workerHealthy = false;
+      w.onmessage = null;
+      w.onerror = null;
+      w.onmessageerror = null;
+      try {
+        w.terminate();
+      } catch {
+        // Ignore terminate errors on already-closed workers.
+      }
+    }
+  };
+
+  const handleWorkerFailure = (failedWorker: Worker) => {
+    if (!workerHealthy) {
+      // Worker failed before completing even a single request (e.g. 404 chunk after deploy,
+      // MIME/module error, or silent worker block): avoid re-spawning broken workers every turn.
+      workerBroken = true;
+    }
+    if (worker === failedWorker) {
+      terminateWorker();
+    } else {
+      try {
+        failedWorker.terminate();
+      } catch {
+        // Ignore
+      }
+    }
+    if (!disposed) {
+      fallbackAllPending();
+    } else {
+      settleAllCancelled();
+    }
+  };
+
   const ensureWorker = (): Worker | null => {
-    if (disposed || typeof Worker === 'undefined') return null;
+    if (disposed || workerBroken || typeof Worker === 'undefined') return null;
     if (worker) return worker;
 
-    const w = new Worker(new URL('./botWorker.ts', import.meta.url), { type: 'module' });
+    let w: Worker;
+    try {
+      w = new Worker(new URL('./botWorker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      // Synchronous throw under strict CSP, file:// origin, or restricted WebViews.
+      workerBroken = true;
+      return null;
+    }
+
+    workerHealthy = false;
+
     w.onmessage = (ev: MessageEvent<BotWorkerResponse>) => {
-      const msg = ev.data;
+      const msg = ev?.data;
       if (!msg || typeof msg.id !== 'number') return;
+      workerHealthy = true;
       const entry = pending.get(msg.id);
-      if (!entry) return;
+      if (!entry || entry.inFallback) return;
+      clearEntryTimer(entry);
       pending.delete(msg.id);
       if (msg.type === 'move') entry.resolve(msg.result);
       else entry.resolve(msg.moments);
     };
-    w.onerror = () => {
-      // Recover cleanly on unexpected worker crash without leaving hanging promises.
-      if (worker === w) {
-        w.terminate();
-        worker = null;
-      }
-      settleAllCancelled();
+
+    w.onerror = (ev) => {
+      ev?.preventDefault?.();
+      handleWorkerFailure(w);
     };
+
+    w.onmessageerror = () => {
+      handleWorkerFailure(w);
+    };
+
     worker = w;
     return worker;
   };
 
-  const terminateWorker = () => {
-    if (worker) {
-      worker.terminate();
-      worker = null;
+  const computeWatchdogMs = (req: BotWorkerRequest): number => {
+    if (req.type === 'move' && typeof req.timeBudgetMs === 'number' && Number.isFinite(req.timeBudgetMs)) {
+      return Math.max(baseWatchdogMs, Math.ceil(req.timeBudgetMs) + 2500);
     }
+    // Analyse einer langen Partie darf im Worker dauern; ein zu früher Fallback würde den Haupt-Thread blockieren
+    return req.type === 'analyze' ? Math.max(baseWatchdogMs, 60000) : baseWatchdogMs;
   };
 
   const send = <T>(req: BotWorkerRequest): Promise<T> => {
@@ -82,53 +181,78 @@ export function createBotClient(): BotClient {
 
     const w = ensureWorker();
     if (!w) {
-      // Headless / Node / SSR fallback: compute asynchronously on a microtask.
-      const id = req.id;
+      // Headless / Node / SSR / CSP / stale-deploy fallback: compute asynchronously on next macrotask
+      // so UI updates (such as the human's move & thinking indicator) paint cleanly first.
       return new Promise<T>((resolve) => {
-        pending.set(id, { type: req.type, resolve: resolve as (v: unknown) => void });
-        queueMicrotask(() => {
-          const entry = pending.get(id);
-          if (!entry) return;
-          pending.delete(id);
-          const resp = handleBotWorkerRequest(req);
-          if (resp.type === 'move') entry.resolve(resp.result);
-          else entry.resolve(resp.moments);
-        });
+        const entry: PendingEntry = {
+          req,
+          resolve: resolve as (v: unknown) => void,
+          timer: null,
+          inFallback: false,
+        };
+        pending.set(req.id, entry);
+        settleEntryWithFallback(req.id, entry);
       });
     }
 
     return new Promise<T>((resolve) => {
-      pending.set(req.id, { type: req.type, resolve: resolve as (v: unknown) => void });
-      w.postMessage(req);
+      const timeoutMs = computeWatchdogMs(req);
+      const entry: PendingEntry = {
+        req,
+        resolve: resolve as (v: unknown) => void,
+        timer: setTimeout(() => {
+          if (!disposed && pending.has(req.id) && !entry.inFallback) {
+            handleWorkerFailure(w);
+          }
+        }, timeoutMs),
+        inFallback: false,
+      };
+      pending.set(req.id, entry);
+
+      try {
+        w.postMessage(req);
+      } catch {
+        handleWorkerFailure(w);
+      }
     });
   };
 
   return {
     requestMove(state, level, opts) {
-      const req: BotWorkerRequest = {
-        id: nextId++,
-        type: 'move',
-        state: plainClone(state),
-        level,
-        timeBudgetMs: opts?.timeBudgetMs,
-        seed: opts?.seed,
-      };
-      return send<BotResult | null>(req);
+      if (disposed) return Promise.resolve(null);
+      try {
+        const req: BotWorkerRequest = {
+          id: nextId++,
+          type: 'move',
+          state: plainClone(state),
+          level,
+          timeBudgetMs: opts?.timeBudgetMs,
+          seed: opts?.seed,
+        };
+        return send<BotResult | null>(req);
+      } catch {
+        return Promise.resolve(null);
+      }
     },
 
     analyzeGame(states, maxMoments) {
-      const req: BotWorkerRequest = {
-        id: nextId++,
-        type: 'analyze',
-        states: plainClone(states),
-        maxMoments,
-      };
-      return send<KeyMoment[]>(req);
+      if (disposed) return Promise.resolve([]);
+      try {
+        const req: BotWorkerRequest = {
+          id: nextId++,
+          type: 'analyze',
+          states: plainClone(states),
+          maxMoments,
+        };
+        return send<KeyMoment[]>(req);
+      } catch {
+        return Promise.resolve([]);
+      }
     },
 
     cancel() {
       // Terminating an actively searching worker stops CPU usage immediately;
-      // the next request lazily spawns a fresh worker.
+      // the next request lazily spawns a fresh worker (unless workers are broken in this environment).
       if (pending.size > 0) {
         terminateWorker();
         settleAllCancelled();

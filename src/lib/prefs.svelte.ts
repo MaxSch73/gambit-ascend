@@ -9,14 +9,13 @@ export const THEMES: { id: BoardTheme; name: string }[] = [
   { id: 'tournament', name: 'Turnier' },
 ];
 
-// Figuren-Sets, Vorgabe folgt dem Brett-Theme, solange nichts gewählt ist.
+// Figuren-Sets, unabhängig vom Brett-Theme wählbar (Vorgabe: Merida).
 export type PieceSet = 'merida' | 'chessnut' | 'cburnett';
 export const PIECE_SETS: { id: PieceSet; name: string }[] = [
   { id: 'merida', name: 'Merida' },
   { id: 'chessnut', name: 'Chessnut' },
   { id: 'cburnett', name: 'Cburnett' },
 ];
-export const THEME_PIECES: Record<BoardTheme, PieceSet> = { walnut: 'merida', slate: 'chessnut', tournament: 'cburnett' };
 
 const storedTheme = readText('s27:board', '');
 const storedPieces = readText('s27:pieces', '');
@@ -33,11 +32,11 @@ export const prefs = $state({
   lang: initialLang,
   /** Regeltexte in der Kartenleiste während der Partie (aus = nur Name und Zustand). */
   cardText: readText('s27:cardText', 'on') !== 'off',
-  pieces: (PIECE_SETS.some((p) => p.id === storedPieces) ? storedPieces : null) as PieceSet | null,
+  pieces: (PIECE_SETS.some((p) => p.id === storedPieces) ? storedPieces : 'merida') as PieceSet,
 });
 
 export function setBoard(t: BoardTheme) { prefs.board = t; writeText('s27:board', t); }
-export const pieceSet = (): PieceSet => prefs.pieces ?? THEME_PIECES[prefs.board];
+export const pieceSet = (): PieceSet => prefs.pieces;
 export function setPieces(p: PieceSet) { prefs.pieces = p; writeText('s27:pieces', p); }
 export function toggleSound() { prefs.sound = !prefs.sound; writeText('s27:sound', prefs.sound ? 'on' : 'off'); }
 export function toggleMotion() { prefs.motion = !prefs.motion; writeText('s27:motion', prefs.motion ? 'on' : 'off'); }
@@ -48,4 +47,9 @@ export function toggleLang() { setLang(prefs.lang === 'de' ? 'en' : 'de'); }
 export function nextTheme() {
   const i = THEMES.findIndex((t) => t.id === prefs.board);
   setBoard(THEMES[(i + 1) % THEMES.length].id);
+}
+
+export function nextPieces() {
+  const i = PIECE_SETS.findIndex((p) => p.id === prefs.pieces);
+  setPieces(PIECE_SETS[(i + 1) % PIECE_SETS.length].id);
 }

@@ -264,3 +264,9 @@ export function toggleDrawing(list: Drawing[], d: Drawing): Drawing[] {
   if (list[i].color === d.color) return list.filter((_, j) => j !== i);
   return list.map((x, j) => (j === i ? d : x));
 }
+
+/** Vorschau während des Rechtsklick-Ziehens: Pfeile live zeigen, Kreise erst beim Loslassen. */
+export function previewDrawings(list: Drawing[], active: Drawing | null): Drawing[] {
+  if (!active || active.to < 0 || active.from === active.to) return list;
+  return toggleDrawing(list, active);
+}

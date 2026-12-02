@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import {
-  CHAMP_FIRST_PLY, createPosition, newGame, play, legalActions,
+  CHAMP_FIRST_PLY, EVOS, createPosition, newGame, play, legalActions,
   type Action, type Loadout, type State,
 } from '../src/core/chess.ts';
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, replayStates, lastActionKind,
-  squareAt, drawColor, toggleDrawing, type Drawing,
+  squareAt, drawColor, toggleDrawing, previewDrawings, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -47,7 +47,7 @@ test('eigene Züge bis zur Bereitschaft & champUnlockingSoon-Telegraph', () => {
 test('Status zeigt Evo, Held und Champion für beide Seiten (inkl. Kampfladung)', () => {
   let s = newGame({ evo: 'n', hero: 'b', champ: 'k' }, { evo: null, hero: null, champ: 'q' });
   const knight = s.board[6]!;
-  assert.deepEqual(pieceStatus(s, knight).evo, { need: 3, charge: 0, full: false });
+  assert.deepEqual(pieceStatus(s, knight).evo, { need: EVOS.n!.need, charge: 0, full: false });
   assert.equal(pieceStatus(s, s.board[2]!).hero, true);
   assert.deepEqual(pieceStatus(s, s.board[4]!).champ, { ready: false, wait: 8 });
   assert.deepEqual(pieceStatus(s, s.board[59]!).champ, { ready: false, wait: 8 });
@@ -79,9 +79,9 @@ test('isEvoMove erkennt nur reine Evolutionszüge (inkl. Veteran-7.-Reihe & Farb
     pieces: [
       { sq: sq('a1'), c: 'w', k: 'k' },
       { sq: sq('h8'), c: 'b', k: 'k' },
-      { sq: sq('e4'), c: 'w', k: 'p', charge: 2 },
+      { sq: sq('e4'), c: 'w', k: 'p', charge: EVOS.p!.need },
       { sq: sq('d4'), c: 'b', k: 'p' },
-      { sq: sq('e7'), c: 'w', k: 'p', charge: 2 },
+      { sq: sq('e7'), c: 'w', k: 'p', charge: EVOS.p!.need },
     ],
     loadout: { w: { ...NONE, evo: 'p' } },
   });
@@ -89,7 +89,7 @@ test('isEvoMove erkennt nur reine Evolutionszüge (inkl. Veteran-7.-Reihe & Farb
   assert.equal(isEvoMove(sp, { t: 'move', from: sq('e4'), to: sq('d4') }), false, 'besetztes Feld kein Veteran-Zug');
   assert.equal(isEvoMove(sp, { t: 'move', from: sq('e4'), to: sq('e5') }), false);
   assert.equal(isEvoMove(sp, { t: 'move', from: sq('e7'), to: sq('f7') }), false, '7. Reihe kein Veteran-Zug');
-  sp.board[sq('e4')]!.charge = 1;
+  sp.board[sq('e4')]!.charge = EVOS.p!.need - 1;
   assert.equal(isEvoMove(sp, { t: 'move', from: sq('e4'), to: sq('f4') }), false);
 
   // Wilder Sprung (Springer)
@@ -97,7 +97,7 @@ test('isEvoMove erkennt nur reine Evolutionszüge (inkl. Veteran-7.-Reihe & Farb
     pieces: [
       { sq: sq('a1'), c: 'w', k: 'k' },
       { sq: sq('h8'), c: 'b', k: 'k' },
-      { sq: sq('d4'), c: 'w', k: 'n', charge: 3 },
+      { sq: sq('d4'), c: 'w', k: 'n', charge: EVOS.n!.need },
     ],
     loadout: { w: { ...NONE, evo: 'n' } },
   });
@@ -110,7 +110,7 @@ test('isEvoMove erkennt nur reine Evolutionszüge (inkl. Veteran-7.-Reihe & Farb
     pieces: [
       { sq: sq('a1'), c: 'w', k: 'k' },
       { sq: sq('h8'), c: 'b', k: 'k' },
-      { sq: sq('d4'), c: 'w', k: 'b', charge: 3 },
+      { sq: sq('d4'), c: 'w', k: 'b', charge: EVOS.b!.need },
       { sq: sq('c4'), c: 'b', k: 'p' },
     ],
     loadout: { w: { ...NONE, evo: 'b' } },
@@ -119,12 +119,12 @@ test('isEvoMove erkennt nur reine Evolutionszüge (inkl. Veteran-7.-Reihe & Farb
   assert.equal(isEvoMove(sb, { t: 'move', from: sq('d4'), to: sq('c4') }), false, 'besetztes Feld kein Farbwechsler-Zug');
   assert.equal(isEvoMove(sb, { t: 'move', from: sq('d4'), to: sq('f6') }), false);
 
-  // Rammbock (Turm, Schwelle 2)
+  // Rammbock (Turm)
   const sr = createPosition({
     pieces: [
       { sq: sq('a1'), c: 'w', k: 'k' },
       { sq: sq('h8'), c: 'b', k: 'k' },
-      { sq: sq('d1'), c: 'w', k: 'r', charge: 2 },
+      { sq: sq('d1'), c: 'w', k: 'r', charge: EVOS.r!.need },
       { sq: sq('d3'), c: 'w', k: 'p' },
     ],
     loadout: { w: { ...NONE, evo: 'r' } },
@@ -416,6 +416,27 @@ test('Zeichnen: Feld aus Koordinate, Farbe aus Modifier, Umschalten', () => {
   l = toggleDrawing(l, { ...arrow, color: 'red' });
   assert.deepEqual(l, [{ from: sq('e4'), to: sq('e4'), color: 'green' }]);
   assert.deepEqual(toggleDrawing(l, l[0]), []);
+});
+
+test('previewDrawings zeigt Pfeile live beim Ziehen, aber Kreise erst beim Loslassen', () => {
+  const circleE4: Drawing = { from: sq('e4'), to: sq('e4'), color: 'green' };
+  assert.deepEqual(previewDrawings([], null), []);
+
+  // Rechtsklick gedrückt (pointerdown auf e4, from === to): noch KEIN Kreis sichtbar!
+  assert.deepEqual(previewDrawings([], circleE4), []);
+  // Auch ein bereits vorhandener Kreis auf e4 flackert beim Drücken für einen Pfeilstart nicht weg:
+  assert.deepEqual(previewDrawings([circleE4], circleE4), [circleE4]);
+
+  // Weiterziehen auf f6 (from !== to): Pfeil wird sofort live als Vorschau gezeigt
+  const dragArrow: Drawing = { from: sq('e4'), to: sq('f6'), color: 'green' };
+  assert.deepEqual(previewDrawings([circleE4], dragArrow), [circleE4, dragArrow]);
+
+  // Vom Brett gezogen (to < 0) oder zurück aufs Startfeld (to === from): keine Vorschau
+  assert.deepEqual(previewDrawings([circleE4], { from: sq('e4'), to: -1, color: 'green' }), [circleE4]);
+  assert.deepEqual(previewDrawings([], { from: sq('e4'), to: sq('e4'), color: 'red' }), []);
+
+  // Erst beim Loslassen (pointerup) setzt toggleDrawing den Kreis:
+  assert.deepEqual(toggleDrawing([], circleE4), [circleE4]);
 });
 
 test('jedes Figuren-Set hat alle 12 Figuren und eine Lizenz', () => {
