@@ -21,7 +21,8 @@ Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) un
 - **Kundschafter**: Der Bot setzt ihn jetzt ein (Heuristik in `src/lib/bot.ts`), die Simulation deutet eher auf eine schwache Karte. Vor Kartenänderungen braucht es mehr Partien und das OK des Nutzers.
 - **Kartenleiste** mit größerer Schrift: im breiten Layout und online (`?net=local`) noch nicht geprüft.
 - **Zeitablauf-Remis**: Nur der blanke König zählt als ungenügendes Material, nicht König plus Läufer oder Springer wie bei FIDE.
-- **Analyse (Phase 5)**: Die Rechenzeit der Analyse ist pro Halbzug begrenzt, darum schwanken Bewertungen leicht zwischen zwei Läufen. Ohne Worker (strenge CSP, sehr alte Browser) rechnet die Analyse im Haupt-Thread und blockiert die Seite einige Sekunden.- Weitere Ideen in [IDEEN.md](IDEEN.md).
+- **Analyse (Phase 5)**: Die Rechenzeit der Analyse ist pro Halbzug begrenzt, darum schwanken Bewertungen leicht zwischen zwei Läufen. Ohne Worker (strenge CSP, sehr alte Browser) rechnet die Analyse im Haupt-Thread und blockiert die Seite einige Sekunden.
+- Weitere Ideen in [IDEEN.md](IDEEN.md).
 
 ## Nicht committen
 `.claude/`, `Stockfish/`, `lichessrepos/` (letztere zwei stehen in `.gitignore`).
