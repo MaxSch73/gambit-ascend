@@ -10,6 +10,7 @@
   import { displaySan } from './lib/san';
   import { MATE_CP, winChance, type GameReview } from './lib/review';
   import { keyMomentLabel, t, type Lang } from './lib/i18n';
+  import { prefs } from './lib/prefs.svelte';
 
   let {
     review,
@@ -32,20 +33,8 @@
     onselect: (ply: number) => void;
   } = $props();
 
-  // ponytail: Texte lokal statt in i18n.ts, solange nur diese Komponente sie braucht
-  const TX = {
-    de: {
-      title: 'Auswertung', running: 'Partie wird ausgewertet …', start: 'Ausgangsstellung', best: 'Besser war',
-      graph: 'Bewertungsverlauf, Klick springt zum Zug', bar: 'Bewertung', white: 'Weiß', black: 'Schwarz', mate: 'Matt',
-      inaccuracy: 'Ungenau', mistake: 'Fehler', blunder: 'Grober Fehler', good: 'Kein Fehler', moments: 'Wichtige Momente',
-    },
-    en: {
-      title: 'Review', running: 'Analyzing the game…', start: 'Starting position', best: 'Better was',
-      graph: 'Evaluation over time, click jumps to the move', bar: 'Evaluation', white: 'White', black: 'Black', mate: 'Mate',
-      inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder', good: 'No error', moments: 'Key moments',
-    },
-  } as const;
-  const tx = $derived(TX[lang]);
+  const d = $derived(t(lang));
+  const markText = $derived({ inaccuracy: d.anaInaccuracy, mistake: d.anaMistake, blunder: d.anaBlunder });
 
   const W = 600, H = 96;
   const plies = $derived(sans.length);
@@ -62,7 +51,7 @@
   const cur = $derived(review ? review.evals[Math.min(activePly, n - 1)] ?? 0 : 0);
   const whiteShare = $derived(((winChance(cur) + 1) / 2) * 100);
   function fmt(cp: number): string {
-    if (Math.abs(cp) >= MATE_CP - 100) return (cp > 0 ? '+' : '−') + tx.mate;
+    if (Math.abs(cp) >= MATE_CP - 100) return (cp > 0 ? '+' : '−') + d.anaMate;
     const v = (cp / 100).toFixed(1);
     return cp > 0 ? '+' + v : cp < 0 ? '−' + v.slice(1) : '0.0';
   }
@@ -77,7 +66,7 @@
     let alt: string | null = null;
     if (mark && best && JSON.stringify(best) !== JSON.stringify(actions[i])) {
       const after = play(states[i], best);
-      if (after) alt = displaySan(states[i], best, after, 'figurine', lang);
+      if (after) alt = displaySan(states[i], best, after, prefs.figurines ? 'figurine' : lang, lang);
     }
     return { mark, alt };
   });
@@ -99,11 +88,11 @@
   }
 </script>
 
-<section class="ana" aria-label={tx.title}>
+<section class="ana" aria-label={d.anaTitle}>
   {#if running && !review}
-    <p class="note">{tx.running}</p>
+    <p class="note">{d.analyzing}</p>
   {:else if review && n > 1}
-    <div class="bar" role="meter" aria-label={tx.bar} aria-valuemin={-1} aria-valuemax={1} aria-valuenow={winChance(cur)} aria-valuetext={fmt(cur)}>
+    <div class="bar" role="meter" aria-label={d.anaBar} aria-valuemin={-1} aria-valuemax={1} aria-valuenow={winChance(cur)} aria-valuetext={fmt(cur)}>
       <span class="fill" style="width: {whiteShare}%"></span>
       <span class="val tnum" class:dark={whiteShare < 50}>{fmt(cur)}</span>
     </div>
@@ -111,7 +100,7 @@
     <div class="plot">
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <svg
-        bind:this={svg} viewBox="0 0 {W} {H}" preserveAspectRatio="none" role="img" aria-label={tx.graph}
+        bind:this={svg} viewBox="0 0 {W} {H}" preserveAspectRatio="none" role="img" aria-label={d.anaGraph}
         onpointermove={(e) => (hover = plyAt(e))} onpointerleave={() => (hover = null)} onclick={(e) => onselect(plyAt(e))}
       >
         <path class="area" d={area} />
@@ -124,12 +113,12 @@
       {#each dots as d (d.ply)}
         <button
           type="button" class="dot {d.m}" style="left: {(d.cx / W) * 100}%; top: {(d.cy / H) * 100}%"
-          aria-label="{moveNo(d.ply)} {sans[d.ply - 1]} {MARK_GLYPH[d.m]} {tx[d.m]}" onclick={() => onselect(d.ply)}
+          aria-label="{moveNo(d.ply)} {sans[d.ply - 1]} {MARK_GLYPH[d.m]} {markText[d.m]}" onclick={() => onselect(d.ply)}
         ></button>
       {/each}
       {#if hover !== null}
         <div class="tip tnum" class:left={hover > (n - 1) / 2} style="left: {(x(hover) / W) * 100}%">
-          {#if hover === 0}{tx.start}{:else}{moveNo(hover)} {sans[hover - 1]}{review.marks[hover - 1] ? ' ' + MARK_GLYPH[review.marks[hover - 1]!] : ''}{/if}
+          {#if hover === 0}{d.anaStart}{:else}{moveNo(hover)} {sans[hover - 1]}{review.marks[hover - 1] ? ' ' + MARK_GLYPH[review.marks[hover - 1]!] : ''}{/if}
           <b>{fmt(review.evals[hover])}</b>
         </div>
       {/if}
@@ -139,16 +128,16 @@
       <p class="verdict" aria-live="polite">
         <span class="tnum">{moveNo(activePly)} {sans[activePly - 1]}</span>
         {#if verdict.mark}
-          <span class="tag {verdict.mark}">{MARK_GLYPH[verdict.mark]} {tx[verdict.mark]}</span>
-          {#if verdict.alt}<span class="alt">{tx.best} <b class="tnum">{verdict.alt}</b></span>{/if}
+          <span class="tag {verdict.mark}">{MARK_GLYPH[verdict.mark]} {markText[verdict.mark]}</span>
+          {#if verdict.alt}<span class="alt">{d.anaBest} <b class="tnum">{verdict.alt}</b></span>{/if}
         {:else}
-          <span class="ok">{tx.good}</span>
+          <span class="ok">{d.anaGood}</span>
         {/if}
       </p>
     {/if}
 
     {#if moments.length}
-      <div class="moments" role="group" aria-label={tx.moments}>
+      <div class="moments" role="group" aria-label={d.keyMoments}>
         {#each moments as m}
           <button type="button" class="mchip {m.kind}" class:on={activePly === m.idx} aria-pressed={activePly === m.idx} onclick={() => onselect(m.idx)}>
             <span class="tnum">{moveNo(m.idx)}</span> · {keyMomentLabel(m.kind, lang)}

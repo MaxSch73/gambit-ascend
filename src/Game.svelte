@@ -104,7 +104,7 @@
   const activePly = $derived(viewPly === null ? s.history.length : Math.min(viewPly, s.history.length));
   const viewingHistory = $derived(viewPly !== null && viewPly < s.history.length);
   const display = $derived(viewingHistory && states[activePly] ? states[activePly] : s);
-  const sans = $derived(sanList(states, actions, 'figurine', prefs.lang));
+  const sans = $derived(sanList(states, actions, prefs.figurines ? 'figurine' : prefs.lang, prefs.lang));
   const marked = $derived(rev ? sans.map((x, i) => (rev!.marks[i] ? x + MARK_GLYPH[rev!.marks[i]!] : x)) : sans);
   // Eröffnungsname bis zur ersten Fähigkeit (detectOpening hält dort an)
   const opening = $derived(detectOpening(actions.slice(0, activePly)));

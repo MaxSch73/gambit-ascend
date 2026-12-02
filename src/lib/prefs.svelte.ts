@@ -31,6 +31,8 @@ export const prefs = $state({
   motion: readText('s27:motion', 'on') !== 'off',
   /** Kurzes Vibrieren bei Schlag und Schach (nur Geräte mit navigator.vibrate). */
   vibrate: readText('s27:vibrate', 'on') !== 'off',
+  /** Zugliste mit Figurinen (aus = Buchstaben der Sprache). */
+  figurines: readText('s27:figurines', 'on') !== 'off',
   lang: initialLang,
   /** Regeltexte in der Kartenleiste während der Partie (aus = nur Name und Zustand). */
   cardText: readText('s27:cardText', 'on') !== 'off',
@@ -43,6 +45,7 @@ export function setPieces(p: PieceSet) { prefs.pieces = p; writeText('s27:pieces
 export function toggleSound() { prefs.sound = !prefs.sound; writeText('s27:sound', prefs.sound ? 'on' : 'off'); }
 export function toggleMotion() { prefs.motion = !prefs.motion; writeText('s27:motion', prefs.motion ? 'on' : 'off'); }
 export function toggleVibrate() { prefs.vibrate = !prefs.vibrate; writeText('s27:vibrate', prefs.vibrate ? 'on' : 'off'); }
+export function toggleFigurines() { prefs.figurines = !prefs.figurines; writeText('s27:figurines', prefs.figurines ? 'on' : 'off'); }
 export function toggleCardText() { prefs.cardText = !prefs.cardText; writeText('s27:cardText', prefs.cardText ? 'on' : 'off'); }
 export function setLang(l: Lang) { prefs.lang = l; writeText('s27:lang', l); }
 export function toggleLang() { setLang(prefs.lang === 'de' ? 'en' : 'de'); }

@@ -5,7 +5,7 @@
   import { CHAMP_FIRST_PLY, EVOS, type Loadout, type Kind } from './core/chess';
   import type { PieceStatus } from './lib/ui';
   import { pieceUrl } from './lib/pieces';
-  import { prefs, THEMES, PIECE_SETS, pieceSet, setPieces, setBoard, setLang, toggleMotion, toggleSound, toggleVibrate } from './lib/prefs.svelte';
+  import { prefs, THEMES, PIECE_SETS, pieceSet, setPieces, setBoard, setLang, toggleMotion, toggleSound, toggleVibrate, toggleFigurines } from './lib/prefs.svelte';
   const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
   import { formatDesc, formatName, rulesChampDescText, t, themeName } from './lib/i18n';
   import type { GameFormat } from './lib/modes';
@@ -139,6 +139,7 @@
     </div>
     <div class="set"><span>{tr.settingSound}</span><button type="button" class="toggle" role="switch" aria-checked={prefs.sound} onclick={toggleSound}>{prefs.sound ? tr.on : tr.off}</button></div>
     <div class="set"><span>{tr.settingMotion}</span><button type="button" class="toggle" role="switch" aria-checked={prefs.motion} onclick={toggleMotion}>{prefs.motion ? tr.on : tr.off}</button></div>
+    <div class="set"><span>{tr.settingFigurines}</span><button type="button" class="toggle" role="switch" aria-checked={prefs.figurines} onclick={toggleFigurines}>{prefs.figurines ? tr.on : tr.off}</button></div>
     {#if canVibrate}<div class="set"><span>{tr.settingVibrate}</span><button type="button" class="toggle" role="switch" aria-checked={prefs.vibrate} onclick={toggleVibrate}>{prefs.vibrate ? tr.on : tr.off}</button></div>{/if}
   </section>
 </div>

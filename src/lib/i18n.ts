@@ -310,7 +310,6 @@ const DE = {
   momentMistake: 'Ungenauigkeit',
   momentBrilliant: 'Glanzzug',
   momentTurning: 'Wendepunkt',
-  noKeyMoments: 'Keine Wendepunkte gefunden',
 
   // Taktik-Puzzles
   modePuzzlesTitle: 'Rätsel',
@@ -538,6 +537,17 @@ const DE = {
   settingSound: 'Ton',
   settingMotion: 'Animationen',
   settingVibrate: 'Vibration',
+  anaTitle: 'Auswertung',
+  anaStart: 'Ausgangsstellung',
+  anaBest: 'Besser war',
+  anaGraph: 'Bewertungsverlauf, Klick springt zum Zug',
+  anaBar: 'Bewertung',
+  anaMate: 'Matt',
+  anaInaccuracy: 'Ungenau',
+  anaMistake: 'Fehler',
+  anaBlunder: 'Grober Fehler',
+  anaGood: 'Kein Fehler',
+  settingFigurines: 'Figurinen in der Zugliste',
   on: 'An',
   off: 'Aus',
 
@@ -671,7 +681,6 @@ const EN: Dict = {
   momentMistake: 'Mistake',
   momentBrilliant: 'Brilliant',
   momentTurning: 'Turning point',
-  noKeyMoments: 'No turning points found',
 
   // Card puzzles
   modePuzzlesTitle: 'Puzzles',
@@ -899,6 +908,17 @@ const EN: Dict = {
   settingSound: 'Sound',
   settingMotion: 'Animations',
   settingVibrate: 'Vibration',
+  anaTitle: 'Review',
+  anaStart: 'Starting position',
+  anaBest: 'Better was',
+  anaGraph: 'Evaluation over time, click jumps to the move',
+  anaBar: 'Evaluation',
+  anaMate: 'Mate',
+  anaInaccuracy: 'Inaccuracy',
+  anaMistake: 'Mistake',
+  anaBlunder: 'Blunder',
+  anaGood: 'No error',
+  settingFigurines: 'Figurines in move list',
   on: 'On',
   off: 'Off',
 
