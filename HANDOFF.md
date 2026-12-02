@@ -1,5 +1,7 @@
 # Übergabe an die nächste Session (2. Dezember 2026)
 
+**Nächste Session: [docs/PROMPT-NAECHSTE-SESSION.md](docs/PROMPT-NAECHSTE-SESSION.md) enthält alle Aufgaben und Entscheidungen des Nutzers.**
+
 Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) und [STAND.md](STAND.md) lesen. Agenten arbeiten direkt auf `main`, jeder Push geht live. Was wann gebaut wurde, steht in `git log`.
 
 ## Zuletzt erledigt
@@ -17,9 +19,9 @@ Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) un
 - **Neue Features (2. Dezember 2026)**: Tutorial, Tagesrätsel, Puzzle Rush, Kampagne, Bot-Elo, Karten-Auswertung, Prämoves, Konto/Warteschlange/Rangliste (Supabase), wöchentliche Balance-Simulation. Details in `STAND.md`.
 
 ## Offen
-- **Gewertete Partien**: Ungetestet mit zwei echten Konten auf zwei Geräten (Anleitung am Ende von [docs/ONLINE.md](docs/ONLINE.md)). Google-Login ist noch nicht eingerichtet (Schritt 5 in [docs/ONLINE.md](docs/ONLINE.md)).
-- **Gamification (Credits, Packs)**: nur überlegt, nicht gebaut. Vorschlag: Packs nur mit Optik (Bretter, Figuren-Sets), nie mit Karten, sonst entsteht eine Meta.
-- **Kundschafter**: Der Bot setzt ihn jetzt ein (Heuristik in `src/lib/bot.ts`), die Simulation deutet eher auf eine schwache Karte. Vor Kartenänderungen braucht es mehr Partien und das OK des Nutzers.
+- **Gewertete Partien**: Schema ist eingespielt (2. Dezember 2026). Ungetestet mit zwei echten Konten auf zwei Geräten (Anleitung am Ende von [docs/ONLINE.md](docs/ONLINE.md)). Google-Login ist noch nicht eingerichtet (Schritt 5 in [docs/ONLINE.md](docs/ONLINE.md)).
+- **Gamification (Credits, Packs)**: bleibt laut Nutzer vorerst nur eine Idee. Falls je gebaut: nur Optik (Bretter, Figuren-Sets), nie Karten.
+- **Balance**: Berichte unter [docs/balance/](docs/balance/). Entscheidungen des Nutzers dazu im Prompt für die nächste Session.
 - **Kartenleiste** mit größerer Schrift: im breiten Layout und online (`?net=local`) noch nicht geprüft.
 - **Analyse (Phase 5)**: Die Rechenzeit der Analyse ist pro Halbzug begrenzt, darum schwanken Bewertungen leicht zwischen zwei Läufen. Ohne Worker (strenge CSP, sehr alte Browser) rechnet die Analyse im Haupt-Thread und blockiert die Seite einige Sekunden.
 - Weitere Ideen in [IDEEN.md](IDEEN.md).
