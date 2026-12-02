@@ -14,6 +14,7 @@ import {
   type State,
 } from '../core/chess.ts';
 import { cleanName } from './protocol.ts';
+import { pgnMovetext } from './san.ts';
 
 export const REPLAY_HASH_PREFIX = '#replay=';
 
@@ -281,18 +282,6 @@ const CHAMP_NAMES_EN: Record<'k' | 'q', string> = {
   q: 'Empress',
 };
 
-const DE_TO_EN_LETTER: Record<string, string> = { S: 'N', L: 'B', T: 'R', D: 'Q', K: 'K' };
-const DE_TO_EN_HERO: Record<string, string> = {
-  Schildträger: 'Shieldbearer',
-  Kundschafter: 'Scout',
-  Seher: 'Seer',
-  Bollwerk: 'Bulwark',
-};
-const DE_TO_EN_CHAMP: Record<string, string> = {
-  Monarch: 'Monarch',
-  Kaiserin: 'Empress',
-};
-
 function escapePgnTag(s: string): string {
   return s.replace(/[\r\n]+/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"').trim();
 }
@@ -317,35 +306,6 @@ function formatLoadoutTag(lo: Loadout, lang: 'de' | 'en'): string {
   return parts.join(' | ');
 }
 
-function formatMoveForPgn(raw: string, lang: 'de' | 'en'): string {
-  if (lang === 'de') return raw;
-  if (raw === 'Aufgabe') return 'Resign';
-  if (raw.startsWith('★ ')) {
-    const rest = raw.slice(2);
-    const sp = rest.indexOf(' ');
-    if (sp > 0) {
-      const name = rest.slice(0, sp);
-      return '★ ' + (DE_TO_EN_HERO[name] ?? name) + rest.slice(sp);
-    }
-    return raw;
-  }
-  if (raw.startsWith('♚ ') || raw.startsWith('♛ ')) {
-    const prefix = raw.slice(0, 2);
-    const rest = raw.slice(2);
-    const sp = rest.indexOf(' ');
-    if (sp > 0) {
-      const name = rest.slice(0, sp);
-      return prefix + (DE_TO_EN_CHAMP[name] ?? name) + rest.slice(sp);
-    }
-    return raw;
-  }
-  if (raw.startsWith('O-O')) return raw;
-  let out = raw;
-  const m = /^([SLTDK])([a-h][1-8][x-][a-h][1-8].*)$/.exec(out);
-  if (m) out = DE_TO_EN_LETTER[m[1]] + m[2];
-  return out.replace(/=([SLTD])/, (_, l: string) => '=' + DE_TO_EN_LETTER[l]);
-}
-
 function pgnResultToken(state: State): string {
   if (!state.result) return '*';
   if (state.result.winner === 'w') return '1-0';
@@ -359,6 +319,8 @@ export function formatS27Pgn(data: {
   b: Loadout;
   names: Record<Color, string>;
   finalState: State;
+  /** Alle Aktionen der Partie; daraus entsteht der Zugteil in Standard-SAN mit Erweiterung (docs/PGN.md). */
+  actions: Action[];
   lang?: 'de' | 'en';
 }): string {
   const lang = data.lang ?? 'de';
@@ -370,6 +332,7 @@ export function formatS27Pgn(data: {
 
   const headers = [
     '[Event "Gambit Ascend"]',
+    '[Variant "Gambit Ascend"]',
     `[White "${wName}"]`,
     `[Black "${bName}"]`,
     `[WhiteLoadout "${wLo}"]`,
@@ -377,15 +340,14 @@ export function formatS27Pgn(data: {
     `[Result "${result}"]`,
   ];
 
-  const moves = data.finalState.history.map((m) => formatMoveForPgn(m, lang));
-  const pairs: string[] = [];
-  for (let i = 0; i < moves.length; i += 2) {
-    const moveNo = i / 2 + 1;
-    const whiteMove = moves[i];
-    const blackMove = moves[i + 1];
-    pairs.push(blackMove !== undefined ? `${moveNo}. ${whiteMove} ${blackMove}` : `${moveNo}. ${whiteMove}`);
+  const states = [newGame(data.w, data.b)];
+  for (const a of data.actions) {
+    const next = play(states[states.length - 1], a);
+    if (!next) break;
+    states.push(next);
   }
-  const movetext = pairs.length > 0 ? `${pairs.join(' ')} ${result}` : result;
+  const moves = pgnMovetext(states, data.actions.slice(0, states.length - 1));
+  const movetext = moves ? `${moves} ${result}` : result;
 
   return `${headers.join('\n')}\n\n${movetext}`;
 }

@@ -1395,13 +1395,14 @@ function winChance(cp: number): number {
  * Analyzes a completed (or in-progress) game's state list and returns the top
  * `maxMoments` decisive evaluation swings (>= 180cp), ordered chronologically.
  * Runs in well under 150ms for a full 60+ ply game.
+ * `given`: Bewertungen je Stellung aus einer tieferen Analyse (review.ts) statt der schnellen Taktikbewertung.
  */
-export function findKeyMoments(states: State[], maxMoments = 3): KeyMoment[] {
+export function findKeyMoments(states: State[], maxMoments = 3, given?: number[]): KeyMoment[] {
   if (states.length < 2 || maxMoments <= 0) return [];
 
   const scores = new Array<number>(states.length);
   for (let i = 0; i < states.length; i++) {
-    scores[i] = fastTacticalEval(states[i]);
+    scores[i] = given?.[i] ?? fastTacticalEval(states[i]);
   }
 
   interface Candidate {

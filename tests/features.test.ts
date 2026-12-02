@@ -633,29 +633,27 @@ await test('replay: formatS27Pgn erzeugt sauberen DE- und EN-Export', () => {
   const w: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
   const b: Loadout = { evo: null, hero: null, champ: null };
   let s = newGame(w, b);
-  s = play(s, { t: 'move', from: sq('f2'), to: sq('f3') })!;
-  s = play(s, { t: 'move', from: sq('e7'), to: sq('e5') })!;
-  s = play(s, { t: 'move', from: sq('g2'), to: sq('g4') })!;
-  s = play(s, { t: 'move', from: sq('d8'), to: sq('h4') })!; // Narrenmatt!
+  const actions: Action[] = [['f2', 'f3'], ['e7', 'e5'], ['g2', 'g4'], ['d8', 'h4']].map(([f, t]) => ({ t: 'move', from: sq(f), to: sq(t) }));
+  for (const a of actions) s = play(s, a)!; // Narrenmatt!
   assert.equal(s.result?.winner, 'b');
 
-  const pgnDe = formatS27Pgn({ w, b, names: { w: 'Max "M"', b: 'Clara' }, finalState: s, lang: 'de' });
+  const pgnDe = formatS27Pgn({ w, b, names: { w: 'Max "M"', b: 'Clara' }, finalState: s, actions, lang: 'de' });
   assert.ok(pgnDe.includes('[Event "Gambit Ascend"]'));
   assert.ok(pgnDe.includes('[White "Max \\"M\\""]'));
   assert.ok(pgnDe.includes('[Black "Clara"]'));
   assert.ok(pgnDe.includes('[WhiteLoadout "Evo: Wilder Sprung | Held: Seher | Champion: Monarch"]'));
   assert.ok(pgnDe.includes('[BlackLoadout "Klassisch"]'));
   assert.ok(pgnDe.includes('[Result "0-1"]'));
-  assert.ok(pgnDe.includes('1. f2-f3 e7-e5 2. g2-g4 Dd8-h4# 0-1'));
+  assert.ok(pgnDe.includes('1. f3 e5 2. g4 Qh4# 0-1'));
 
-  const pgnEn = formatS27Pgn({ w, b, names: { w: 'Max', b: 'Clara' }, finalState: s, lang: 'en' });
+  const pgnEn = formatS27Pgn({ w, b, names: { w: 'Max', b: 'Clara' }, finalState: s, actions, lang: 'en' });
   assert.ok(pgnEn.includes('[WhiteLoadout "Evo: Wild Leap | Hero: Seer | Champion: Monarch"]'));
   assert.ok(pgnEn.includes('[BlackLoadout "Classical"]'));
-  assert.ok(pgnEn.includes('1. f2-f3 e7-e5 2. g2-g4 Qd8-h4# 0-1'));
+  assert.ok(pgnEn.includes('1. f3 e5 2. g4 Qh4# 0-1'));
 
   // Laufende Partie ohne Züge -> Result "*"
   const fresh = newGame(b, b);
-  const pgnOpen = formatS27Pgn({ w: b, b, names: { w: 'A', b: 'B' }, finalState: fresh });
+  const pgnOpen = formatS27Pgn({ w: b, b, names: { w: 'A', b: 'B' }, finalState: fresh, actions: [] });
   assert.ok(pgnOpen.includes('[Result "*"]'));
   assert.ok(pgnOpen.endsWith('\n\n*'));
 });

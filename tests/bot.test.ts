@@ -335,7 +335,8 @@ await testAsync('botWorker & botClient: Request-Handler und Node-Fallback funkti
   const analyzeResp = handleBotWorkerRequest({ id: 2, type: 'analyze', states: [newGame(NONE, NONE), s] });
   assert.equal(analyzeResp.id, 2);
   assert.equal(analyzeResp.type, 'analyze');
-  assert.ok(Array.isArray(analyzeResp.moments));
+  assert.ok(Array.isArray(analyzeResp.review.moments));
+  assert.equal(analyzeResp.review.evals.length, 2);
 
   const client = createBotClient();
   const clientRes = await client.requestMove(s, 1, { seed: 5 });

@@ -4,7 +4,8 @@
 // whenever Web Workers are unavailable, blocked by CSP/file://, 404 after deploy, or time out.
 
 import type { State } from '../core/chess.ts';
-import type { BotLevel, BotResult, KeyMoment } from './bot.ts';
+import type { BotLevel, BotResult } from './bot.ts';
+import type { GameReview } from './review.ts';
 import {
   handleBotWorkerRequest,
   type BotWorkerRequest,
@@ -17,7 +18,8 @@ export interface BotClient {
     level: BotLevel,
     opts?: { timeBudgetMs?: number; seed?: number; bot?: string },
   ): Promise<BotResult | null>;
-  analyzeGame(states: State[], maxMoments?: number): Promise<KeyMoment[]>;
+  /** Partieanalyse (review.ts); null, wenn abgebrochen. */
+  analyzeGame(states: State[], maxMoments?: number): Promise<GameReview | null>;
   cancel(): void;
   dispose(): void;
 }
@@ -67,9 +69,9 @@ export function createBotClient(options?: BotClientOptions): BotClient {
       try {
         const resp = handleBotWorkerRequest(entry.req);
         if (resp.type === 'move') entry.resolve(resp.result);
-        else entry.resolve(resp.moments);
+        else entry.resolve(resp.review);
       } catch {
-        entry.resolve(entry.req.type === 'move' ? null : []);
+        entry.resolve(null);
       }
     }, 0);
   };
@@ -83,7 +85,7 @@ export function createBotClient(options?: BotClientOptions): BotClient {
   const settleAllCancelled = () => {
     for (const entry of pending.values()) {
       clearEntryTimer(entry);
-      entry.resolve(entry.req.type === 'move' ? null : []);
+      entry.resolve(null);
     }
     pending.clear();
   };
@@ -150,7 +152,7 @@ export function createBotClient(options?: BotClientOptions): BotClient {
       clearEntryTimer(entry);
       pending.delete(msg.id);
       if (msg.type === 'move') entry.resolve(msg.result);
-      else entry.resolve(msg.moments);
+      else entry.resolve(msg.review);
     };
 
     w.onerror = (ev) => {
@@ -171,12 +173,12 @@ export function createBotClient(options?: BotClientOptions): BotClient {
       return Math.max(baseWatchdogMs, Math.ceil(req.timeBudgetMs) + 2500);
     }
     // Analyse einer langen Partie darf im Worker dauern; ein zu früher Fallback würde den Haupt-Thread blockieren
-    return req.type === 'analyze' ? Math.max(baseWatchdogMs, 60000) : baseWatchdogMs;
+    return req.type === 'analyze' ? Math.max(baseWatchdogMs, 120000) : baseWatchdogMs;
   };
 
   const send = <T>(req: BotWorkerRequest): Promise<T> => {
     if (disposed) {
-      return Promise.resolve((req.type === 'move' ? null : []) as T);
+      return Promise.resolve(null as T);
     }
 
     const w = ensureWorker();
@@ -237,7 +239,7 @@ export function createBotClient(options?: BotClientOptions): BotClient {
     },
 
     analyzeGame(states, maxMoments) {
-      if (disposed) return Promise.resolve([]);
+      if (disposed) return Promise.resolve(null);
       try {
         const req: BotWorkerRequest = {
           id: nextId++,
@@ -245,9 +247,9 @@ export function createBotClient(options?: BotClientOptions): BotClient {
           states: plainClone(states),
           maxMoments,
         };
-        return send<KeyMoment[]>(req);
+        return send<GameReview | null>(req);
       } catch {
-        return Promise.resolve([]);
+        return Promise.resolve(null);
       }
     },
 

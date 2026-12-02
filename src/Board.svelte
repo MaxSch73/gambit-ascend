@@ -22,6 +22,7 @@
     spot = null,
     mover = null,
     premove = null,
+    hint = null,
   }: {
     s: State;
     legal: Action[];
@@ -40,6 +41,8 @@
     mover?: Color | null;
     /** Vorgemerkter Zug, wird hervorgehoben. */
     premove?: { from: number; to: number } | null;
+    /** Pfeil der Analyse (beste Alternative); gleiche Felder = Kreis. */
+    hint?: Drawing | null;
   } = $props();
   const me = $derived(mover ?? s.turn);
 
@@ -235,7 +238,7 @@
       `${(x1 + ux * along + nx * side).toFixed(1)} ${(y1 + uy * along + ny * side).toFixed(1)}`;
     return `M${pt(start, w)} L${pt(end - hl, w)} L${pt(end - hl, hw)} L${pt(end, 0)} L${pt(end - hl, -hw)} L${pt(end - hl, -w)} L${pt(start, -w)}Z`;
   }
-  const shown = $derived(previewDrawings(drawings, drawing));
+  const shown = $derived(previewDrawings(hint ? [hint, ...drawings] : drawings, drawing));
   $effect(() => { if (sel !== null) focusSq = sel; });
   $effect(() => () => clearTimeout(snapTimer));
 

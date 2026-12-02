@@ -1,13 +1,8 @@
 // Pure Web Worker entry point for non-blocking Gambit-Ascend bot play & post-game analysis.
 
 import type { State } from '../core/chess.ts';
-import {
-  pickBotMove,
-  findKeyMoments,
-  type BotLevel,
-  type BotResult,
-  type KeyMoment,
-} from './bot.ts';
+import { pickBotMove, type BotLevel, type BotResult } from './bot.ts';
+import { reviewGame, type GameReview } from './review.ts';
 import { botById, botOptions } from './bots.ts';
 
 export type BotWorkerRequest =
@@ -37,7 +32,7 @@ export type BotWorkerResponse =
   | {
       id: number;
       type: 'analyze';
-      moments: KeyMoment[];
+      review: GameReview;
     };
 
 /** Pure message handler (also directly unit-testable without spawning a browser Worker). */
@@ -49,8 +44,7 @@ export function handleBotWorkerRequest(req: BotWorkerRequest): BotWorkerResponse
       : pickBotMove(req.state, req.level, { timeBudgetMs: req.timeBudgetMs, seed: req.seed });
     return { id: req.id, type: 'move', result };
   }
-  const moments = findKeyMoments(req.states, req.maxMoments);
-  return { id: req.id, type: 'analyze', moments };
+  return { id: req.id, type: 'analyze', review: reviewGame(req.states, { maxMoments: req.maxMoments }) };
 }
 
 // Minimal WorkerGlobalScope shape compatible with both DOM and WebWorker TypeScript libs.

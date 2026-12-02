@@ -24,10 +24,13 @@
   import { legalActions, inCheck, type State, type Action, type Color } from './core/chess';
   import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind, replayStates } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
-  import { champCopy, forfeitCountdownText, heroCopy, keyMomentLabel, moveOfText, nameToMoveText, t } from './lib/i18n';
+  import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t } from './lib/i18n';
   import { play as sfx } from './lib/sound';
   import { encodeReplay, formatS27Pgn, REPLAY_HASH_PREFIX } from './lib/replay';
-  import type { KeyMoment } from './lib/bot';
+  import Analysis, { MARK_GLYPH } from './Analysis.svelte';
+  import type { GameReview } from './lib/review';
+  import { sanList } from './lib/san';
+  import { detectOpening } from './lib/openings';
 
 
   let {
@@ -78,8 +81,8 @@
     reactions?: Partial<Record<Color, Reaction>>;
     /** Sekunden bis zum Sieg durch Verbindungsabbruch des Gegners. */
     forfeitSecs?: number | null;
-    /** Schlüsselmomente asynchron (Web Worker) ermitteln. */
-    analyze?: (states: State[]) => Promise<KeyMoment[]>;
+    /** Partieanalyse asynchron (Web Worker, src/lib/review.ts). */
+    analyze?: (states: State[]) => Promise<GameReview | null>;
   } = $props();
 
   let sel = $state<number | null>(null);
@@ -93,7 +96,7 @@
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
   let copied = $state<'link' | 'pgn' | null>(null);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
-  let moments = $state<{ idx: number; no: string; kind: KeyMoment['kind'] }[]>([]);
+  let rev = $state<GameReview | null>(null);
   let analysis = $state<'idle' | 'running' | 'done'>('idle');
   let analyzeGen = 0;
 
@@ -101,6 +104,17 @@
   const activePly = $derived(viewPly === null ? s.history.length : Math.min(viewPly, s.history.length));
   const viewingHistory = $derived(viewPly !== null && viewPly < s.history.length);
   const display = $derived(viewingHistory && states[activePly] ? states[activePly] : s);
+  const sans = $derived(sanList(states, actions, 'figurine', prefs.lang));
+  const marked = $derived(rev ? sans.map((x, i) => (rev!.marks[i] ? x + MARK_GLYPH[rev!.marks[i]!] : x)) : sans);
+  // Eröffnungsname bis zur ersten Fähigkeit (detectOpening hält dort an)
+  const opening = $derived(detectOpening(actions.slice(0, activePly)));
+  /** Beste Alternative zu einem markierten Fehler als Pfeil (Kreis bei Fähigkeit ohne Ziel). */
+  const hint = $derived.by(() => {
+    const b = rev && activePly >= 1 && rev.marks[activePly - 1] ? rev.best[activePly - 1] : null;
+    if (!b || b.t === 'resign' || JSON.stringify(b) === JSON.stringify(actions[activePly - 1])) return null;
+    const to = b.t === 'hero' ? (b.target ?? b.from) : b.to;
+    return { from: b.from, to, color: 'blue' as const };
+  });
 
   const legal = $derived(legalActions(s));
   const canAct = $derived(!replay && !s.result && !botThinking && (me === null || me === s.turn));
@@ -193,29 +207,22 @@
     clearTimeout(copyTimer);
   });
 
-  // Schlüsselmomente nach Partieende (ab 6 Halbzügen) oder im Replay, asynchron im Web Worker
+  // Analyse nach Partieende (ab 6 Halbzügen) oder im Replay, asynchron im Web Worker
   $effect(() => {
     const st = states;
     const fn = analyze;
     const done = !!s.result || replay;
     const gen = ++analyzeGen;
+    rev = null;
     if (!done || !fn || st.length < 7) {
-      moments = [];
       analysis = 'idle';
       return;
     }
     analysis = 'running';
     fn(st).then(
-      (list) => {
+      (r) => {
         if (gen !== analyzeGen) return;
-        const out: { idx: number; no: string; kind: KeyMoment['kind'] }[] = [];
-        for (const m of list.slice(0, 3)) {
-          const idx = st.findIndex((x) => x.ply === m.ply);
-          if (idx < 1) continue;
-          const n = Math.floor((idx - 1) / 2) + 1;
-          out.push({ idx, no: m.mover === 'w' ? `${n}.` : `${n}…`, kind: m.kind });
-        }
-        moments = out;
+        rev = r;
         analysis = 'done';
       },
       () => {
@@ -256,7 +263,7 @@
   }
 
   function copyPgn() {
-    void copyText(formatS27Pgn({ w: s.loadout.w, b: s.loadout.b, names, finalState: s, lang: prefs.lang }), 'pgn');
+    void copyText(formatS27Pgn({ w: s.loadout.w, b: s.loadout.b, names, finalState: s, actions, lang: prefs.lang }), 'pgn');
   }
 
   /** Was bei der Zielwahl anzuklicken ist. */
@@ -294,7 +301,8 @@
 
   /** Rückblick wie „Game Review“: ab dem ersten Schlüsselmoment, sonst ab Partiebeginn. */
   export function review() {
-    selectPly(moments[0]?.idx ?? 0);
+    const m = rev?.moments[0];
+    selectPly(m ? Math.max(0, states.findIndex((x) => x.ply === m.ply)) : 0);
   }
 
   function useAbility(list: Action[], kind: 'hero' | 'champ') {
@@ -359,7 +367,8 @@
     />
   </div>
   <div class="a-moves">
-    <MoveList history={s.history} {activePly} onselect={selectPly} />
+    {#if opening}<p class="opening" title={opening.eco}><span class="tnum">{opening.eco}</span> {opening.name[prefs.lang]}</p>{/if}
+    <MoveList history={marked} {activePly} onselect={selectPly} />
   </div>
   <div class="a-board">
     <Board
@@ -377,6 +386,7 @@
       {lastKind}
       {viewingHistory}
       {spot}
+      hint={viewingHistory || s.result || replay ? hint : null}
     />
   </div>
   <div class="a-me">
@@ -463,26 +473,7 @@
     {#if s.result || replay}
       <div class="post">
         {#if analysis !== 'idle'}
-          <div class="moments" role="group" aria-label={tr.keyMoments}>
-            <span class="post-lbl">{tr.keyMoments}</span>
-            {#if analysis === 'running'}
-              <span class="post-note">{tr.analyzing}</span>
-            {:else if moments.length === 0}
-              <span class="post-note">{tr.noKeyMoments}</span>
-            {:else}
-              {#each moments as m}
-                <button
-                  type="button"
-                  class="mchip {m.kind}"
-                  class:on={activePly === m.idx}
-                  aria-pressed={activePly === m.idx}
-                  onclick={() => selectPly(m.idx)}
-                >
-                  <span class="tnum">{m.no}</span> · {keyMomentLabel(m.kind, prefs.lang)}
-                </button>
-              {/each}
-            {/if}
-          </div>
+          <Analysis review={rev} running={analysis === 'running'} {states} {actions} {sans} {activePly} lang={prefs.lang} onselect={selectPly} />
         {/if}
         <div class="share">
           <button type="button" class="btn sm ib" onclick={copyReplay}>
@@ -612,20 +603,8 @@
   .offer-btns { display: flex; gap: 6px; }
 
   .post { display: grid; gap: 8px; padding-top: 2px; }
-  .moments { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .post-lbl { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
-  .post-note { font-size: 13px; color: var(--muted); }
-  .mchip {
-    height: 28px; padding: 0 9px; border-radius: 4px; border: 1px solid var(--line); border-left-width: 3px;
-    background: var(--panel); font-size: 12.5px; cursor: pointer; white-space: nowrap;
-    transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
-  }
-  .mchip:hover { background: var(--panel-2); }
-  .mchip.blunder { border-left-color: var(--danger); }
-  .mchip.mistake { border-left-color: var(--evo); }
-  .mchip.brilliant { border-left-color: var(--hero); }
-  .mchip.turning { border-left-color: var(--muted); }
-  .mchip.on { background: var(--panel-2); border-color: var(--muted); }
+  .opening { margin: 0 0 4px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .opening .tnum { font-weight: 600; margin-right: 4px; }
   .share { display: flex; gap: 6px; flex-wrap: wrap; }
   .share .btn { flex: 1; }
 
