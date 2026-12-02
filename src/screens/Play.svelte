@@ -4,10 +4,11 @@
   import { botLevelName, champCopy, evoCopy, formatName, formatResultReason, heroCopy, t, timeControlName, winsText } from '../lib/i18n';
   import { abandonRemaining, clockRemaining } from '../lib/clock';
   import { botById } from '../lib/bots';
+  import { other } from '../core/chess';
   import { CHAPTERS } from '../lib/campaign';
   import { cardStats, replayStates } from '../lib/ui';
   import { app } from '../lib/session.svelte';
-  import { botClient, sendEmote, offerDraw, replyDraw, restart, toMenu, onact } from '../lib/play.svelte';
+  import { botClient, sendEmote, offerDraw, replyDraw, restart, toMenu, onact, leaveReplay } from '../lib/play.svelte';
   import { rankedOn } from '../lib/ranked.svelte';
 
   const tr = $derived(t(prefs.lang));
@@ -21,6 +22,10 @@
         active: app.clock.active,
         running: app.clock.running,
       };
+    });
+    const gameBots = $derived.by(() => {
+      const g = app.game;
+      return g?.bot?.id && g.me ? { [other(g.me)]: botById(g.bot.id) } : {};
     });
     const resultCards = $derived.by(() => {
       const g = app.game;
@@ -74,6 +79,7 @@
   emotes={emoteControl}
   reactions={app.reactions}
   {forfeitSecs}
+  bots={gameBots}
   analyze={(states) => botClient.analyzeGame(states, 3)}
   onflip={app.screen === 'replay' || !app.game.me ? () => (app.flipped = !app.flipped) : undefined}
   onleave={app.screen === 'replay' ? leaveReplay : toMenu}

@@ -557,6 +557,14 @@ const DE = {
   evoNoneLeft: 'Keine Figur dieser Art mehr auf dem Brett',
   heroUsedStatus: 'In dieser Partie bereits eingesetzt',
   heroAvailStatus: 'Noch einmal einsetzbar, statt eines Zugs',
+  chipReady: 'bereit',
+  chipActive: 'aktiv',
+  chipUsed: 'benutzt',
+  chipSoon: 'gleich',
+  chipGone: 'weg',
+  bothSides: 'Beide Seiten',
+  bothSidesHint: 'Beide Seiten spielen mit denselben Karten.',
+  cardsOfAria: 'Karten, Details öffnen',
 
   // Zugliste
   movesAria: 'Züge',
@@ -990,6 +998,14 @@ const EN: Dict = {
   evoNoneLeft: 'No pieces of this type left on the board',
   heroUsedStatus: 'Already used this game',
   heroAvailStatus: 'Can be used once, instead of a move',
+  chipReady: 'ready',
+  chipActive: 'active',
+  chipUsed: 'used',
+  chipSoon: 'soon',
+  chipGone: 'gone',
+  bothSides: 'Both sides',
+  bothSidesHint: 'Both sides play with the same cards.',
+  cardsOfAria: 'Cards, open details',
 
   // MoveList
   movesAria: 'Moves',
@@ -1198,6 +1214,10 @@ export const champWaitStatusText = (wait: number, lang: Lang) =>
   lang === 'de'
     ? (wait === 1 ? 'Bereit in 1 eigenem Zug' : `Bereit in ${wait} eigenen Zügen`)
     : (wait === 1 ? 'Ready in 1 own turn' : `Ready in ${wait} own turns`);
+
+/** Kurzform für Karten-Chips. */
+export const chipWaitText = (wait: number, lang: Lang) =>
+  lang === 'de' ? (wait === 1 ? 'in 1 Zug' : `in ${wait} Zügen`) : (wait === 1 ? 'in 1 move' : `in ${wait} moves`);
 
 export const champReadyStatusText = (cd: number, lang: Lang) =>
   lang === 'de' ? `Bereit · alle ${cd} Züge` : `Ready · every ${cd} turns`;

@@ -210,6 +210,11 @@ export function materialSummary(s: State): { captured: Record<Color, Kind[]>; di
   };
 }
 
+/** Beide Seiten haben dieselben Karten (Spiegelpartie): die Karten werden nur einmal gezeigt. */
+export function sameLoadout(a: Loadout, b: Loadout): boolean {
+  return a.evo === b.evo && a.hero === b.hero && a.champ === b.champ;
+}
+
 /** Spielt alle Aktionen ab der Startstellung durch: `[Start, nach Aktion 1, ...]`. */
 export function replayStates(w: Loadout, b: Loadout, actions: Action[]): State[] {
   let cur = newGame(w, b);

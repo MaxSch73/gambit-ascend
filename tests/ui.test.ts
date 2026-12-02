@@ -9,7 +9,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, replayStates, lastActionKind,
-  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, type Drawing,
+  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -485,6 +485,13 @@ test('Karten-Auswertung zählt Held, Champion und Evolutionszüge je Seite', () 
   const st2 = cardStats([s0, { ...s0, turn: 'b', ply: 1 }], fake);
   assert.equal(st2.w.heroPly, 0);
   assert.equal(st2.b.champUses, 1);
+});
+
+test('sameLoadout erkennt die Spiegelpartie', () => {
+  const lo: Loadout = { evo: 'n', hero: 'b', champ: 'q' };
+  assert.equal(sameLoadout(lo, { ...lo }), true);
+  assert.equal(sameLoadout(lo, { ...lo, hero: 'r' }), false);
+  assert.equal(sameLoadout(NONE, NONE), true);
 });
 
 console.log(count + ' UI-Tests bestanden');

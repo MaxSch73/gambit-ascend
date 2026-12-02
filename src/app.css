@@ -25,7 +25,7 @@
   --dur-s: 180ms; --dur-m: 240ms; --dur-l: 420ms;
   --ease: cubic-bezier(.2, .8, .2, 1);      /* ankommen: schnell los, weich aus */
   --ease-io: cubic-bezier(.65, 0, .35, 1);  /* Fähigkeiten: sichtbar anfahren und abbremsen */
-  --bar: 44px;
+  --bar: 57px;
   color-scheme: dark;
 }
 

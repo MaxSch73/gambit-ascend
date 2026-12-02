@@ -5,25 +5,30 @@
   import { prefs, toggleCardText } from './lib/prefs.svelte';
   import {
     champCopy, champReadyStatusText, champWaitStatusText, evoChargeShortText, evoChargingText, evoCopy,
-    evoProgressText, heroCopy, kingOnlySuffixText, pieceName, t,
+    evoProgressText, heroCopy, kingOnlySuffixText, pieceName, chipWaitText, t,
   } from './lib/i18n';
   import Icon from './lib/Icon.svelte';
+  import BottomSheet from './lib/BottomSheet.svelte';
 
   type Slot = 'evo' | 'hero' | 'champ';
-  type Card = { slot: Slot; kind: Kind; label: string; name: string; text: string; cost?: string; status: string; hint?: string; on: boolean; off: boolean };
+  type Card = { slot: Slot; kind: Kind; label: string; name: string; text: string; cost?: string; status: string; hint?: string; on: boolean; off: boolean; short: string; seg?: { n: number; of: number } };
 
   let {
     s,
     c,
     name,
     onspot,
+    variant = 'full',
   }: {
     s: State;
     c: Color;
     name: string;
     /** Hover/Fokus auf eine Karte: betroffene eigene Figuren auf dem Brett hervorheben (null = aus). */
     onspot?: (spot: { slot: Slot; squares: number[] } | null) => void;
+    /** full: Karten mit Text (Seitenspalte); chips: kompakte Chips, Details im Blatt. */
+    variant?: 'full' | 'chips';
   } = $props();
+  let open = $state(false);
 
   const tr = $derived(t(prefs.lang));
   const lo = $derived(s.loadout[c]);
@@ -43,13 +48,13 @@
         : evCount > 0 ? evoProgressText(evCount, mine.length, need, lang)
         : evoChargeShortText(maxCharge, need, lang);
       const hint = evCount === 0 && mine.length ? evoChargingText(maxCharge, need, lang) : undefined;
-      out.push({ slot: 'evo', kind: k, label: tr.slotEvo, name: copy.name, text: copy.text, status, hint, on: evCount > 0, off: mine.length === 0 });
+      out.push({ slot: 'evo', kind: k, label: tr.slotEvo, name: copy.name, text: copy.text, status, hint, on: evCount > 0, off: mine.length === 0, short: mine.length === 0 ? tr.chipGone : evCount > 0 ? tr.chipActive : `${maxCharge}/${need}`, seg: { n: maxCharge, of: need } });
     }
     if (lo.hero) {
       const k = lo.hero;
       const copy = heroCopy(k, lang)!;
       const used = s.heroUsed[c];
-      out.push({ slot: 'hero', kind: k, label: tr.slotHero, name: copy.name, text: copy.text, status: used ? tr.heroUsedStatus : tr.heroAvailStatus, on: !used, off: used });
+      out.push({ slot: 'hero', kind: k, label: tr.slotHero, name: copy.name, text: copy.text, status: used ? tr.heroUsedStatus : tr.heroAvailStatus, on: !used, off: used, short: used ? tr.chipUsed : tr.chipReady });
     }
     if (lo.champ) {
       const k = lo.champ;
@@ -61,7 +66,7 @@
         if (left > 0) status += kingOnlySuffixText(left, lang);
       }
       const soon = !s.result && champUnlockingSoon(s, c);
-      out.push({ slot: 'champ', kind: k, label: tr.slotChamp, name: copy.name, text: copy.text, cost: copy.cost, status: soon ? `${status} · ${tr.champSoon}` : status, on: !wait || soon, off: false });
+      out.push({ slot: 'champ', kind: k, label: tr.slotChamp, name: copy.name, text: copy.text, cost: copy.cost, status: soon ? `${status} · ${tr.champSoon}` : status, on: !wait || soon, off: false, short: !wait ? tr.chipReady : soon ? tr.chipSoon : chipWaitText(wait, lang) });
     }
     return out;
   });
@@ -75,6 +80,56 @@
   }
 </script>
 
+{#snippet list()}
+  <ul>
+    {#each cards as card (card.slot)}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <li
+        class="card {card.slot}" class:on={card.on} class:off={card.off} tabindex="0"
+        onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
+        onfocus={() => spot(card)} onblur={() => spot(null)}
+      >
+        <div class="top">
+          <span class="ic"><Icon name={card.slot === 'evo' ? 'chevron' : card.slot === 'hero' ? 'diamond' : 'crown'} /></span>
+          <span class="ptile"><img src={pieceUrl(c, card.kind)} alt="" /></span>
+          <b class="nm">{card.name}</b>
+          <span class="meta">{card.label} · {pieceName(card.kind, prefs.lang)}</span>
+        </div>
+        {#if prefs.cardText || variant === 'chips'}
+          <p class="tx">{card.text}{#if card.cost}{' '}<span class="cost"><b>{tr.drawback}:</b> {card.cost}</span>{/if}</p>
+        {/if}
+        <p class="st tnum" title={card.hint}>{card.status}</p>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+{#if variant === 'chips'}
+  {#if cards.length}
+    <div class="chips" role="group" aria-label="{tr.cardsHeading}: {name}">
+      {#each cards as card (card.slot)}
+        <button
+          type="button" class="chip {card.slot}" class:on={card.on} aria-haspopup="dialog"
+          aria-label="{card.name}, {card.label}, {card.short}. {tr.cardsOfAria}"
+          onclick={() => (open = true)}
+          onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
+          onfocus={() => spot(card)} onblur={() => spot(null)}
+        >
+          <span class="cn"><Icon name={card.slot === 'evo' ? 'chevron' : card.slot === 'hero' ? 'diamond' : 'crown'} />{card.name}</span>
+          <span class="cs tnum">
+            {#if card.seg}<span class="seg" aria-hidden="true">{#each { length: card.seg.of } as _, i}<i class:f={i < card.seg.n}></i>{/each}</span>{/if}
+            {card.on ? '● ' : '○ '}{card.short}
+          </span>
+        </button>
+      {/each}
+    </div>
+    {#if open}
+      <BottomSheet title="{tr.cardsHeading}: {name}" onclose={() => { open = false; spot(null); }}>
+        <div class="in-sheet">{@render list()}</div>
+      </BottomSheet>
+    {/if}
+  {/if}
+{:else}
 <section class="rail" aria-label="{tr.cardsHeading}: {name}">
   <div class="rh">
     <span class="dot {c}"></span>
@@ -89,29 +144,10 @@
   {#if cards.length === 0}
     <p class="none">{tr.classical}</p>
   {:else}
-    <ul>
-      {#each cards as card (card.slot)}
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <li
-          class="card {card.slot}" class:on={card.on} class:off={card.off} tabindex="0"
-          onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
-          onfocus={() => spot(card)} onblur={() => spot(null)}
-        >
-          <div class="top">
-            <span class="ic"><Icon name={card.slot === 'evo' ? 'chevron' : card.slot === 'hero' ? 'diamond' : 'crown'} /></span>
-            <span class="ptile"><img src={pieceUrl(c, card.kind)} alt="" /></span>
-            <b class="nm">{card.name}</b>
-            <span class="meta">{card.label} · {pieceName(card.kind, prefs.lang)}</span>
-          </div>
-          {#if prefs.cardText}
-            <p class="tx">{card.text}{#if card.cost}{' '}<span class="cost"><b>{tr.drawback}:</b> {card.cost}</span>{/if}</p>
-          {/if}
-          <p class="st tnum" title={card.hint}>{card.status}</p>
-        </li>
-      {/each}
-    </ul>
+    {@render list()}
   {/if}
 </section>
+{/if}
 
 <style>
   .rail { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 5px; min-width: 0; min-height: 0; }
@@ -157,6 +193,29 @@
   .card.evo.on .st { color: var(--evo-hi); }
   .card.hero.on .st { color: var(--hero-hi); }
   .card.champ.on .st { color: var(--champ-hi); }
+
+  /* Chips: Farbe je Slot, Zustand als Text plus ●/○, Ladung als Segmente */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .chip {
+    --c: var(--evo); --f: #231606; position: relative; display: grid; gap: 1px; justify-items: start; text-align: left;
+    min-height: 44px; padding: 4px 10px; border-radius: 10px; border: 2px solid var(--c); background: transparent; color: var(--ink); cursor: pointer; min-width: 0;
+  }
+  .chip.hero { --c: var(--hero); --f: #fff; } .chip.champ { --c: var(--champ); --f: #fff; }
+  .chip.on { background: var(--c); color: var(--f); }
+  .chip:hover { filter: brightness(1.1); }
+  .cn { display: inline-flex; align-items: center; gap: 4px; font: 600 13px/1.2 var(--ui); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .cn :global(svg) { width: 12px; height: 12px; flex: none; }
+  .cs { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1.2; white-space: nowrap; }
+  .seg { display: inline-flex; gap: 2px; }
+  .seg i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
+  .seg i.f { background: currentColor; }
+  .in-sheet ul { overflow: visible; }
+  .in-sheet .card { cursor: default; }
+  @media (max-width: 639px), (orientation: portrait) {
+    .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .chip { padding: 5px 6px; }
+    .cn { font-size: 12.5px; gap: 3px; }
+  }
 
   /* Große Monitore (z. B. Full HD 1920×1080): noch etwas großzügigere Lesbarkeit */
   @media (min-width: 1600px) and (min-height: 960px) {

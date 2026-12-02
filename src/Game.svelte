@@ -18,11 +18,12 @@
   import Board from './Board.svelte';
   import PlayerStrip from './PlayerStrip.svelte';
   import CardRail from './CardRail.svelte';
+  import type { BotPersona } from './lib/bots';
   import MoveList from './MoveList.svelte';
   import EmoteBar from './EmoteBar.svelte';
   import Icon from './lib/Icon.svelte';
   import { legalActions, inCheck, type State, type Action, type Color } from './core/chess';
-  import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind, replayStates } from './lib/ui';
+  import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind, replayStates, sameLoadout } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
   import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t } from './lib/i18n';
   import { play as sfx } from './lib/sound';
@@ -55,6 +56,7 @@
     reactions = {},
     forfeitSecs = null,
     analyze,
+    bots = {},
   }: {
     s: State;
     actions: Action[];
@@ -83,6 +85,8 @@
     forfeitSecs?: number | null;
     /** Partieanalyse asynchron (Web Worker, src/lib/review.ts). */
     analyze?: (states: State[]) => Promise<GameReview | null>;
+    /** Bot-Persönlichkeit je Seite (Porträt und Elo in der Spielerleiste). */
+    bots?: Partial<Record<Color, BotPersona>>;
   } = $props();
 
   let sel = $state<number | null>(null);
@@ -138,6 +142,8 @@
   const selKind = $derived(sel !== null && !viewingHistory ? display.board[sel]?.k : undefined);
   const top = $derived<Color>(flipped ? 'w' : 'b');
   const bottom = $derived<Color>(flipped ? 'b' : 'w');
+  // Spiegelpartie: beide Seiten haben dieselben Karten, also jede Karte nur einmal zeigen
+  const mirror = $derived(sameLoadout(s.loadout.w, s.loadout.b));
   const check = $derived(!display.result && inCheck(display, display.turn));
 
   const evoMoves = $derived.by(() => {
@@ -354,22 +360,23 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
-<div class="game">
+<div class="game" class:mirror>
   <div class="a-opp">
     <PlayerStrip
       s={display}
       c={top}
       name={names[top]}
+      bot={bots[top]}
       active={!display.result && display.turn === top}
       clockMs={clock ? clock.ms[top] : null}
       clockRunning={!!clock?.running && clock.active === top && !s.result}
       reaction={reactions[top] ?? null}
       thinking={botThinking && s.turn === top}
-    />
-  </div>
-  <div class="a-moves">
-    {#if opening}<p class="opening" title={opening.eco}><span class="tnum">{opening.eco}</span> {opening.name[prefs.lang]}</p>{/if}
-    <MoveList history={marked} {activePly} onselect={selectPly} />
+    >
+      {#if !mirror}
+        <div class="oc"><CardRail variant="chips" s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>
+      {/if}
+    </PlayerStrip>
   </div>
   <div class="a-board">
     <Board
@@ -395,6 +402,7 @@
       s={display}
       c={bottom}
       name={names[bottom]}
+      bot={bots[bottom]}
       active={!display.result && display.turn === bottom}
       clockMs={clock ? clock.ms[bottom] : null}
       clockRunning={!!clock?.running && clock.active === bottom && !s.result}
@@ -403,11 +411,11 @@
     />
   </div>
 
-  <div class="a-cards">
-    <div class="a-ocards"><CardRail s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>
-    <div class="a-mcards"><CardRail s={display} c={bottom} name={names[bottom]} onspot={(x) => (spot = x)} /></div>
+  <div class="a-side">
+  <div class="a-moves">
+    {#if opening}<p class="opening" title={opening.eco}><span class="tnum">{opening.eco}</span> {opening.name[prefs.lang]}</p>{/if}
+    <MoveList history={marked} {activePly} onselect={selectPly} />
   </div>
-
   <div class="a-actions">
     <div class="abil">
       {#if draw?.incoming && !s.result}
@@ -518,24 +526,36 @@
       </button>
     </div>
   </div>
+
+  <div class="a-cards">
+    <div class="own-full"><CardRail s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} /></div>
+    <div class="own-chips"><CardRail variant="chips" s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} /></div>
+    {#if mirror}<p class="mirror-note">{tr.bothSidesHint}</p>
+    {:else}<div class="opp-flat"><CardRail variant="chips" s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>{/if}
+  </div>
+  </div>
 </div>
 
 <style>
-  /* Mobil/Hochformat: oben sauber verankert ohne tote Ränder, volle Breite für Fähigkeiten + Knöpfe */
+  /* Mobil/Hochformat: Gegnerleiste, Brett, eigene Leiste, Status/Fähigkeit, eigene Chips, Knöpfe, Züge: alles im ersten Bildschirm */
   .game {
-    --bs: min(100vw, calc(100dvh - var(--bar) - 216px));
-    display: grid; justify-content: center; align-content: start; gap: 6px; padding: 8px 0 14px;
+    --oppH: 94px; --meH: 50px;
+    --bs: min(100vw, calc(100dvh - var(--bar) - var(--oppH) - var(--meH) - 190px));
+    display: grid; justify-content: center; align-content: start; gap: 6px; padding: 6px 0 14px;
     min-height: calc(100dvh - var(--bar));
     grid-template-columns: var(--bs);
-    grid-template-areas: 'opp' 'moves' 'board' 'me' 'actions' 'cards';
+    grid-template-areas: 'opp' 'board' 'me' 'actions' 'cards' 'moves';
   }
+  .game.mirror { --oppH: 50px; }
   .a-opp { grid-area: opp; } .a-moves { grid-area: moves; } .a-board { grid-area: board; }
-  .a-me { grid-area: me; } .a-actions { grid-area: actions; }
+  .a-me { grid-area: me; } .a-actions { grid-area: actions; } .a-cards { grid-area: cards; }
+  .a-side { display: contents; }
   .a-opp, .a-me, .a-moves, .a-actions, .a-cards { padding: 0 8px; min-width: 0; }
-  /* Kartenleisten: mobil unter den Knöpfen (eigene zuerst), sonst je nach Breite in der Seitenspalte oder links vom Brett */
-  .a-cards { grid-area: cards; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-  .a-mcards { order: -1; }
-  .a-ocards, .a-mcards { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; min-width: 0; }
+  .a-cards { display: grid; gap: 6px; min-height: 0; }
+  .own-full, .opp-flat { display: none; }
+  .own-chips { display: block; min-width: 0; }
+  .oc { flex: 1 0 100%; order: 9; min-width: 0; }
+  .mirror-note { margin: 0; font-size: 12.5px; color: var(--muted); }
   .a-board { width: var(--bs); }
 
   .a-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
@@ -625,42 +645,44 @@
     .tx small { font-size: 12.5px; }
   }
 
-  /* Desktop & Querformat (>= 640px): Brett links, Seitenspalte rechts, auf Brett-Höhe */
-  @media (min-width: 640px) and (orientation: landscape) {
+  /* Desktop & Querformat (>= 640px): Spalte aus Gegnerleiste, Brett, eigener Leiste; rechts Seitenspalte */
+  @media (min-width: 640px) and (orientation: landscape) and (min-height: 520px) {
     .game {
-      --side: clamp(270px, 34vw, 340px);
-      --bs: min(calc(100dvh - var(--bar) - 32px), calc(100vw - var(--side) - 52px));
-      gap: 10px 18px; padding: 16px;
-      align-content: center;
+      --side: clamp(270px, 34vw, 400px); --oppH: 102px;
+      --bs: min(calc(100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - 20px), calc(100vw - var(--side) - 52px));
+      gap: 10px 22px; padding: 16px; align-content: center;
       grid-template-columns: var(--bs) var(--side);
-      grid-template-rows: auto minmax(0, auto) minmax(48px, 1fr) auto minmax(0, auto) auto;
-      grid-template-areas: 'board opp' 'board ocards' 'board moves' 'board actions' 'board mcards' 'board me';
-      height: calc(var(--bs) + 32px); min-height: 0;
+      grid-template-rows: auto auto auto;
+      grid-template-areas: 'opp side' 'board side' 'me side';
+      height: calc(var(--bs) + var(--oppH) + var(--meH) + 52px); min-height: 0;
     }
-    .a-opp, .a-me, .a-moves, .a-actions { padding: 0; }
-    .a-moves { min-height: 0; height: 100%; }
-    .a-cards { display: contents; }
-    .a-ocards { grid-area: ocards; } .a-mcards { grid-area: mcards; }
+    .game.mirror { --oppH: 50px; }
+    .a-opp, .a-me, .a-moves, .a-actions, .a-cards { padding: 0; }
+    .a-side { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+    .a-moves { flex: 1 1 0; min-height: 48px; overflow: auto; }
+    .a-actions, .a-cards { flex: none; }
+    .a-cards { display: block; max-height: 62%; overflow: auto; }
+    .own-full { display: block; }
+    .own-chips { display: none; }
   }
 
-  /* Breite Querformate (Laptop 1366×768, 1440×900, Full HD): Karten als eigene Spalte links vom Brett.
-     Die Spalte nutzt den freien Platz neben dem Brett; das Brett schrumpft erst, wenn weniger als 268px frei sind. */
-  @media (min-width: 1200px) and (min-aspect-ratio: 8/5) {
-    .game {
-      --side: 300px;
-      --cards: clamp(268px, calc(100vw - 100dvh - 260px), 420px);
-      --bs: min(calc(100dvh - var(--bar) - 32px), calc(100vw - var(--side) - var(--cards) - 68px));
-      grid-template-columns: var(--cards) var(--bs) var(--side);
-      grid-template-rows: auto minmax(0, 1fr) auto auto;
-      grid-template-areas: 'cards board opp' 'cards board moves' 'cards board actions' 'cards board me';
-    }
-    .a-cards { display: flex; justify-content: space-between; padding: 0; }
-    .a-mcards { order: 0; }
-  }
-
-  /* Sehr flaches Querformat (z. B. 844×390): kompaktere Abstände */
+  /* Sehr flaches Querformat (z. B. 844×390): Brett volle Höhe, Leisten und Chips beider Seiten in der Seitenspalte */
   @media (min-width: 640px) and (orientation: landscape) and (max-height: 519px) {
-    .game { gap: 6px 14px; padding: 8px 12px; height: calc(var(--bs) + 16px); --bs: min(calc(100dvh - var(--bar) - 16px), calc(100vw - var(--side) - 40px)); }
+    .game {
+      --side: clamp(270px, 40vw, 420px); --oppH: 50px; --meH: 50px;
+      --bs: min(calc(100dvh - var(--bar) - 16px), calc(100vw - var(--side) - 40px));
+      gap: 6px 14px; padding: 8px 12px; align-content: center;
+      grid-template-columns: var(--bs) var(--side);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas: 'board opp' 'board side' 'board me';
+      height: calc(var(--bs) + 16px); min-height: 0;
+    }
+    .a-opp, .a-me, .a-moves, .a-actions, .a-cards { padding: 0; }
+    .a-side { grid-area: side; display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; overflow: auto; }
+    .a-moves { flex: none; max-height: 72px; overflow: auto; }
+    .a-actions, .a-cards { flex: none; }
+    .opp-flat { display: block; }
+    .oc { display: none; }
     .tx small { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .btn { height: 32px; font-size: 13px; padding: 0 8px; }
   }
