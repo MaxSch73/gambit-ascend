@@ -55,7 +55,7 @@
 </div>
 
 <style>
-  h3 { font: 600 18px/1.2 var(--display); margin: 0; }
+  h3 { font: 400 18px/1.2 var(--display); margin: 0; }
   button.ghost {
     border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);

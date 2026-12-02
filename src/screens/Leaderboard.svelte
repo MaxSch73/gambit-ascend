@@ -29,7 +29,7 @@
 </section>
 
 <style>
-  h2 { font: 600 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
   .lb { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 15px; }
   .lb th, .lb td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
   .lb th { color: var(--muted); font-weight: 600; font-size: 13px; }

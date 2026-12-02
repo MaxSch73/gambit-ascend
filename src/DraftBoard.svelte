@@ -413,7 +413,7 @@
   .tabs { display: none; }
   .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
   .col-head { display: flex; align-items: center; gap: 8px; }
-  .col h3 { margin: 0; font: 600 18px/1.2 var(--display); }
+  .col h3 { margin: 0; font: 400 18px/1.2 var(--display); }
   .slot-done {
     margin-left: auto; font-size: 11.5px; color: var(--muted);
     padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line);

@@ -127,7 +127,7 @@
     width: min(400px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto;
     background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 22px; display: grid; gap: 12px;
   }
-  h2 { margin: 0; font: 600 22px/1.2 var(--display); }
+  h2 { margin: 0; font: 400 22px/1.2 var(--display); }
   .muted { color: var(--muted); margin: 0; font-size: 14px; }
   .x { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: var(--muted); font-size: 22px; cursor: pointer; }
   form { display: grid; gap: 10px; }

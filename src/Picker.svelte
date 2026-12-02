@@ -185,7 +185,7 @@
   .tabs { display: none; }
   .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
   .col header { display: flex; align-items: center; gap: 8px; }
-  .col h3 { margin: 0; font: 600 18px/1.2 var(--display); }
+  .col h3 { margin: 0; font: 400 18px/1.2 var(--display); }
   .col .ic, .tab .ic { width: 13px; height: 13px; flex: none; }
   .evo .ic { color: var(--evo-hi); }
   .hero .ic { color: var(--hero); --icon-rim: var(--ink); }

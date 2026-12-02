@@ -81,7 +81,7 @@
 
 <style>
   .intro { max-width: 680px; margin: 6vh auto 0; }
-  h1 { font: 600 clamp(30px, 5vw, 50px)/1.1 var(--display); margin: 0 0 14px; letter-spacing: -.01em; color: var(--ink); }
+  h1 { font: 400 clamp(30px, 5vw, 50px)/1.1 var(--display); margin: 0 0 14px; letter-spacing: -.01em; color: var(--ink); }
   h1 em { font-style: normal; }
   h1 .evo { color: var(--evo-hi); }
   h1 .hero { color: var(--hero-hi); }

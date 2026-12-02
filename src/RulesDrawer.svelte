@@ -153,8 +153,8 @@
   }
   @keyframes slide-in { from { transform: translateX(24px); opacity: 0; } }
   header { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 0 10px; background: var(--table); border-bottom: 1px solid var(--line); z-index: 2; }
-  h2 { margin: 0; font: 600 24px/1.2 var(--display); }
-  h3 { font: 600 18px/1.2 var(--display); margin: 0 0 10px; }
+  h2 { margin: 0; font: 400 24px/1.2 var(--display); }
+  h3 { font: 400 18px/1.2 var(--display); margin: 0 0 10px; }
   section { padding: 18px 0 4px; }
   p { margin: 0 0 10px; line-height: 1.5; }
   .muted { color: var(--muted); font-size: 14px; }

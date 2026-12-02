@@ -140,7 +140,7 @@
 </section>
 
 <style>
-  h2 { font: 600 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
   input { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; font-size: 16px; color: var(--ink); }
   button.primary:not(.big), button.ghost {
     border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;

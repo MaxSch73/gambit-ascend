@@ -19,7 +19,7 @@
 </section>
 
 <style>
-  h2 { font: 600 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
   button.primary:not(.big), button.ghost {
     border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);

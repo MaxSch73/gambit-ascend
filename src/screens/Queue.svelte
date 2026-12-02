@@ -66,8 +66,8 @@
 </section>
 
 <style>
-  h2 { font: 600 24px/1.2 var(--display); margin: 18px 0 6px; }
-  h3 { font: 600 18px/1.2 var(--display); margin: 0; }
+  h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h3 { font: 400 18px/1.2 var(--display); margin: 0; }
   .searching { animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .7; } }
   button.primary:not(.big), button.ghost {

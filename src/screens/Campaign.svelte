@@ -33,7 +33,7 @@
 </section>
 
 <style>
-  h2 { font: 600 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
   .chapters { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; }
   .chapters li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
   .chapters li > div { display: grid; gap: 3px; }

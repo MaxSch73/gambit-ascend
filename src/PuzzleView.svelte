@@ -529,7 +529,7 @@
 
 <style>
   .rush-bar { display: flex; align-items: center; gap: 18px; font-size: 15px; }
-  .rush-time { font: 600 26px/1 var(--display); min-width: 3.2em; }
+  .rush-time { font: 400 26px/1 var(--display); min-width: 3.2em; }
   .rush-time.low { color: var(--danger, #d0503c); }
   .rush-score b { font-size: 20px; }
   .rush-lives { display: inline-flex; gap: 6px; }
@@ -538,7 +538,7 @@
   .mode-box { display: grid; gap: 10px; justify-items: start; }
   .mode-box h3 { margin: 0; }
   .intro-diagram { justify-self: center; padding: 6px 0; }
-  .big-num { margin: 0; font: 600 48px/1 var(--display); }
+  .big-num { margin: 0; font: 400 48px/1 var(--display); }
   .pz-page {
     max-width: 1360px; margin: 0 auto; padding: 12px 14px 24px;
     display: grid; gap: 12px;
@@ -546,7 +546,7 @@
 
   .pz-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .pz-title-wrap { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
-  .pz-title-wrap h2 { margin: 0; font: 600 22px/1.2 var(--display); }
+  .pz-title-wrap h2 { margin: 0; font: 400 22px/1.2 var(--display); }
   .pz-prog {
     font-size: 13px; color: var(--muted); padding: 2px 8px;
     border-radius: 99px; border: 1px solid var(--line); background: var(--panel);
@@ -609,7 +609,7 @@
     font-size: 11.5px; font-weight: 600; color: var(--evo-hi);
   }
   .sic { width: 12px; height: 12px; display: block; }
-  .card-info h3 { margin: 0; font: 600 17px/1.25 var(--display); }
+  .card-info h3 { margin: 0; font: 400 17px/1.25 var(--display); }
   .prompt { margin: 0; font-size: 14.5px; line-height: 1.48; color: var(--ink); }
   .card-rule {
     margin: 0; padding-top: 8px; border-top: 1px solid var(--line);

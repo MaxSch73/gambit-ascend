@@ -89,7 +89,7 @@
     padding: 0 12px 0 16px; border-bottom: 1px solid var(--line);
   }
   .top nav { display: flex; gap: 6px; align-items: center; }
-  .logo { all: unset; cursor: pointer; font: 600 20px/1 var(--display); letter-spacing: .01em; }
+  .logo { all: unset; cursor: pointer; font: 400 20px/1 var(--display); letter-spacing: .01em; }
   .logo.static { cursor: default; }
   .logo:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
   .logo span { color: var(--muted); font-weight: 400; }
