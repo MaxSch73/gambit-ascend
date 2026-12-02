@@ -221,7 +221,7 @@
       daily = nextStreak(daily, today);
       writeJson(DAILY_KEY, daily);
     }
-    if (!PUZZLES.some((p) => p.id === id) || solvedIds.includes(id)) return;
+    if (!VALID_IDS.has(id) || solvedIds.includes(id)) return;
     solvedIds = [...solvedIds, id];
     writeJson(STORAGE_KEY, solvedIds);
   }

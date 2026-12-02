@@ -67,6 +67,21 @@ try {
     await ctx.close();
   }
 
+  // Grundkurs: Lernen-Seite verlinkt ihn, erste Aufgabe lösen (e2-e4), Fortschritt wird gespeichert
+  {
+    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
+    const page = watch(await ctx.newPage(), 'basics');
+    await page.goto(base + '#learn');
+    await page.getByRole('link', { name: /Grundkurs/ }).first().click();
+    await page.waitForURL(/#puzzles\/basics/);
+    await page.getByRole('button', { name: 'Ausprobieren' }).click();
+    await square(page, 'e2').waitFor();
+    await move(page, 'e2', 'e4');
+    await page.waitForFunction(() => (localStorage.getItem('s27:basics') ?? '').includes('basics-pieces-pawn'), null, { timeout: 10_000 });
+    console.log('ok Grundkurs: Aufgabe gelöst und gespeichert');
+    await ctx.close();
+  }
+
   assert.deepEqual(errors, [], 'Fehler in der Seite');
   console.log('\nSmoke-Test ok');
 } finally {
