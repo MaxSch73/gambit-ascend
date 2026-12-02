@@ -4,4 +4,5 @@ Stockfish/
 lichessrepos/
 supabase/functions/_shared/
 supabase/.temp/
+VITE_TURNSTILE_SECRET_KEY.txt
 .env
