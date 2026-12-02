@@ -384,7 +384,7 @@
   class:dragging={drag?.moved} class:history={viewingHistory}
   onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => { drag = null; drawing = null; }}
   oncontextmenu={cancelContext}
-  role="grid" tabindex="-1" aria-label={tr.boardAria}
+  role="group" tabindex="-1" aria-label={tr.boardAria}
 >
   <div class="squares">
     {#each order as sq (sq)}

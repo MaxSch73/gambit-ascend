@@ -82,7 +82,7 @@
 
 <style>
   .hub {
-    max-width: 860px; margin: 0 auto 26px; padding: 16px 20px; border-radius: var(--r-l); background: var(--panel); border: 1px solid var(--line);
+    max-width: 860px; margin: 18px auto 26px; padding: 16px 20px; border-radius: var(--r-l); background: var(--panel); border: 1px solid var(--line);
     display: grid; grid-template-columns: 1fr auto; gap: 8px 20px; text-align: left; align-items: center;
   }
   h2 { font: 400 20px/1.2 var(--display); margin: 0; }

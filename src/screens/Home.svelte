@@ -48,8 +48,6 @@
 <section class="home">
   <h1>{tr.homeH1Before}<em class="evo">{tr.homeEvoPlural}</em>{tr.homeH1Mid}<em class="hero">{tr.homeHeroPlural}</em>{tr.homeH1And}<em class="champ">{tr.homeChampPlural}</em>{tr.homeH1After}</h1>
 
-  <OnboardingHub />
-
   <h2 class="h2">{tr.homeChooseBot}</h2>
   <div class="bots" role="radiogroup" aria-label={tr.homeChooseBot}>
     {#each BOTS as b (b.id)}
@@ -75,6 +73,8 @@
     </div>
     <button type="button" id="start-bot" class="btn" onclick={quickStartBot}>{tr.startMatch}</button>
   </div>
+
+  <OnboardingHub />
 
   <details class="picks">
     <summary>

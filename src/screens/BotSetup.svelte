@@ -161,7 +161,7 @@
   .bot-card.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
   .bot-txt { display: grid; gap: 1px; min-width: 0; }
   .bot-txt b { font-size: 15px; }
-  .bot-txt small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bot-txt small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; line-height: 1.3; }
   .bot-style { margin: 2px 0 0; font-size: 14px; }
   @media (max-width: 640px) {
     .bots { grid-template-columns: repeat(2, minmax(0, 1fr)); }

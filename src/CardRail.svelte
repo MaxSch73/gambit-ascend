@@ -203,7 +203,7 @@
   .chip.hero { --c: var(--hero); --f: #fff; } .chip.champ { --c: var(--champ); --f: #fff; }
   .chip.on { background: var(--c); color: var(--f); }
   .chip:hover { filter: brightness(1.1); }
-  .cn { display: inline-flex; align-items: center; gap: 4px; font: 600 13px/1.2 var(--ui); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .cn { display: inline-flex; align-items: center; gap: 4px; font: 600 13px/1.2 var(--ui); overflow-wrap: anywhere; max-width: 100%; }
   .cn :global(svg) { width: 12px; height: 12px; flex: none; }
   .cs { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1.2; white-space: nowrap; }
   .seg { display: inline-flex; gap: 2px; }

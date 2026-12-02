@@ -477,7 +477,7 @@
             </button>
           {/if}
         {:else if hintMsg}
-          <p class="ab-hint">{hintMsg}</p>
+          <p class="ab-hint" role="status">{hintMsg}</p>
         {:else if check && canAct}
           <p class="status-check">{tr.checkPrefix}{puzzle.setup.turn === 'w' ? tr.whiteToMove : tr.blackToMove}</p>
         {/if}
@@ -509,12 +509,14 @@
         </div>
       {/if}
 
-      {#if showHint && feedback !== 'solved'}
-        <div class="hint-box">
-          <b>{tr.puzzleHint}</b>
-          <p>{puzzle.hint[prefs.lang]}</p>
-        </div>
-      {/if}
+      <div aria-live="polite">
+        {#if showHint && feedback !== 'solved'}
+          <div class="hint-box">
+            <b>{tr.puzzleHint}</b>
+            <p>{puzzle.hint[prefs.lang]}</p>
+          </div>
+        {/if}
+      </div>
 
       {#if mode !== 'rush'}
       <div class="ctl">
@@ -594,7 +596,7 @@
   .chk { width: 13px; height: 13px; color: var(--evo-hi); flex: none; }
 
   .workspace {
-    --bs: min(calc(100vw - 28px), 720px);
+    --bs: min(100%, 720px);
     display: grid; gap: 14px; justify-content: center;
     grid-template-columns: var(--bs);
   }
@@ -710,7 +712,7 @@
 
   @media (max-width: 480px) {
     .pz-page { padding: 10px 10px 20px; }
-    .workspace { --bs: calc(100vw - 20px); }
+    .workspace { --bs: 100%; }
     .aim kbd { display: none; }
   }
 </style>
