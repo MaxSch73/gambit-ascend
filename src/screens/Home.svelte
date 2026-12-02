@@ -28,7 +28,7 @@
       lo.evo && { k: 'evo', label: tr.slotEvo, ...evoCopy(lo.evo, prefs.lang)! },
       lo.hero && { k: 'hero', label: tr.slotHero, ...heroCopy(lo.hero, prefs.lang)! },
       lo.champ && { k: 'champ', label: tr.slotChamp, ...champCopy(lo.champ, prefs.lang) },
-    ].filter((c): c is { k: string; label: string; name: string; text: string } => !!c),
+    ].filter((c): c is { k: string; label: string; name: string; text: string; cost?: string } => !!c),
   );
 
   const daily = dailyStatus();
@@ -50,8 +50,8 @@
 
   <h2 class="h2">{tr.homeChooseBot}</h2>
   <div class="bots" role="radiogroup" aria-label={tr.homeChooseBot}>
-    {#each BOTS as b (b.id)}
-      <button type="button" class="bot" role="radio" aria-checked={app.botId === b.id} onclick={() => (app.botId = b.id)}>
+    {#each BOTS as b, i (b.id)}
+      <button type="button" class="bot" style="--i:{i}" role="radio" aria-checked={app.botId === b.id} onclick={() => (app.botId = b.id)}>
         {#if recommended === b.id}<em>{tr.homeRecommended}</em>{/if}
         <BotPortrait bot={b} size={54} />
         <span class="nm">{b.name}</span>
@@ -103,11 +103,11 @@
   {/if}
 
   {#if hand.length}
-    <div class="fanw" aria-hidden="true">
+    <div class="fanw">
       <h2 class="h2">{tr.homeFanTitle}</h2>
       <div class="fan">
         {#each hand as c, i}
-          <article class="card {c.k} f{i + 1}"><span class="kind">{c.label}</span><h3>{c.name}</h3><p>{c.text}</p></article>
+          <article class="card {c.k} f{i + 1}"><span class="kind">{c.label}</span><h3>{c.name}</h3><p>{c.text}</p>{#if c.cost}<p class="cost">{c.cost}</p>{/if}</article>
         {/each}
       </div>
     </div>
@@ -139,7 +139,7 @@
   .bots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 auto 8px; max-width: 860px; }
   .bot {
     display: grid; justify-items: center; gap: 2px; padding: 12px 6px 10px; border-radius: var(--r-l); background: var(--panel); color: var(--ink);
-    border: 2px solid transparent; position: relative; cursor: pointer; min-height: 44px; transition: background-color .2s var(--ease), border-color .2s var(--ease);
+    border: 2px solid transparent; position: relative; cursor: pointer; min-height: 44px; transition: background-color .2s var(--ease), border-color .2s var(--ease), transform .25s var(--ease);
   }
   .bot:hover { background: var(--panel-2); }
   .bot[aria-checked='true'] { border-color: var(--evo); background: var(--panel-2); }
@@ -182,11 +182,11 @@
   .mini b { font-weight: 600; }
   .mini small { color: var(--muted); font-size: 13px; }
   .mini span { font: 700 12px var(--ui); color: var(--evo-hi); }
-  /* Fächer: nur Schmuck, nur Desktop */
+  /* Fächer der Standardauswahl; schmal als Stapel */
   .fanw { margin-top: 20px; }
-  .fan { position: relative; height: 195px; margin: 0 0 56px; display: flex; justify-content: center; align-items: flex-end; overflow-x: clip; }
+  .fan { position: relative; height: 215px; margin: 0 0 56px; display: flex; justify-content: center; align-items: flex-end; overflow-x: clip; }
   .card {
-    --c1: #f0c25a; --c2: #d9a23a; --fg: #231606; --fg2: #33230a; position: absolute; bottom: 0; width: 260px; padding: 14px 16px; border-radius: var(--r-l); color: var(--fg);
+    --c1: #f0c25a; --c2: #d9a23a; --fg: #231606; --fg2: #33230a; position: absolute; bottom: 0; width: 280px; min-height: 170px; box-sizing: border-box; cursor: default; padding: 14px 16px; border-radius: var(--r-l); color: var(--fg);
     text-align: left; transform: translate(var(--x, 0), var(--y, 0)); transition: transform .6s var(--ease); animation: deal .9s var(--ease) both;
   }
   .card::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--r-l); background: linear-gradient(170deg, var(--c1), var(--c2)); box-shadow: 0 0 0 1px #0004, 0 24px 28px -16px #000c; transform: rotate(var(--rot, 0deg)); }
@@ -195,14 +195,35 @@
   .card .kind { font: 700 12px var(--ui); color: var(--fg2); }
   .card h3 { margin: 8px 0 6px; font: 400 24px/1.05 var(--display); }
   .card p { margin: 0; font-size: 13.5px; line-height: 1.42; }
-  .f1 { --x: -260px; --y: 22px; --rot: -5deg; }
-  .f1 p, .f3 p { display: none; }
-  .f2 { z-index: 2; }
-  .f3 { --x: 260px; --y: 22px; --rot: 5deg; }
-  .f1, .f3 { animation-delay: .08s; }
-  @keyframes deal { from { transform: translate(var(--x, 0), 40px); } }
-  :global(.no-motion) .card { animation: none; }
-  @media (prefers-reduced-motion: reduce) { .card { animation: none; } .btn, .card, .bot { transition: none; } }
+  .card .cost { margin-top: 6px; font-size: 12.5px; color: var(--fg2); opacity: .85; }
+  .f1 { --x: -292px; --y: 18px; --rot: -4deg; }
+  .f2 { z-index: 2; animation-delay: .5s; }
+  .f3 { --x: 292px; --y: 18px; --rot: 4deg; animation-delay: .62s; }
+  .f1 { animation-delay: .38s; }
+  /* Hover hebt die Karte nach vorn (nur transform) */
+  .card:hover { z-index: 3; --y: -10px; transition-duration: .3s; }
+  @keyframes deal { from { opacity: 0; transform: translate(0, 60px) scale(.9); } }
+  /* Auftritt der Startseite: Blöcke steigen nacheinander auf, Bots einzeln */
+  .home > :is(h1, .h2, .style, .startrow, .picks, .opts, .again, .more) { animation: rise .6s var(--ease) both; }
+  .home > .h2 { animation-delay: .08s; }
+  .home > .style { animation-delay: .22s; }
+  .home > .startrow { animation-delay: .26s; }
+  .home > :is(.picks, .opts) { animation-delay: .32s; }
+  .home > :is(.again, .more) { animation-delay: .36s; }
+  .bot { animation: rise .5s var(--ease) both; animation-delay: calc(.1s + var(--i, 0) * 45ms); }
+  .bot:hover { transform: translateY(-3px); }
+  .bot :global(svg), .bot :global(img) { transition: transform .3s var(--ease); }
+  .bot:hover :global(svg), .bot:hover :global(img), .bot[aria-checked='true'] :global(svg) { transform: scale(1.08) rotate(-4deg); }
+  h1 em { display: inline-block; animation: pop .7s var(--ease) both; }
+  h1 .evo { animation-delay: .15s; }
+  h1 .hero { animation-delay: .27s; }
+  h1 .champ { animation-delay: .39s; }
+  .btn { animation: rise .6s var(--ease) .26s both, glow 2.4s var(--ease) 1.2s 2; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes pop { from { opacity: 0; transform: translateY(.35em) scale(.85); } }
+  @keyframes glow { 50% { transform: scale(1.04); } }
+  :global(.no-motion) :is(.home > *, .bot, .card, h1 em, .btn) { animation: none; }
+  @media (prefers-reduced-motion: reduce) { :is(.home > *, .bot, .card, h1 em, .btn) { animation: none; } .btn, .card, .bot, .bot :global(*) { transition: none; } }
   .more { display: none; text-align: left; max-width: 760px; margin: 26px auto 0; }
   .list { display: grid; border-top: 1px solid var(--line); }
   .li { display: grid; gap: 2px; align-items: center; padding: 14px 8px; min-height: 72px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); }
@@ -212,7 +233,12 @@
   .legal { margin: 30px 0 0; font-size: 13px; color: var(--muted); text-align: center; }
   .legal a { color: inherit; display: inline-block; padding: 6px 4px; margin-left: 2px; }
   .opts a { display: inline-block; padding: 8px 0; }
-  @media (max-width: 899px) { .fanw { display: none; } .more { display: block; } }
+  @media (max-width: 899px) {
+    .more { display: block; }
+    .fan { height: auto; display: grid; gap: 10px; margin: 0 auto 10px; max-width: 420px; }
+    .card { position: relative; width: auto; min-height: 0; --x: 0; --y: 0; --rot: 0deg; }
+    .card:hover { --y: 0; }
+  }
   @media (max-width: 720px) {
     h1 { font-size: 28px; margin: 4px auto 16px; }
     .bots { grid-template-columns: repeat(3, 1fr); gap: 8px; }

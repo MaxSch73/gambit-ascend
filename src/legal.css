@@ -1,0 +1,20 @@
+/* Impressum und Datenschutz: eigene Vite-Seiten mit Schriften und Farben der App (Tokens aus app.css) */
+@import './app.css';
+
+body { min-height: 100vh; background: var(--table) radial-gradient(ellipse 70% 40% at 50% 0%, #4a2a4f88, transparent 70%) no-repeat; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 46rem; margin: 0 auto; padding: 18px 20px; }
+.logo { font: 400 22px/1 var(--display); color: var(--ink); text-decoration: none; }
+.logo em { font-style: normal; color: var(--evo-hi); }
+.back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: var(--r-pill); background: var(--evo); color: var(--on-evo); font-weight: 700; text-decoration: none; box-shadow: 0 3px 0 var(--evo-edge); }
+.back:hover { background: var(--evo-hi); }
+main.legal { max-width: 46rem; margin: 8px auto 56px; padding: 32px clamp(20px, 5vw, 44px) 40px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); line-height: 1.65; animation: rise .5s var(--ease) both; }
+.legal h1 { font-size: clamp(30px, 5vw, 40px); line-height: 1.1; margin: 0 0 12px; }
+.legal h2 { font-size: 21px; margin: 30px 0 6px; padding-top: 22px; border-top: 1px solid var(--line); }
+.legal p { margin: 0 0 10px; color: var(--ink-2); }
+.legal .lead { color: var(--muted); font-size: 17px; }
+.legal a { color: var(--evo-hi); text-underline-offset: 3px; }
+.legal a:focus-visible, .top a:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 3px; border-radius: 4px; }
+.foot { max-width: 46rem; margin: -36px auto 40px; padding: 0 20px; color: var(--muted); font-size: 14px; text-align: center; }
+.foot a { color: inherit; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { main.legal { animation: none; } }
