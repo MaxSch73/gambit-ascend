@@ -56,7 +56,7 @@
   - **Analyse ohne Worker** rechnet in Häppchen und lässt sich abbrechen (`reviewGameAsync` in `src/lib/review.ts`).
 
 ## Offen
-- **P2P über fremde Netze**: Zwei getrennte Geräte hinter strengen Firmen- oder Mobilfunk-NATs sind noch nicht getestet (kein eigener TURN-Server).
+- **P2P über fremde Netze**: Vom Nutzer zwischen getrennten Netzen getestet (2. Dezember 2026). Ohne eigenen TURN-Server kann eine Verbindung hinter sehr strengen Firmen-NATs trotzdem scheitern.
 - **Menschliche Testpartien**: Die Balance ist simuliert (siehe „Balance“ unten), braucht aber langfristig Feedback aus echten Partien.
 - **Raum-Persistenz**: Partien liegen nur lokal bei den beiden Spielern. Löscht einer seine Website-Daten oder wechselt das Gerät, kann er die Partie nicht fortsetzen.
 - **Hörprobe**: Die Pegel der Web-Audio-Töne sind gemessen und angeglichen (`renderSfx` in `src/lib/sound.ts` rendert jeden Ton offline, Pegel in `LEVEL`), aber nicht auf verschiedenen Lautsprechern angehört.
