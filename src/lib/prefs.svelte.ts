@@ -36,6 +36,8 @@ export const prefs = $state({
   lang: initialLang,
   /** Regeltexte in der Kartenleiste während der Partie (aus = nur Name und Zustand). */
   cardText: readText('s27:cardText', 'on') !== 'off',
+  /** Fokus-Modus: in der Partie nur Brett, Spielerleisten, Karten-Chips und Zugliste. */
+  focus: readText('s27:focus', 'off') === 'on',
   pieces: (PIECE_SETS.some((p) => p.id === storedPieces) ? storedPieces : 'merida') as PieceSet,
 });
 
@@ -47,6 +49,7 @@ export function toggleMotion() { prefs.motion = !prefs.motion; writeText('s27:mo
 export function toggleVibrate() { prefs.vibrate = !prefs.vibrate; writeText('s27:vibrate', prefs.vibrate ? 'on' : 'off'); }
 export function toggleFigurines() { prefs.figurines = !prefs.figurines; writeText('s27:figurines', prefs.figurines ? 'on' : 'off'); }
 export function toggleCardText() { prefs.cardText = !prefs.cardText; writeText('s27:cardText', prefs.cardText ? 'on' : 'off'); }
+export function toggleFocus() { prefs.focus = !prefs.focus; writeText('s27:focus', prefs.focus ? 'on' : 'off'); }
 export function setLang(l: Lang) { prefs.lang = l; writeText('s27:lang', l); }
 export function toggleLang() { setLang(prefs.lang === 'de' ? 'en' : 'de'); }
 

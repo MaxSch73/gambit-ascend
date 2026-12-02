@@ -75,6 +75,10 @@
   $effect(() => {
     document.documentElement.classList.toggle('no-motion', !prefs.motion);
   });
+  // Fokus-Modus nur in der Partie: blendet die Kopfzeile aus (Regel in app.css), den Rest regelt Game.svelte
+  $effect(() => {
+    document.documentElement.classList.toggle('focus', prefs.focus && (app.screen === 'game' || app.screen === 'replay'));
+  });
 
   // Neuer Bildschirm beginnt oben (sonst bleibt die Scrollposition der Startseite stehen)
   $effect(() => {

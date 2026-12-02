@@ -24,7 +24,7 @@
   import Icon from './lib/Icon.svelte';
   import { legalActions, inCheck, type State, type Action, type Color } from './core/chess';
   import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind, replayStates, sameLoadout } from './lib/ui';
-  import { prefs } from './lib/prefs.svelte';
+  import { prefs, toggleFocus } from './lib/prefs.svelte';
   import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t } from './lib/i18n';
   import { play as sfx } from './lib/sound';
   import { encodeReplay, formatS27Pgn, REPLAY_HASH_PREFIX } from './lib/replay';
@@ -290,7 +290,7 @@
 
   function onWindowKey(e: KeyboardEvent) {
     if (e.key === 'Escape' && premove) premove = null;
-    if (e.metaKey || e.ctrlKey || e.altKey || s.history.length === 0) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target as HTMLElement | null;
     if (t) {
       if (t.isContentEditable) return;
@@ -298,6 +298,8 @@
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if ((t.closest('.board') && t.matches(':focus-visible')) || t.closest('[role="dialog"]')) return;
     }
+    if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFocus(); return; }
+    if (s.history.length === 0) return;
     // wie chess.com: links/rechts ein Zug, oben/unten Anfang/Ende
     if (e.key === 'ArrowLeft') { e.preventDefault(); selectPly(activePly - 1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); selectPly(activePly + 1); }
@@ -360,7 +362,10 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
-<div class="game" class:mirror>
+<div class="game" class:mirror class:focus={prefs.focus}>
+  {#if prefs.focus}
+    <button type="button" class="focus-exit" title={tr.focusExitTitle} onclick={toggleFocus}>{tr.focusExit} <kbd>F</kbd></button>
+  {/if}
   <div class="a-opp">
     <PlayerStrip
       s={display}
@@ -690,4 +695,15 @@
     .tx small { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .btn { height: 32px; font-size: 13px; padding: 0 8px; }
   }
+
+  /* Fokus-Modus: nur Brett, Spielerleisten, Karten-Chips, Zugliste; Fähigkeiten, Hinweise und Angebote bleiben bedienbar */
+  .game.focus :is(.ctl, .opening, .mirror-note, .own-full) { display: none; }
+  .game.focus .own-chips { display: block; }
+  .game.focus .a-cards { max-height: none; overflow: visible; }
+  .focus-exit {
+    position: fixed; top: 8px; right: 10px; z-index: 30; display: inline-flex; gap: 8px; align-items: center; min-height: 36px; padding: 0 12px;
+    border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: 600 13px var(--ui); cursor: pointer; opacity: .75;
+  }
+  .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; color: var(--ink); }
+  .focus-exit kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }
 </style>

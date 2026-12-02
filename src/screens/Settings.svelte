@@ -1,7 +1,7 @@
 <script lang="ts">
   // Einstellungen: Desktop im Aufklappmenü der Kopfzeile, mobil als Seite #settings (dieselbe Komponente).
   import {
-    prefs, PIECE_SETS, THEMES, setBoard, setLang, setPieces, toggleCardText, toggleFigurines, toggleMotion, toggleSound, toggleVibrate,
+    prefs, PIECE_SETS, THEMES, setBoard, setLang, setPieces, toggleCardText, toggleFigurines, toggleFocus, toggleMotion, toggleSound, toggleVibrate,
   } from '../lib/prefs.svelte';
   import { t, themeName, type Lang, type ThemeId } from '../lib/i18n';
 
@@ -12,6 +12,7 @@
     [tr.settingsVibrate, prefs.vibrate, toggleVibrate],
     [tr.settingsFigurines, prefs.figurines, toggleFigurines],
     [tr.settingsCardText, prefs.cardText, toggleCardText],
+    [tr.settingsFocus, prefs.focus, toggleFocus],
   ] as const);
 </script>
 
