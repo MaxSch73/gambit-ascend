@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
@@ -34,6 +34,22 @@ export default defineConfig({
       apply: 'build',
       transformIndexHtml: (html) =>
         html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
+    },
+    {
+      // Service Worker: src/sw.js mit Dateiliste und Versionshash des Builds als dist/sw.js
+      name: 'sw',
+      apply: 'build',
+      enforce: 'post',
+      generateBundle(_, bundle) {
+        const pub = readdirSync(new URL('./public', import.meta.url));
+        const files = [...Object.keys(bundle).filter((f) => f !== 'index.html'), ...pub];
+        const hash = createHash('sha256');
+        for (const item of Object.values(bundle)) hash.update(item.type === 'chunk' ? item.code : item.source);
+        for (const f of pub) hash.update(readFileSync(new URL('./public/' + f, import.meta.url)));
+        const src = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8');
+        const head = `const VERSION = ${JSON.stringify(hash.digest('hex').slice(0, 12))};\nconst FILES = ${JSON.stringify(files)};\n`;
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source: head + src });
+      },
     },
   ],
   define: { __RULES_HASH__: JSON.stringify(rulesHash) },

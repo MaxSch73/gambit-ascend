@@ -31,6 +31,8 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_TURNSTILE_SITEKEY: ${{ vars.VITE_TURNSTILE_SITEKEY }}
+      # Bot-Partie und Online in zwei Tabs im installierten Chrome gegen dist/ (scripts/smoke.ts)
+      - run: npm run smoke
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

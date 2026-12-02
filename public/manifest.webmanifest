@@ -1,0 +1,16 @@
+{
+  "name": "Gambit Ascend",
+  "short_name": "Gambit Ascend",
+  "description": "Schach mit Evolutionen, Helden und Champions. Gegen Bots, mit Rätseln oder online.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1b1714",
+  "theme_color": "#1b1714",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
