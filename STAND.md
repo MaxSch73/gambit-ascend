@@ -35,6 +35,12 @@
   - Brett (`src/Board.svelte`) mit drei Figuren-Sets (merida, chessnut, cburnett; Lizenz je Set in `src/assets/pieces/<set>/LICENSE`), drei Themes (`Nussbaum`, `Schiefer`, `Turnier`), Evo-Gold-Zugmarkern, Hover-Vorschau, Vektor-Verbindern, Zustands-Badges und Tastatursteuerung.
   - Schachbuch-Miniaturdiagramme (`src/lib/CardDiagram.svelte`), interaktiver Zugverlauf (`src/MoveList.svelte`), Spielerleisten (`src/PlayerStrip.svelte`) mit 1-Zug-Champion-Vorwarnung, Uhren und Popovers, Regelblatt (`src/RulesDrawer.svelte`) und Web-Audio-Töne (`src/lib/sound.ts`). UI-Helfer getestet in `tests/ui.test.ts`.
 
+- **Plattform (Ausbau Phase 6)**:
+  - PWA: Manifest `public/manifest.webmanifest`, Icons in `public/`. Handgeschriebener Service Worker `src/sw.js`; Dateiliste und Version setzt das Plugin `sw` in `vite.config.ts` beim Build. Alles wird vorgeladen, Bot, Rätsel und lokale Partien laufen offline. Eine neue Version wartet, bis der Spieler im Hinweis `src/lib/UpdateToast.svelte` auf „Neu laden“ klickt.
+  - Link-Vorschau: ein festes `og:image` (`public/og.png`) in `index.html`. Einladungs- und Replay-Links stehen im `#`-Teil, den Link-Vorschauen nie sehen, darum gibt es auf GitHub Pages kein Bild pro Partie. Icons und Vorschaubild neu erzeugen: `npm run images`.
+  - Rätsel samt Rush-Pool laden erst beim Öffnen (`import()` in `src/App.svelte`).
+  - Browser-Smoke-Test `npm run smoke` (`scripts/smoke.ts`, Playwright mit installiertem Chrome): Bot-Partie und Online-Partie in zwei Tabs mit `?net=local` gegen den Build, läuft auch im Deploy-Workflow.
+
 ## Offen
 - **P2P über fremde Netze**: Zwei getrennte Geräte hinter strengen Firmen- oder Mobilfunk-NATs sind noch nicht getestet (kein eigener TURN-Server).
 - **Menschliche Testpartien**: Die Balance ist simuliert (siehe „Balance“ unten), braucht aber langfristig Feedback aus echten Partien.
