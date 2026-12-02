@@ -12,12 +12,13 @@
 //                             Liefert Weiß-Punkte (Anzugsvorteil), Karten gegen zufällige Gegner und Wechselwirkungen
 //   --mixed-games=400   Partien je Stärke und gemischtem Modus (gerade)
 //   --seed=1            alles Zufällige (Eröffnungen, Loadouts, Botwahl) ist deterministisch aus dem Seed
-//   --max-plies=160     Zuglimit in Halbzügen; danach grobe Wertung (ab 2,5 Bauern Vorsprung)
+//   --max-plies=240     Zuglimit in Halbzügen; danach grobe Wertung (ab 2,5 Bauern Vorsprung). Der Bericht warnt, wenn viele Partien so enden.
 //   --champ-ply=N       Champions erst ab Halbzug N bereit (Standard: CHAMP_FIRST_PLY aus chess.ts)
 //   --workers=N         Worker-Threads (Standard: Kerne − 1)
 //   --db                echte Gewinnraten aus public.card_winrates() (Supabase-REST) neben die Simulation stellen; braucht
 //                       VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY in der Umgebung bzw. .env. Wird vor der Simulation
 //                       geprüft, damit ein falscher Zugang keine Stunden kostet. Der Schlüssel wird nie ausgegeben.
+//   --db-rows=datei.json  statt der Datenbank Zeilen {slot,kind,games,score} aus einer Datei (Vergleichszweig prüfen, solange die DB leer ist)
 //   --db-test           nur die Verbindung prüfen und die Zeilenzahl nennen
 //   --out=datei.md      Markdown-Bericht in die Datei statt auf stdout; Rohdaten (JSON) landen dann in datei.md.json
 //   --raw=datei.json    Rohdaten der Partien dorthin schreiben (auch Teilstand bei Worker-Absturz); Standard siehe --out
@@ -35,7 +36,7 @@
 
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import {
   newGame, play, evolved, other, EVOS, HEROES, CHAMPS, CHAMP_FIRST_PLY,
   type State, type Loadout, type Color,
@@ -68,7 +69,7 @@ const SLOT_ID: Record<JobSlot, number> = { evo: 1, hero: 2, champ: 3, mixed: 4, 
 
 interface Opts {
   games: number; strengths: string[]; slots: Slot[]; modes: Mode[]; mixedGames: number; workers: number;
-  maxPlies: number; seed: number; champPly: number | null; db: boolean; dbTest: boolean; out: string | null; raw: string | null; bots: boolean;
+  maxPlies: number; seed: number; champPly: number | null; db: boolean; dbRows: string | null; dbTest: boolean; out: string | null; raw: string | null; bots: boolean;
 }
 interface Job { strength: string; slot: JobSlot; a: Card; b: Card; g: number }
 interface Side { use: number; first: number; dEval: number; dMat: number } // first = −1: nie eingesetzt; d* aus Sicht der Seite
@@ -263,6 +264,30 @@ const reasonText = (rs: Result[], top = 3) => reasonsOf(rs).slice(0, top).map(([
 /** Punkte einer Karte gegen alle anderen Optionen ihres Slots. */
 const cardScore = (rs: Result[], x: Card, slot: Slot): number[] => OPTIONS[slot].flatMap((y) => (x === y ? [] : direct(rs, x, y)));
 
+/** Belastbarkeit: Karten, die der Bot kaum einsetzt, und Läufe mit vielen Partien am Zuglimit. */
+const LOW_USE = 0.3, LIMIT_SHARE = 0.1;
+function reportWarnings(results: Result[], o: Opts, P: (s?: string) => void): void {
+  const out: string[] = [];
+  for (const st of o.strengths) {
+    const all = results.filter((r) => r.job.strength === st);
+    const lim = all.filter((r) => r.reason.startsWith('Zuglimit')).length;
+    if (all.length && lim / all.length > LIMIT_SHARE) out.push(`Bot ${st}: ${Math.round((100 * lim) / all.length)} % der Partien enden am Zuglimit (--max-plies=${o.maxPlies}), das Ergebnis hängt dort an der groben Wertung; höheres --max-plies prüfen.`);
+    for (const slot of o.slots) {
+      const rs = all.filter((r) => r.job.slot === slot);
+      for (const x of OPTIONS[slot].filter((c) => c !== null)) {
+        const vs = views(rs, x);
+        if (!vs.length) continue;
+        const share = vs.filter((v) => v.side.first >= 0).length / vs.length;
+        if (share < LOW_USE) out.push(`Bot ${st}, ${slot} ${label(slot, x)}: Fähigkeit nur in ${Math.round(100 * share)} % der Partien eingesetzt, die Gewinnrate misst überwiegend „Karte vorhanden, aber ungenutzt“ (Bot-Eigenheit, kein Urteil über die Karte).`);
+      }
+    }
+  }
+  if (!out.length) return;
+  P('## Hinweise zur Belastbarkeit\n');
+  for (const l of out) P('- ' + l);
+  P('');
+}
+
 function reportSlots(results: Result[], o: Opts, P: (s?: string) => void): void {
   const sel = (st: string, slot: JobSlot) => results.filter((r) => r.job.strength === st && r.job.slot === slot);
   const slots = o.slots.filter((sl) => results.some((r) => r.job.slot === sl));
@@ -377,7 +402,7 @@ async function fetchDb(): Promise<DbRow[]> {
 
 function reportDb(rows: DbRow[], results: Result[], o: Opts, P: (s?: string) => void): void {
   P('## Echte Gewinnraten (Datenbank, gewertete Partien) neben der Simulation\n');
-  if (!rows.length) { P('Die Datenbankfunktion card_winrates() lieferte 0 Zeilen: noch keine gewerteten Partien.\n'); return; }
+  if (!rows.length) { P('Die Datenbankfunktion card_winrates() lieferte 0 Zeilen: noch keine gewerteten Partien (Funktion erreichbar, kein Fehler); ohne Zeilen gibt es keinen Vergleich.\n'); return; }
   P('Echte Partien: Menschen mit frei gewählten Karten, Punkte je Partie mit der Karte. Simulation: Bot gegen Bot; „Slot“ = Mittel gegen alle anderen Optionen des Slots, „mixed“/„draft“ = zufällige Loadouts bzw. Draft-Näherung. Abweichungen zeigen, wo Bot und Menschen eine Karte verschieden nutzen. Menschen wählen Karten nach Stärke und Können (Selbstselektion), der Vergleich ist daher nicht gleichwertig; ▲/▼ steht nur bei „echt“ zur Orientierung.\n');
   const slotSt = o.strengths.filter((st) => results.some((r) => r.job.strength === st && (o.slots as string[]).includes(r.job.slot)));
   const mixCols = o.modes.flatMap((m) => o.strengths.map((st) => ({ m, st })));
@@ -453,7 +478,7 @@ if (!isMainThread) {
   };
   const numArg = (k: string, d: string) => { const v = Number(arg(k, d)); if (!Number.isFinite(v)) fail(`--${k} braucht eine Zahl`); return v; };
   const evenInt = (k: string, d: string) => { const v = numArg(k, d); if (v < 2) fail(`--${k} braucht mindestens 2`); return v & ~1; };
-  const KNOWN = new Set(['games', 'strengths', 'slots', 'mixed', 'mixed-games', 'seed', 'max-plies', 'champ-ply', 'workers', 'db', 'db-test', 'out', 'raw', 'bots']);
+  const KNOWN = new Set(['games', 'strengths', 'slots', 'mixed', 'mixed-games', 'seed', 'max-plies', 'champ-ply', 'workers', 'db', 'db-test', 'out', 'raw', 'bots', 'db-rows']);
   for (const a of argv) { const m = /^--([^=]+)(=|$)/.exec(a); if (!m || !KNOWN.has(m[1])) fail(`Unbekannte Option: ${a}`); }
   if (mixedArg && !['random', 'draft', 'both'].includes(mixedArg)) fail(`--mixed: random, draft oder both erwartet, nicht "${mixedArg}"`);
   const o: Opts = {
@@ -463,10 +488,11 @@ if (!isMainThread) {
     modes: mixedArg === 'both' ? ['mixed', 'draft'] : mixedArg === 'draft' ? ['draft'] : mixedArg ? ['mixed'] : [],
     mixedGames: evenInt('mixed-games', '400'),
     workers: Math.max(1, Math.floor(numArg('workers', String(bots ? Math.max(1, Math.floor(availableParallelism() / 2) - 1) : Math.max(1, availableParallelism() - 1))))),
-    maxPlies: numArg('max-plies', '160'),
+    maxPlies: numArg('max-plies', '240'),
     seed: numArg('seed', '1'),
     champPly: arg('champ-ply', '') === '' ? null : Number(arg('champ-ply', '')),
-    db: argv.includes('--db'),
+    db: argv.includes('--db') || arg('db-rows', '') !== '',
+    dbRows: arg('db-rows', '') || null,
     dbTest: argv.includes('--db-test'),
     out: arg('out', '') || null,
     raw: arg('raw', '') || (arg('out', '') ? arg('out', '') + '.json' : null),
@@ -486,7 +512,7 @@ if (!isMainThread) {
   if (o.champPly !== null && !Number.isFinite(o.champPly)) await die('--champ-ply braucht eine Zahl');
   let db: DbRow[] | null = null;
   if (o.db || o.dbTest) {
-    try { db = await fetchDb(); } catch (e) { await die(String((e as Error).message)); }
+    try { db = o.dbRows ? (JSON.parse(readFileSync(o.dbRows, 'utf8')) as DbRow[]) : await fetchDb(); } catch (e) { await die(String((e as Error).message)); }
     console.error(`Datenbank erreichbar: card_winrates() lieferte ${db!.length} Zeilen.`);
     if (o.dbTest) await bye(0);
   }
@@ -522,6 +548,7 @@ if (!isMainThread) {
   P(`Partien: ${total}, Dauer ${elapsed.toFixed(0)} s. Weiß gewinnt ${whiteWins}, Schwarz ${blackWins}, Remis ${total - whiteWins - blackWins}; Weiß-Punkte ${fmtW(wPts, total)}.`);
   P(`Enden: ${reasonsOf(results).map(([k, v]) => `${k} ${v}`).join(', ')}.`);
   P(`Optionen: seed=${o.seed}, games=${o.games}, strengths=${o.strengths.join(',')}, slots=${o.slots.join(',') || '—'}, mixed=${o.modes.join(',') || '—'}${o.modes.length ? ` (${o.mixedGames} Partien)` : ''}, max-plies=${o.maxPlies}, champ-ply=${o.champPly ?? `Standard (${CHAMP_FIRST_PLY})`}. Eröffnungsbuch: ${baseLines().length} Grundlinien aus src/lib/openings.ts, ${book.length} Eröffnungen je Lauf, je Paar eine andere.\n`);
+  reportWarnings(results, o, P);
   reportSlots(results, o, P);
   for (const m of o.modes) reportMixed(results, o, m, P);
   if (db) reportDb(db, results, o, P);
