@@ -47,11 +47,19 @@
   - Zugliste in SAN mit Figurinen, Fähigkeiten mit Namen in der gewählten Sprache (`src/lib/san.ts`). PGN-Export in Standard-SAN mit Erweiterung für Helden, Champions und Evolution, beschrieben in [docs/PGN.md](docs/PGN.md).
   - Eröffnungsname über der Zugliste (`src/lib/openings.ts`), bis zur ersten Fähigkeit. Tests in `tests/analysis.test.ts`.
 
+- **Varianten und Extras (Dezember 2026)**:
+  - **Chess960** als Option für Lokal, Bot und Online-P2P (nicht gewertet, nicht in der Kampagne): Grundreihe aus einer Nummer 0–959 (`backRank960` in `src/core/chess.ts`), lokal zufällig, online aus den Nonces beider Spieler (`seed960` in `src/lib/modes.ts`). Rochade nach 960-Regeln: König zieht auf den eigenen Turm (`castleOf`, `castle960`). Replay-Link, Zuschauer und PGN (`[Variant "Chess960"]`, `[SetUp]`, `[FEN]`) tragen die Nummer. Tests mit Perft auf 960-Stellungen in `tests/chess960.test.ts`.
+  - **Zuschauermodus** per Link `#watch=<raum>`: eigener Kanal `<raum>-watch` (`connectCast` in `src/net.ts`), der Gastgeber veröffentlicht den Stand, Zuschauer prüfen ihn komplett über `play()` (`src/lib/watch.ts`, `watch.svelte.ts`, Bildschirm `src/screens/Watch.svelte`). Bekannte Grenze steht als Kommentar in `watch.svelte.ts`.
+  - **Erfolge** rein lokal (`s27:achievements`, `src/lib/achievements.ts`, Texte in `i18n.ts`), Hinweis im Ergebnis-Dialog, Übersicht unter Lernen.
+  - **Fokus-Modus** (Einstellung, Taste F): nur Brett, Spielerleisten, Karten-Chips und Zugliste.
+  - **Impressum und Datenschutz** sind eigene Vite-Seiten (`impressum.html`, `datenschutz.html`, Stil `src/legal.css`) im Look der App.
+  - **Analyse ohne Worker** rechnet in Häppchen und lässt sich abbrechen (`reviewGameAsync` in `src/lib/review.ts`).
+
 ## Offen
 - **P2P über fremde Netze**: Zwei getrennte Geräte hinter strengen Firmen- oder Mobilfunk-NATs sind noch nicht getestet (kein eigener TURN-Server).
 - **Menschliche Testpartien**: Die Balance ist simuliert (siehe „Balance“ unten), braucht aber langfristig Feedback aus echten Partien.
 - **Raum-Persistenz**: Partien liegen nur lokal bei den beiden Spielern. Löscht einer seine Website-Daten oder wechselt das Gerät, kann er die Partie nicht fortsetzen.
-- **Hörprobe**: Die Web-Audio-Töne wurden per Code geprüft, noch nicht systematisch auf verschiedenen Lautsprechern abgestimmt.
+- **Hörprobe**: Die Pegel der Web-Audio-Töne sind gemessen und angeglichen (`renderSfx` in `src/lib/sound.ts` rendert jeden Ton offline, Pegel in `LEVEL`), aber nicht auf verschiedenen Lautsprechern angehört.
 
 ## Balance
 - **Methode**: `npm run sim` (Optionen im Kopfkommentar von `scripts/balance-sim.ts`) lässt den Bot (`src/lib/bot.ts`) Karte gegen Karte spielen. Je Paar eine eigene Eröffnung aus dem lichess-Buch (`src/lib/openings.ts`, bei Bedarf mit zufälligen Halbzügen verlängert) in beiden Farben, deterministisch per `--seed`. Ausgabe: Wilson-Intervalle mit ▲/▼ gegenüber 50 % und direkt gegen „ohne“, dazu je Karte „Warum“-Kennzahlen (Zeitpunkt des ersten Einsatzes, Bewertungs- und Materialänderung danach, Ergebnis früh/spät/nie, Länge, Endgründe). `--mixed` spielt zufällige vollständige Loadouts (Anzugsvorteil, Wechselwirkungen, auch als Draft-Näherung), `--db` stellt die echten Gewinnraten aus `card_winrates()` daneben (Zugang aus `.env` bzw. Umgebung, `--db-test` prüft nur die Verbindung), `--out` schreibt den Bericht als Markdown. Die aktuellen Zahlen liefert immer ein neuer Lauf, hier stehen bewusst keine.
@@ -59,5 +67,6 @@
 - **Stockfish**: kennt nur Standardschach und kann die Fähigkeiten nicht durchsuchen. Deshalb simuliert der eigene Bot. `Stockfish/` liegt nur als lokale Referenz im Ordner (nicht im Repo).
 - **Dezember 2026 geändert** (Werte in `src/core/chess.ts`): Kaiserin längere Abklingzeit; Monarch darf wieder rochieren, Gleiten vom Königsfeld kostet die Rochade; Wilder Sprung und Rammbock brauchen mehr Ladung, Veteran weniger; Bollwerk ohne Zugsperre; vom Seher versteinerte Figuren greifen nicht mehr an (kein Schach, keine Deckung); Schildträger schützt sich selbst 2 gegnerische Züge statt einem, seine Nachbarn nur noch einen.
 - **Dezember 2026, zweite Runde** (Werte in `src/core/chess.ts`, Begründung im Balance-Bericht): Seher versteinert 3 statt 2 gegnerische Züge; Farbwechsler braucht weniger Ladung; Schildträger-Nachbarn sind nur noch 1 gegnerischen Zug geschützt. Unverändert: Wilder Sprung, Rammbock, Kaiserin, Monarch-Werte, `CHAMP_FIRST_PLY`.
+- **Dezember 2026, Gegenprobe** (Bericht 3 unter `docs/balance/`): zweiter großer Lauf mit anderem Seed und `--hold`-Lauf für Held und Champion, dazu eine Prüfung der Monarch-Entscheidungen des Bots. Keine Kartenänderung; die Kaiserin liegt als einzige Karte in jedem Lauf über 50 %.
 - **Bot-Heuristiken** (`src/lib/bot.ts`, keine Regeländerung): Der Kundschafter-Wurzelbonus (`scoutBonus`) ist entfernt, weil er die Ergebnisse verfälschte; der Bot tauscht nur noch, wenn die Suche es für gut hält. Haltewerte unbenutzter Helden stehen in `HERO_HOLD`, der Haltewert des Monarchen in `championReadinessBonus`. Der Seher-Abzug in `evaluate` wächst mit Figurenwert und Restdauer. Die Transpositionstabelle unterscheidet Restdauern bis `TIMED_MAX`. Nutzung je Karte liefert `npm run sim -- --slots=hero` bzw. `champ` (Spalte „Nutzung/Partie“).
 - **Bekannte Grenze**: Die Intervalle stehen im Bericht; bei kleinen Partiezahlen sind nur deutliche Ausreißer belastbar. Einsatz-Vergleiche (früh/spät/nie) sind selektionsverzerrt und erklären nur das Muster.
