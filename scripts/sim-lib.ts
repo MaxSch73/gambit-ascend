@@ -125,7 +125,9 @@ export function buildBook(seed: number, n: number): string[][] {
       if (out.length >= n) break;
       const keep = Math.max(2, line.length - 2 * round);
       const l = round === 0 ? line : extend(line.slice(0, keep), line.length - keep + 2, rnd);
-      const key = l.join(' '), end = posKey(applyLine(l)!);
+      const fin = applyLine(l);
+      if (round > 0 && (l.length < 4 || !fin || Math.abs(evaluate(fin)) >= 80)) continue; // Abbruch in extend() lässt gekürzten Präfix zurück
+      const key = l.join(' '), end = posKey(fin!);
       if (seen.has(key) || ends.has(end)) continue;
       seen.add(key); ends.add(end); out.push(l);
     }

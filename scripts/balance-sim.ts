@@ -128,13 +128,14 @@ function runJob(job: Job, o: Opts, book: string[][]): Result {
   const post = (c: Color, ev: number, mat: number) => {
     side[c].dEval = sg(c) * ev - pre[c].ev; side[c].dMat = sg(c) * mat - pre[c].mat; posted[c] = true;
   };
+  const W = o.hold ? NEUTRAL_WEIGHTS : NO_HOLD; // Verlauf, Δ, Zuglimit-Wertung und Suche mit demselben Maßstab
   const p0 = s.ply, tr = { p0, ev: [] as number[], mat: [] as number[] };
   const seen = new Set<number>();
   while (!s.result && s.ply < o.maxPlies) {
-    const ev = clamp(evaluate(s)), mat = material(s);
+    const ev = clamp(evaluate(s, W)), mat = material(s);
     tr.ev[s.ply - p0] = ev; tr.mat[s.ply - p0] = mat;
     if (tracked) for (const c of ['w', 'b'] as const) if (side[c].first >= 0 && !posted[c] && s.ply >= due[c]) post(c, ev, mat);
-    const res = pickBotMove(s, level, { timeBudgetMs: 1e9, maxDepth: depth, weights: o.hold ? NEUTRAL_WEIGHTS : NO_HOLD, seed: (pairSeed + job.g ^ Math.imul(s.ply + 17, 1597334677)) >>> 0 });
+    const res = pickBotMove(s, level, { timeBudgetMs: 1e9, maxDepth: depth, weights: W, seed: (pairSeed + job.g ^ Math.imul(s.ply + 17, 1597334677)) >>> 0 });
     if (!res) break;
     const mover = s.turn, ply = s.ply;
     if (tracked && ((job.slot === 'hero' && res.action.t === 'hero') || (job.slot === 'champ' && res.action.t === 'champ'))) note(mover, ply, ev, mat);
@@ -144,7 +145,7 @@ function runJob(job: Job, o: Opts, book: string[][]): Result {
     }
   }
   if (tracked && !s.result) { // endet die Partie im Fenster, bleibt Δ leer (NaN): Mattwerte würden das Mittel dominieren
-    const ev = clamp(evaluate(s)), mat = material(s);
+    const ev = clamp(evaluate(s, W)), mat = material(s);
     tr.ev[s.ply - p0] = ev; tr.mat[s.ply - p0] = mat;
     for (const c of ['w', 'b'] as const) if (side[c].first >= 0 && !posted[c]) post(c, ev, mat);
   }
@@ -152,7 +153,7 @@ function runJob(job: Job, o: Opts, book: string[][]): Result {
   let reason: string = s.result ? s.result.reason : 'Zuglimit Remis';
   if (!s.result) {
     // ponytail: Abbruch nach Zuglimit mit grober Bewertung (≥ 2,5 Bauern), echte Endspielsuche wäre genauer
-    const ev = evaluate(s);
+    const ev = evaluate(s, W);
     if (Math.abs(ev) >= 250) { winner = ev > 0 ? 'w' : 'b'; reason = 'Zuglimit Wertung'; }
   }
   const scoreW = winner === null ? 0.5 : winner === 'w' ? 1 : 0;
@@ -324,7 +325,7 @@ function reportWarnings(results: Result[], o: Opts, P: (s?: string) => void): vo
         const vs = views(rs, x);
         if (!vs.length) continue;
         const share = vs.filter((v) => v.side.first >= 0).length / vs.length;
-        if (share < LOW_USE) out.push(`Bot ${st}, ${slot} ${label(slot, x)}: ${slot === 'evo' ? 'Evolution nur in' : 'Fähigkeit nur in'} ${Math.round(100 * share)} % der Partien ${slot === 'evo' ? 'erreicht (Aufladung, nicht Bot-Wahl)' : 'eingesetzt (situative Fähigkeit oder Bot-Eigenheit; die Simulation spart Held und Champion nicht auf, siehe --hold)'}: die Gewinnrate misst überwiegend „Karte vorhanden, aber selten wirksam“, kein Urteil über die Karte.`);
+        if (share < LOW_USE) out.push(`Bot ${st}, ${slot} ${label(slot, x)}: ${slot === 'evo' ? 'Evolution nur in' : 'Fähigkeit nur in'} ${Math.round(100 * share)} % der Partien ${slot === 'evo' ? 'erreicht (Aufladung, nicht Bot-Wahl)' : 'eingesetzt (situative Fähigkeit oder Bot-Eigenheit; ' + (o.hold ? 'Bot spart Held und Champion wie im Spiel auf' : 'die Simulation spart Held und Champion nicht auf, siehe --hold') + ')'}: die Gewinnrate misst überwiegend „Karte vorhanden, aber selten wirksam“, kein Urteil über die Karte.`);
       }
     }
   }
@@ -524,9 +525,16 @@ if (!isMainThread) {
     return xs;
   };
   const numArg = (k: string, d: string) => { const v = Number(arg(k, d)); if (!Number.isFinite(v)) fail(`--${k} braucht eine Zahl`); return v; };
-  const evenInt = (k: string, d: string) => { const v = numArg(k, d); if (v < 2) fail(`--${k} braucht mindestens 2`); return v & ~1; };
+  const evenInt = (k: string, d: string) => { const v = numArg(k, d); if (v < 2 || v % 2) fail(`--${k} braucht eine gerade Zahl ab 2`); return v; };
   const KNOWN = new Set(['hold', 'games', 'strengths', 'slots', 'mixed', 'mixed-games', 'seed', 'max-plies', 'champ-ply', 'workers', 'db', 'db-test', 'out', 'raw', 'bots', 'db-rows']);
-  for (const a of argv) { const m = /^--([^=]+)(=|$)/.exec(a); if (!m || !KNOWN.has(m[1])) fail(`Unbekannte Option: ${a}`); }
+  const seenKeys = new Set<string>();
+  for (const a of argv) {
+    const m = /^--([^=]+)(=|$)/.exec(a);
+    if (!m || !KNOWN.has(m[1])) fail(`Unbekannte Option: ${a}`);
+    if (seenKeys.has(m![1])) fail(`Option doppelt angegeben: --${m![1]}`);
+    seenKeys.add(m![1]);
+    if (m![2] === '=' && a.length === m![1].length + 3 && m![1] !== 'mixed') fail(`--${m![1]} braucht einen Wert`);
+  }
   if (mixedArg && !['random', 'draft', 'both'].includes(mixedArg)) fail(`--mixed: random, draft oder both erwartet, nicht "${mixedArg}"`);
   const o: Opts = {
     hold: argv.includes('--hold'),
@@ -595,7 +603,7 @@ if (!isMainThread) {
   P('# Gambit Ascend: Balance-Simulation\n');
   P(`Partien: ${total}, Dauer ${elapsed.toFixed(0)} s. Weiß gewinnt ${whiteWins}, Schwarz ${blackWins}, Remis ${total - whiteWins - blackWins}; Weiß-Punkte ${fmtW(wPts, total)}.`);
   P(`Enden: ${reasonsOf(results).map(([k, v]) => `${k} ${v}`).join(', ')}.`);
-  P(`Optionen: seed=${o.seed}, games=${o.games}, strengths=${o.strengths.join(',')}, slots=${o.slots.join(',') || '—'}, mixed=${o.modes.join(',') || '—'}${o.modes.length ? ` (${o.mixedGames} Partien)` : ''}, max-plies=${o.maxPlies}, champ-ply=${o.champPly ?? `Standard (${CHAMP_FIRST_PLY})`}. Eröffnungsbuch: ${baseLines().length} Grundlinien aus src/lib/openings.ts, ${book.length} Eröffnungen je Lauf, je Paar eine andere.\n`);
+  P(`Optionen: seed=${o.seed}, games=${o.games}, strengths=${o.strengths.join(',')}, slots=${o.slots.join(',') || '—'}, mixed=${o.modes.join(',') || '—'}${o.modes.length ? ` (${o.mixedGames} Partien)` : ''}, max-plies=${o.maxPlies}, hold=${o.hold ? 'ja' : 'nein'}, workers=${o.workers}, champ-ply=${o.champPly ?? `Standard (${CHAMP_FIRST_PLY})`}. Eröffnungsbuch: ${baseLines().length} Grundlinien aus src/lib/openings.ts, ${book.length} Eröffnungen je Lauf, je Paar eine andere.\n`);
   reportWarnings(results, o, P);
   reportSlots(results, o, P);
   for (const m of o.modes) reportMixed(results, o, m, P);
