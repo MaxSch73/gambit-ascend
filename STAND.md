@@ -41,6 +41,11 @@
   - Rätsel samt Rush-Pool laden erst beim Öffnen (`import()` in `src/App.svelte`).
   - Browser-Smoke-Test `npm run smoke` (`scripts/smoke.ts`, Playwright mit installiertem Chrome): Bot-Partie und Online-Partie in zwei Tabs mit `?net=local` gegen den Build, läuft auch im Deploy-Workflow.
 
+- **Analyse und Notation (Ausbau Phase 5)**:
+  - Partieanalyse nach dem Spiel und im Replay: `src/lib/review.ts` (Bewertung je Stellung mit der Bot-Suche, Fehlerstufen nach Gewinnchance, bester Zug), läuft im Bot-Worker. Oberfläche `src/Analysis.svelte`: Bewertungsleiste, Bewertungsgraph (Klick springt zum Zug), Einstufung des gezeigten Zugs mit besserer Alternative, Schlüsselmomente; die Alternative erscheint als Pfeil auf dem Brett.
+  - Zugliste in SAN mit Figurinen, Fähigkeiten mit Namen in der gewählten Sprache (`src/lib/san.ts`). PGN-Export in Standard-SAN mit Erweiterung für Helden, Champions und Evolution, beschrieben in [docs/PGN.md](docs/PGN.md).
+  - Eröffnungsname über der Zugliste (`src/lib/openings.ts`), bis zur ersten Fähigkeit. Tests in `tests/analysis.test.ts`.
+
 ## Offen
 - **P2P über fremde Netze**: Zwei getrennte Geräte hinter strengen Firmen- oder Mobilfunk-NATs sind noch nicht getestet (kein eigener TURN-Server).
 - **Menschliche Testpartien**: Die Balance ist simuliert (siehe „Balance“ unten), braucht aber langfristig Feedback aus echten Partien.
