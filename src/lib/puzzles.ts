@@ -23,6 +23,7 @@ export interface PuzzlePiece {
   c: Color;
   k: Kind;
   charge?: number;
+  visited?: number[];
 }
 
 export interface PuzzleSetup {
@@ -54,6 +55,8 @@ export interface Puzzle {
   success: LocalizedText;
   setup: PuzzleSetup;
   steps: PuzzleStep[];
+  /** Generiertes Rätsel ohne Kartenbezug: Kartenbox ausblenden. */
+  generic?: boolean;
 }
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -951,6 +954,7 @@ export function buildPuzzleState(setup: PuzzleSetup): State {
   let nextId = 1;
   for (const spec of setup.pieces) {
     board[spec.sq] = { id: nextId++, c: spec.c, k: spec.k, charge: spec.charge ?? 0 };
+    if (spec.visited?.length) board[spec.sq]!.visited = [...spec.visited];
   }
   const w = sanitizeLoadout(setup.loadout.w);
   const b = sanitizeLoadout(setup.loadout.b);

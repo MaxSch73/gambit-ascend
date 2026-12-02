@@ -8,14 +8,17 @@ Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) un
 - **Uhr**: läuft erst ab dem ersten Zug, mehr Bedenkzeiten (`TIME_CONTROLS` in `src/lib/clock.ts`).
 - **UI**: Figuren-Set unabhängig vom Brett-Theme wählbar, Kreise erst beim Loslassen der Maus, größere Kartenleiste und Figuren-Icons, Menü-Knopf in der Partie braucht einen zweiten Klick.
 - **Bot**: Fällt der Worker aus (z. B. 404 nach einem Deploy), rechnet der Haupt-Thread (`src/lib/botClient.ts`).
+- **Neue Features (2. Dezember 2026)**: Tutorial, Tagesrätsel, Puzzle Rush, Kampagne, Bot-Elo, Karten-Auswertung, Prämoves, Konto/Warteschlange/Rangliste (Supabase), wöchentliche Balance-Simulation. Details in `STAND.md`.
 
 ## Offen
+- **Supabase-Projekt**: Code und Datenbankschema sind fertig, aber noch kein Projekt eingetragen. Schritte in [docs/ONLINE.md](docs/ONLINE.md). Erst danach Warteschlange und Rangliste mit zwei Konten im Browser testen.
+- **Gamification (Credits, Packs)**: nur überlegt, nicht gebaut. Vorschlag: Packs nur mit Optik (Bretter, Figuren-Sets), nie mit Karten, sonst entsteht eine Meta.
 - **Kundschafter**: Der Bot nutzt ihn fast nie, die Simulation sagt über ihn wenig. Braucht menschliche Testpartien oder eine bessere Bot-Heuristik.
 - **Kartenleiste** mit größerer Schrift: im breiten Layout und online (`?net=local`) noch nicht geprüft.
 - **Zeitablauf-Remis**: Nur der blanke König zählt als ungenügendes Material, nicht König plus Läufer oder Springer wie bei FIDE.
 - `src/lib/openings.ts` (Eröffnungsnamen aus lichess chess-openings, CC0) liegt untracked im Ordner und ist nirgends eingebunden. Einbauen (Eröffnungsname in der Zugliste) oder löschen, wenn der Nutzer es entscheidet.
 - Veralteter Kommentar in `src/core/chess.ts` beim Farbwechsler („kein Schach“): Der Code prüft das nicht.
-- Neue Features erst danach, Top-Ideen in [IDEEN.md](IDEEN.md).
+- Weitere Ideen in [IDEEN.md](IDEEN.md).
 
 ## Nicht committen
 `.claude/`, `Stockfish/`, `lichessrepos/` (letztere zwei stehen in `.gitignore`).

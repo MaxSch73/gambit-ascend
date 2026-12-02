@@ -215,6 +215,25 @@ export function replayStates(w: Loadout, b: Loadout, actions: Action[]): State[]
   return out;
 }
 
+export interface CardStats { evoMoves: number; heroPly: number | null; champUses: number }
+
+/** Karten-Auswertung einer Partie: wie oft jede Seite ihre Karten genutzt hat. `states[i]` ist die Stellung vor `actions[i]`. */
+export function cardStats(states: State[], actions: Action[]): Record<Color, CardStats> {
+  const out: Record<Color, CardStats> = {
+    w: { evoMoves: 0, heroPly: null, champUses: 0 },
+    b: { evoMoves: 0, heroPly: null, champUses: 0 },
+  };
+  actions.forEach((a, i) => {
+    const st = states[i];
+    if (!st || a.t === 'resign') return;
+    const o = out[st.turn];
+    if (a.t === 'hero') o.heroPly ??= st.ply;
+    else if (a.t === 'champ') o.champUses++;
+    else if (isEvoMove(st, a)) o.evoMoves++;
+  });
+  return out;
+}
+
 export type GameEvent = 'move' | 'capture' | 'castle' | 'promote' | 'hero' | 'champ' | 'evo' | 'check' | 'end';
 /** Was ist zwischen zwei aufeinanderfolgenden Zuständen passiert? Leer bei Sprüngen (neue Partie, Nachladen). */
 export function gameEvents(prev: State, next: State): GameEvent[] {

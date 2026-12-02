@@ -3,7 +3,8 @@
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { CHAMPS, EVOS, HEROES, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
-  import { PUZZLES, actionMatches, buildPuzzleState, type CardSlot } from './lib/puzzles';
+  import { PUZZLES, actionMatches, buildPuzzleState, type CardSlot, type Puzzle } from './lib/puzzles';
+  import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, nextStreak, rushOrder } from './lib/rushPuzzles';
   import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
   import {
@@ -17,7 +18,8 @@
   import { play as sfx } from './lib/sound';
   import { readJson, writeJson } from './lib/storage';
 
-  let { onback }: { onback: () => void } = $props();
+  type Mode = 'all' | 'tutorial' | 'daily' | 'rush';
+  let { onback, mode = 'all' }: { onback: () => void; mode?: Mode } = $props();
 
   const STORAGE_KEY = 's27:puzzles';
   const VALID_IDS = new Set(PUZZLES.map((p) => p.id));
@@ -28,14 +30,41 @@
     );
   }
 
+  // Tutorial: das erste Rätsel jeder Karte, in Reihenfolge der Karten
+  const tutorialList = PUZZLES.filter((p, i) => PUZZLES.findIndex((q) => q.slot === p.slot && q.kind === p.kind) === i);
+  const today = dayNumber(new Date());
+  // svelte-ignore state_referenced_locally
+  const list: Puzzle[] =
+    mode === 'tutorial' ? tutorialList : mode === 'daily' ? [dailyPuzzle(new Date())] : mode === 'rush' ? rushOrder(POOL) : [...PUZZLES];
+
+  const DAILY_KEY = 's27:daily';
+  const RUSH_KEY = 's27:rushBest';
+  type Daily = { day: number; streak: number };
+  let daily = $state<Daily | null>(
+    readJson<Daily | null>(DAILY_KEY, null, (r: any) => (r && Number.isInteger(r.day) && Number.isInteger(r.streak) ? r : null)),
+  );
+  const dailyDone = $derived(daily?.day === today);
+  const streak = $derived(daily && daily.day >= today - 1 ? daily.streak : 0);
+
+  let rushScore = $state(0);
+  let rushLives = $state(RUSH_LIVES);
+  let rushEnd = $state(0);
+  let rushNow = $state(Date.now());
+  let rushOver = $state(false);
+  let rushBest = $state(readJson<number>(RUSH_KEY, 0, (r) => (typeof r === 'number' && r >= 0 ? r : 0)));
+  const rushLeft = $derived(Math.max(0, Math.ceil((rushEnd - rushNow) / 1000)));
+  // svelte-ignore state_referenced_locally
+  let intro = $state(mode === 'tutorial');
+
   let solvedIds = $state<string[]>(loadSolved());
   const initialIndex = (() => {
-    const idx = PUZZLES.findIndex((p) => !solvedIds.includes(p.id));
+    if (mode === 'daily' || mode === 'rush') return 0;
+    const idx = list.findIndex((p) => !solvedIds.includes(p.id));
     return idx >= 0 ? idx : 0;
   })();
 
   let activeIdx = $state(initialIndex);
-  let s = $state<State>(buildPuzzleState(PUZZLES[initialIndex].setup));
+  let s = $state<State>(buildPuzzleState(list[initialIndex].setup));
   let stepIdx = $state(0);
   let sel = $state<number | null>(null);
   let abil = $state<'hero' | 'champ' | null>(null);
@@ -45,13 +74,14 @@
   let replyTimer: ReturnType<typeof setTimeout> | undefined;
 
   const tr = $derived(t(prefs.lang));
-  const puzzle = $derived(PUZZLES[activeIdx]);
+  const puzzle = $derived(list[activeIdx]);
   const isSolvedEver = $derived(solvedIds.includes(puzzle.id));
-  const allSolved = $derived(solvedIds.length >= PUZZLES.length);
+  const solvedInList = $derived(list.filter((p) => solvedIds.includes(p.id)).length);
+  const allSolved = $derived(solvedInList >= list.length);
   const flipped = $derived(puzzle.setup.turn === 'b');
 
   const legal = $derived(legalActions(s));
-  const canAct = $derived(feedback !== 'replying' && feedback !== 'solved');
+  const canAct = $derived(feedback !== 'replying' && feedback !== 'solved' && !intro && !rushOver && !(mode === 'rush' && (rushEnd === 0 || feedback === 'wrong')));
   const fromSel = $derived(sel === null ? [] : legal.filter((a) => a.t !== 'resign' && a.from === sel));
   const heroHere = $derived(fromSel.filter((a) => a.t === 'hero'));
   const champHere = $derived(fromSel.filter((a) => a.t === 'champ'));
@@ -122,7 +152,8 @@
   function loadPuzzle(idx: number) {
     clearTimeout(replyTimer);
     activeIdx = idx;
-    s = buildPuzzleState(PUZZLES[idx].setup);
+    s = buildPuzzleState(list[idx].setup);
+    intro = mode === 'tutorial';
     stepIdx = 0;
     sel = null;
     abil = null;
@@ -136,16 +167,56 @@
   }
 
   function nextPuzzle() {
-    const nextUnsolved = PUZZLES.findIndex((p, i) => i > activeIdx && !solvedIds.includes(p.id));
+    if (mode === 'rush') {
+      loadPuzzle((activeIdx + 1) % list.length);
+      return;
+    }
+    const nextUnsolved = list.findIndex((p, i) => i > activeIdx && !solvedIds.includes(p.id));
     if (nextUnsolved >= 0) {
       loadPuzzle(nextUnsolved);
       return;
     }
-    loadPuzzle((activeIdx + 1) % PUZZLES.length);
+    loadPuzzle((activeIdx + 1) % list.length);
   }
 
+  function startRush() {
+    rushScore = 0;
+    rushLives = RUSH_LIVES;
+    rushOver = false;
+    rushNow = Date.now();
+    rushEnd = rushNow + RUSH_SECONDS * 1000;
+    loadPuzzle((activeIdx + 1) % list.length);
+  }
+
+  function endRush() {
+    rushOver = true;
+    if (rushScore > rushBest) {
+      rushBest = rushScore;
+      writeJson(RUSH_KEY, rushBest);
+    }
+  }
+
+  $effect(() => {
+    if (mode !== 'rush' || rushEnd === 0 || rushOver) return;
+    const iv = setInterval(() => {
+      rushNow = Date.now();
+      if (rushNow >= rushEnd) endRush();
+    }, 250);
+    return () => clearInterval(iv);
+  });
+
   function markSolved(id: string) {
-    if (solvedIds.includes(id)) return;
+    if (mode === 'rush') {
+      rushScore += 1;
+      clearTimeout(replyTimer);
+      replyTimer = setTimeout(() => !rushOver && nextPuzzle(), 450);
+      return;
+    }
+    if (mode === 'daily') {
+      daily = nextStreak(daily, today);
+      writeJson(DAILY_KEY, daily);
+    }
+    if (!PUZZLES.some((p) => p.id === id) || solvedIds.includes(id)) return;
     solvedIds = [...solvedIds, id];
     writeJson(STORAGE_KEY, solvedIds);
   }
@@ -161,6 +232,14 @@
       abil = null;
       hoverAbil = null;
       feedback = 'wrong';
+      if (mode === 'rush') {
+        rushLives -= 1;
+        if (rushLives <= 0) endRush();
+        else {
+          clearTimeout(replyTimer);
+          replyTimer = setTimeout(nextPuzzle, 450);
+        }
+      }
       return;
     }
 
@@ -178,7 +257,7 @@
       feedback = 'replying';
       clearTimeout(replyTimer);
       replyTimer = setTimeout(() => {
-        if (PUZZLES[activeIdx].id !== targetPuzzleId) return;
+        if (list[activeIdx].id !== targetPuzzleId) return;
         const after = play(s, replyAct);
         if (after) {
           gameEvents(s, after).forEach((e, i) => sfx(e, i * 0.08));
@@ -228,15 +307,32 @@
       <span>{tr.back}</span>
     </button>
     <div class="pz-title-wrap">
-      <h2>{tr.modePuzzlesTitle}</h2>
-      <span class="pz-prog tnum" class:done={allSolved}>
-        {puzzleProgressText(solvedIds.length, PUZZLES.length, prefs.lang)}
-      </span>
+      <h2>{mode === 'tutorial' ? tr.tutorialTitle : mode === 'daily' ? tr.dailyTitle : mode === 'rush' ? tr.rushTitle : tr.modePuzzlesTitle}</h2>
+      {#if mode === 'daily'}
+        <span class="pz-prog tnum" class:done={dailyDone}>{tr.dailyStreak} {streak}</span>
+      {:else if mode === 'rush'}
+        <span class="pz-prog tnum">{tr.rushBest} {rushBest}</span>
+      {:else}
+        <span class="pz-prog tnum" class:done={allSolved}>
+          {puzzleProgressText(solvedInList, list.length, prefs.lang)}
+        </span>
+      {/if}
     </div>
   </header>
 
+  {#if mode === 'rush'}
+    <div class="rush-bar tnum" role="status">
+      <span class="rush-time" class:low={rushEnd > 0 && rushLeft <= 20}>{Math.floor(rushLeft / 60)}:{String(rushLeft % 60).padStart(2, '0')}</span>
+      <span class="rush-score">{tr.rushScore} <b>{rushScore}</b></span>
+      <span class="rush-lives" aria-label="{rushLives} / {RUSH_LIVES}">
+        {#each Array(RUSH_LIVES) as _, i}<i class:lost={i >= rushLives}></i>{/each}
+      </span>
+    </div>
+  {/if}
+
+  {#if mode === 'all' || mode === 'tutorial'}
   <nav class="strip" aria-label={tr.puzzleListAria}>
-    {#each PUZZLES as p, i}
+    {#each list as p, i}
       {@const solved = solvedIds.includes(p.id)}
       {@const meta = cardMeta(p.slot, p.kind)}
       <button
@@ -255,6 +351,7 @@
       </button>
     {/each}
   </nav>
+  {/if}
 
   <div class="workspace">
     <div class="board-col">
@@ -273,6 +370,35 @@
     </div>
 
     <aside class="side">
+      {#if mode === 'rush' && (rushEnd === 0 || rushOver)}
+        <div class="card-box mode-box">
+          <h3>{rushOver ? tr.rushOver : tr.rushTitle}</h3>
+          {#if rushOver}
+            <p class="big-num tnum">{rushScore}</p>
+            <p class="prompt">{rushScore >= rushBest && rushScore > 0 ? tr.rushNewBest : `${tr.rushBest} ${rushBest}`}</p>
+          {:else}
+            <p class="prompt">{tr.rushDesc}</p>
+          {/if}
+          <button type="button" class="btn primary next-btn" onclick={startRush}>{rushOver ? tr.rushAgain : tr.rushStart}</button>
+        </div>
+      {:else if intro}
+        <div class="card-box {puzzle.slot} mode-box">
+          <span class="slot-row">
+            <span class="ic"><Icon name={slotIcon(puzzle.slot)} /></span>
+            <span class="slot-name">{slotLabel(puzzle.slot)}</span>
+            <span class="card-sub tnum">{tr.tutorialStep} {activeIdx + 1} / {list.length}</span>
+          </span>
+          <div class="intro-diagram"><CardDiagram slot={puzzle.slot} kind={puzzle.kind} color={puzzle.setup.turn} size={140} /></div>
+          <h3>{activeMeta.name}</h3>
+          <p class="card-rule">{activeMeta.text}</p>
+          <button type="button" class="btn primary next-btn" onclick={() => (intro = false)}>{tr.tutorialTry}</button>
+        </div>
+      {:else if puzzle.generic}
+        <div class="card-box">
+          <h3>{puzzle.title[prefs.lang]}</h3>
+          <p class="prompt">{puzzle.prompt[prefs.lang]}</p>
+        </div>
+      {:else}
       <div class="card-box {puzzle.slot}">
         <div class="card-head">
           <CardDiagram slot={puzzle.slot} kind={puzzle.kind} color={puzzle.setup.turn} size={52} />
@@ -294,6 +420,7 @@
         <p class="prompt">{puzzle.prompt[prefs.lang]}</p>
         <p class="card-rule">{activeMeta.text}</p>
       </div>
+      {/if}
 
       <div class="abil">
         {#if abil}
@@ -341,6 +468,9 @@
         {/if}
       </div>
 
+      {#if mode === 'daily' && dailyDone && feedback !== 'solved'}
+        <p class="fb ok" role="status">{tr.dailyDone}</p>
+      {/if}
       {#if feedback === 'wrong'}
         <p class="fb wrong" role="status">{tr.puzzleWrong}</p>
       {:else if feedback === 'solved'}
@@ -350,13 +480,17 @@
             <b>{tr.puzzleCompleted}</b>
           </div>
           <p>{puzzle.success[prefs.lang]}</p>
-          {#if allSolved}
-            <p class="all-done">{tr.puzzleAllSolved}</p>
+          {#if mode === 'daily'}
+            <p class="all-done">{tr.dailyStreak} {streak}. {tr.dailyComeBack}</p>
+          {:else if allSolved && mode !== 'rush'}
+            <p class="all-done">{mode === 'tutorial' ? tr.tutorialDone : tr.puzzleAllSolved}</p>
           {/if}
+          {#if mode !== 'daily' && mode !== 'rush'}
           <button type="button" class="btn primary next-btn" onclick={nextPuzzle}>
             <span>{tr.puzzleNextFull}</span>
             <span class="bic"><Icon name="next" /></span>
           </button>
+          {/if}
         </div>
       {/if}
 
@@ -367,6 +501,7 @@
         </div>
       {/if}
 
+      {#if mode !== 'rush'}
       <div class="ctl">
         <button
           type="button"
@@ -380,16 +515,30 @@
           <span>{tr.puzzleHint}</span>
         </button>
         <button type="button" class="btn" onclick={resetCurrent}>{tr.puzzleReset}</button>
+        {#if mode === 'all' || mode === 'tutorial'}
         <button type="button" class="btn" onclick={nextPuzzle}>
           <span>{tr.puzzleNext}</span>
           <span class="bic"><Icon name="next" /></span>
         </button>
+        {/if}
       </div>
+      {/if}
     </aside>
   </div>
 </div>
 
 <style>
+  .rush-bar { display: flex; align-items: center; gap: 18px; font-size: 15px; }
+  .rush-time { font: 600 26px/1 var(--display); min-width: 3.2em; }
+  .rush-time.low { color: var(--danger, #d0503c); }
+  .rush-score b { font-size: 20px; }
+  .rush-lives { display: inline-flex; gap: 6px; }
+  .rush-lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--evo); }
+  .rush-lives i.lost { background: var(--line); }
+  .mode-box { display: grid; gap: 10px; justify-items: start; }
+  .mode-box h3 { margin: 0; }
+  .intro-diagram { justify-self: center; padding: 6px 0; }
+  .big-num { margin: 0; font: 600 48px/1 var(--display); }
   .pz-page {
     max-width: 1360px; margin: 0 auto; padding: 12px 14px 24px;
     display: grid; gap: 12px;

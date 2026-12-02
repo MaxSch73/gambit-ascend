@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { inCheck, sqName, fileOf, rankOf, type State, type Action, type Kind } from './core/chess';
+  import { inCheck, sqName, fileOf, rankOf, type State, type Action, type Kind, type Color } from './core/chess';
   import { pieceUrl } from './lib/pieces';
   import { pieceStatus, squareAt, drawColor, toggleDrawing, previewDrawings, type Drawing } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
@@ -19,6 +19,8 @@
     lastKind = null,
     viewingHistory = false,
     spot = null,
+    mover = null,
+    premove = null,
   }: {
     s: State;
     legal: Action[];
@@ -33,7 +35,12 @@
     viewingHistory?: boolean;
     /** Von der Kartenleiste hervorgehobene Felder (Hover/Fokus auf eine Karte). */
     spot?: { slot: 'evo' | 'hero' | 'champ'; squares: number[] } | null;
+    /** Wessen Figuren wählbar sind, falls nicht die der Seite am Zug (Prämove). */
+    mover?: Color | null;
+    /** Vorgemerkter Zug, wird hervorgehoben. */
+    premove?: { from: number; to: number } | null;
   } = $props();
+  const me = $derived(mover ?? s.turn);
 
   type Drag = {
     from: number; sx: number; sy: number; x: number; y: number;
@@ -186,10 +193,10 @@
       if (abil === 'champ' && sq === sel && fromPointer) { reselect = true; return 'champ'; }
       // Daneben geklickt: nur abbrechen, nie versehentlich normal ziehen. Eigene Figur wählt neu.
       abil = null;
-      if (s.board[sq]?.c !== s.turn || sq === sel) return null;
+      if (s.board[sq]?.c !== me || sq === sel) return null;
     }
     if (sel !== null && moveTo.has(sq)) { tryMove(sel, sq, false); return null; }
-    if (s.board[sq]?.c === s.turn) { reselect = sel === sq; sel = sq; return 'move'; }
+    if (s.board[sq]?.c === me) { reselect = sel === sq; sel = sq; return 'move'; }
     sel = null;
     return null;
   }
@@ -317,7 +324,8 @@
         class:last-hero={isLast && lastKind === 'hero'}
         class:last-champ={isLast && lastKind === 'champ'}
         class:sel={sel === sq} class:check={checkSq === sq}
-        class:own={canAct && s.board[sq]?.c === s.turn}
+        class:own={canAct && s.board[sq]?.c === me}
+        class:pre={premove !== null && (premove.from === sq || premove.to === sq)}
         class:move={target && !isCapture(sq)} class:cap={target && isCapture(sq)}
         class:evo={isEvo}
         class:over={overValid}
@@ -381,7 +389,7 @@
     <button class="promo-back" aria-label={tr.cancelPromoAria} onpointerdown={(e) => e.stopPropagation()} onclick={() => (promo = null)}></button>
     <div class="promo" style="left: {col(to) * 12.5}%; {top ? 'top: 0' : 'bottom: 0'}; flex-direction: {top ? 'column' : 'column-reverse'}" onpointerdown={(e) => e.stopPropagation()} role="menu" tabindex="-1">
       {#each promo as a}
-        <button role="menuitem" aria-label={pieceName(promoKind(a), prefs.lang)} onclick={() => act(a)}><img src={pieceUrl(s.turn, promoKind(a))} alt="" /></button>
+        <button role="menuitem" aria-label={pieceName(promoKind(a), prefs.lang)} onclick={() => act(a)}><img src={pieceUrl(me, promoKind(a))} alt="" /></button>
       {/each}
     </div>
   {/if}
@@ -422,6 +430,7 @@
   .sq.light { background: var(--sq-light); }
   .board.can .sq.own { cursor: grab; }
   .board.can .sq:is(.move, .cap, .t-hero, .t-champ) { cursor: pointer; }
+  .sq.pre { background-image: linear-gradient(rgb(200 60 60 / .38), rgb(200 60 60 / .38)) !important; }
   .sq.last { background-image: linear-gradient(var(--mk-last), var(--mk-last)); }
   .sq.last-hero { background-image: linear-gradient(var(--mk-last-hero, rgb(47 107 216 / .32)), var(--mk-last-hero, rgb(47 107 216 / .32))); }
   .sq.last-champ { background-image: linear-gradient(var(--mk-last-champ, rgb(178 42 64 / .32)), var(--mk-last-champ, rgb(178 42 64 / .32))); }

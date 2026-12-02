@@ -5,6 +5,11 @@
   import DraftBoard from './DraftBoard.svelte';
   import PuzzleView from './PuzzleView.svelte';
   import RulesDrawer from './RulesDrawer.svelte';
+  import AccountPanel from './AccountPanel.svelte';
+  import {
+    account, initAccount, joinQueue, leaderboard, leaveQueue, loadMatch, onlineEnabled, pollQueue, reportResult,
+    type Profile, type RankedMatch,
+  } from './lib/account.svelte';
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon from './lib/Icon.svelte';
   import { pieceUrl } from './lib/pieces';
@@ -71,6 +76,9 @@
   import { canSendEmote, emoteLabel, isValidEmoteId, type EmoteId } from './lib/emotes';
   import { decodeReplay, REPLAY_HASH_PREFIX, type ReplayData } from './lib/replay';
   import { PUZZLES } from './lib/puzzles';
+  import { BOT_RATING, rate, sanitizeBotRating } from './lib/elo';
+  import { CHAPTERS, sanitizeProgress } from './lib/campaign';
+  import { cardStats, replayStates } from './lib/ui';
   import { keysWithPrefix, readJson, readSession, readText, removeKey, writeJson, writeSession, writeText } from './lib/storage';
   import { connect, parseRoom, newRoomCode, type Net } from './net';
 
@@ -85,7 +93,9 @@
     key?: string;
     format: GameFormat;
     tc: TimeControlId;
-    bot?: { level: BotLevel };
+    bot?: { level: BotLevel; delta?: number };
+    /** Kapitel der Kampagne (Index in CHAPTERS). */
+    campaign?: number;
   };
   /** Ein verschicktes Commitment samt dem, was es verbirgt. */
   type Sent = { lo: Loadout; nonce: string; commit: string };
@@ -147,8 +157,78 @@
 
   const tr = $derived(t(prefs.lang));
   let screen = $state<
-    'home' | 'localSetup' | 'botSetup' | 'pickW' | 'handoff' | 'pickB' | 'draft' | 'lobby' | 'game' | 'replay' | 'puzzles'
+    'home' | 'localSetup' | 'botSetup' | 'pickW' | 'handoff' | 'pickB' | 'draft' | 'lobby' | 'game' | 'replay' | 'puzzles' | 'campaign' | 'queue' | 'leaderboard'
   >('home');
+  let showAccount = $state(false);
+  let ranked = $state<(RankedMatch & { reported?: boolean }) | null>(null);
+  let queueSince = $state<number | null>(null);
+  let queueErr = $state<string | null>(null);
+  let rankTc = $state<TimeControlId>('5+0');
+  let rankFormat = $state<GameFormat>('mirror');
+  let board = $state<Profile[] | null>(null);
+  void initAccount();
+
+  // Angemeldet: Profilname ist der Spielername
+  $effect(() => {
+    const n = account.profile?.name;
+    if (n) name = n;
+  });
+
+  async function startQueue() {
+    queueErr = null;
+    try {
+      queueSince = Date.now();
+      const id = await joinQueue(rankTc, rankFormat);
+      if (id) await enterRanked(id);
+    } catch (e) {
+      queueSince = null;
+      queueErr = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  async function cancelQueue() {
+    queueSince = null;
+    await leaveQueue().catch(() => {});
+  }
+
+  async function enterRanked(id: string) {
+    const m = await loadMatch(id);
+    if (!m) return;
+    queueSince = null;
+    ranked = m;
+    onlineFormat = m.format as GameFormat;
+    onlineTc = m.tc as TimeControlId;
+    // Weiß eröffnet den Raum und startet die Partie automatisch
+    await openRoom(m.room, m.color === 'w');
+  }
+
+  // Warteschlange: alle 2 s nachsehen, ob ein Gegner gefunden wurde
+  $effect(() => {
+    if (queueSince === null || screen !== 'queue') return;
+    const iv = setInterval(async () => {
+      try {
+        const id = await pollQueue();
+        if (id && queueSince !== null) await enterRanked(id);
+      } catch {
+        // nächster Versuch in 2 s
+      }
+    }, 2000);
+    return () => clearInterval(iv);
+  });
+  let queueNow = $state(Date.now());
+  $effect(() => {
+    if (queueSince === null) return;
+    const iv = setInterval(() => (queueNow = Date.now()), 1000);
+    return () => clearInterval(iv);
+  });
+
+  async function openLeaderboard() {
+    screen = 'leaderboard';
+    board = null;
+    board = await leaderboard().catch(() => []);
+  }
+  const CAMPAIGN_KEY = 's27:campaign';
+  let campaignDone = $state(readJson(CAMPAIGN_KEY, 0, sanitizeProgress));
   let name = $state(readText('s27:name', t(prefs.lang).defaultPlayer));
   let loadout = $state<Loadout>(readJson('s27:loadout', DEFAULT_LOADOUT, sanitizeLoadout));
   let loadoutB = $state<Loadout>({ evo: 'p', hero: 'r', champ: 'q' });
@@ -159,6 +239,9 @@
   let joinInput = $state('');
   let showRules = $state(false);
   let puzzleSolved = $state(readPuzzleCount());
+  const BOT_ELO_KEY = 's27:botElo';
+  let botRating = $state(readJson(BOT_ELO_KEY, sanitizeBotRating(null), sanitizeBotRating));
+  let puzzleMode = $state<'all' | 'tutorial' | 'daily' | 'rush'>('all');
 
   // Format- & Modus-Einstellungen
   let localFormat = $state<GameFormat>('mirror');
@@ -243,6 +326,58 @@
       active: clock.active,
       running: clock.running,
     };
+  });
+
+  // Bot-Elo: jede beendete Bot-Partie zählt genau einmal (delta markiert sie als gewertet)
+  $effect(() => {
+    const g = game;
+    if (!g?.bot || !g.s.result || !g.me || g.bot.delta !== undefined) return;
+    const w = g.s.result.winner;
+    const cur = untrack(() => botRating);
+    const r = rate(cur.rating, BOT_RATING[g.bot.level], w === null ? 0.5 : w === g.me ? 1 : 0, cur.games);
+    botRating = { rating: r, games: cur.games + 1 };
+    writeJson(BOT_ELO_KEY, botRating);
+    game = { ...g, bot: { ...g.bot, delta: r - cur.rating } };
+  });
+
+  // Kampagne: Sieg schaltet das nächste Kapitel frei
+  $effect(() => {
+    const g = game;
+    if (g?.campaign === undefined || !g.s.result || g.s.result.winner !== g.me) return;
+    const done = Math.max(untrack(() => campaignDone), g.campaign + 1);
+    if (done !== untrack(() => campaignDone)) {
+      campaignDone = done;
+      writeJson(CAMPAIGN_KEY, done);
+    }
+  });
+
+  function startCampaign(idx: number) {
+    const ch = CHAPTERS[idx];
+    startBotGame(ch.me, ch.bot, 'w', ch.level, 'free', 'none');
+    game = { ...game!, campaign: idx };
+  }
+
+  // Gewertete Partie: Ergebnis genau einmal melden (Elo rechnet der Server, wenn beide übereinstimmen)
+  $effect(() => {
+    const g = game;
+    const r = ranked;
+    if (!r || r.reported || !g?.id || !g.s.result) return;
+    ranked = { ...r, reported: true };
+    void reportResult(r.id, g.s.result.winner, g.s.loadout).catch(() => {});
+  });
+
+  // Gewertete Partie: Gastgeber (Weiß) startet automatisch, sobald der Gegner da ist
+  $effect(() => {
+    if (!ranked || ranked.reported || screen !== 'lobby' || !isHost || !peerConnected || starting || game) return;
+    if (onlineFormat !== 'draft' && !peerCommit) return;
+    hostStart('w');
+  });
+
+  const resultCards = $derived.by(() => {
+    const g = game;
+    if (!g?.s.result) return null;
+    const lo = g.s.loadout;
+    return { lo, st: cardStats(replayStates(lo.w, lo.b, g.actions), g.actions) };
   });
 
   const forfeitSecs = $derived.by<number | null>(() => {
@@ -1186,6 +1321,10 @@
       }
       return;
     }
+    if (g.campaign !== undefined) {
+      const won = g.s.result?.winner === g.me;
+      return startCampaign(won ? Math.min(g.campaign + 1, CHAPTERS.length - 1) : g.campaign);
+    }
     const plan = restartPlan({ format: g.format, me: g.me, loadout: g.s.loadout }, swap, makeNonce());
     if (plan.kind === 'draft') {
       draftSession = g.bot && plan.me
@@ -1226,6 +1365,7 @@
     sent = [];
     netErrorKey = null;
     room = '';
+    ranked = null;
     history.replaceState(null, '', location.pathname + location.search);
     screen = 'home';
   }
@@ -1502,6 +1642,11 @@
       <span class:on={prefs.lang === 'de'}>DE</span><span class="sep">/</span><span class:on={prefs.lang === 'en'}>EN</span>
     </button>
     <button type="button" class="link" onclick={() => (showRules = true)}>{tr.rules}</button>
+    {#if onlineEnabled}
+      <button type="button" class="link acct" onclick={() => (showAccount = true)}>
+        {#if account.profile}<span class="lbl">{account.profile.name}</span> <b class="tnum">{account.profile.rating}</b>{:else}{tr.accSignIn}{/if}
+      </button>
+    {/if}
   </nav>
 </header>
 
@@ -1524,13 +1669,38 @@
           <b>{tr.modeOnlineTitle}</b>
           <small>{tr.modeOnlineDesc}</small>
         </button>
-        <button type="button" class="big" onclick={() => (screen = 'puzzles')}>
+        <button type="button" class="big" onclick={() => { puzzleMode = 'all'; screen = 'puzzles'; }}>
           <span class="big-top">
             <b>{tr.modePuzzlesTitle}</b>
             <span class="badge tnum">{puzzleSolved} / {PUZZLES.length}</span>
           </span>
           <small>{tr.modePuzzlesDesc}</small>
         </button>
+        {#if onlineEnabled}
+          <button type="button" class="big primary" onclick={() => (screen = 'queue')}>
+            <b>{tr.modeRankedTitle}</b>
+            <small>{tr.modeRankedDesc}</small>
+          </button>
+          <button type="button" class="big" onclick={openLeaderboard}>
+            <b>{tr.leaderboardTitle}</b>
+            <small>{tr.leaderboardDesc}</small>
+          </button>
+        {/if}
+        <button type="button" class="big campaign-btn" onclick={() => (screen = 'campaign')}>
+          <span class="big-top">
+            <b>{tr.modeCampaignTitle}</b>
+            <span class="badge tnum">{campaignDone} / {CHAPTERS.length}</span>
+          </span>
+          <small>{tr.modeCampaignDesc}</small>
+        </button>
+        <div class="mini-modes">
+          {#each [['tutorial', tr.modeTutorialTitle, tr.modeTutorialDesc], ['daily', tr.modeDailyTitle, tr.modeDailyDesc], ['rush', tr.modeRushTitle, tr.modeRushDesc]] as [m, title, desc]}
+            <button type="button" class="big small-mode" onclick={() => { puzzleMode = m as typeof puzzleMode; screen = 'puzzles'; }}>
+              <b>{title}</b>
+              <small>{desc}</small>
+            </button>
+          {/each}
+        </div>
         <form
           class="join"
           onsubmit={(e) => {
@@ -1602,7 +1772,7 @@
   {:else if screen === 'botSetup'}
     <section class="setup" class:wide={botFormat === 'free'}>
       <h2>{tr.modeBotTitle}</h2>
-      <p class="muted">{tr.modeBotDesc}</p>
+      <p class="muted">{tr.modeBotDesc} <span class="tnum">{tr.botElo} <b>{botRating.rating}</b></span></p>
 
       <div class="cfg-panel">
         <div class="cfg-two">
@@ -1733,8 +1903,108 @@
         <button type="button" class="ghost" onclick={leaveDraft}>{tr.back}</button>
       </div>
     </section>
+  {:else if screen === 'queue'}
+    <section class="setup">
+      <h2>{tr.modeRankedTitle}</h2>
+      {#if !account.profile}
+        <p class="muted">{tr.rankedNeedLogin}</p>
+        <div class="row actions">
+          <button type="button" class="ghost" onclick={() => (screen = 'home')}>{tr.back}</button>
+          <button type="button" class="primary" onclick={() => (showAccount = true)}>{tr.accSignIn}</button>
+        </div>
+      {:else}
+        <p class="muted">{tr.modeRankedDesc} <span class="tnum">Elo <b>{account.profile.rating}</b></span></p>
+        <div class="cfg-panel">
+          <div class="cfg-row">
+            <span class="cfg-lbl">{tr.formatLabel}</span>
+            <div class="seg-grid" role="radiogroup" aria-label={tr.formatLabel}>
+              {#each FORMATS as f}
+                <button type="button" class="seg-card" role="radio" aria-checked={rankFormat === f} class:on={rankFormat === f}
+                  disabled={queueSince !== null} onclick={() => (rankFormat = f)}>
+                  <b>{formatName(f, prefs.lang)}</b>
+                  <small>{formatDesc(f, prefs.lang)}</small>
+                </button>
+              {/each}
+            </div>
+          </div>
+          <div class="cfg-row">
+            <span class="cfg-lbl">{tr.timeControlLabel}</span>
+            <div class="pills" role="radiogroup" aria-label={tr.timeControlLabel}>
+              {#each TIME_CONTROLS.filter((x) => x.id !== 'none') as tc}
+                <button type="button" class="pill tnum" role="radio" aria-checked={rankTc === tc.id} class:on={rankTc === tc.id}
+                  disabled={queueSince !== null} onclick={() => (rankTc = tc.id)}>
+                  {timeControlName(tc.id, prefs.lang)}
+                </button>
+              {/each}
+            </div>
+          </div>
+        </div>
+        {#if rankFormat === 'free'}
+          <div class="subpick">
+            <h3>{tr.yourLoadout}</h3>
+            <Picker bind:loadout color="w" />
+          </div>
+        {/if}
+        {#if queueErr}<p class="neterr" role="alert">{queueErr}</p>{/if}
+        <div class="row actions">
+          <button type="button" class="ghost" onclick={() => { void cancelQueue(); screen = 'home'; }}>{tr.back}</button>
+          {#if queueSince === null}
+            <button type="button" class="primary" onclick={startQueue}>{tr.rankedSearch}</button>
+          {:else}
+            <button type="button" class="primary searching" onclick={cancelQueue}>
+              {tr.rankedSearching} <span class="tnum">{Math.max(0, Math.floor((queueNow - queueSince) / 1000))} s</span> · {tr.cancel}
+            </button>
+          {/if}
+        </div>
+      {/if}
+    </section>
+  {:else if screen === 'leaderboard'}
+    <section class="setup">
+      <h2>{tr.leaderboardTitle}</h2>
+      {#if board === null}
+        <p class="muted">{tr.loading}</p>
+      {:else if board.length === 0}
+        <p class="muted">{tr.leaderboardEmpty}</p>
+      {:else}
+        <table class="lb tnum">
+          <thead><tr><th>#</th><th>{tr.yourName}</th><th>Elo</th><th>{tr.accGames}</th><th>{tr.accWdl}</th></tr></thead>
+          <tbody>
+            {#each board as p, i}
+              <tr class:me={p.id === account.userId}><td>{i + 1}</td><td>{p.name}</td><td><b>{p.rating}</b></td><td>{p.games}</td><td>{p.wins} / {p.draws} / {p.losses}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+      <div class="row actions">
+        <button type="button" class="ghost" onclick={() => (screen = 'home')}>{tr.back}</button>
+      </div>
+    </section>
+  {:else if screen === 'campaign'}
+    <section class="setup">
+      <h2>{tr.modeCampaignTitle}</h2>
+      <p class="muted">{tr.modeCampaignDesc}</p>
+      <ol class="chapters">
+        {#each CHAPTERS as ch, i}
+          {@const locked = i > campaignDone}
+          <li class:done={i < campaignDone} class:locked>
+            <div>
+              <b>{i + 1}. {ch.title[prefs.lang]}</b>
+              <small>{ch.story[prefs.lang]}</small>
+              <small class="ch-meta">Bot {botLevelName(ch.level, prefs.lang)}</small>
+            </div>
+            <button type="button" class={i === campaignDone ? 'primary' : 'ghost'} disabled={locked} onclick={() => startCampaign(i)}>
+              {locked ? tr.campaignLocked : i < campaignDone ? tr.campaignReplay : tr.campaignPlay}
+            </button>
+          </li>
+        {/each}
+      </ol>
+      <div class="row actions">
+        <button type="button" class="ghost" onclick={() => (screen = 'home')}>{tr.back}</button>
+      </div>
+    </section>
   {:else if screen === 'puzzles'}
     <PuzzleView
+      mode={puzzleMode}
       onback={() => {
         puzzleSolved = readPuzzleCount();
         screen = 'home';
@@ -1891,17 +2161,31 @@
         <button type="button" class="result-x" aria-label={tr.close} title={tr.close} onclick={() => (hideResult = true)}>×</button>
         <h2>{game.s.result.winner ? winsText(game.s.result.winner === 'w' ? gameNames.w : gameNames.b, prefs.lang) : tr.draw}</h2>
         <p>{formatResultReason(game.s.result.reason, prefs.lang)}</p>
+        {#if game.bot?.delta !== undefined}
+          <p class="elo-line tnum">{tr.botElo} <b>{botRating.rating}</b> <span class:up={game.bot.delta > 0} class:down={game.bot.delta < 0}>({game.bot.delta > 0 ? '+' : ''}{game.bot.delta})</span></p>
+        {/if}
+        {#if resultCards}
+          {@const { lo, st } = resultCards}
+          <table class="card-stats tnum">
+            <thead><tr><th></th><th>{gameNames.w}</th><th>{gameNames.b}</th></tr></thead>
+            <tbody>
+              <tr><th>{tr.slotEvo}</th>{#each ['w', 'b'] as const as c}<td>{lo[c].evo ? `${evoCopy(lo[c].evo!, prefs.lang)!.name}: ${st[c].evoMoves}×` : '–'}</td>{/each}</tr>
+              <tr><th>{tr.slotHero}</th>{#each ['w', 'b'] as const as c}<td>{lo[c].hero ? `${heroCopy(lo[c].hero!, prefs.lang)!.name}: ${st[c].heroPly === null ? tr.cardUnused : `${tr.cardMove} ${Math.floor(st[c].heroPly! / 2) + 1}`}` : '–'}</td>{/each}</tr>
+              <tr><th>{tr.slotChamp}</th>{#each ['w', 'b'] as const as c}<td>{lo[c].champ ? `${champCopy(lo[c].champ!, prefs.lang).name}: ${st[c].champUses}×` : '–'}</td>{/each}</tr>
+            </tbody>
+          </table>
+        {/if}
         {#if netError}<p class="neterr small" role="alert">{netError}</p>{/if}
         {#if canRestart}
           <button type="button" class="primary result-main" disabled={busy} onclick={() => restart(false)}>
-            <b>{starting ? tr.starting : tr.newGame}</b>
+            <b>{starting ? tr.starting : game.campaign !== undefined ? (game.s.result.winner === game.me && game.campaign + 1 < CHAPTERS.length ? tr.campaignNext : tr.campaignRetry) : tr.newGame}</b>
             <small>{[formatName(game.format, prefs.lang), timeControlName(game.tc, prefs.lang), game.bot ? `Bot ${botLevelName(game.bot.level, prefs.lang)}` : null].filter(Boolean).join(' · ')}</small>
           </button>
         {:else}
           <p class="muted">{tr.hostCanRematch}</p>
         {/if}
         <div class="row">
-          {#if canRestart}
+          {#if canRestart && game.campaign === undefined}
             <button type="button" class="ghost" disabled={busy} onclick={() => restart(true)}>{tr.rematchSwap}</button>
           {/if}
           <button type="button" class="ghost" onclick={() => { hideResult = true; gameView?.review(); }}>{tr.reviewGame}</button>
@@ -1912,6 +2196,7 @@
   {/if}
 
   {#if showRules}<RulesDrawer onclose={() => (showRules = false)} />{/if}
+  {#if showAccount}<AccountPanel onclose={() => (showAccount = false)} />{/if}
 </main>
 
 <style>
@@ -1984,6 +2269,24 @@
     border: 1px solid var(--line); background: var(--table); white-space: nowrap;
   }
 
+  .acct b { margin-left: 4px; }
+  .searching { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .7; } }
+  .lb { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 15px; }
+  .lb th, .lb td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .lb th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .lb tr.me { background: var(--panel-2); }
+  .campaign-btn { grid-column: 1 / -1; border-left: 3px solid var(--champ, #b22a40); }
+  .chapters { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; }
+  .chapters li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+  .chapters li > div { display: grid; gap: 3px; }
+  .chapters li small { color: var(--muted); font-size: 13.5px; }
+  .chapters li.done { border-left: 3px solid var(--evo); }
+  .chapters li.locked { opacity: .55; }
+  .chapters .ch-meta { font-size: 12px; }
+  .mini-modes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .small-mode { padding: 12px 14px; font-size: 15px; }
+  @media (max-width: 640px) { .mini-modes { grid-template-columns: 1fr; } }
   .join { grid-column: 1 / -1; display: flex; gap: 8px; }
   .join input { flex: 1; min-width: 0; }
 
@@ -2131,6 +2434,13 @@
   .result h2 { margin: 0; font-size: 26px; padding: 0 22px; }
   .result p { margin: 4px 0 0; color: var(--muted); }
   .result .row { justify-content: center; margin-top: 10px; gap: 8px; }
+  .elo-line { color: var(--ink) !important; }
+  .elo-line .up { color: #6fbf73; }
+  .elo-line .down { color: #d0503c; }
+  .card-stats { margin: 12px auto 0; border-collapse: collapse; font-size: 13px; text-align: left; }
+  .card-stats th, .card-stats td { padding: 3px 8px; border-bottom: 1px solid var(--line); }
+  .card-stats thead th { color: var(--muted); font-weight: 600; }
+  .card-stats tbody th { color: var(--muted); font-weight: 500; }
   .result-main { display: grid; gap: 2px; width: 100%; margin-top: 14px; padding: 10px 16px; }
   .result-main b { font-size: 17px; }
   .result-main small { font-size: 12.5px; font-weight: 500; opacity: .75; }

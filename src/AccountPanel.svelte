@@ -1,0 +1,109 @@
+<script lang="ts">
+  import { account, rename, resetPassword, signIn, signInGoogle, signOut, signUp } from './lib/account.svelte';
+  import { prefs } from './lib/prefs.svelte';
+  import { t } from './lib/i18n';
+
+  let { onclose }: { onclose: () => void } = $props();
+
+  const tr = $derived(t(prefs.lang));
+  let mode = $state<'in' | 'up'>('in');
+  let email = $state('');
+  let password = $state('');
+  let name = $state('');
+  let msg = $state<string | null>(null);
+  let busy = $state(false);
+  // svelte-ignore state_referenced_locally
+  let newName = $state(account.profile?.name ?? '');
+
+  async function run(fn: () => Promise<string | null>, okMsg: string | null = null) {
+    busy = true;
+    msg = null;
+    try {
+      const err = await fn();
+      msg = err === 'confirm' ? tr.accConfirmMail : err ?? okMsg;
+    } catch (e) {
+      msg = e instanceof Error ? e.message : String(e);
+    }
+    busy = false;
+  }
+
+  function submit(e: SubmitEvent) {
+    e.preventDefault();
+    if (mode === 'up') void run(() => signUp(email.trim(), password, name.trim()));
+    else void run(() => signIn(email.trim(), password));
+  }
+</script>
+
+<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
+
+<div class="backdrop" role="presentation" onclick={onclose}></div>
+<div class="panel" role="dialog" aria-modal="true" aria-label={tr.accTitle}>
+  <button type="button" class="x" aria-label={tr.close} onclick={onclose}>×</button>
+  {#if account.profile}
+    {@const p = account.profile}
+    <h2>{p.name}</h2>
+    <p class="muted">{account.email}</p>
+    <div class="stats tnum">
+      <div><b>{p.rating}</b><small>Elo</small></div>
+      <div><b>{p.games}</b><small>{tr.accGames}</small></div>
+      <div><b>{p.wins} / {p.draws} / {p.losses}</b><small>{tr.accWdl}</small></div>
+    </div>
+    <form class="row" onsubmit={(e) => { e.preventDefault(); void run(() => rename(newName.trim()), tr.accSaved); }}>
+      <input bind:value={newName} minlength="2" maxlength="20" aria-label={tr.yourName} />
+      <button type="submit" class="ghost" disabled={busy || newName.trim().length < 2}>{tr.accRename}</button>
+    </form>
+    <button type="button" class="ghost" onclick={() => void signOut()}>{tr.accSignOut}</button>
+  {:else}
+    <h2>{mode === 'in' ? tr.accSignIn : tr.accSignUp}</h2>
+    <p class="muted">{tr.accWhy}</p>
+    <button type="button" class="google" disabled={busy} onclick={() => void run(signInGoogle)}>{tr.accGoogle}</button>
+    <div class="or"><span>{tr.accOr}</span></div>
+    <form onsubmit={submit}>
+      {#if mode === 'up'}
+        <label>{tr.yourName}<input bind:value={name} required minlength="2" maxlength="20" autocomplete="nickname" /></label>
+      {/if}
+      <label>{tr.accEmail}<input type="email" bind:value={email} required autocomplete="email" /></label>
+      <label>{tr.accPassword}<input type="password" bind:value={password} required minlength="6" autocomplete={mode === 'up' ? 'new-password' : 'current-password'} /></label>
+      <button type="submit" class="primary" disabled={busy}>{mode === 'in' ? tr.accSignIn : tr.accSignUp}</button>
+    </form>
+    <div class="links">
+      <button type="button" class="txt" onclick={() => { mode = mode === 'in' ? 'up' : 'in'; msg = null; }}>
+        {mode === 'in' ? tr.accToSignUp : tr.accToSignIn}
+      </button>
+      {#if mode === 'in'}
+        <button type="button" class="txt" disabled={!email.includes('@') || busy} onclick={() => void run(() => resetPassword(email.trim()), tr.accResetSent)}>{tr.accForgot}</button>
+      {/if}
+    </div>
+  {/if}
+  {#if msg}<p class="msg" role="status">{msg}</p>{/if}
+</div>
+
+<style>
+  .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .5); z-index: 40; }
+  .panel {
+    position: fixed; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: min(400px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 22px; display: grid; gap: 12px;
+  }
+  h2 { margin: 0; font: 600 22px/1.2 var(--display); }
+  .muted { color: var(--muted); margin: 0; font-size: 14px; }
+  .x { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: var(--muted); font-size: 22px; cursor: pointer; }
+  form { display: grid; gap: 10px; }
+  form.row { display: flex; gap: 8px; }
+  form.row input { flex: 1; min-width: 0; }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  input { background: var(--table, var(--panel-2)); border: 1px solid var(--line); border-radius: 5px; padding: 9px 11px; font-size: 15px; color: var(--ink); }
+  button { cursor: pointer; border-radius: 5px; padding: 9px 14px; font-size: 15px; }
+  .primary { background: var(--ink); color: var(--bg, #1d1915); border: 0; font-weight: 600; }
+  .ghost { background: none; border: 1px solid var(--line); color: var(--ink); }
+  .google { background: #fff; color: #222; border: 1px solid var(--line); font-weight: 600; }
+  .or { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+  .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+  .links { display: flex; justify-content: space-between; gap: 8px; }
+  .txt { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font-size: 13px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stats div { display: grid; text-align: center; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+  .stats b { font-size: 18px; }
+  .stats small { color: var(--muted); font-size: 12px; }
+  .msg { margin: 0; font-size: 14px; color: var(--ink); background: var(--panel-2); padding: 8px 10px; border-radius: 5px; }
+</style>

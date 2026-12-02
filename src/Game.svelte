@@ -104,6 +104,20 @@
 
   const legal = $derived(legalActions(s));
   const canAct = $derived(!replay && !s.result && !botThinking && (me === null || me === s.turn));
+  // Prämove: während der Gegner am Zug ist, einen eigenen Zug vormerken (nur normale Züge, wie auf chess.com)
+  let premove = $state<Extract<Action, { t: 'move' }> | null>(null);
+  const canPremove = $derived(!replay && !s.result && me !== null && me !== s.turn && !viewingHistory);
+  const premoveLegal = $derived(
+    canPremove ? legalActions({ ...s, turn: me!, ep: -1 }).filter((a): a is Extract<Action, { t: 'move' }> => a.t === 'move') : [],
+  );
+  $effect(() => {
+    if (s.result) premove = null;
+    if (!premove || !canAct) return;
+    const p = premove;
+    premove = null;
+    const a = legal.find((x) => x.t === 'move' && x.from === p.from && x.to === p.to && (x.promo ?? 'q') === (p.promo ?? 'q'));
+    if (a) onact(a);
+  });
   const fromSel = $derived(sel === null || viewingHistory ? [] : legal.filter((a) => a.t !== 'resign' && a.from === sel));
   const heroHere = $derived(fromSel.filter((a) => a.t === 'hero'));
   const champHere = $derived(fromSel.filter((a) => a.t === 'champ'));
@@ -254,6 +268,7 @@
   }
 
   function onWindowKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && premove) premove = null;
     if (e.metaKey || e.ctrlKey || e.altKey || s.history.length === 0) return;
     const t = e.target as HTMLElement | null;
     if (t) {
@@ -340,12 +355,14 @@
   <div class="a-board">
     <Board
       s={display}
-      legal={viewingHistory ? [] : legal}
-      canAct={canAct && !viewingHistory}
+      legal={viewingHistory ? [] : canPremove ? premoveLegal : legal}
+      canAct={(canAct || canPremove) && !viewingHistory}
+      mover={canPremove ? me : null}
+      premove={premove}
       {flipped}
       bind:sel
       bind:abil
-      {onact}
+      onact={canPremove ? (a) => { if (a.t === 'move') premove = a; } : onact}
       {evoMoves}
       {preview}
       {lastKind}

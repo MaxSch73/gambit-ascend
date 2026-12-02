@@ -1,0 +1,29 @@
+name: Balance-Simulation
+
+# Läuft jeden Montag und auf Knopfdruck. Ergebnis: Gewinnraten-Matrix je Karte in der Zusammenfassung des Laufs.
+# Echte Gewinnraten aus gewerteten Partien liefert zusätzlich die Datenbankfunktion card_winrates() (supabase/schema.sql).
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run sim -- --games=8 --strengths=weak,strong --workers=4 > balance.md
+      - run: cat balance.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: balance
+          path: balance.md

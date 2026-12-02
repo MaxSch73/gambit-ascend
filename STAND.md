@@ -9,6 +9,11 @@
   - **Freie Wahl**: verdeckte Loadout-Wahl mit lokaler Übergabe-Ansicht bzw. gehärtetem Online-Commit-Reveal sowie sanftem Konflikt-Hinweis bei gleicher Figur für Evolution und Held.
 - **KI-Bot im Web Worker (`src/lib/bot.ts`, `src/lib/botWorker.ts`, `src/lib/botClient.ts`)**: drei Spielstärken (`Einsteiger`, `Verein`, `Meister`), Farbwahl (`Weiß`, `Schwarz`, `Zufall`), alle drei Formate und Bedenkzeiten. Abgedeckt durch `tests/bot.test.ts`.
 - **Karten-Rätsel (`src/lib/puzzles.ts`, `src/PuzzleView.svelte`)**: zu jeder Karte mindestens ein kurzes, interaktives Rätsel (dazu Verteidigungsaufgaben und Kartenkombinationen, die Liste steht in `src/lib/puzzles.ts`) auf Deutsch und Englisch mit Fortschrittsspeicherung (`s27:puzzles`). Abgedeckt durch `tests/puzzles.test.ts`.
+- **Tutorial, Tagesrätsel, Puzzle Rush (`src/PuzzleView.svelte`, `src/lib/rushPuzzles.ts`)**: Das Tutorial erklärt jede Karte mit Diagramm und lässt sie im passenden Rätsel ausprobieren. Das Tagesrätsel ist für alle am selben Tag dasselbe und zählt eine Serie (`s27:daily`). Puzzle Rush: 3 Minuten, 3 Leben, Rekord in `s27:rushBest`. Der Pool besteht aus den handgemachten Rätseln plus generierten (`scripts/gen-puzzles.ts`: Bot gegen Bot, nur Stellungen mit genau einem klar besten Zug).
+- **Kampagne (`src/lib/campaign.ts`)**: Kapitel gegen den Bot, die Karten nach und nach einführen, Fortschritt in `s27:campaign`.
+- **Bot-Elo & Karten-Auswertung (`src/lib/elo.ts`, `cardStats` in `src/lib/ui.ts`)**: Jede beendete Bot-Partie ändert eine lokale Elo (`s27:botElo`). Der Ergebnis-Dialog zeigt, wie oft jede Seite ihre Karten genutzt hat.
+- **Prämoves (`src/Game.svelte`)**: Während der Gegner zieht, lässt sich ein eigener Zug vormerken (rot markiert, Esc löscht). Er wird ausgeführt, sobald er legal ist.
+- **Konto, gewertete Partien, Rangliste (`src/lib/account.svelte.ts`, `src/AccountPanel.svelte`, `supabase/schema.sql`)**: Login per E-Mail/Passwort oder Google, Warteschlange nach Elo, Server-Elo und Rangliste über Supabase. Ohne eingetragenes Projekt ausgeblendet, Einrichtung in [docs/ONLINE.md](docs/ONLINE.md).
 - **Schachuhren, Abbruch-Timer, Remis-Angebot & Reaktionen (`src/lib/clock.ts`, `src/lib/emotes.ts`, `src/EmoteBar.svelte`)**:
   - Bedenkzeiten laut `TIME_CONTROLS` in `src/lib/clock.ts`, Zehntelsekunden unter 10 s, P2P-Uhrensynchronisation (±4 s Toleranz). Die Uhr startet erst mit dem ersten Zug. Zeitüberschreitung gegen einen blanken König ist Remis (`timeoutResult`).
   - 60-Sekunden-Abbruch-Timer im Online-P2P bei getrenntem Gegner.
@@ -37,6 +42,7 @@
 
 ## Balance
 - **Methode**: `npm run sim -- --games=32 --strengths=weak,strong --slots=evo,hero,champ` lässt den Bot (`src/lib/bot.ts`) Karte gegen Karte spielen, beide Farben, mehrere Eröffnungen, mehrere Bot-Stärken. Ausgabe: Punkte-Matrix mit 95-%-Intervall, Nutzung pro Partie und Punkte mit/ohne Einsatz. Die aktuellen Zahlen liefert immer ein neuer Lauf, hier stehen bewusst keine.
+- **Laufend**: GitHub-Action „Balance-Simulation“ (`.github/workflows/balance.yml`) jeden Montag. Echte Gewinnraten aus gewerteten Partien liefert `card_winrates()` in der Datenbank.
 - **Stockfish**: kennt nur Standardschach und kann die Fähigkeiten nicht durchsuchen. Deshalb simuliert der eigene Bot. `Stockfish/` liegt nur als lokale Referenz im Ordner (nicht im Repo).
 - **Dezember 2026 geändert** (Werte in `src/core/chess.ts`): Kaiserin längere Abklingzeit; Monarch darf wieder rochieren, Gleiten vom Königsfeld kostet die Rochade; Wilder Sprung und Rammbock brauchen mehr Ladung, Veteran weniger; Bollwerk ohne Zugsperre; vom Seher versteinerte Figuren greifen nicht mehr an (kein Schach, keine Deckung); Schildträger schützt 2 gegnerische Züge statt einem.
 - **Bekannte Grenze**: Der Bot nutzt den Kundschafter fast nie, dessen Werte sagen also wenig über die Karte. Mit 32 Partien pro Paarung liegen die Intervalle bei etwa ±13 Prozentpunkten; nur deutliche Ausreißer sind belastbar.

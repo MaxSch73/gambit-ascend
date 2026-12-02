@@ -22,6 +22,7 @@ import {
   getPuzzle,
   parseSq,
 } from '../src/lib/puzzles.ts';
+import { POOL, dailyPuzzle, nextStreak, rushOrder } from '../src/lib/rushPuzzles.ts';
 
 let count = 0;
 const test = (name: string, fn: () => void) => {
@@ -422,5 +423,19 @@ if (isRebalancedEngine) {
     }
   });
 }
+
+test('Pool: generierte Rätsel sind legal, Tagesrätsel stabil, Serie zählt richtig', () => {
+  for (const p of POOL) {
+    const s = buildPuzzleState(p.setup);
+    for (const a of p.steps[0].accept) assert.ok(play(s, a), `${p.id}: Lösung nicht legal`);
+  }
+  const d = new Date(2026, 11, 2, 9);
+  assert.equal(dailyPuzzle(d).id, dailyPuzzle(new Date(2026, 11, 2, 23)).id);
+  assert.equal(nextStreak({ day: 10, streak: 4 }, 11).streak, 5);
+  assert.equal(nextStreak({ day: 10, streak: 4 }, 10).streak, 4);
+  assert.equal(nextStreak({ day: 8, streak: 4 }, 11).streak, 1);
+  assert.equal(nextStreak(null, 11).streak, 1);
+  assert.equal(new Set(rushOrder(POOL).map((p) => p.id)).size, POOL.length);
+});
 
 console.log(`ALLE ${count} Puzzle-Tests bestanden.`);
