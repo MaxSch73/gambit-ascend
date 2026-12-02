@@ -19,7 +19,9 @@
 //                       VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY in der Umgebung bzw. .env. Wird vor der Simulation
 //                       geprüft, damit ein falscher Zugang keine Stunden kostet. Der Schlüssel wird nie ausgegeben.
 //   --db-test           nur die Verbindung prüfen und die Zeilenzahl nennen
-//   --out=datei.md      Markdown-Bericht in die Datei statt auf stdout
+//   --out=datei.md      Markdown-Bericht in die Datei statt auf stdout; Rohdaten (JSON) landen dann in datei.md.json
+//   --raw=datei.json    Rohdaten der Partien dorthin schreiben (auch Teilstand bei Worker-Absturz); Standard siehe --out
+// Unbekannte Optionen und ungültige Zahlen brechen sofort ab.
 //   --bots [--games=20] Rundenturnier der Bots aus src/lib/bots.ts → Elo-Schätzung (eigener Modus, nutzt --seed, --workers, --max-plies)
 //
 // Methode: Eröffnungen aus dem lichess-Buch (src/lib/openings.ts), je Paar eine andere (Buch wird bei Bedarf mit zufälligen,
@@ -66,7 +68,7 @@ const SLOT_ID: Record<JobSlot, number> = { evo: 1, hero: 2, champ: 3, mixed: 4, 
 
 interface Opts {
   games: number; strengths: string[]; slots: Slot[]; modes: Mode[]; mixedGames: number; workers: number;
-  maxPlies: number; seed: number; champPly: number | null; db: boolean; dbTest: boolean; out: string | null; bots: boolean;
+  maxPlies: number; seed: number; champPly: number | null; db: boolean; dbTest: boolean; out: string | null; raw: string | null; bots: boolean;
 }
 interface Job { strength: string; slot: JobSlot; a: Card; b: Card; g: number }
 interface Side { use: number; first: number; dEval: number; dMat: number } // first = −1: nie eingesetzt; d* aus Sicht der Seite
@@ -266,7 +268,7 @@ function reportSlots(results: Result[], o: Opts, P: (s?: string) => void): void 
   const slots = o.slots.filter((sl) => results.some((r) => r.job.slot === sl));
   if (!slots.length) return;
   P('## Zusammenfassung je Karte\n');
-  P('„gesamt“ = Punkte gegen alle anderen Optionen des Slots, „vs ohne“ = direkt gegen die Option ohne Karte (Wilson-Intervall 95 %); ▲/▼ = Intervall ganz über/unter 50 %.\n');
+  P('„gesamt“ = Punkte gegen alle anderen Optionen des Slots, „vs ohne“ = direkt gegen die Option ohne Karte (Wilson-Intervall 95 %); ▲/▼ = Intervall ganz über/unter 50 %. Die zwei Partien eines Paars (gleiche Eröffnung, Farben getauscht) sind korreliert, die Intervalle daher eher zu eng.\n');
   P(`| Slot | Karte | ${o.strengths.map((st) => `${st} gesamt | ${st} vs ohne`).join(' | ')} |`);
   P(`| --- | --- |${o.strengths.map(() => ' ---: | ---: |').join('')}`);
   for (const slot of slots) for (const x of OPTIONS[slot].filter((c) => c !== null)) {
@@ -401,6 +403,7 @@ async function runWorkers<T>(kind: WorkerData['kind'], o: Opts, book: string[][]
   (jobs as (Job | BotJob)[]).forEach((j, i) => chunks[i % n].push(j)); // reihum, damit alle Worker ähnlich lange rechnen
   console.error(`${jobs.length} Partien auf ${n} Worker …`);
   let done = 0, lastShown = -10;
+  const got: T[] = [];
   const t0 = performance.now();
   const show = () => {
     const pct = Math.floor((100 * done) / jobs.length), s = (performance.now() - t0) / 1000;
@@ -410,14 +413,18 @@ async function runWorkers<T>(kind: WorkerData['kind'], o: Opts, book: string[][]
   };
   const timer = setInterval(show, 1000);
   try {
-    const parts = await Promise.all(chunks.map((c) => new Promise<T[]>((res, rej) => {
+    await Promise.all(chunks.map((c) => new Promise<void>((res, rej) => {
       const w = new Worker(new URL(import.meta.url), { workerData: { kind, opts: o, book, jobs: c } satisfies WorkerData });
-      w.on('message', (m: { p: number } | { r: T[] }) => { if ('p' in m) done += m.p; else res(m.r); });
+      w.on('message', (m: { p: number; rs: T[] } | { end: true }) => { if ('p' in m) { done += m.p; got.push(...m.rs); } else res(); });
       w.once('error', rej);
     })));
     show();
     if (process.stderr.isTTY) process.stderr.write('\n');
-    return parts.flat();
+    return got;
+  } catch (e) {
+    // Zwischenstand sichern: ein Worker-Absturz nach Minuten soll die fertigen Partien nicht mitreißen
+    if (o.raw && got.length) { writeFileSync(o.raw, JSON.stringify(got)); console.error(`Abbruch; ${got.length} fertige Partien gesichert: ${o.raw}`); }
+    throw e;
   } finally { clearInterval(timer); }
 }
 
@@ -427,15 +434,14 @@ if (!isMainThread) {
   let pending = 0;
   for (const j of d.jobs) {
     out.push(d.kind === 'bots' ? runBotGame(j as BotJob, d.opts, d.book) : runJob(j as Job, d.opts, d.book));
-    if (++pending >= 4) { parentPort!.postMessage({ p: pending }); pending = 0; }
+    if (++pending >= 4) { parentPort!.postMessage({ p: pending, rs: out.splice(0) }); pending = 0; }
   }
-  if (pending) parentPort!.postMessage({ p: pending });
-  parentPort!.postMessage({ r: out });
+  if (pending) parentPort!.postMessage({ p: pending, rs: out.splice(0) });
+  parentPort!.postMessage({ end: true });
 } else {
   const argv = process.argv.slice(2);
   const arg = (k: string, d: string) => argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
   const bots = argv.includes('--bots');
-  const evenInt = (k: string, d: string) => Math.max(2, Number(arg(k, d)) & ~1);
   const mixedFlag = argv.find((a) => a === '--mixed' || a.startsWith('--mixed='));
   const mixedArg = mixedFlag ? mixedFlag.slice(8) || 'random' : '';
   const fail = (msg: string): never => { console.error(msg); process.exit(2); };
@@ -446,6 +452,9 @@ if (!isMainThread) {
     return xs;
   };
   const numArg = (k: string, d: string) => { const v = Number(arg(k, d)); if (!Number.isFinite(v)) fail(`--${k} braucht eine Zahl`); return v; };
+  const evenInt = (k: string, d: string) => { const v = numArg(k, d); if (v < 2) fail(`--${k} braucht mindestens 2`); return v & ~1; };
+  const KNOWN = new Set(['games', 'strengths', 'slots', 'mixed', 'mixed-games', 'seed', 'max-plies', 'champ-ply', 'workers', 'db', 'db-test', 'out', 'raw', 'bots']);
+  for (const a of argv) { const m = /^--([^=]+)(=|$)/.exec(a); if (!m || !KNOWN.has(m[1])) fail(`Unbekannte Option: ${a}`); }
   if (mixedArg && !['random', 'draft', 'both'].includes(mixedArg)) fail(`--mixed: random, draft oder both erwartet, nicht "${mixedArg}"`);
   const o: Opts = {
     games: evenInt('games', bots ? '20' : '32'),
@@ -453,13 +462,14 @@ if (!isMainThread) {
     slots: list('slots', 'evo,hero,champ', (s) => s in OPTIONS) as Slot[],
     modes: mixedArg === 'both' ? ['mixed', 'draft'] : mixedArg === 'draft' ? ['draft'] : mixedArg ? ['mixed'] : [],
     mixedGames: evenInt('mixed-games', '400'),
-    workers: Math.max(1, Number(arg('workers', String(bots ? Math.max(1, Math.floor(availableParallelism() / 2) - 1) : Math.max(1, availableParallelism() - 1))))),
+    workers: Math.max(1, Math.floor(numArg('workers', String(bots ? Math.max(1, Math.floor(availableParallelism() / 2) - 1) : Math.max(1, availableParallelism() - 1))))),
     maxPlies: numArg('max-plies', '160'),
     seed: numArg('seed', '1'),
     champPly: arg('champ-ply', '') === '' ? null : Number(arg('champ-ply', '')),
     db: argv.includes('--db'),
     dbTest: argv.includes('--db-test'),
     out: arg('out', '') || null,
+    raw: arg('raw', '') || (arg('out', '') ? arg('out', '') + '.json' : null),
     bots,
   };
   const lines: string[] = [];
@@ -502,6 +512,7 @@ if (!isMainThread) {
   if (!jobs.length) await die('Nichts zu tun: --strengths, --slots oder --mixed prüfen.');
   const book = buildBook(o.seed, Math.max(o.slots.length ? o.games : 0, o.modes.length ? o.mixedGames : 0) / 2);
   const results = await runWorkers<Result>('sim', o, book, jobs);
+  if (o.raw) writeFileSync(o.raw, JSON.stringify(results));
   const elapsed = (performance.now() - t0) / 1000;
 
   const total = results.length;
