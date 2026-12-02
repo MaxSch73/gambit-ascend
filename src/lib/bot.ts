@@ -72,9 +72,9 @@ const PHASE_WEIGHT: Record<Kind, number> = {
   k: 0,
 };
 
-/** Wert eines noch unbenutzten Helden (cp). */
 /** Abzug (cp) je noch gesperrtem eigenem Zug der Kaiserin (höchstens 3 Züge). */
 const EMPRESS_LOCK = 30;
+/** Wert eines noch unbenutzten Helden (cp). */
 const HERO_HOLD: Record<Kind, number> = { p: 45, n: 0, b: 10, r: 45, q: 45, k: 45 };
 
 const EVO_BONUS: Partial<Record<Kind, number>> = {

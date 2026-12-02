@@ -327,7 +327,7 @@ function reportWarnings(results: Result[], o: Opts, P: (s?: string) => void): vo
         const vs = views(rs, x);
         if (!vs.length) continue;
         const share = vs.filter((v) => v.side.first >= 0).length / vs.length;
-        if (share < LOW_USE) out.push(`Bot ${st}, ${slot} ${label(slot, x)}: ${slot === 'evo' ? 'Evolution nur in' : 'Fähigkeit nur in'} ${Math.round(100 * share)} % der Partien ${slot === 'evo' ? 'erreicht (Aufladung, nicht Bot-Wahl)' : 'eingesetzt (situative Fähigkeit oder Bot-Eigenheit; ' + (o.hold ? 'Bot spart Held und Champion wie im Spiel auf' : 'die Simulation spart Held und Champion nicht auf, siehe --hold') + ')'}: die Gewinnrate misst überwiegend „Karte vorhanden, aber selten wirksam“, kein Urteil über die Karte.`);
+        if (share < LOW_USE) out.push(`Bot ${st}, ${slot} ${label(slot, x)}: ${slot === 'evo' ? 'Evolution nur in' : 'Fähigkeit nur in'} ${Math.round(100 * share)} % der Partien ${slot === 'evo' ? 'erreicht (gezählt wird das Erreichen der Aufladung durch die Bot-Züge, nicht der gespielte Zusatzzug)' : 'eingesetzt (situative Fähigkeit oder Bot-Eigenheit; ' + (o.hold ? 'Bot spart Held und Champion wie im Spiel auf' : 'die Simulation spart Held und Champion nicht auf, siehe --hold') + ')'}: die Gewinnrate misst überwiegend „Karte vorhanden, aber selten wirksam“, kein Urteil über die Karte.`);
       }
     }
   }
@@ -462,6 +462,7 @@ function reportDb(rows: DbRow[], results: Result[], o: Opts, P: (s?: string) => 
     const slot = r.slot as Slot;
     if (!(slot in OPTIONS)) continue;
     const kind = r.kind as Card;
+    if (!(OPTIONS[slot] as Card[]).includes(kind)) { P(`| ${slot} | unbekannte Karte „${r.kind}“ | ${r.games} | übersprungen |`); continue; }
     const sim = slotSt.map((st) => wm(cardScore(results.filter((q) => q.job.strength === st && q.job.slot === slot), kind, slot)));
     const mixed = mixCols.map(({ m, st }) => wm(results.filter((q) => q.job.strength === st && q.job.slot === m)
       .flatMap((q) => (['w', 'b'] as const).filter((c) => q.lo[c][slot] === kind).map((c) => (c === 'w' ? q.scoreW : 1 - q.scoreW)))));
