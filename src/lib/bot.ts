@@ -34,6 +34,8 @@ export interface EvalWeights {
   hero: number;
   safety: number;
   attack: number;
+  /** Faktor auf den Haltewert des bereiten Champions (ohne Angabe 1); 0 = nicht aufsparen. */
+  champ?: number;
 }
 export const NEUTRAL_WEIGHTS: EvalWeights = { evo: 1, hero: 1, safety: 1, attack: 0 };
 
@@ -444,8 +446,8 @@ export function evaluate(s: State, w: EvalWeights = NEUTRAL_WEIGHTS): number {
   if (bHeroKind && !s.heroUsed.b && bHasHeroPiece) { const v = HERO_HOLD[bHeroKind] * w.hero; mg -= v; eg -= v; }
 
   // Haltewert des bereiten Champions (Monarch niedriger, sonst setzt ihn der Bot fast nur in Not ein), kleine Rampe in den letzten 6 Halbzügen.
-  const wChampVal = championReadinessBonus(s, 'w', wHasChampPiece);
-  const bChampVal = championReadinessBonus(s, 'b', bHasChampPiece);
+  const wChampVal = championReadinessBonus(s, 'w', wHasChampPiece) * (w.champ ?? 1);
+  const bChampVal = championReadinessBonus(s, 'b', bHasChampPiece) * (w.champ ?? 1);
   mg += wChampVal - bChampVal;
   eg += wChampVal - bChampVal;
 

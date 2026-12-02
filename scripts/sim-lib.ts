@@ -87,6 +87,9 @@ export function baseLines(minPlies = 4, maxPlies = 12): string[][] {
   return out;
 }
 
+/** Stellungsschlüssel (Brett und Zugrecht): gleiche Stellung auf anderem Weg zählt als Dublette. */
+const posKey = (s: State) => s.turn + s.board.map((p) => (p ? p.c + p.k : '-')).join('');
+
 /** Hängt bis zu `extra` zufällige, ausgeglichene Halbzüge an (Bewertung bleibt unter einem Bauern). */
 function extend(line: string[], extra: number, rnd: () => number): string[] {
   let s = applyLine(line);
@@ -107,21 +110,24 @@ function extend(line: string[], extra: number, rnd: () => number): string[] {
 
 /**
  * n möglichst verschiedene Eröffnungen, deterministisch aus dem Seed. Zuerst die gemischten Grundlinien; reicht das Buch
- * nicht, werden die Linien in weiteren Runden um zufällige, ausgeglichene Halbzüge verlängert.
+ * nicht, verzweigen weitere Runden vor dem Ende der Grundlinien (die letzten 2·Runde Halbzüge fallen weg) und gehen mit
+ * zufälligen, ausgeglichenen Halbzügen weiter. Die Enden bleiben so verschieden; gemeinsame Anfänge sind bei Eröffnungen unvermeidlich.
+ * Linien mit bereits vorhandener Endstellung (Zugumstellung) zählen nicht.
  */
 export function buildBook(seed: number, n: number): string[][] {
   const base = baseLines();
   const rnd = mulberry32(mixSeed(seed, 0xb00c));
   for (let i = base.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [base[i], base[j]] = [base[j], base[i]]; }
   const out: string[][] = [];
-  const seen = new Set<string>();
+  const seen = new Set<string>(), ends = new Set<string>();
   for (let round = 0; out.length < n && round < 30; round++) {
     for (const line of base) {
       if (out.length >= n) break;
-      const l = round === 0 ? line : extend(line, 2 * round, rnd);
-      const key = l.join(' ');
-      if (seen.has(key)) continue;
-      seen.add(key); out.push(l);
+      const keep = Math.max(2, line.length - 2 * round);
+      const l = round === 0 ? line : extend(line.slice(0, keep), line.length - keep + 2, rnd);
+      const key = l.join(' '), end = posKey(applyLine(l)!);
+      if (seen.has(key) || ends.has(end)) continue;
+      seen.add(key); ends.add(end); out.push(l);
     }
   }
   // ponytail: Notfall nach 30 Runden (Buch praktisch unbegrenzt groß): Linien wiederholen statt abbrechen

@@ -1,6 +1,7 @@
 // Tests der reinen Hilfsfunktionen der Balance-Simulation: node --no-warnings tests/sim.test.ts
 import assert from 'node:assert/strict';
-import { sanitizeLoadout } from '../src/core/chess.ts';
+import { sanitizeLoadout, newGame } from '../src/core/chess.ts';
+import { evaluate, NEUTRAL_WEIGHTS } from '../src/lib/bot.ts';
 import { wilson, fmtW, mark, buildBook, baseLines, applyLine, randomLoadout, randomDraft, mulberry32 } from '../scripts/sim-lib.ts';
 
 let count = 0;
@@ -38,6 +39,18 @@ check('Buch: genau n, verschieden, spielbar, auch über die Grundgröße hinaus'
   assert.equal(b.length, n);
   assert.equal(new Set(b.map((l) => l.join(' '))).size, n);
   for (const l of b) assert.ok(applyLine(l));
+});
+check('Buch: 1500 verschiedene Linien mit verschiedenen Endstellungen', () => {
+  const b = buildBook(3, 1500);
+  assert.equal(new Set(b.map((l) => l.join(' '))).size, 1500);
+  const ends = new Set(b.map((l) => applyLine(l)!.board.map((p) => (p ? p.c + p.k : '-')).join('') + applyLine(l)!.turn));
+  assert.ok(ends.size > 1400, `Endstellungen ${ends.size}`);
+});
+check('Bot-Gewicht champ: 0 spart den Champion nicht auf', () => {
+  const s = newGame({ evo: 'p', hero: 'n', champ: 'q' }, { evo: 'p', hero: 'n', champ: 'q' });
+  s.ply = 40; // beide Champions bereit: gleicher Wert, Differenz 0; daher nur gegen Gewichtung prüfen
+  s.loadout.b.champ = null;
+  assert.ok(evaluate(s) > evaluate(s, { ...NEUTRAL_WEIGHTS, champ: 0 }), 'Haltewert nur bei champ=1');
 });
 check('Loadouts: zufällig und Draft sind gültig', () => {
   const rnd = mulberry32(5);

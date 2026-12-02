@@ -14,6 +14,7 @@
 //   --seed=1            alles Zufällige (Eröffnungen, Loadouts, Botwahl) ist deterministisch aus dem Seed
 //   --max-plies=240     Zuglimit in Halbzügen; danach grobe Wertung (ab 2,5 Bauern Vorsprung). Der Bericht warnt, wenn viele Partien so enden.
 //   --champ-ply=N       Champions erst ab Halbzug N bereit (Standard: CHAMP_FIRST_PLY aus chess.ts)
+//   --hold              Bot spart Held und Champion wie im Spiel auf (Standard der Simulation: kein Haltewert, siehe NO_HOLD)
 //   --workers=N         Worker-Threads (Standard: Kerne − 1)
 //   --db                echte Gewinnraten aus public.card_winrates() (Supabase-REST) neben die Simulation stellen; braucht
 //                       VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY in der Umgebung bzw. .env. Wird vor der Simulation
@@ -41,7 +42,7 @@ import {
   newGame, play, evolved, other, EVOS, HEROES, CHAMPS, CHAMP_FIRST_PLY,
   type State, type Loadout, type Color,
 } from '../src/core/chess.ts';
-import { evaluate, pickBotMove, type BotLevel } from '../src/lib/bot.ts';
+import { evaluate, pickBotMove, NEUTRAL_WEIGHTS, type BotLevel } from '../src/lib/bot.ts';
 import { BOTS, botById, botOptions } from '../src/lib/bots.ts';
 import {
   type Card, type Slot, mulberry32, mixSeed, fmtW, mark, buildBook, baseLines,
@@ -67,22 +68,28 @@ const OPTIONS: Record<Slot, Card[]> = {
 };
 const SLOT_ID: Record<JobSlot, number> = { evo: 1, hero: 2, champ: 3, mixed: 4, draft: 5 };
 
+/** Sim-Bot ohne Haltewerte für Held und Champion: Fähigkeiten werden eingesetzt, sobald die Suche Nutzen sieht, statt aufgespart (--hold stellt das Spielverhalten wieder her). */
+const NO_HOLD = { ...NEUTRAL_WEIGHTS, hero: 0, champ: 0 };
+
 interface Opts {
+  hold: boolean;
   games: number; strengths: string[]; slots: Slot[]; modes: Mode[]; mixedGames: number; workers: number;
   maxPlies: number; seed: number; champPly: number | null; db: boolean; dbRows: string | null; dbTest: boolean; out: string | null; raw: string | null; bots: boolean;
 }
 interface Job { strength: string; slot: JobSlot; a: Card; b: Card; g: number }
-interface Side { use: number; first: number; dEval: number; dMat: number } // first = −1: nie eingesetzt; d* aus Sicht der Seite
+interface Side { use: number; first: number; pre: number; dEval: number; dMat: number } // first = −1: nie eingesetzt; d* aus Sicht der Seite
 interface Result {
   job: Job; plies: number; reason: string; scoreW: number; aWhite: boolean;
   side: Record<Color, Side>; lo: Record<Color, Loadout>;
+  /** Verlauf aus Sicht von Weiß (nur Karten-Slots), Index = Halbzug − p0: Grundlage der Kontrollgruppe */
+  tr?: { p0: number; ev: number[]; mat: number[] };
 }
 interface BotJob { a: string; b: string; g: number }
 interface BotGame { a: string; b: string; scoreA: number; reason: string }
 interface WorkerData { kind: 'sim' | 'bots'; opts: Opts; book: string[][]; jobs: Job[] | BotJob[] }
 
 const clamp = (x: number) => Math.max(-1000, Math.min(1000, x));
-const blank = (): Side => ({ use: 0, first: -1, dEval: NaN, dMat: NaN });
+const blank = (): Side => ({ use: 0, first: -1, pre: NaN, dEval: NaN, dMat: NaN });
 
 /** Eröffnung (UCI-Zugliste, vorab mit leeren Loadouts geprüft) auf einen Startzustand spielen. */
 function applyLineOn(s: State, line: string[]): State {
@@ -116,16 +123,18 @@ function runJob(job: Job, o: Opts, book: string[][]): Result {
   const sg = (c: Color) => (c === 'w' ? 1 : -1);
   const note = (c: Color, ply: number, ev: number, mat: number) => {
     side[c].use++;
-    if (side[c].first < 0) { side[c].first = ply; pre[c] = { ev: sg(c) * ev, mat: sg(c) * mat }; due[c] = ply + WINDOW; }
+    if (side[c].first < 0) { side[c].first = ply; side[c].pre = sg(c) * ev; pre[c] = { ev: sg(c) * ev, mat: sg(c) * mat }; due[c] = ply + WINDOW; }
   };
   const post = (c: Color, ev: number, mat: number) => {
     side[c].dEval = sg(c) * ev - pre[c].ev; side[c].dMat = sg(c) * mat - pre[c].mat; posted[c] = true;
   };
+  const p0 = s.ply, tr = { p0, ev: [] as number[], mat: [] as number[] };
   const seen = new Set<number>();
   while (!s.result && s.ply < o.maxPlies) {
     const ev = clamp(evaluate(s)), mat = material(s);
+    tr.ev[s.ply - p0] = ev; tr.mat[s.ply - p0] = mat;
     if (tracked) for (const c of ['w', 'b'] as const) if (side[c].first >= 0 && !posted[c] && s.ply >= due[c]) post(c, ev, mat);
-    const res = pickBotMove(s, level, { timeBudgetMs: 1e9, maxDepth: depth, seed: (pairSeed + job.g ^ Math.imul(s.ply + 17, 1597334677)) >>> 0 });
+    const res = pickBotMove(s, level, { timeBudgetMs: 1e9, maxDepth: depth, weights: o.hold ? NEUTRAL_WEIGHTS : NO_HOLD, seed: (pairSeed + job.g ^ Math.imul(s.ply + 17, 1597334677)) >>> 0 });
     if (!res) break;
     const mover = s.turn, ply = s.ply;
     if (tracked && ((job.slot === 'hero' && res.action.t === 'hero') || (job.slot === 'champ' && res.action.t === 'champ'))) note(mover, ply, ev, mat);
@@ -136,6 +145,7 @@ function runJob(job: Job, o: Opts, book: string[][]): Result {
   }
   if (tracked && !s.result) { // endet die Partie im Fenster, bleibt Δ leer (NaN): Mattwerte würden das Mittel dominieren
     const ev = clamp(evaluate(s)), mat = material(s);
+    tr.ev[s.ply - p0] = ev; tr.mat[s.ply - p0] = mat;
     for (const c of ['w', 'b'] as const) if (side[c].first >= 0 && !posted[c]) post(c, ev, mat);
   }
   let winner: Color | null = s.result ? s.result.winner : null;
@@ -146,7 +156,7 @@ function runJob(job: Job, o: Opts, book: string[][]): Result {
     if (Math.abs(ev) >= 250) { winner = ev > 0 ? 'w' : 'b'; reason = 'Zuglimit Wertung'; }
   }
   const scoreW = winner === null ? 0.5 : winner === 'w' ? 1 : 0;
-  return { job, plies: s.ply, reason, scoreW, aWhite, side, lo: { w: white, b: black } };
+  return { job, plies: s.ply, reason, scoreW, aWhite, side, lo: { w: white, b: black }, ...(tracked ? { tr } : {}) };
 }
 
 // ---------- Rundenturnier der Bots (Elo) ----------
@@ -227,6 +237,42 @@ const pawns = (cp: number) => (Number.isNaN(cp) ? '—' : (cp >= 0 ? '+' : '') +
 const wm = (xs: number[]) => (xs.length ? fmtW(sum(xs), xs.length) + mark(sum(xs), xs.length) : '—');
 const sw = (r: Result) => r.scoreW;
 
+/**
+ * Kontrollgruppe für Δ: Seiten ohne Karte im Slot (Option „ohne“), gleiche Phase (10 Halbzüge) und gleicher Bewertungsbereich
+ * (unter −1, −1 bis +1, über +1 Bauer aus Sicht der Seite), gemessen im selben Fenster, wenn die Seite am Zug ist.
+ * Entfernt Phasen- und Rückkehr-zur-Mitte-Effekte; die Auswahl „Karte wird gerade jetzt eingesetzt“ bleibt, das Δ gegenüber der Kontrolle ist also kein reiner Kartenbeitrag.
+ */
+const MIN_CONTROL = 20;
+const stratum = (ply: number, pre: number) => `${Math.floor(ply / 10)}|${pre < -100 ? 0 : pre > 100 ? 2 : 1}`;
+function controlOf(rs: Result[], slot: Slot): Map<string, { n: number; e: number; m: number }> {
+  const out = new Map<string, { n: number; e: number; m: number }>();
+  for (const r of rs) {
+    if (!r.tr) continue;
+    const { p0, ev, mat } = r.tr;
+    for (const c of ['w', 'b'] as const) {
+      if (r.lo[c][slot] !== null) continue;
+      const g = c === 'w' ? 1 : -1;
+      for (let i = 0; i + WINDOW < ev.length; i++) {
+        if ((p0 + i) % 2 !== (c === 'w' ? 0 : 1)) continue;
+        const a = ev[i], b = ev[i + WINDOW], ma = mat[i], mb = mat[i + WINDOW];
+        if (a == null || b == null || ma == null || mb == null) continue;
+        const k = stratum(p0 + i, g * a), x = out.get(k) ?? { n: 0, e: 0, m: 0 };
+        x.n++; x.e += g * (b - a); x.m += g * (mb - ma);
+        out.set(k, x);
+      }
+    }
+  }
+  return out;
+}
+/** Mittleres Δ der Einsätze minus Kontrolle desselben Stratums; NaN, wenn keine Einsätze mit ausreichender Kontrolle. */
+function excess(used: { side: Side }[], ctl: ReturnType<typeof controlOf>, key: 'e' | 'm'): number {
+  const d = used.flatMap((v) => {
+    const c = ctl.get(stratum(v.side.first, v.side.pre)), own = key === 'e' ? v.side.dEval : v.side.dMat;
+    return c && c.n >= MIN_CONTROL && !Number.isNaN(own) ? [own - c[key] / c.n] : [];
+  });
+  return mean(d);
+}
+
 interface View { score: number; side: Side; r: Result }
 /** Alle Partien, in denen Karte x (im getesteten Slot) gespielt hat, aus Sicht von x. */
 function views(rs: Result[], x: Card): View[] {
@@ -278,7 +324,7 @@ function reportWarnings(results: Result[], o: Opts, P: (s?: string) => void): vo
         const vs = views(rs, x);
         if (!vs.length) continue;
         const share = vs.filter((v) => v.side.first >= 0).length / vs.length;
-        if (share < LOW_USE) out.push(`Bot ${st}, ${slot} ${label(slot, x)}: Fähigkeit nur in ${Math.round(100 * share)} % der Partien eingesetzt, die Gewinnrate misst überwiegend „Karte vorhanden, aber ungenutzt“ (Bot-Eigenheit, kein Urteil über die Karte).`);
+        if (share < LOW_USE) out.push(`Bot ${st}, ${slot} ${label(slot, x)}: ${slot === 'evo' ? 'Evolution nur in' : 'Fähigkeit nur in'} ${Math.round(100 * share)} % der Partien ${slot === 'evo' ? 'erreicht (Aufladung, nicht Bot-Wahl)' : 'eingesetzt (situative Fähigkeit oder Bot-Eigenheit; die Simulation spart Held und Champion nicht auf, siehe --hold)'}: die Gewinnrate misst überwiegend „Karte vorhanden, aber selten wirksam“, kein Urteil über die Karte.`);
       }
     }
   }
@@ -305,6 +351,7 @@ function reportSlots(results: Result[], o: Opts, P: (s?: string) => void): void 
     const rs = sel(st, slot);
     if (!rs.length) continue;
     const opts = OPTIONS[slot];
+    const ctl = controlOf(rs, slot);
     P(`## ${slot} · Bot ${st} (Tiefe ${STRENGTHS[st].depth}) · ${rs.length} Partien · Ø ${num(mean(rs.map((r) => r.plies)), 0)} Halbzüge\n`);
     P('Matrix: Punkte der Zeilenkarte gegen die Spaltenkarte in %, Intervall in Klammern. „Paare vs ohne“: gewonnen/geteilt/verloren (je Eröffnung beide Farben).\n');
     P(`| Karte | ${opts.map((y) => label(slot, y)).join(' | ')} | **gesamt** | Paare vs ohne |`);
@@ -315,17 +362,17 @@ function reportSlots(results: Result[], o: Opts, P: (s?: string) => void): void 
     }
     P('');
     P(`Warum: Einsatz und Wirkung (Bewertung und Material in Bauern aus Sicht der Karte, ${WINDOW} Halbzüge nach dem ersten Einsatz; Ergebnis nach Einsatzzeitpunkt: früh = bis Halbzug ${EARLY_PLY}, spät = danach, nie; Zahl in Klammern = Partien).\n`);
-    P('Δ-Spalten sind beschreibend: ohne Kontrollgruppe (gleiche Stellung ohne Einsatz), Partien mit Ende im Fenster fehlen, und die Bot-Bewertung kennt Held- und Champion-Figuren selbst.\n');
-    P('| Karte | Einsatz/Partie | Partien mit Einsatz | Ø erster Einsatz (Halbzug) | Δ Bewertung | Δ Material | Punkte früh | Punkte spät | Punkte nie | Ø Länge | Endgründe |');
-    P('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |');
+    P('Δ roh ist beschreibend und selektionsverzerrt (Fähigkeiten werden oft in schlechter Lage eingesetzt, die Bewertung kehrt zur Mitte zurück). „gg. Kontrolle“ zieht das mittlere Δ von Seiten ohne Karte in gleicher Phase und Bewertungslage ab (Zellen mit weniger als ' + MIN_CONTROL + ' Kontrollfenstern entfallen); das ist näher an einer Wirkung, bleibt aber Beobachtung: der Einsatzzeitpunkt wird vom Bot gewählt. Partien mit Ende im Fenster fehlen, und die Bot-Bewertung kennt Held- und Champion-Figuren selbst.\n');
+    P('| Karte | Einsatz/Partie | Partien mit Einsatz | Ø erster Einsatz (Halbzug) | Δ Bewertung | Δ Bew. gg. Kontrolle | Δ Material | Δ Mat. gg. Kontrolle | Punkte früh | Punkte spät | Punkte nie | Ø Länge | Endgründe |');
+    P('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |');
     for (const x of opts) {
       const vs = views(rs, x);
       const used = vs.filter((v) => v.side.first >= 0);
       const bucket = (xs: View[]) => (xs.length ? `${num(mean(xs.map((v) => v.score)) * 100, 0)} (${xs.length})` : '—');
       const na = x === null;
-      const cells = na ? Array(8).fill('—') : [
+      const cells = na ? Array(10).fill('—') : [
         num(mean(vs.map((v) => v.side.use)), 2), num((100 * used.length) / vs.length, 0) + ' %', num(mean(used.map((v) => v.side.first)), 0),
-        pawns(mean(used.map((v) => v.side.dEval))), pawns(mean(used.map((v) => v.side.dMat))),
+        pawns(mean(used.map((v) => v.side.dEval))), pawns(excess(used, ctl, 'e')), pawns(mean(used.map((v) => v.side.dMat))), pawns(excess(used, ctl, 'm')),
         bucket(used.filter((v) => v.side.first <= EARLY_PLY)), bucket(used.filter((v) => v.side.first > EARLY_PLY)), bucket(vs.filter((v) => v.side.first < 0)),
       ];
       P(`| ${label(slot, x)} | ${cells.join(' | ')} | ${num(mean(vs.map((v) => v.r.plies)), 0)} | ${reasonText(vs.map((v) => v.r))} |`);
@@ -478,10 +525,11 @@ if (!isMainThread) {
   };
   const numArg = (k: string, d: string) => { const v = Number(arg(k, d)); if (!Number.isFinite(v)) fail(`--${k} braucht eine Zahl`); return v; };
   const evenInt = (k: string, d: string) => { const v = numArg(k, d); if (v < 2) fail(`--${k} braucht mindestens 2`); return v & ~1; };
-  const KNOWN = new Set(['games', 'strengths', 'slots', 'mixed', 'mixed-games', 'seed', 'max-plies', 'champ-ply', 'workers', 'db', 'db-test', 'out', 'raw', 'bots', 'db-rows']);
+  const KNOWN = new Set(['hold', 'games', 'strengths', 'slots', 'mixed', 'mixed-games', 'seed', 'max-plies', 'champ-ply', 'workers', 'db', 'db-test', 'out', 'raw', 'bots', 'db-rows']);
   for (const a of argv) { const m = /^--([^=]+)(=|$)/.exec(a); if (!m || !KNOWN.has(m[1])) fail(`Unbekannte Option: ${a}`); }
   if (mixedArg && !['random', 'draft', 'both'].includes(mixedArg)) fail(`--mixed: random, draft oder both erwartet, nicht "${mixedArg}"`);
   const o: Opts = {
+    hold: argv.includes('--hold'),
     games: evenInt('games', bots ? '20' : '32'),
     strengths: list('strengths', 'weak,strong', (s) => s in STRENGTHS),
     slots: list('slots', 'evo,hero,champ', (s) => s in OPTIONS) as Slot[],
