@@ -10,7 +10,8 @@ Diesen Text als Ganzes in eine neue Claude-Code-Session im Repo geben. Alle Ents
 
 ## Bekannte Stolpersteine aus der letzten Session
 - `.env` nie lesen oder ausgeben (Classifier blockiert). Der Simulator lädt sie selbst über `node --env-file-if-exists=.env` (`npm run sim`).
-- Löschen von Worktrees/Branches und `npx lighthouse` (Download) wurden vom Classifier blockiert. Nicht umgehen.
+- Löschen von Worktrees/Branches wurde vom Classifier blockiert. Nicht umgehen. `npx lighthouse` ist inzwischen installiert und läuft.
+- Lighthouse legt seine HTML-Berichte im Projektordner ab (`maxsch73.github.io-gambit-ascend_*.report.html`): nie committen; besser mit `--output-path` in den Scratchpad schreiben.
 - Playwright-Skripte müssen im Projekt liegen (z. B. `.claude/…mjs`, nicht committen), sonst findet Node `playwright` nicht.
 - `npx vite preview` dient unter `http://localhost:<port>/` (Basis `./`), nicht unter `/gambit-ascend/`.
 - Der Service Worker liefert nach einem neuen Build zunächst die alte Version (abmelden oder „Neu laden“).
@@ -39,6 +40,8 @@ Den Ordner `design/` (Recherche, IA.md, PLAN-BAU.md, STATE.md, Prototypen, Scree
 - **Klänge**: Lautstärken und Hüllkurven in `src/lib/sound.ts` angleichen (kein Ton deutlich lauter als die anderen, kein Knacken), per Messung der erzeugten Pegel (OfflineAudioContext) statt nach Gehör. Ergebnis kurz in STAND.md.
 - **Animationen**: In Chrome mit 4× CPU-Drosselung (Playwright + CDP `Emulation.setCPUThrottlingRate`) Bot-Partie mit Fähigkeiten aufnehmen, Bildrate messen; unter 60 fps die teuersten Stellen beheben (nur `transform`/`opacity`, keine Layout-Animationen).
 
+- **Layout-Sprung beim Laden (Lighthouse, 2. Dezember 2026)**: Lighthouse mobil auf der Startseite: Performance 87, Accessibility/Best Practices/SEO je 100 (auch `#learn` Desktop: Accessibility 100). Einziger echter Mangel: Cumulative Layout Shift 0,206 (Ziel < 0,1). Ursache laut Lighthouse: Beim Nachladen der Webschriften (Schibsted Grotesk, Young Serif, JetBrains Mono, `.woff2` aus `assets/`) verschiebt sich die Bot-Auswahl `section.home > div.bots`. Beheben z. B. mit `<link rel="preload" as="font" crossorigin>` für die drei Schriften (Pfade mit Hash über das Vite-Plugin bzw. `?url`-Import) und an die Maße angepassten Ersatzschriften (`@font-face` mit `size-adjust`/`ascent-override` auf einer lokalen Systemschrift). Danach Lighthouse erneut (`npx lighthouse <url>` läuft inzwischen, der Nutzer hat es freigegeben), CLS < 0,1 belegen. Nebenbei prüfen, ob sich unbenutztes JS (Lighthouse schätzt rund 100 KiB) durch Nachladen per `import()` sinnvoll verkleinern lässt; nur wenn es ohne Umbau geht.
+
 ### 5. Neue Features (vom Nutzer gewünscht, je eigener Commit-Strang mit Tests)
 1. **Zuschauermodus per Link**: Dritte treten einem Online-Raum lesend bei (eigener Link, z. B. `#watch=<raum>`), sehen Brett, Uhren, Züge und Ergebnis, können nichts senden außer Beitreten. Spieler sehen, dass zugeschaut wird (Zahl). Zuschauer bekommen den Zustand nur über `play()`-geprüfte Züge (Regel aus CLAUDE.md). Zwei Spieler-Tabs plus ein Zuschauer-Tab mit `?net=local` testen; Smoke-Test um einen Zuschauer erweitern.
 2. **Chess960 (Zufallsaufstellung) als Option**: Startstellung deterministisch aus einer Nummer (0–959) bzw. aus dem gemeinsamen Seed online. Rochade nach 960-Regeln, Wechselwirkung mit Kundschafter, Monarch (Rochade verloren nach Gleiten) und Evolutionen testen (Perft-Test für einige 960-Stellungen). Annahme: gilt für lokal, Bot und Online-P2P, **nicht** für gewertete Partien (sonst müsste `ranked.ts`/Schema mit); Protokollversion erhöhen. PGN mit `[Variant "Chess960"]`/`[SetUp]`/`[FEN]`. Danach Deploy-Hinweis an den Nutzer, weil `chess.ts` sich ändert.
@@ -51,6 +54,6 @@ Den Ordner `design/` (Recherche, IA.md, PLAN-BAU.md, STATE.md, Prototypen, Scree
 
 ## Bewusst nicht machen
 - **Gamification/Packs/Credits**: bleibt eine Idee (Nutzerentscheidung). Nichts bauen.
-- Lighthouse misst der Nutzer selbst; gewertete Partien mit zwei Konten, Google-Login und Tests auf echten Handys macht er später.
+- Lighthouse-Barrierefreiheit ist auf Startseite (mobil) und `#learn` (Desktop) mit 100 gemessen; den Partie-Bildschirm misst der Nutzer bei Bedarf selbst in den DevTools. Gewertete Partien mit zwei Konten, Google-Login und Tests auf echten Handys macht er später.
 - Alte Worktrees unter `.claude/worktrees/`: dem Nutzer egal, nicht anfassen.
 - Keine Zufallsereignisse in der Partie, keine Käufe mit Spielwirkung, keine neuen Abhängigkeiten ohne Begründung.
