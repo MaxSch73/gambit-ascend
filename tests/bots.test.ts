@@ -82,11 +82,11 @@ test('Beweglichkeit: freier Turm besser als eingesperrter (gleiches Material, gl
   assert.ok(evaluate(pos('g1', 'h2')) > evaluate(pos('a2', 'b1')));
 });
 
-test('Kundschafter: unbenutzt weniger wert als andere Helden, damit der Bot Tausche spielt', () => {
+test('Kundschafter: unbenutzt weniger wert als andere Helden, ohne eigenen Bonus für den Tausch', () => {
   const base = evaluate(newGame(NONE, NONE));
   const val = (hero: 'p' | 'n' | 'b' | 'r') => evaluate(newGame({ evo: null, hero, champ: null }, NONE)) - base;
   for (const h of ['p', 'b', 'r'] as const) assert.ok(val('n') < val(h), `Kundschafter < ${h}`);
-  assert.ok(val('n') > 0, 'aber nicht wertlos');
+  assert.equal(val('n'), 0, 'kein Haltewert: der Bot tauscht, sobald die Suche es für gut hält');
 });
 
 test('Kundschafter: Bot tauscht, wenn der Tausch nahezu so gut ist wie der beste Zug', () => {

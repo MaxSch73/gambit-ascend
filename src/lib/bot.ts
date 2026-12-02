@@ -71,7 +71,7 @@ const PHASE_WEIGHT: Record<Kind, number> = {
 };
 
 /** Wert eines noch unbenutzten Helden (cp). */
-const HERO_HOLD: Record<Kind, number> = { p: 45, n: 12, b: 45, r: 45, q: 45, k: 45 };
+const HERO_HOLD: Record<Kind, number> = { p: 45, n: 0, b: 10, r: 45, q: 45, k: 45 };
 
 const EVO_BONUS: Partial<Record<Kind, number>> = {
   p: 35,
@@ -388,8 +388,9 @@ export function evaluate(s: State, w: EvalWeights = NEUTRAL_WEIGHTS): number {
     const shielded = isShielded(s, p);
     const frozen = isFrozen(s, p);
     if (frozen && shielded) {
-      // Stasis (e.g. Bollwerk or Seher Versteinerung): immobile yet untouchable.
-      const stasisPenalty = p.k === 'q' ? 45 : 30;
+      // Stasis (Seher Versteinerung): immobile yet untouchable.
+      // Der Seher nimmt die Figur für die Restdauer aus dem Spiel: Abzug wächst mit Wert und verbleibenden Zügen.
+      const stasisPenalty = Math.round(PIECE_VALUE[p.k] * 0.05 * Math.ceil(timedLeft(s.frozen, p.id, s.ply) / 2));
       pieceMg -= stasisPenalty;
       pieceEg -= stasisPenalty;
     } else if (frozen) {
@@ -437,13 +438,12 @@ export function evaluate(s: State, w: EvalWeights = NEUTRAL_WEIGHTS): number {
   mg += kingShieldBonus(board, wKingSq, 'w') * w.safety;
   mg -= kingShieldBonus(board, bKingSq, 'b') * w.safety;
 
-  // Unused Hero value (+45 if hero piece is still alive on board).
-  // Der Kundschafter hält weniger zurück: Sein Tausch bringt meist nur Stellungsgewinn (Entwicklung, aktivere Figur),
-  // mit 45 cp Haltewert würde der Bot ihn nie einsetzen.
+  // Haltewert des unbenutzten Helden (HERO_HOLD, solange die Heldenfigur lebt). Je kleiner, desto eher setzt die Suche
+  // ihn ein: Kundschafter (nur Stellungsgewinn) und Seher (Wirkung zeigt erst die Suche) halten kaum oder wenig zurück.
   if (wHeroKind && !s.heroUsed.w && wHasHeroPiece) { const v = HERO_HOLD[wHeroKind] * w.hero; mg += v; eg += v; }
   if (bHeroKind && !s.heroUsed.b && bHasHeroPiece) { const v = HERO_HOLD[bHeroKind] * w.hero; mg -= v; eg -= v; }
 
-  // Champion readiness bonus (+35 ready, small ramp when within 6 plies).
+  // Haltewert des bereiten Champions (Monarch niedriger, sonst setzt ihn der Bot fast nur in Not ein), kleine Rampe in den letzten 6 Halbzügen.
   const wChampVal = championReadinessBonus(s, 'w', wHasChampPiece);
   const bChampVal = championReadinessBonus(s, 'b', bHasChampPiece);
   mg += wChampVal - bChampVal;
@@ -500,8 +500,9 @@ function kingShieldBonus(board: State['board'], kSq: number, c: Color): number {
 function championReadinessBonus(s: State, c: Color, hasPiece: boolean): number {
   if (!s.loadout[c].champ || !hasPiece) return 0;
   const rem = s.champReady[c] - s.ply;
-  if (rem <= 0) return 35;
-  if (rem <= 6) return Math.round(((6 - rem) / 6) * 18);
+  const full = s.loadout[c].champ === 'k' ? 15 : 35;
+  if (rem <= 0) return full;
+  if (rem <= 6) return Math.round(((6 - rem) / 6) * full * 0.5);
   return 0;
 }
 
@@ -641,8 +642,10 @@ const zTable = (n: number) => {
 const KIND_INDEX: Record<Kind, number> = { p: 0, n: 1, b: 2, r: 3, q: 4, k: 5 };
 // Figur je Feld: Farbe (2) × Art (6) × Ladestufe (0..4)
 const Z_PIECE = [zTable(64 * 60), zTable(64 * 60)];
-const Z_SHIELD = [zTable(64 * 5), zTable(64 * 5)];
-const Z_FROZEN = [zTable(64 * 5), zTable(64 * 5)];
+// Restdauer je Figur: 0..TIMED_MAX Halbzüge (längste Dauer ist der Seher mit 6)
+const TIMED_MAX = 6;
+const Z_SHIELD = [zTable(64 * (TIMED_MAX + 1)), zTable(64 * (TIMED_MAX + 1))];
+const Z_FROZEN = [zTable(64 * (TIMED_MAX + 1)), zTable(64 * (TIMED_MAX + 1))];
 // 0..15 Rochade, 16..23 ep-Linie, 24 Zugrecht, 25..26 Held benutzt, 32..72 / 80..120 Champion-Abklingzeit
 const Z_MISC = [zTable(128), zTable(128)];
 const Z_QL = [zTable(12), zTable(12)]; // Kaiserin-Sperre je Seite
@@ -655,7 +658,7 @@ function timedLeft(list: State['shield'], id: number, ply: number): number {
     const x = list[i];
     if (x.id === id && x.until - ply > max) max = x.until - ply;
   }
-  return max > 4 ? 4 : max;
+  return max > TIMED_MAX ? TIMED_MAX : max;
 }
 
 /** Hash nach hLo/hHi; zählt nebenbei Nicht-Könige (hNonKing) und Figuren außer Bauern der Seite am Zug (hMajors). */
@@ -676,11 +679,11 @@ function hashState(s: State): void {
     }
     if (s.shield.length) {
       const r = timedLeft(s.shield, p.id, ply);
-      if (r) { lo ^= Z_SHIELD[0][sq * 5 + r]; hi ^= Z_SHIELD[1][sq * 5 + r]; }
+      if (r) { lo ^= Z_SHIELD[0][sq * (TIMED_MAX + 1) + r]; hi ^= Z_SHIELD[1][sq * (TIMED_MAX + 1) + r]; }
     }
     if (s.frozen.length) {
       const r = timedLeft(s.frozen, p.id, ply);
-      if (r) { lo ^= Z_FROZEN[0][sq * 5 + r]; hi ^= Z_FROZEN[1][sq * 5 + r]; }
+      if (r) { lo ^= Z_FROZEN[0][sq * (TIMED_MAX + 1) + r]; hi ^= Z_FROZEN[1][sq * (TIMED_MAX + 1) + r]; }
     }
   }
   const ca = (s.castle.w.k ? 1 : 0) | (s.castle.w.q ? 2 : 0) | (s.castle.b.k ? 4 : 0) | (s.castle.b.q ? 8 : 0);
@@ -735,12 +738,6 @@ function nullStep(s: State): State {
   if (n.shield.length) n.shield = n.shield.filter((x) => n.ply < x.until);
   if (n.frozen.length) n.frozen = n.frozen.filter((x) => n.ply < x.until);
   return n;
-}
-
-/** Wurzelbonus (cp) für einen Kundschafter-Tausch, sonst 0. ponytail: fester Wert, genauer wäre Lernen aus Partien. */
-const SCOUT_BONUS = 30;
-function scoutBonus(s: State, a: Action): number {
-  return a.t === 'hero' && a.target !== undefined && s.board[a.from]?.k === 'n' ? SCOUT_BONUS : 0;
 }
 
 // ---------- Negamax + Alpha-Beta + Iterative Deepening + Quiescence ----------
@@ -980,7 +977,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   let bestAction: Action = orderedRoot[0].action;
   let bestScore = -INF;
   let completedDepth = 0;
-  let completedRootScores: { action: Action; score: number; bonus: number }[] = [];
+  let completedRootScores: { action: Action; score: number }[] = [];
 
   // Iterative Deepening loop.
   for (let depth = 1; depth <= maxDepth; depth++) {
@@ -992,7 +989,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
     let iterBestScore = -INF;
     let alpha = -INF;
     const beta = INF;
-    const iterScores: { action: Action; score: number; bonus: number }[] = [];
+    const iterScores: { action: Action; score: number }[] = [];
 
     for (let i = 0; i < orderedRoot.length; i++) {
       // Always finish evaluating at least the top move at depth 1; check deadline otherwise.
@@ -1006,13 +1003,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
       if (!child) continue;
 
       let score: number;
-      // Kundschafter-Heuristik: Tausch ist ein Tempo mit zwei Figuren, das die Bewertung kaum sieht. Er bekommt an der
-      // Wurzel einen Bonus und wird mit um diesen Bonus abgesenktem Fenster gesucht, damit der Wert exakt bleibt.
-      const bonus = scoutBonus(searchRoot, act);
-      if (bonus) {
-        const lo = iterBestScore > -MATE_THRESHOLD ? Math.max(alpha, iterBestScore - varietyCp - 5) - bonus : -INF;
-        score = -negamax(child.state, depth - 1, -beta, -lo, 1, child.legal, true) + bonus;
-      } else if (varietyCp > 0) {
+      if (varietyCp > 0) {
         // Keep a slightly wider root alpha window for Level 1 so candidate moves within varietyCp get exact scores.
         const wideAlpha = iterBestScore > -MATE_THRESHOLD
           ? Math.max(-INF, iterBestScore - varietyCp - 5)
@@ -1028,7 +1019,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
       }
 
       if (timedOut) break;
-      iterScores.push({ action: act, score, bonus });
+      iterScores.push({ action: act, score });
 
       if (score > iterBestScore) {
         iterBestScore = score;
@@ -1095,9 +1086,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   }
 
   // Return score from White's perspective (matching evaluate(s) and UI eval gauges).
-  // Ohne Kundschafter-Bonus, der nur die Wahl lenkt.
-  const chosenBonus = completedRootScores.find((x) => x.action === bestAction)?.bonus ?? 0;
-  const finalScore = bestScore === -INF ? evaluate(s) : sideSign * (bestScore - chosenBonus);
+  const finalScore = bestScore === -INF ? evaluate(s) : sideSign * bestScore;
 
   return {
     action: bestAction,

@@ -30,7 +30,7 @@ test('Startstellung & Balance-Konstanten', () => {
   assert.equal(CHAMP_FIRST_PLY, 16);
   assert.equal(EVOS.p!.need, 1);
   assert.equal(EVOS.n!.need, 4);
-  assert.equal(EVOS.b!.need, 3);
+  assert.equal(EVOS.b!.need, 2);
   assert.equal(EVOS.r!.need, 3);
   assert.equal(CHAMPS.k.cooldown, 10);
   assert.equal(CHAMPS.q.cooldown, 12);
@@ -339,6 +339,12 @@ test('Schildträger: schützt links/rechts (nie König), verboten im Schach', ()
   assert.equal(isShielded(k, k.board[sq('d2')]!), true);
   assert.equal(isShielded(k, k.board[sq('c2')]!), true);
   assert.equal(isShielded(k, k.board[sq('e2')]!), false, 'König erhält keinen Schild');
+  // Er selbst 2 gegnerische Züge, Nachbarn nur 1
+  k = run(k, 'h8g8'); // ply 1 -> 2
+  assert.equal(isShielded(k, k.board[sq('d2')]!), true, 'Schildträger nach 1 Gegnerzug noch geschützt');
+  assert.equal(isShielded(k, k.board[sq('c2')]!), false, 'Nachbar nach 1 Gegnerzug nicht mehr geschützt');
+  k = run(k, 'e2e1', 'g8h8'); // ply 2 -> 4
+  assert.equal(isShielded(k, k.board[sq('d2')]!), false, 'Schildträger nach 2 Gegnerzügen ungeschützt');
 
   // Im Schach verboten
   const ch = createPosition({
@@ -417,7 +423,7 @@ test('Kundschafter: nur Turm/Läufer/Springer (keine Dame/Bauer/König), kein Sc
   assert.equal(isFrozen(r, r.board[sq('f2')]!), true);
 });
 
-test('Seher (Versteinerung / Stasis): ply+4 eingefroren UND unschlagbar (2 Gegnerzüge), verboten im Schach', () => {
+test('Seher (Versteinerung / Stasis): ply+6 eingefroren UND unschlagbar (3 Gegnerzüge), verboten im Schach', () => {
   let s = createPosition({
     pieces: [
       { sq: sq('a1'), c: 'w', k: 'k' },
@@ -428,7 +434,7 @@ test('Seher (Versteinerung / Stasis): ply+4 eingefroren UND unschlagbar (2 Gegne
     ],
     loadout: { w: { ...NONE, hero: 'b' } },
   });
-  // Weiß versteinert f4 bei ply 0 -> frozen & shield until = 4
+  // Weiß versteinert f4 bei ply 0 -> frozen & shield until = 6
   s = run(s, { t: 'hero', from: sq('c1'), target: sq('f4') }); // ply 0 -> 1
   const target = s.board[sq('f4')]!;
   assert.equal(isFrozen(s, target), true);
@@ -444,7 +450,14 @@ test('Seher (Versteinerung / Stasis): ply+4 eingefroren UND unschlagbar (2 Gegne
   assert.equal(isFrozen(s, s.board[sq('f4')]!), true);
   illegal(s, { t: 'move', from: sq('f4'), to: sq('f5') });
   s = run(s, 'g8h8'); // ply 3 -> 4
-  // Ab ply 4: Stasis vorbei (weder eingefroren noch geschützt) -> jetzt schlagbar!
+  // Weiß Zug (ply 4): f4 ist weiterhin unschlagbar
+  illegal(s, { t: 'move', from: sq('f1'), to: sq('f4') });
+  s = run(s, 'b1a1'); // ply 4 -> 5
+  // Gegnerzug 3 (ply 5): f4 ist immer noch eingefroren
+  assert.equal(isFrozen(s, s.board[sq('f4')]!), true);
+  illegal(s, { t: 'move', from: sq('f4'), to: sq('f5') });
+  s = run(s, 'h8g8'); // ply 5 -> 6
+  // Ab ply 6: Stasis vorbei (weder eingefroren noch geschützt) -> jetzt schlagbar!
   assert.equal(isFrozen(s, s.board[sq('f4')]!), false);
   assert.equal(isShielded(s, s.board[sq('f4')]!), false);
   s = run(s, 'f1f4');

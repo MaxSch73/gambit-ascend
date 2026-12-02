@@ -124,7 +124,7 @@
 
     <!-- ==================== HELDEN ==================== -->
     {:else if slot === 'hero' && kind === 'p'}
-      <!-- Schildträger: schützt sich und Nachbarn links & rechts -->
+      <!-- Schildträger: schützt sich (2 Züge) und die Nachbarn links & rechts (1 Zug) -->
       <rect x={1 * S} y={2 * S} width={3 * S} height={S} class="tint-hero" />
       <rect x="21.5" y="41.5" width="57" height="17" rx="3" class="halo-light" stroke-width="4.4" />
       <rect x="21.5" y="41.5" width="57" height="17" rx="3" class="stroke-hero" stroke-width="2.5" />

@@ -74,8 +74,8 @@ test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert und sp
   }
   assert.match(heroCopy('n', 'de')!.text, /Turm, Läufer oder Springer.*auch versteinert/);
   assert.match(heroCopy('n', 'en')!.text, /Rook, Bishop, or Knight.*even if petrified/);
-  assert.match(heroCopy('b', 'de')!.text, /Versteinert.*2.*greift nicht an/);
-  assert.match(heroCopy('b', 'en')!.text, /Petrifies.*2.*attack/);
+  assert.match(heroCopy('b', 'de')!.text, /Versteinert.*3.*greift nicht an/);
+  assert.match(heroCopy('b', 'en')!.text, /Petrifies.*3.*attack/);
   assert.equal(heroCopy('r', 'de')!.text, 'Unschlagbar für die nächsten 2 gegnerischen Züge.');
   assert.equal(heroCopy('r', 'en')!.text, 'Cannot be captured for the opponent’s next 2 turns.');
 

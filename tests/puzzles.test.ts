@@ -153,7 +153,7 @@ test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', ()
     assert.equal((fileOf(a1.to) + rankOf(a1.to)) % 2, 1, 'landet auf hellem Feld');
     assert.equal(Math.abs(fileOf(a1.to) - fileOf(a1.from)) + Math.abs(rankOf(a1.to) - rankOf(a1.from)), 1);
     assert.equal(s.board[a1.to], null, 'Farbwechsler zieht nur auf leeres Feld');
-    assert.ok((s.board[a1.from]?.charge ?? 0) >= 3);
+    assert.ok((s.board[a1.from]?.charge ?? 0) >= EVOS.b!.need);
     const s1 = play(s, a1)!;
     assert.ok(s1 && inCheck(s1, 'b'), 'diagonales Schach nach Farbwechsel');
     const s2 = play(s1, p.steps[0].reply!)!;

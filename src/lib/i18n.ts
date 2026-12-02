@@ -51,15 +51,15 @@ const EVO_COPY: Record<Lang, Partial<Record<Kind, { name: string; text: string }
 
 const HERO_COPY: Record<Lang, Partial<Record<Kind, { name: string; text: string }>>> = {
   de: {
-    p: { name: 'Schildträger', text: 'Schützt sich selbst und eigene Figuren (nicht den König) direkt links und rechts für 2 gegnerische Züge.' },
+    p: { name: 'Schildträger', text: 'Schützt sich selbst für 2 gegnerische Züge und eigene Figuren (nicht den König) direkt links und rechts für 1 gegnerischen Zug.' },
     n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (auch versteinert, ohne Schach).' },
-    b: { name: 'Seher', text: 'Versteinert die erste gegnerische Figur (nicht den König) auf einer Diagonale für 2 gegnerische Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.' },
+    b: { name: 'Seher', text: 'Versteinert die erste gegnerische Figur (nicht den König) auf einer Diagonale für 3 gegnerische Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.' },
     r: { name: 'Bollwerk', text: 'Unschlagbar für die nächsten 2 gegnerischen Züge.' },
   },
   en: {
-    p: { name: 'Shieldbearer', text: 'Shields itself and non-king allies directly to its left and right for 2 enemy turns.' },
+    p: { name: 'Shieldbearer', text: 'Shields itself for 2 enemy turns and non-king allies directly to its left and right for 1 enemy turn.' },
     n: { name: 'Scout', text: 'Swaps places with a friendly Rook, Bishop, or Knight within knight’s reach (even if petrified, without giving check).' },
-    b: { name: 'Seer', text: 'Petrifies the first enemy non-king piece along a diagonal for 2 enemy turns: it cannot move, attack, or be captured.' },
+    b: { name: 'Seer', text: 'Petrifies the first enemy non-king piece along a diagonal for 3 enemy turns: it cannot move, attack, or be captured.' },
     r: { name: 'Bulwark', text: 'Cannot be captured for the opponent’s next 2 turns.' },
   },
 };

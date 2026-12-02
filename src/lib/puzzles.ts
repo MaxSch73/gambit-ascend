@@ -186,7 +186,7 @@ export const PUZZLES: readonly Puzzle[] = [
     setup: {
       pieces: [
         { sq: sq('g1'), c: 'w', k: 'k' },
-        { sq: sq('e5'), c: 'w', k: 'b', charge: 3 },
+        { sq: sq('e5'), c: 'w', k: 'b', charge: 2 },
         { sq: sq('g2'), c: 'w', k: 'p' },
         { sq: sq('h2'), c: 'w', k: 'p' },
         { sq: sq('g8'), c: 'b', k: 'k' },
@@ -343,8 +343,8 @@ export const PUZZLES: readonly Puzzle[] = [
       en: 'Black has both Rooks on the 8th rank, so Bf5×c8 fails to Ra8×c8. Petrify the front Rook and mate in 2.',
     },
     hint: {
-      de: 'Setz den Seher vom Lf5 auf Tc8 ein. Versteinert kann Tc8 zwei gegnerische Züge lang nicht ziehen und versperrt Ta8 den Weg.',
-      en: 'Use Seer from Bf5 on Rc8. Petrified for 2 enemy turns, Rc8 can’t defend e8 and blocks Ra8.',
+      de: 'Setz den Seher vom Lf5 auf Tc8 ein. Versteinert kann Tc8 drei gegnerische Züge lang nicht ziehen und versperrt Ta8 den Weg.',
+      en: 'Use Seer from Bf5 on Rc8. Petrified for 3 enemy turns, Rc8 can’t defend e8 and blocks Ra8.',
     },
     success: {
       de: 'Richtig. Der versteinerte Tc8 versperrt Ta8, und nach Te1-e8# hat Schwarz keine Verteidigung.',
@@ -608,7 +608,7 @@ export const PUZZLES: readonly Puzzle[] = [
     setup: {
       pieces: [
         { sq: sq('g1'), c: 'w', k: 'k' },
-        { sq: sq('c4'), c: 'w', k: 'b', charge: 3 },
+        { sq: sq('c4'), c: 'w', k: 'b', charge: 2 },
         { sq: sq('c3'), c: 'w', k: 'p' },
         { sq: sq('g2'), c: 'w', k: 'p' },
         { sq: sq('h2'), c: 'w', k: 'p' },
@@ -728,8 +728,8 @@ export const PUZZLES: readonly Puzzle[] = [
       en: 'Black threatens Qh4×h2 mate. Your Bishop on e1 is pinned by the Rook on a1 and can’t take the Queen. Find the only defense.',
     },
     hint: {
-      de: 'Ziehen darf der Läufer nicht, seine Fähigkeit nutzen aber schon. Versteinere die Dame auf h4, dann kann sie 2 Züge lang nicht ziehen.',
-      en: 'The Bishop may not move, but it can still use its ability. Petrify the Queen on h4 so she can’t move for 2 turns.',
+      de: 'Ziehen darf der Läufer nicht, seine Fähigkeit nutzen aber schon. Versteinere die Dame auf h4, dann kann sie 3 Züge lang nicht ziehen.',
+      en: 'The Bishop may not move, but it can still use its ability. Petrify the Queen on h4 so she can’t move for 3 turns.',
     },
     success: {
       de: 'Gerettet. Die versteinerte Dame kommt nicht nach h2. Jeder andere Zug hätte spätestens nach 2 Zügen zum Matt geführt.',

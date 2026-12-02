@@ -63,14 +63,14 @@ export interface PositionSpec {
 export const EVOS: Partial<Record<Kind, { name: string; need: number; text: string }>> = {
   p: { name: 'Veteran', need: 1, text: 'Darf einmal pro Aufladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).' },
   n: { name: 'Wilder Sprung', need: 4, text: 'Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).' },
-  b: { name: 'Farbwechsler', need: 3, text: 'Darf zusätzlich 1 Feld gerade auf ein leeres Feld ziehen und so die Feldfarbe wechseln.' },
+  b: { name: 'Farbwechsler', need: 2, text: 'Darf zusätzlich 1 Feld gerade auf ein leeres Feld ziehen und so die Feldfarbe wechseln.' },
   r: { name: 'Rammbock', need: 3, text: 'Darf beim Ziehen über genau eine eigene Figur hinweg.' },
 };
 /** Held: aktive Fähigkeit statt eines Zugs, einmal pro Partie, nutzbar von jeder Figur dieser Art. */
 export const HEROES: Partial<Record<Kind, { name: string; text: string }>> = {
-  p: { name: 'Schildträger', text: 'Er und die eigenen Figuren direkt links und rechts können in den nächsten 2 gegnerischen Zügen nicht geschlagen werden.' },
+  p: { name: 'Schildträger', text: 'Er selbst kann in den nächsten 2 gegnerischen Zügen nicht geschlagen werden, die eigenen Figuren direkt links und rechts nur im nächsten.' },
   n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (auch versteinert, ohne Schach).' },
-  b: { name: 'Seher', text: 'Versteinert die erste gegnerische Figur (nicht König) auf einer Diagonale für 2 Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.' },
+  b: { name: 'Seher', text: 'Versteinert die erste gegnerische Figur (nicht König) auf einer Diagonale für 3 Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.' },
   r: { name: 'Bollwerk', text: 'Unschlagbar für die nächsten 2 gegnerischen Züge.' },
 };
 /** Champion: König oder Dame, Fähigkeit mit Abklingzeit, dafür ein Nachteil. */
@@ -863,8 +863,9 @@ function perform(s: State, a: Action, light = false, shared = light): State {
       for (const df of [-1, 0, 1]) {
         const t = at(fileOf(a.from) + df, rankOf(a.from));
         const q = t >= 0 ? b[t] : null;
-        if (q && q.c === c && q.k !== 'k') n.shield.push({ id: q.id, until: ply + 4 }); // 2 gegnerische Züge
+        if (q && q.c === c && q.k !== 'k' && df !== 0) n.shield.push({ id: q.id, until: ply + 2 }); // Nachbarn: 1 gegnerischer Zug
       }
+      n.shield.push({ id: p.id, until: ply + 4 }); // er selbst: 2 gegnerische Züge
     } else if (p.k === 'r') {
       n.shield.push({ id: p.id, until: ply + 4 });
     } else if (p.k === 'n') {
@@ -873,10 +874,10 @@ function perform(s: State, a: Action, light = false, shared = light): State {
       b[a.from] = b[a.target!];
       b[a.target!] = tmp;
     } else if (p.k === 'b') {
-      // Seher (Versteinerung / Stasis): eingefroren UND unschlagbar für 2 gegnerische Züge
+      // Seher (Versteinerung / Stasis): eingefroren UND unschlagbar für 3 gegnerische Züge
       const tid = b[a.target!]!.id;
-      n.frozen.push({ id: tid, until: ply + 4 });
-      n.shield.push({ id: tid, until: ply + 4 });
+      n.frozen.push({ id: tid, until: ply + 6 });
+      n.shield.push({ id: tid, until: ply + 6 });
     }
   } else if (a.t === 'champ') {
     const p = b[a.from]!;

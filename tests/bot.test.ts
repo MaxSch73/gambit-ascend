@@ -86,14 +86,14 @@ test('evaluate: Gambit-Ascend Fähigkeiten (Evo, Hero, Shield, Frozen, Stasis, Q
   sEvo.board[sq('d4')]!.charge = 5;
   assert.ok(evaluate(sEvo) - evaluate(sUnevo) >= 60, 'evolved Knight should add >= 60cp');
 
-  // Unused Hero (+45) vs spent Hero
+  // Unused Hero (Seher hält 10 cp zurück) vs spent Hero
   const sHeroUnused = emptyBoard({ evo: null, hero: 'b', champ: null }, NONE);
   sHeroUnused.board[sq('e1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
   sHeroUnused.board[sq('e8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
   sHeroUnused.board[sq('c4')] = { id: 3, c: 'w', k: 'b', charge: 0 };
   const sHeroSpent: State = JSON.parse(JSON.stringify(sHeroUnused));
   sHeroSpent.heroUsed.w = true;
-  assert.equal(evaluate(sHeroUnused) - evaluate(sHeroSpent), 45);
+  assert.equal(evaluate(sHeroUnused) - evaluate(sHeroSpent), 10);
 
   // Shield (+), Frozen (-), Stasis (Frozen + Shield: less severe than pure Frozen)
   const base = emptyBoard();
@@ -385,6 +385,9 @@ test('positionHash: Zugumstellung gleich, Zugrecht/Ladung/Schild unterscheiden',
   assert.notDeepEqual(positionHash(a), positionHash(turn), 'Zugrecht zählt');
   const shield = { ...a, shield: [{ id: a.board[sq('a2')]!.id, until: a.ply + 2 }] };
   assert.notDeepEqual(positionHash(a), positionHash(shield), 'Schild zählt');
+  // Seher: 6 Halbzüge Restdauer, 5 und 6 müssen sich unterscheiden (sonst teilen sie sich Tabelleneinträge)
+  const f = (left: number) => ({ ...a, frozen: [{ id: a.board[sq('a7')]!.id, until: a.ply + left }] });
+  assert.notDeepEqual(positionHash(f(5)), positionHash(f(6)), 'Restdauer 5 und 6 unterscheiden');
   const evo = run(newGame({ evo: 'n', hero: null, champ: null }, NONE), 'g1f3', 'g8f6', 'b1c3', 'b8c6');
   const charged = { ...evo, board: evo.board.slice() };
   charged.board[sq('f3')] = { ...charged.board[sq('f3')]!, charge: 2 };
