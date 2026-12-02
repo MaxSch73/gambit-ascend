@@ -11,7 +11,7 @@
   import { MATCH_PREFIX, recKey, readPuzzleCount, app } from './lib/session.svelte';
   import { botClient, cancelBot, openReplay, initPlayEffects } from './lib/play.svelte';
   import { openRoom, leave, initOnlineEffects } from './lib/online.svelte';
-  import { initRankedEffects } from './lib/ranked.svelte';
+  import { cancelQueue, initRankedEffects } from './lib/ranked.svelte';
   import { formatHash, parseHash, type Route } from './lib/route';
   import Header from './screens/Header.svelte';
   import Home from './screens/Home.svelte';
@@ -139,7 +139,9 @@
         app.game = null;
         app.draftSession = null;
       }
-      app.screen = r.kind === 'menu' ? r.page : 'home';
+      const next = r.kind === 'menu' ? r.page : 'home';
+      if (next !== 'queue' && app.queueSince !== null) void cancelQueue(); // Zurück im Browser beendet die Suche wie der Knopf
+      app.screen = next;
       if (r.kind === 'menu' && r.page === 'puzzles') app.puzzleMode = r.mode;
       history.replaceState(null, '', urlOf(routeOfScreen()));
     }
