@@ -55,11 +55,11 @@
   @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
   .hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 6px 16px; }
   h2 { margin: 0; font: 400 20px/1.2 var(--display); }
-  .x { width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 26px; cursor: pointer; }
+  .x { width: 44px; height: 44px; border: 0; border-radius: var(--r-m); background: none; color: var(--muted); font-size: 26px; cursor: pointer; }
   .x:hover { color: var(--ink); background: var(--panel-2); }
   .bd { overflow: auto; padding: 4px 14px 16px; min-height: 0; }
   @media (min-width: 640px) and (orientation: landscape) {
     .scrim { align-items: center; }
-    .sheet { border-radius: 14px; }
+    .sheet { border-radius: var(--r-m); }
   }
 </style>

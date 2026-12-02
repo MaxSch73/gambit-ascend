@@ -139,7 +139,7 @@
   .emote-wrap { position: relative; display: inline-flex; }
 
   .btn {
-    height: 36px; padding: 0 11px; border-radius: 5px; border: 1px solid var(--line);
+    height: 36px; padding: 0 11px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--panel); cursor: pointer; font-size: 14px; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     width: 100%;
@@ -154,7 +154,7 @@
   .pop {
     position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 16;
     width: min(296px, calc(100vw - 24px));
-    padding: 8px; border-radius: 7px; border: 1px solid var(--line);
+    padding: 8px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--panel); box-shadow: 0 10px 28px rgb(0 0 0 / .48);
     display: grid; gap: 8px;
   }
@@ -162,7 +162,7 @@
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
   .item {
     display: flex; align-items: center; gap: 7px; text-align: left;
-    padding: 7px 8px; border-radius: 5px; border: 1px solid var(--line);
+    padding: 7px 8px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--table); cursor: pointer; font-size: 13px; line-height: 1.25;
     min-width: 0;
     transition: background-color 110ms var(--ease), border-color 110ms var(--ease);

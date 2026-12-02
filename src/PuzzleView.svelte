@@ -312,7 +312,7 @@
       <span>{tr.back}</span>
     </button>
     <div class="pz-title-wrap">
-      <h2>{mode === 'basics' ? tr.basicsTitle : mode === 'tutorial' ? tr.tutorialTitle : mode === 'daily' ? tr.dailyTitle : mode === 'rush' ? tr.rushTitle : tr.modePuzzlesTitle}</h2>
+      <h1>{mode === 'basics' ? tr.basicsTitle : mode === 'tutorial' ? tr.tutorialTitle : mode === 'daily' ? tr.dailyTitle : mode === 'rush' ? tr.rushTitle : tr.modePuzzlesTitle}</h1>
       {#if mode === 'daily'}
         <span class="pz-prog tnum" class:done={dailyDone}>{tr.dailyStreak} {streak}</span>
       {:else if mode === 'rush'}
@@ -377,7 +377,7 @@
     <aside class="side">
       {#if mode === 'rush' && (rushEnd === 0 || rushOver)}
         <div class="card-box mode-box">
-          <h3>{rushOver ? tr.rushOver : tr.rushTitle}</h3>
+          <h2>{rushOver ? tr.rushOver : tr.rushTitle}</h2>
           {#if rushOver}
             <p class="big-num tnum">{rushScore}</p>
             <p class="prompt">{rushScore >= rushBest && rushScore > 0 ? tr.rushNewBest : `${tr.rushBest} ${rushBest}`}</p>
@@ -391,7 +391,7 @@
         {#if lesson}
           <div class="card-box mode-box">
             <span class="slot-row"><span class="slot-name">{tr.basicsTitle}</span><span class="card-sub tnum">{tr.tutorialStep} {activeIdx + 1} / {list.length}</span></span>
-            <h3>{lesson.title[prefs.lang]}</h3>
+            <h2>{lesson.title[prefs.lang]}</h2>
             <p class="card-rule">{lesson.intro[prefs.lang]}</p>
             <button type="button" class="btn primary next-btn" onclick={() => (intro = false)}>{tr.tutorialTry}</button>
           </div>
@@ -404,13 +404,13 @@
             <span class="card-sub tnum">{tr.tutorialStep} {activeIdx + 1} / {list.length}</span>
           </span>
           <div class="intro-diagram"><CardDiagram slot={puzzle.slot} kind={puzzle.kind} color={puzzle.setup.turn} size={140} /></div>
-          <h3>{activeMeta.name}</h3>
+          <h2>{activeMeta.name}</h2>
           <p class="card-rule">{activeMeta.text}</p>
           <button type="button" class="btn primary next-btn" onclick={() => (intro = false)}>{tr.tutorialTry}</button>
         </div>
       {:else if puzzle.generic}
         <div class="card-box">
-          <h3>{puzzle.title[prefs.lang]}</h3>
+          <h2>{puzzle.title[prefs.lang]}</h2>
           <p class="prompt">{puzzle.prompt[prefs.lang]}</p>
         </div>
       {:else}
@@ -429,7 +429,7 @@
                 </span>
               {/if}
             </div>
-            <h3>{puzzle.title[prefs.lang]}</h3>
+            <h2>{puzzle.title[prefs.lang]}</h2>
           </div>
         </div>
         <p class="prompt">{puzzle.prompt[prefs.lang]}</p>
@@ -551,7 +551,7 @@
   .rush-lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--evo); }
   .rush-lives i.lost { background: var(--line); }
   .mode-box { display: grid; gap: 10px; justify-items: start; }
-  .mode-box h3 { margin: 0; }
+  .mode-box h2 { margin: 0; }
   .intro-diagram { justify-self: center; padding: 6px 0; }
   .big-num { margin: 0; font: 400 48px/1 var(--display); }
   .pz-page {
@@ -561,10 +561,10 @@
 
   .pz-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .pz-title-wrap { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
-  .pz-title-wrap h2 { margin: 0; font: 400 22px/1.2 var(--display); }
+  .pz-title-wrap h1 { margin: 0; font: 400 22px/1.2 var(--display); }
   .pz-prog {
     font-size: 13px; color: var(--muted); padding: 2px 8px;
-    border-radius: 99px; border: 1px solid var(--line); background: var(--panel);
+    border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel);
   }
   .pz-prog.done { border-color: var(--evo); color: var(--evo-hi); background: rgb(217 162 58 / .12); }
 
@@ -574,7 +574,7 @@
   }
   .pill {
     flex: none; display: inline-flex; align-items: center; gap: 6px;
-    height: 34px; padding: 0 10px; border-radius: 6px;
+    height: 34px; padding: 0 10px; border-radius: var(--r-s);
     border: 1px solid var(--line); border-left-width: 3px;
     background: var(--panel); cursor: pointer; font-size: 13px; white-space: nowrap;
     transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
@@ -603,7 +603,7 @@
 
   .card-box {
     display: grid; gap: 10px; padding: 12px 14px;
-    border-radius: 7px; border: 1px solid var(--line); border-left-width: 3px;
+    border-radius: var(--r-s); border: 1px solid var(--line); border-left-width: 3px;
     background: var(--panel);
   }
   .card-box.evo { border-left-color: var(--evo); }
@@ -624,7 +624,7 @@
     font-size: 11.5px; font-weight: 600; color: var(--evo-hi);
   }
   .sic { width: 12px; height: 12px; display: block; }
-  .card-info h3 { margin: 0; font: 400 17px/1.25 var(--display); }
+  .card-info h2 { margin: 0; font: 400 17px/1.25 var(--display); }
   .prompt { margin: 0; font-size: 14.5px; line-height: 1.48; color: var(--ink); }
   .card-rule {
     margin: 0; padding-top: 8px; border-top: 1px solid var(--line);
@@ -634,7 +634,7 @@
   .abil { display: grid; gap: 6px; min-width: 0; }
   .aim {
     margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 8px 10px; border-radius: 6px; border: 1px solid; font-size: 13.5px; line-height: 1.35;
+    padding: 8px 10px; border-radius: var(--r-s); border: 1px solid; font-size: 13.5px; line-height: 1.35;
   }
   .aim.hero { border-color: var(--hero); background: rgb(47 107 216 / .12); }
   .aim.champ { border-color: var(--champ); background: rgb(178 42 64 / .14); }
@@ -648,7 +648,7 @@
 
   .ab {
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
-    padding: 8px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); cursor: pointer;
+    padding: 8px 10px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--line); cursor: pointer;
     transition: background-color 120ms var(--ease);
   }
   .ab:hover { background: var(--panel-2); }
@@ -659,11 +659,11 @@
   .tx b { font-weight: 600; font-size: 14.5px; line-height: 1.25; }
   .tx small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
   .ab-hint { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
-  .status-check { margin: 0; color: #f08a7a; font-size: 13.5px; font-weight: 600; }
+  .status-check { margin: 0; color: var(--danger-ink); font-size: 13.5px; font-weight: 600; }
 
-  .fb { margin: 0; padding: 10px 12px; border-radius: 6px; font-size: 13.5px; line-height: 1.45; }
+  .fb { margin: 0; padding: 10px 12px; border-radius: var(--r-s); font-size: 13.5px; line-height: 1.45; }
   .fb.wrong {
-    border: 1px solid rgb(216 67 47 / .5); background: rgb(216 67 47 / .1); color: #f4b9b0;
+    border: 1px solid rgb(216 67 47 / .5); background: rgb(216 67 47 / .1); color: var(--danger-ink);
   }
   .fb.ok {
     display: grid; gap: 8px;
@@ -676,17 +676,17 @@
   .next-btn { justify-self: start; }
 
   .hint-box {
-    display: grid; gap: 4px; padding: 10px 12px; border-radius: 6px;
+    display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r-s);
     border: 1px solid var(--line); background: var(--panel-2); font-size: 13px; line-height: 1.42;
   }
   .hint-box b { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
-  .hint-box p { margin: 0; color: #e2d8c7; }
+  .hint-box p { margin: 0; color: var(--ink-2); }
 
   .ctl { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
   .ctl .btn { flex: 1; }
 
   .btn {
-    height: 36px; padding: 0 11px; border-radius: 5px; border: 1px solid var(--line);
+    height: 36px; padding: 0 11px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--panel); cursor: pointer; font-size: 14px; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }

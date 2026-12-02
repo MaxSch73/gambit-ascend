@@ -110,7 +110,7 @@
   <div class="cols">
     {#each slots as sl}
       <section class="col {sl.id}" class:show={tab === sl.id} aria-label={sl.title}>
-        <header><span class="ic"><Icon name={sl.icon} /></span><h3>{sl.title}</h3></header>
+        <header><span class="ic"><Icon name={sl.icon} /></span><h2>{sl.title}</h2></header>
         <p class="rule">{sl.rule}</p>
         <div class="opts" role={readonly ? undefined : 'radiogroup'} aria-label={readonly ? undefined : sl.title}>
           {#each sl.opts as o}
@@ -168,15 +168,15 @@
   .lbl { color: var(--muted); font-size: 13px; }
   .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
   .preset {
-    height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line);
+    height: 32px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line);
     background: transparent; cursor: pointer; font-size: 14px; white-space: nowrap;
   }
   .preset:hover { background: var(--panel); }
   .preset.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
 
   .clash-note {
-    margin: 0; display: flex; gap: 8px; align-items: flex-start; padding: 8px 11px; border-radius: 6px;
-    font-size: 13px; line-height: 1.4; color: #e9dcc6; background: rgb(217 162 58 / .08); border: 1px solid rgb(217 162 58 / .45);
+    margin: 0; display: flex; gap: 8px; align-items: flex-start; padding: 8px 11px; border-radius: var(--r-s);
+    font-size: 13px; line-height: 1.4; color: var(--ink-2); background: rgb(217 162 58 / .08); border: 1px solid rgb(217 162 58 / .45);
   }
   .clash-note b { font-weight: 600; color: var(--evo-hi); }
   .clash-ic { width: 12px; height: 12px; flex: none; margin-top: 3px; color: var(--evo-hi); --icon-rim: var(--evo-hi); }
@@ -185,7 +185,7 @@
   .tabs { display: none; }
   .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
   .col header { display: flex; align-items: center; gap: 8px; }
-  .col h3 { margin: 0; font: 400 18px/1.2 var(--display); }
+  .col h2 { margin: 0; font: 400 18px/1.2 var(--display); }
   .col .ic, .tab .ic { width: 13px; height: 13px; flex: none; }
   .evo .ic { color: var(--evo-hi); }
   .hero .ic { color: var(--hero); --icon-rim: var(--ink); }
@@ -195,7 +195,7 @@
 
   .opt {
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
-    padding: 9px 11px 9px 9px; border-radius: 6px; border: 1px solid var(--line); border-left-width: 3px;
+    padding: 9px 11px 9px 9px; border-radius: var(--r-s); border: 1px solid var(--line); border-left-width: 3px;
     background: var(--panel); cursor: pointer; transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
   }
   .opt.card { cursor: default; }
@@ -204,7 +204,7 @@
   .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
   .top b { font-weight: 600; font-size: 15px; line-height: 1.25; }
   .meta { color: var(--muted); font-size: 12px; }
-  .text { font-size: 13px; line-height: 1.38; color: #d7ccbb; }
+  .text { font-size: 13px; line-height: 1.38; color: var(--ink-2); }
   .cost { font-size: 12.5px; line-height: 1.38; color: var(--champ-hi); }
   .cost b { font-weight: 600; margin-right: 2px; }
   .opt.empty { padding: 9px 12px; color: var(--muted); }
@@ -225,7 +225,7 @@
     .picker:not(.readonly) .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .tab {
       display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 6px;
-      padding: 8px 10px; text-align: left; border-radius: 6px; border: 1px solid var(--line);
+      padding: 8px 10px; text-align: left; border-radius: var(--r-s); border: 1px solid var(--line);
       border-bottom-width: 3px; background: var(--panel); cursor: pointer; min-width: 0;
     }
     .tab .tt { font-weight: 600; font-size: 14px; }

@@ -20,7 +20,7 @@
 </script>
 
 <section class="page">
-  <h2>{tr.navLearn}</h2>
+  <h1>{tr.navLearn}</h1>
   <p class="muted">{tr.learnLead}</p>
   <ol class="list">
     {#each items as it, i}
@@ -48,7 +48,7 @@
 
 <style>
   .page { max-width: 760px; margin: 0 auto; display: grid; gap: 10px; }
-  h2 { font: 400 clamp(28px, 4vw, 38px)/1.15 var(--display); margin: 8px 0 0; }
+  h1 { font: 400 clamp(28px, 4vw, 38px)/1.15 var(--display); margin: 8px 0 0; }
   .muted { color: var(--muted); margin: 0 0 10px; }
   .list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
   .list li { border-bottom: 1px solid var(--line); }
@@ -64,5 +64,5 @@
   .stat { grid-row: 1 / 3; grid-column: 3; font: 500 13px var(--mono); color: var(--muted); text-align: right; }
   a.next { box-shadow: inset 3px 0 0 var(--evo); background: linear-gradient(90deg, #e8b84a1f, transparent 60%); }
   a.next .n { background: var(--evo); color: var(--on-evo); }
-  .badge { display: inline-block; font: 700 11px var(--ui); padding: 2px 10px; border-radius: 99px; background: var(--evo); color: var(--on-evo); margin-left: 8px; vertical-align: 2px; }
+  .badge { display: inline-block; font: 700 11px var(--ui); padding: 2px 10px; border-radius: var(--r-pill); background: var(--evo); color: var(--on-evo); margin-left: 8px; vertical-align: 2px; }
 </style>

@@ -12,7 +12,7 @@
 <div class="mirror-box">
   <div class="mirror-head">
     <div>
-      <h3>{tr.mirrorLoadoutTitle}</h3>
+      <h2>{tr.mirrorLoadoutTitle}</h2>
       <p class="muted">{tr.formatMirrorDesc}</p>
     </div>
     <button type="button" class="ghost sm-btn" onclick={rerollMirror}>{tr.rerollMirror}</button>
@@ -55,9 +55,9 @@
 </div>
 
 <style>
-  h3 { font: 400 18px/1.2 var(--display); margin: 0; }
+  h2 { font: 400 18px/1.2 var(--display); margin: 0; }
   button.ghost {
-    border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
+    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
     transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
   }
@@ -68,14 +68,14 @@
   .muted { color: var(--muted); }
   /* Spiegel-Loadout Vorschau */
   .mirror-box {
-    display: grid; gap: 12px; padding: 14px 16px; border-radius: 6px;
+    display: grid; gap: 12px; padding: 14px 16px; border-radius: var(--r-s);
     background: var(--panel); border: 1px solid var(--line);
   }
   .mirror-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
   .mirror-head p { margin: 2px 0 0; font-size: 13.5px; }
   .mirror-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .mcard {
-    display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 6px;
+    display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: var(--r-s);
     background: var(--table); border: 1px solid var(--line); border-left-width: 3px;
   }
   .mcard.evo { border-left-color: var(--evo); }

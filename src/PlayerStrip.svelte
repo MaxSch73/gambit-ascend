@@ -92,7 +92,7 @@
 <style>
   .strip {
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 48px; padding: 6px 10px; box-sizing: border-box;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 6px; position: relative;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); position: relative;
   }
   .strip.active::before {
     content: ''; position: absolute; left: -1px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--ink);
@@ -101,16 +101,16 @@
   .who { display: flex; align-items: center; gap: 7px; min-width: 0; }
   .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
   .muted { color: var(--muted); font-size: 13px; }
-  .turn { font-size: 12px; color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; white-space: nowrap; }
+  .turn { font-size: 12px; color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 8px; white-space: nowrap; }
   /* Bot denkt: drei Punkte laufen nacheinander auf */
-  .think { display: inline-flex; gap: 3px; align-items: center; height: 18px; padding: 0 8px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); }
+  .think { display: inline-flex; gap: 3px; align-items: center; height: 18px; padding: 0 8px; border-radius: var(--r-pill); background: var(--panel-2); border: 1px solid var(--line); }
   .think i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); opacity: .3; animation: think 1.1s var(--ease-io) infinite; }
   .think i:nth-child(2) { animation-delay: .15s; } .think i:nth-child(3) { animation-delay: .3s; }
   @keyframes think { 30% { opacity: 1; translate: 0 -2px; } 60% { opacity: .3; translate: 0 0; } }
   :global(.no-motion) .think i { animation: none; opacity: .8; }
   @media (prefers-reduced-motion: reduce) { .think i { animation: none; opacity: .8; } }
   .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(241 233 218 / .45); }
-  .dot.w { background: #f4efe4; } .dot.b { background: #15120f; }
+  .dot.w { background: #f4efe4; } .dot.b { background: var(--table); }
 
   .mat { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
   .cap-pill {
@@ -123,7 +123,7 @@
   .adv { font-size: 12px; font-weight: 600; color: var(--ink); }
 
   .react {
-    font-size: 12px; line-height: 18px; padding: 0 8px; border-radius: 99px; white-space: nowrap;
+    font-size: 12px; line-height: 18px; padding: 0 8px; border-radius: var(--r-pill); white-space: nowrap;
     color: var(--ink); background: var(--panel-2); border: 1px solid var(--line);
     max-width: 140px; overflow: hidden; text-overflow: ellipsis;
     animation: react-fade 3.2s var(--ease) forwards;

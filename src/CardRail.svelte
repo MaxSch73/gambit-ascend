@@ -154,9 +154,9 @@
   .rh { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); min-width: 0; }
   .who { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(241 233 218 / .45); }
-  .dot.w { background: #f4efe4; } .dot.b { background: #15120f; }
+  .dot.w { background: #f4efe4; } .dot.b { background: var(--table); }
   .tg {
-    margin-left: auto; flex: none; width: 22px; height: 22px; padding: 5px; border: 0; border-radius: 4px;
+    margin-left: auto; flex: none; width: 28px; height: 28px; padding: 5px; border: 0; border-radius: 4px;
     background: transparent; color: var(--muted); cursor: pointer;
   }
   .tg :global(svg) { transform: rotate(90deg); transition: transform 120ms var(--ease); }
@@ -166,7 +166,7 @@
 
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; align-content: start; overflow: auto; min-height: 0; }
   .card {
-    display: grid; gap: 2.5px; padding: 6px 10px 7px; border-radius: 6px; min-width: 0;
+    display: grid; gap: 2.5px; padding: 6px 10px 7px; border-radius: var(--r-s); min-width: 0;
     background: var(--panel); border: 1px solid var(--line); border-left: 3px solid;
     transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
   }
@@ -198,7 +198,7 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   .chip {
     --c: var(--evo); --f: #231606; position: relative; display: grid; gap: 1px; justify-items: start; text-align: left;
-    min-height: 44px; padding: 4px 10px; border-radius: 10px; border: 2px solid var(--c); background: transparent; color: var(--ink); cursor: pointer; min-width: 0;
+    min-height: 44px; padding: 4px 10px; border-radius: var(--r-m); border: 2px solid var(--c); background: transparent; color: var(--ink); cursor: pointer; min-width: 0;
   }
   .chip.hero { --c: var(--hero); --f: #fff; } .chip.champ { --c: var(--champ); --f: #fff; }
   .chip.on { background: var(--c); color: var(--f); }

@@ -49,7 +49,7 @@
     padding: 8px 8px 8px 16px;
     background: var(--panel-2);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--r-m);
     color: var(--ink);
     font-size: 14px;
     box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
@@ -58,7 +58,7 @@
   button {
     padding: 6px 12px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--r-s);
     background: var(--ink);
     color: var(--ink-dark);
     font: inherit;

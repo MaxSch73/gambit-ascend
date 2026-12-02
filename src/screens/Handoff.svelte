@@ -9,7 +9,7 @@
 <section class="handoff">
   <div class="handoff-card">
     <span class="handoff-dot"></span>
-    <h2>{tr.handoffTitle}</h2>
+    <h1>{tr.handoffTitle}</h1>
     <p class="muted">{tr.handoffDesc}</p>
     <div class="row handoff-actions">
       <button type="button" class="ghost" onclick={() => (app.screen = 'pickW')}>{tr.backToWhite}</button>
@@ -19,9 +19,9 @@
 </section>
 
 <style>
-  h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h1 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
   button.primary:not(.big), button.ghost {
-    border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
+    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
     transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
   }
@@ -34,14 +34,14 @@
   /* Lokale Übergabe zwischen Weiß und Schwarz */
   .handoff { max-width: 480px; margin: 12vh auto 0; }
   .handoff-card {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-m);
     padding: 28px 24px; text-align: center;
   }
   .handoff-dot {
     display: inline-block; width: 16px; height: 16px; border-radius: 50%;
-    background: #15120f; box-shadow: 0 0 0 2px rgb(241 233 218 / .5); margin-bottom: 10px;
+    background: var(--table); box-shadow: 0 0 0 2px rgb(241 233 218 / .5); margin-bottom: 10px;
   }
-  .handoff-card h2 { margin: 0 0 8px; }
+  .handoff-card h1 { margin: 0 0 8px; }
   .handoff-card p { margin: 0; }
   .handoff-actions { justify-content: center; margin-top: 22px; }
 </style>

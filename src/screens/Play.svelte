@@ -63,6 +63,7 @@
     });
 </script>
 
+<h1 class="sr">Gambit Ascend</h1>
 <Game
   s={app.game.s}
   actions={app.game.actions}
@@ -131,7 +132,7 @@
 <style>
   h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
   button.primary:not(.big), button.ghost {
-    border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
+    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
     transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
   }
@@ -142,13 +143,13 @@
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
   .muted { color: var(--muted); }
   .neterr {
-    margin: 10px 0 0; padding: 10px 12px; border-radius: 6px; font-size: 14px; line-height: 1.4;
-    background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: #f7c3ba;
+    margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: 14px; line-height: 1.4;
+    background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: var(--danger-ink);
   }
   .neterr.small { font-size: 13px; padding: 7px 10px; }
   .result {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
-    background: var(--panel); border: 1px solid var(--muted); border-radius: 8px; padding: 16px 22px;
+    background: var(--panel); border: 1px solid var(--muted); border-radius: var(--r-m); padding: 16px 22px;
     box-shadow: 0 16px 40px rgb(0 0 0 / .55); text-align: center; z-index: 5;
     width: max-content; max-width: calc(100vw - 32px);
     animation: result-in var(--dur-m) var(--ease) backwards;

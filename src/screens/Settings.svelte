@@ -16,7 +16,7 @@
 </script>
 
 <section class="set" class:inmenu={inMenu}>
-  {#if !inMenu}<h2>{tr.settingsTitle}</h2>{/if}
+  {#if !inMenu}<h1>{tr.settingsTitle}</h1>{/if}
   <div class="fields">
     <label>{tr.settingsSound}
       <select value={prefs.sound ? 'on' : 'off'} onchange={(e) => { if ((e.currentTarget.value === 'on') !== prefs.sound) toggleSound(); }}>
@@ -49,14 +49,14 @@
 <style>
   .set { max-width: 560px; margin: 0 auto; display: grid; gap: 18px; }
   .set.inmenu { max-width: none; gap: 14px; padding: 8px; }
-  h2 { font: 400 28px/1.2 var(--display); margin: 8px 0 0; }
+  h1 { font: 400 28px/1.2 var(--display); margin: 8px 0 0; }
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .fields label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
   select {
-    min-height: 44px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--table); color: var(--ink); font: inherit; font-size: 15px;
+    min-height: 44px; padding: 0 12px; border-radius: var(--r-m); border: 2px solid var(--line); background: var(--table); color: var(--ink); font: inherit; font-size: 15px;
   }
   .switches { list-style: none; margin: 0; padding: 0; display: grid; }
   .switches label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; cursor: pointer; }
-  input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--evo); flex: none; margin: 0; }
+  input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--evo); flex: none; margin: 0; }
   @media (max-width: 420px) { .fields { grid-template-columns: 1fr; } }
 </style>

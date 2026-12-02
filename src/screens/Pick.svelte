@@ -9,7 +9,7 @@
 </script>
 
 <section class="pick">
-  <h2>{app.screen === 'pickW' ? tr.pickWhiteTitle : tr.pickBlackTitle}</h2>
+  <h1>{app.screen === 'pickW' ? tr.pickWhiteTitle : tr.pickBlackTitle}</h1>
   <p class="muted">{app.screen === 'pickW' ? tr.lookAwayBlack : tr.lookAwayWhite}</p>
   {#if app.screen === 'pickW'}
     <Picker bind:loadout={app.loadout} color="w" />
@@ -29,9 +29,9 @@
 </section>
 
 <style>
-  h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h1 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
   button.primary:not(.big), button.ghost {
-    border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
+    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
     transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
   }
@@ -41,7 +41,7 @@
   button:disabled { opacity: .4; cursor: not-allowed; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
   .pick { max-width: 980px; margin: 0 auto; }
-  .pick > h2:first-child { margin-top: 0; }
+  .pick > h1:first-child { margin-top: 0; }
   .pick > p.muted { margin: 0 0 14px; }
   .muted { color: var(--muted); }
   .actions {

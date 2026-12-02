@@ -53,7 +53,7 @@
 <style>
   .nm { position: relative; display: flex; align-items: center; }
   .nm-btn {
-    all: unset; cursor: pointer; box-sizing: border-box; min-height: 40px; padding: 0 12px; border-radius: 99px;
+    all: unset; cursor: pointer; box-sizing: border-box; min-height: 40px; padding: 0 12px; border-radius: var(--r-pill);
     display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--muted);
     transition: background-color 120ms var(--ease), color 120ms var(--ease);
   }
@@ -65,7 +65,7 @@
   .nm-btn[aria-expanded='true'] .chev { transform: none; }
   .menu {
     position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; width: min(340px, calc(100vw - 24px)); padding: 8px;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 30px 50px -20px #000; outline: none;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: 0 30px 50px -20px #000; outline: none;
   }
   .menu.right { left: auto; right: 0; }
   :global(.no-motion) .chev { transition: none; }

@@ -11,7 +11,7 @@
 </script>
 
 <section class="setup">
-  <h2>{tr.modeRankedTitle}</h2>
+  <h1>{tr.modeRankedTitle}</h1>
   {#if !account.profile}
     <p class="muted">{tr.rankedNeedLogin}</p>
     <div class="row actions">
@@ -47,7 +47,7 @@
     </div>
     {#if app.rankFormat === 'free'}
       <div class="subpick">
-        <h3>{tr.yourLoadout}</h3>
+        <h2>{tr.yourLoadout}</h2>
         <Picker bind:loadout={app.loadout} color="w" />
       </div>
     {/if}
@@ -66,12 +66,12 @@
 </section>
 
 <style>
-  h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
-  h3 { font: 400 18px/1.2 var(--display); margin: 0; }
+  h1 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h2 { font: 400 18px/1.2 var(--display); margin: 0; }
   .searching { animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .7; } }
   button.primary:not(.big), button.ghost {
-    border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
+    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
     transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
   }
@@ -83,17 +83,17 @@
   .muted { color: var(--muted); }
   /* Setup-Ansichten (Lokal & Bot) */
   .setup { max-width: 780px; margin: 0 auto; display: grid; gap: 14px; }
-  .setup > h2 { margin: 0; }
+  .setup > h1 { margin: 0; }
   .setup > p.muted { margin: -8px 0 0; }
   .cfg-panel {
-    display: grid; gap: 14px; padding: 16px; border-radius: 6px;
+    display: grid; gap: 14px; padding: 16px; border-radius: var(--r-s);
     background: var(--panel); border: 1px solid var(--line);
   }
   .cfg-row { display: grid; gap: 7px; }
   .cfg-lbl { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
   .seg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .seg-card {
-    text-align: left; padding: 10px 12px; border-radius: 5px; border: 1px solid var(--line);
+    text-align: left; padding: 10px 12px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--table); color: var(--ink); cursor: pointer; display: grid; gap: 3px; align-content: start;
     transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
   }
@@ -103,7 +103,7 @@
   .seg-card small { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
   .pills { display: flex; flex-wrap: wrap; gap: 6px; }
   .pill {
-    height: 34px; padding: 0 12px; border-radius: 5px; border: 1px solid var(--line);
+    height: 34px; padding: 0 12px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--table); color: var(--ink); cursor: pointer; font-size: 14px; white-space: nowrap;
     transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
   }
@@ -111,8 +111,8 @@
   .pill.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
   .subpick { display: grid; gap: 10px; }
   .neterr {
-    margin: 10px 0 0; padding: 10px 12px; border-radius: 6px; font-size: 14px; line-height: 1.4;
-    background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: #f7c3ba;
+    margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: 14px; line-height: 1.4;
+    background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: var(--danger-ink);
   }
   .actions {
     position: sticky; bottom: 0; margin-top: 20px; padding: 12px 0;

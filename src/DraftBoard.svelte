@@ -264,7 +264,7 @@
         <section class="col {sl.id}" class:show={tab === sl.id} aria-label={sl.title}>
           <header class="col-head">
             <span class="ic"><Icon name={sl.icon} /></span>
-            <h3>{sl.title}</h3>
+            <h2>{sl.title}</h2>
             {#if slotFilled}
               <span class="slot-done">{tr.draftSlotLocked}</span>
             {/if}
@@ -338,7 +338,7 @@
 
   .head {
     display: grid; gap: 10px; padding: 12px 14px;
-    border-radius: 7px; border: 1px solid var(--line); background: var(--panel);
+    border-radius: var(--r-s); border: 1px solid var(--line); background: var(--panel);
   }
   .head-top { display: grid; gap: 5px; }
   .phase-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -355,14 +355,14 @@
   }
   .step { color: var(--muted); font-size: 12.5px; }
   .rem {
-    font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 99px;
+    font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: var(--r-pill);
     background: var(--panel-2); border: 1px solid var(--line); color: var(--ink);
   }
 
   .turn-line { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 15px; line-height: 1.35; }
   .actor { font-weight: 600; }
   .sep { color: var(--muted); }
-  .prompt { color: #d7ccbb; }
+  .prompt { color: var(--ink-2); }
 
   .disc {
     width: 11px; height: 11px; border-radius: 50%; flex: none; display: inline-block;
@@ -387,7 +387,7 @@
 
   .summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .side-card {
-    display: grid; gap: 7px; padding: 9px 11px; border-radius: 6px;
+    display: grid; gap: 7px; padding: 9px 11px; border-radius: var(--r-s);
     border: 1px solid var(--line); background: var(--panel);
     transition: border-color 140ms var(--ease);
   }
@@ -413,7 +413,7 @@
   .tabs { display: none; }
   .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
   .col-head { display: flex; align-items: center; gap: 8px; }
-  .col h3 { margin: 0; font: 400 18px/1.2 var(--display); }
+  .col h2 { margin: 0; font: 400 18px/1.2 var(--display); }
   .slot-done {
     margin-left: auto; font-size: 11.5px; color: var(--muted);
     padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line);
@@ -427,7 +427,7 @@
 
   .opt {
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
-    padding: 9px 11px 9px 9px; border-radius: 6px; border: 1px solid var(--line); border-left-width: 3px;
+    padding: 9px 11px 9px 9px; border-radius: var(--r-s); border: 1px solid var(--line); border-left-width: 3px;
     background: var(--panel); cursor: pointer;
     transition: background-color 120ms var(--ease), border-color 120ms var(--ease), opacity 120ms var(--ease);
   }
@@ -448,7 +448,7 @@
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; }
   .name { font-weight: 600; font-size: 14.5px; line-height: 1.25; }
   .meta { color: var(--muted); font-size: 12px; }
-  .text { font-size: 12.8px; line-height: 1.38; color: #d7ccbb; }
+  .text { font-size: 12.8px; line-height: 1.38; color: var(--ink-2); }
   .cost { font-size: 12px; line-height: 1.38; color: var(--champ-hi); }
   .cost b { font-weight: 600; margin-right: 2px; }
 
@@ -473,7 +473,7 @@
     .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .tab {
       display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 6px;
-      padding: 8px 9px; text-align: left; border-radius: 6px; border: 1px solid var(--line);
+      padding: 8px 9px; text-align: left; border-radius: var(--r-s); border: 1px solid var(--line);
       border-bottom-width: 3px; background: var(--panel); cursor: pointer; min-width: 0;
     }
     .tab .tt { font-weight: 600; font-size: 13.5px; }

@@ -158,7 +158,7 @@
   section { padding: 18px 0 4px; }
   p { margin: 0 0 10px; line-height: 1.5; }
   .muted { color: var(--muted); font-size: 14px; }
-  .x { width: 36px; height: 36px; padding: 9px; border: 1px solid var(--line); background: transparent; border-radius: 5px; cursor: pointer; color: var(--ink); }
+  .x { width: 36px; height: 36px; padding: 9px; border: 1px solid var(--line); background: transparent; border-radius: var(--r-s); cursor: pointer; color: var(--ink); }
   .x:hover { background: var(--panel); }
   .slots { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
   .slots b { font-weight: 600; margin-right: 4px; }
@@ -195,7 +195,7 @@
 
   .set { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }
-  .seg button, .toggle { height: 34px; padding: 0 10px; border-radius: 5px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+  .seg button, .toggle { height: 34px; padding: 0 10px; border-radius: var(--r-s); border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
   .seg button.on, .toggle[aria-checked='true'] { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
   .pc { width: 20px; height: 20px; }
   .sw { width: 12px; height: 12px; border-radius: 2px; background: conic-gradient(var(--sq-light) 0 25%, var(--sq-dark) 0 50%, var(--sq-light) 0 75%, var(--sq-dark) 0); box-shadow: 0 0 0 1px rgb(0 0 0 / .4); }

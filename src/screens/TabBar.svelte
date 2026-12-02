@@ -49,7 +49,7 @@
     .tabs > a:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: -4px; }
     .ico { width: 22px; height: 22px; display: block; }
     .tabs :global(.menu) { top: auto; bottom: calc(100% + 8px); left: auto; right: 8px; width: min(280px, calc(100vw - 16px)); }
-    .m { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 10px 12px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 15px; color: var(--ink); }
+    .m { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 10px 12px; border-radius: var(--r-m); cursor: pointer; font-weight: 600; font-size: 15px; color: var(--ink); }
     .m:hover, .m:focus-visible { background: var(--panel-2); }
     .m:focus-visible { box-shadow: inset 0 0 0 2px var(--evo-hi); }
   }

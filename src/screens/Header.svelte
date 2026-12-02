@@ -108,7 +108,7 @@
   .logo em { font-style: normal; color: var(--evo-hi); }
   .grps { display: flex; gap: 2px; align-items: center; }
   .lk {
-    position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 99px;
+    position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill);
     text-decoration: none; font-size: 15px; color: var(--muted); transition: background-color 120ms var(--ease), color 120ms var(--ease);
   }
   .lk:hover { color: var(--ink); background: var(--panel); }
@@ -117,7 +117,7 @@
   .sp { flex: 1; }
   .tools { display: flex; align-items: center; gap: 2px; }
   .tool {
-    all: unset; cursor: pointer; box-sizing: border-box; min-height: 40px; min-width: 40px; padding: 0 12px; border-radius: 99px; color: var(--muted); font-size: 14px;
+    all: unset; cursor: pointer; box-sizing: border-box; min-height: 40px; min-width: 40px; padding: 0 12px; border-radius: var(--r-pill); color: var(--muted); font-size: 14px;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background-color 120ms var(--ease), color 120ms var(--ease);
   }
   .tool:hover { color: var(--ink); background: var(--panel); }
@@ -129,7 +129,7 @@
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; margin-right: 6px; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
   /* Menüeinträge (Inhalt der Aufklappmenüs, daher :global) */
-  :global(.menu a) { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 10px 12px; border-radius: 10px; text-decoration: none; align-items: center; color: var(--ink); }
+  :global(.menu a) { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 10px 12px; border-radius: var(--r-m); text-decoration: none; align-items: center; color: var(--ink); }
   :global(.menu a:hover), :global(.menu a:focus-visible) { background: var(--panel-2); outline: none; }
   :global(.menu a:focus-visible) { box-shadow: inset 0 0 0 2px var(--evo-hi); }
   :global(.menu a[aria-current='page']) { box-shadow: inset 3px 0 0 var(--evo); }

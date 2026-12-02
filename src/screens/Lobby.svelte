@@ -104,7 +104,7 @@
   </div>
 
   {#if app.onlineFormat === 'free'}
-    <h2>{tr.yourLoadout}</h2>
+    <h1>{tr.yourLoadout}</h1>
     <p class="muted">{tr.sealedHint}</p>
     <Picker bind:loadout={app.loadout} />
   {:else}
@@ -140,10 +140,10 @@
 </section>
 
 <style>
-  h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
-  input { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; font-size: 16px; color: var(--ink); }
+  h1 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
+  input { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px 12px; font-size: 16px; color: var(--ink); }
   button.primary:not(.big), button.ghost {
-    border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
+    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
     transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
   }
@@ -153,7 +153,7 @@
   button:disabled { opacity: .4; cursor: not-allowed; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
   .pick { max-width: 980px; margin: 0 auto; }
-  .pick > h2:first-child { margin-top: 0; }
+  .pick > h1:first-child { margin-top: 0; }
   .pick > p.muted { margin: 0 0 14px; }
   .muted { color: var(--muted); }
   .cfg-row { display: grid; gap: 7px; }
@@ -161,7 +161,7 @@
   .cfg-val { font-size: 15px; font-weight: 600; color: var(--ink); }
   .pills { display: flex; flex-wrap: wrap; gap: 6px; }
   .pill {
-    height: 34px; padding: 0 12px; border-radius: 5px; border: 1px solid var(--line);
+    height: 34px; padding: 0 12px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--table); color: var(--ink); cursor: pointer; font-size: 14px; white-space: nowrap;
     transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
   }
@@ -170,18 +170,18 @@
   /* Online-Lobby Konfiguration */
   .lobby-cfg {
     display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-start;
-    margin: 12px 0 6px; padding: 12px 14px; border-radius: 6px;
+    margin: 12px 0 6px; padding: 12px 14px; border-radius: var(--r-s);
     background: var(--panel); border: 1px solid var(--line);
   }
   .fmt-note {
-    margin-top: 14px; padding: 14px 16px; border-radius: 6px;
+    margin-top: 14px; padding: 14px 16px; border-radius: var(--r-s);
     background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--muted);
   }
   .fmt-note b { font-size: 16px; font-weight: 600; }
   .fmt-note p { margin: 4px 0 0; font-size: 14px; }
   .roombox {
     display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
-    background: var(--panel); border-radius: 6px; padding: 14px 18px; border: 1px solid var(--line);
+    background: var(--panel); border-radius: var(--r-s); padding: 14px 18px; border: 1px solid var(--line);
   }
   .code.opp { letter-spacing: 0; font-size: 24px; }
   .code.opp span { color: var(--muted); font-size: 18px; }
@@ -193,8 +193,8 @@
   .ico { display: inline-block; width: 16px; height: 16px; flex: none; }
   .lobbystate { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 14px 0 4px; font-size: 14px; }
   .neterr {
-    margin: 10px 0 0; padding: 10px 12px; border-radius: 6px; font-size: 14px; line-height: 1.4;
-    background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: #f7c3ba;
+    margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: 14px; line-height: 1.4;
+    background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: var(--danger-ink);
   }
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }

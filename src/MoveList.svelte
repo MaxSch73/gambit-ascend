@@ -106,7 +106,7 @@
 <style>
   .movelist {
     display: flex; flex-direction: column; height: 100%; min-height: 0;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); overflow: hidden;
   }
   .moves {
     list-style: none; margin: 0; padding: 4px 0; flex: 1; min-height: 0; overflow: auto;

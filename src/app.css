@@ -6,7 +6,7 @@
 :root {
   /* Tisch (Stil B: Dunkelviolett mit Gold) */
   --table: #170f1c; --panel: #241829; --panel-2: #2f2036; --line: #46314f;
-  --ink: #f6ecdc; --muted: #bdacc0; --ink-dark: #170f1c; --on-evo: #231606; --ok: #8fd19e;
+  --ink: #f6ecdc; --ink-2: #e2d8c7; --danger-ink: #f7c3ba; --evo-edge: #8f6a14; --muted: #bdacc0; --ink-dark: #170f1c; --on-evo: #231606; --ok: #8fd19e;
 
   /* Mechaniken: nur für Spielzustand */
   --evo: #e8b84a; --evo-hi: #f4c860; --evo-lo: #2b2117;
@@ -26,6 +26,8 @@
   --ease: cubic-bezier(.2, .8, .2, 1);      /* ankommen: schnell los, weich aus */
   --ease-io: cubic-bezier(.65, 0, .35, 1);  /* Fähigkeiten: sichtbar anfahren und abbremsen */
   --bar: 57px;
+  /* Radien: klein (Felder, Pillen), mittel (Karten, Zeilen), groß (Panels), Pille */
+  --r-s: 6px; --r-m: 12px; --r-l: 16px; --r-pill: 99px;
   color-scheme: dark;
 }
 
@@ -39,6 +41,11 @@ html[data-board='slate'] { --table: #141e25; --panel: #1c2a33; --panel-2: #24353
 html[data-board='tournament'] { --table: #13201a; --panel: #1a2b22; --panel-2: #22372b; --line: #33503e; --muted: #9db0a1; --ink-dark: #13201a; }
 
 * { box-sizing: border-box; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Touch-Ziele: auf schmalen Schirmen mindestens 44 px (Partie ausgenommen, dort ist die Höhe knapp bemessen) */
+@media (max-width: 720px) {
+  main:not(.play) :where(.pill, .preset, .opt, .btn, .ghost, .back-btn, .sm-btn, .seg-card) { min-height: 44px; }
+}
 html, body { margin: 0; background: var(--table) radial-gradient(ellipse 60% 50% at 50% 0%, #4a2a4f66, transparent 70%) no-repeat; color: var(--ink); font: 16px/1.5 var(--ui); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 h1, h2, h3 { font-family: var(--display); font-weight: 400; }
 body { margin: 0; background: var(--table); color: var(--ink); font: 16px/1.5 var(--ui); -webkit-font-smoothing: antialiased; }

@@ -10,7 +10,7 @@
 </script>
 
 <section class="setup">
-  <h2>{tr.modeCampaignTitle}</h2>
+  <h1>{tr.modeCampaignTitle}</h1>
   <p class="muted">{tr.modeCampaignDesc}</p>
   <ol class="chapters">
     {#each CHAPTERS as ch, i}
@@ -33,16 +33,16 @@
 </section>
 
 <style>
-  h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h1 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
   .chapters { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; }
-  .chapters li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+  .chapters li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel); }
   .chapters li > div { display: grid; gap: 3px; }
   .chapters li small { color: var(--muted); font-size: 13.5px; }
   .chapters li.done { border-left: 3px solid var(--evo); }
   .chapters li.locked { opacity: .55; }
   .chapters .ch-meta { font-size: 12px; }
   button.primary:not(.big), button.ghost {
-    border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
+    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
     transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
   }
@@ -54,7 +54,7 @@
   .muted { color: var(--muted); }
   /* Setup-Ansichten (Lokal & Bot) */
   .setup { max-width: 780px; margin: 0 auto; display: grid; gap: 14px; }
-  .setup > h2 { margin: 0; }
+  .setup > h1 { margin: 0; }
   .setup > p.muted { margin: -8px 0 0; }
   .actions {
     position: sticky; bottom: 0; margin-top: 20px; padding: 12px 0;

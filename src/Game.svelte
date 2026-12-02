@@ -564,13 +564,13 @@
   .ctl .btn { flex: 1; }
 
   .status { margin: 0; color: var(--muted); font-size: 14px; }
-  .status.check { color: #f08a7a; font-weight: 600; }
+  .status.check { color: var(--danger-ink); font-weight: 600; }
   .ab-hint { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
   .warn { margin: 0; color: var(--evo-hi); font-size: 13px; line-height: 1.35; }
 
   .hist-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 7px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--muted);
+    padding: 7px 10px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--muted);
     font-size: 13.5px;
   }
   .hist-live {
@@ -581,7 +581,7 @@
 
   .hint {
     margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 8px 10px; border-radius: 6px; border: 1px solid; font-size: 14px; line-height: 1.35;
+    padding: 8px 10px; border-radius: var(--r-s); border: 1px solid; font-size: 14px; line-height: 1.35;
   }
   .hint.hero { border-color: var(--hero); background: rgb(47 107 216 / .12); }
   .hint.champ { border-color: var(--champ); background: rgb(178 42 64 / .14); }
@@ -595,7 +595,7 @@
 
   .ab {
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
-    padding: 8px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); cursor: pointer;
+    padding: 8px 10px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--line); cursor: pointer;
     transition: background-color 120ms var(--ease);
   }
   .ab:hover { background: var(--panel-2); }
@@ -607,7 +607,7 @@
   .tx small { color: var(--muted); font-size: 13px; line-height: 1.35; }
 
   .btn {
-    height: 36px; padding: 0 11px; border-radius: 5px; border: 1px solid var(--line);
+    height: 36px; padding: 0 11px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--panel); cursor: pointer; font-size: 14px; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }
@@ -617,7 +617,7 @@
 
   .offer {
     display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap;
-    padding: 7px 8px 7px 11px; border-radius: 6px; background: var(--panel); border: 1px solid var(--muted);
+    padding: 7px 8px 7px 11px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--muted);
     border-left: 3px solid var(--ink); font-size: 14px;
   }
   .offer-msg { font-weight: 600; min-width: 0; }

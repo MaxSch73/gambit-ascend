@@ -8,7 +8,7 @@
 </script>
 
 <section class="setup">
-  <h2>{tr.leaderboardTitle}</h2>
+  <h1>{tr.leaderboardTitle}</h1>
   {#if app.board === null}
     <p class="muted">{tr.loading}</p>
   {:else if app.board.length === 0}
@@ -29,13 +29,13 @@
 </section>
 
 <style>
-  h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h1 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
   .lb { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 15px; }
   .lb th, .lb td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
   .lb th { color: var(--muted); font-weight: 600; font-size: 13px; }
   .lb tr.me { background: var(--panel-2); }
   button.ghost {
-    border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
+    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
     transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
   }
@@ -46,7 +46,7 @@
   .muted { color: var(--muted); }
   /* Setup-Ansichten (Lokal & Bot) */
   .setup { max-width: 780px; margin: 0 auto; display: grid; gap: 14px; }
-  .setup > h2 { margin: 0; }
+  .setup > h1 { margin: 0; }
   .setup > p.muted { margin: -8px 0 0; }
   .actions {
     position: sticky; bottom: 0; margin-top: 20px; padding: 12px 0;

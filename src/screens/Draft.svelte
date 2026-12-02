@@ -31,6 +31,7 @@
 </script>
 
 <section class="pick">
+  <h1 class="sr">Gambit Ascend</h1>
   <DraftBoard
     draft={app.draftSession.state}
     myColor={draftMyColor}
@@ -45,7 +46,7 @@
 
 <style>
   button.ghost {
-    border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
+    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
     transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
   }

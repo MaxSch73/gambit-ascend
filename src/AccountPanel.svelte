@@ -125,7 +125,7 @@
   .panel {
     position: fixed; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%);
     width: min(400px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 22px; display: grid; gap: 12px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-m); padding: 22px; display: grid; gap: 12px;
   }
   h2 { margin: 0; font: 400 22px/1.2 var(--display); }
   .muted { color: var(--muted); margin: 0; font-size: 14px; }
@@ -134,9 +134,9 @@
   form.row { display: flex; gap: 8px; }
   form.row input { flex: 1; min-width: 0; }
   label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-  input { background: var(--table, var(--panel-2)); border: 1px solid var(--line); border-radius: 5px; padding: 9px 11px; font-size: 15px; color: var(--ink); }
-  button { cursor: pointer; border-radius: 5px; padding: 9px 14px; font-size: 15px; }
-  .primary { background: var(--ink); color: var(--bg, #1d1915); border: 0; font-weight: 600; }
+  input { background: var(--table, var(--panel-2)); border: 1px solid var(--line); border-radius: var(--r-s); padding: 9px 11px; font-size: 15px; color: var(--ink); }
+  button { cursor: pointer; border-radius: var(--r-s); padding: 9px 14px; font-size: 15px; }
+  .primary { background: var(--ink); color: var(--table); border: 0; font-weight: 600; }
   .ghost { background: none; border: 1px solid var(--line); color: var(--ink); }
   .google { background: #fff; color: #222; border: 1px solid var(--line); font-weight: 600; }
   .or { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
@@ -144,9 +144,9 @@
   .links { display: flex; justify-content: space-between; gap: 8px; }
   .txt { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font-size: 13px; }
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .stats div { display: grid; text-align: center; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+  .stats div { display: grid; text-align: center; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-s); }
   .stats b { font-size: 18px; }
   .stats small { color: var(--muted); font-size: 12px; }
   .captcha { min-height: 65px; }
-  .msg { margin: 0; font-size: 14px; color: var(--ink); background: var(--panel-2); padding: 8px 10px; border-radius: 5px; }
+  .msg { margin: 0; font-size: 14px; color: var(--ink); background: var(--panel-2); padding: 8px 10px; border-radius: var(--r-s); }
 </style>
