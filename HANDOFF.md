@@ -11,7 +11,7 @@ Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) un
 - **Neue Features (2. Dezember 2026)**: Tutorial, Tagesrätsel, Puzzle Rush, Kampagne, Bot-Elo, Karten-Auswertung, Prämoves, Konto/Warteschlange/Rangliste (Supabase), wöchentliche Balance-Simulation. Details in `STAND.md`.
 
 ## Offen
-- **Supabase-Projekt**: Code und Datenbankschema sind fertig, aber noch kein Projekt eingetragen. Schritte in [docs/ONLINE.md](docs/ONLINE.md). Erst danach Warteschlange und Rangliste mit zwei Konten im Browser testen.
+- **Gewertete Partien**: Supabase-Projekt ist eingetragen (`.env`), Schema eingespielt (`supabase/schema.sql`). Datenbankablauf, Login, Suche und Lobby sind getestet. Ungetestet: automatischer Partiestart durch Weiß mit zwei echten Konten auf zwei Geräten. Google-Login ist noch nicht eingerichtet (Schritt 5 in [docs/ONLINE.md](docs/ONLINE.md)).
 - **Gamification (Credits, Packs)**: nur überlegt, nicht gebaut. Vorschlag: Packs nur mit Optik (Bretter, Figuren-Sets), nie mit Karten, sonst entsteht eine Meta.
 - **Kundschafter**: Der Bot nutzt ihn fast nie, die Simulation sagt über ihn wenig. Braucht menschliche Testpartien oder eine bessere Bot-Heuristik.
 - **Kartenleiste** mit größerer Schrift: im breiten Layout und online (`?net=local`) noch nicht geprüft.
