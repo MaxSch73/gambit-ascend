@@ -16,19 +16,24 @@ function audio(): AudioContext | null {
     if (!C) return null;
     try {
       ctx = new C();
-      // Weißes Rauschen, 0,2 s, einmal erzeugt; fester Startwert für reproduzierbare Klangfarbe.
-      noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.2), ctx.sampleRate);
-      const d = noise.getChannelData(0);
-      let x = 12345;
-      for (let i = 0; i < d.length; i++) {
-        x = (x * 1103515245 + 12345) & 0x7fffffff;
-        d[i] = (x / 0x3fffffff) - 1;
-      }
+      noise = makeNoise(ctx);
     } catch {
       return null;
     }
   }
   return ctx;
+}
+
+/** Weißes Rauschen, 0,2 s, einmal erzeugt; fester Startwert für reproduzierbare Klangfarbe. */
+function makeNoise(a: BaseAudioContext): AudioBuffer {
+  const b = a.createBuffer(1, Math.floor(a.sampleRate * 0.2), a.sampleRate);
+  const d = b.getChannelData(0);
+  let x = 12345;
+  for (let i = 0; i < d.length; i++) {
+    x = (x * 1103515245 + 12345) & 0x7fffffff;
+    d[i] = (x / 0x3fffffff) - 1;
+  }
+  return b;
 }
 
 /** Beim ersten Tippen/Klicken aufrufen: Browser erlauben Audio erst nach einer Geste. */
@@ -37,17 +42,20 @@ export function unlockAudio() {
   if (a && a.state === 'suspended') void a.resume().catch(() => {});
 }
 
-function env(a: AudioContext, t: number, peak: number, attack: number, decay: number, dst?: AudioNode): GainNode {
+// Ausgang des gerade geplanten Klangs (Pegel je Klang, siehe LEVEL)
+let bus: AudioNode | null = null;
+
+function env(a: BaseAudioContext, t: number, peak: number, attack: number, decay: number, dst?: AudioNode): GainNode {
   const g = a.createGain();
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
-  g.connect(dst ?? a.destination);
+  g.connect(dst ?? bus ?? a.destination);
   return g;
 }
 
 /** Holzklick: gefiltertes Rauschen als Aufsetzgeräusch. */
-function knock(a: AudioContext, t: number, freq: number, q: number, peak: number, decay: number) {
+function knock(a: BaseAudioContext, t: number, freq: number, q: number, peak: number, decay: number) {
   if (!noise) return;
   const src = a.createBufferSource();
   src.buffer = noise;
@@ -62,7 +70,7 @@ function knock(a: AudioContext, t: number, freq: number, q: number, peak: number
 
 /** Sanft gedämpfter Ton (optional mit Tiefpass und Frequenzverlauf). */
 function tone(
-  a: AudioContext,
+  a: BaseAudioContext,
   t: number,
   freq: number,
   peak: number,
@@ -90,7 +98,7 @@ function tone(
 }
 
 /** Gewichtete Staunton-Holzfigur auf Holzbrett. */
-function woodTap(a: AudioContext, t: number, pitch: number, heavy = false) {
+function woodTap(a: BaseAudioContext, t: number, pitch: number, heavy = false) {
   if (heavy) {
     knock(a, t, 1220 * pitch, 3.0, 0.72, 0.048);
     knock(a, t + 0.016, 2150 * pitch, 4.5, 0.28, 0.024);
@@ -104,8 +112,22 @@ function woodTap(a: AudioContext, t: number, pitch: number, heavy = false) {
 
 export type Sfx = 'move' | 'capture' | 'castle' | 'promote' | 'check' | 'evo' | 'hero' | 'champ' | 'end';
 
-function schedule(a: AudioContext, kind: Sfx, delay: number) {
+/**
+ * Pegel je Klang: gleicht das lauteste 50-ms-RMS an (Zug/Rochade etwa −30 dBFS, Schlagen etwas lauter, Fähigkeiten etwa −29).
+ * Gemessen mit renderSfx (OfflineAudioContext); vorher lag Schlagen rund 10 dB über einem normalen Zug.
+ */
+const LEVEL: Record<Sfx, number> = { move: 1.43, capture: 0.62, castle: 1.43, promote: 0.87, check: 1.4, evo: 1.35, hero: 0.92, champ: 0.88, end: 0.78 };
+
+function schedule(a: BaseAudioContext, kind: Sfx, delay: number) {
   const t = a.currentTime + 0.005 + Math.max(0, delay);
+  const out = a.createGain();
+  out.gain.value = LEVEL[kind];
+  out.connect(a.destination);
+  bus = out;
+  try { scheduleKind(a, kind, t); } finally { bus = null; }
+}
+
+function scheduleKind(a: BaseAudioContext, kind: Sfx, t: number) {
   switch (kind) {
     case 'move':
       woodTap(a, t, nextPitch(), false);
@@ -159,6 +181,16 @@ function schedule(a: AudioContext, kind: Sfx, delay: number) {
       tone(a, t + 0.165, 523.25, 0.085, 0.48, { type: 'sine', attack: 0.016, lpf: 2000 });
       break;
   }
+}
+
+/** Klang offline rendern (Pegelmessung, siehe STAND.md „Klänge“). */
+export async function renderSfx(kind: Sfx, sampleRate = 48000): Promise<Float32Array> {
+  const a = new OfflineAudioContext(1, Math.floor(sampleRate * 1.2), sampleRate);
+  const prev = noise;
+  noise = makeNoise(a);
+  schedule(a, kind, 0);
+  noise = prev;
+  return (await a.startRendering()).getChannelData(0);
 }
 
 export function play(kind: Sfx, delay = 0) {

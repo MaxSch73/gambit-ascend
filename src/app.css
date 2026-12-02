@@ -2,6 +2,11 @@
 @font-face { font-family: 'Young Serif'; font-style: normal; font-display: swap; font-weight: 400; src: url('./assets/fonts/young-serif-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Schibsted Grotesk Variable'; font-style: normal; font-display: swap; font-weight: 400 900; src: url('./assets/fonts/schibsted-grotesk-latin-wght-normal.woff2') format('woff2-variations'); }
 @font-face { font-family: 'JetBrains Mono Variable'; font-style: normal; font-display: swap; font-weight: 100 800; src: url('./assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations'); }
+/* Ersatzschriften mit angepassten Maßen: bis die Webschrift da ist, nimmt der Text denselben Platz ein (kein Layout-Sprung).
+   Werte im Browser gemessen (Breite eines Mustertexts, fontBoundingBoxAscent/Descent bei 100 px). */
+@font-face { font-family: 'Young Serif Fallback'; src: local('Georgia'), local('Times New Roman'); size-adjust: 111.24%; ascent-override: 94.39%; descent-override: 33.26%; line-gap-override: 0%; }
+@font-face { font-family: 'Schibsted Grotesk Fallback'; src: local('Arial'), local('Helvetica'), local('Roboto'); size-adjust: 102.9%; ascent-override: 95.23%; descent-override: 25.27%; line-gap-override: 0%; }
+@font-face { font-family: 'JetBrains Mono Fallback'; src: local('Courier New'), local('Courier'); size-adjust: 100%; ascent-override: 102%; descent-override: 30%; line-gap-override: 0%; }
 
 :root {
   /* Tisch (Stil B: Dunkelviolett mit Gold) */
@@ -18,9 +23,9 @@
   --mk-last: rgb(201 211 90 / .45); --mk-sel: rgb(201 211 90 / .7); --mk-move: rgb(28 24 20 / .3);
   --mk-last-hero: rgb(47 107 216 / .32); --mk-last-champ: rgb(178 42 64 / .32);
 
-  --ui: 'Schibsted Grotesk Variable', system-ui, sans-serif;
-  --display: 'Young Serif', Georgia, serif;
-  --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --ui: 'Schibsted Grotesk Variable', 'Schibsted Grotesk Fallback', system-ui, sans-serif;
+  --display: 'Young Serif', 'Young Serif Fallback', Georgia, serif;
+  --mono: 'JetBrains Mono Variable', 'JetBrains Mono Fallback', ui-monospace, monospace;
   /* Bewegung: Züge kurz, Fähigkeiten lang, nichts darüber. Board.svelte liest die Dauern für die Web Animations API. */
   --dur-s: 180ms; --dur-m: 240ms; --dur-l: 420ms;
   --ease: cubic-bezier(.2, .8, .2, 1);      /* ankommen: schnell los, weich aus */

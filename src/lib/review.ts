@@ -41,17 +41,46 @@ function terminalEval(s: State, prev: number): number {
  * Bewertet jede Stellung mit fester Zeit pro Halbzug (Standard: insgesamt etwa 12 s).
  * ponytail: Bewertung schwankt etwas mit der Rechenzeit; feste Knotenzahl statt Zeit, falls reproduzierbare Ergebnisse nötig werden.
  */
-export function reviewGame(states: State[], opts?: { msPerPly?: number; maxDepth?: number; maxMoments?: number }): GameReview {
-  const ms = opts?.msPerPly ?? Math.max(40, Math.min(250, Math.floor(12000 / Math.max(1, states.length))));
+type ReviewOpts = { msPerPly?: number; maxDepth?: number; maxMoments?: number };
+
+function evalPly(s: State, prev: number, ms: number, maxDepth: number): [number, Action | null] {
+  if (s.result) return [terminalEval(s, prev), null];
+  const r = pickBotMove(s, 3, { timeBudgetMs: ms, maxDepth, varietyCp: 0, seed: 1 });
+  return [r ? Math.max(-MATE_CP, Math.min(MATE_CP, r.score)) : 0, r?.action ?? null];
+}
+
+function finish(states: State[], evals: number[], best: (Action | null)[], maxMoments: number): GameReview {
+  const marks: (Mark | null)[] = [];
+  for (let i = 0; i + 1 < states.length; i++) marks.push(classify(evals[i], evals[i + 1], states[i].turn));
+  return { evals, best, marks, moments: findKeyMoments(states, maxMoments, evals) };
+}
+
+const msFor = (states: State[], opts?: ReviewOpts) => opts?.msPerPly ?? Math.max(40, Math.min(250, Math.floor(12000 / Math.max(1, states.length))));
+
+export function reviewGame(states: State[], opts?: ReviewOpts): GameReview {
+  const ms = msFor(states, opts);
   const evals: number[] = [];
   const best: (Action | null)[] = [];
   for (const s of states) {
-    if (s.result) { evals.push(terminalEval(s, evals[evals.length - 1] ?? 0)); best.push(null); continue; }
-    const r = pickBotMove(s, 3, { timeBudgetMs: ms, maxDepth: opts?.maxDepth ?? 12, varietyCp: 0, seed: 1 });
-    evals.push(r ? Math.max(-MATE_CP, Math.min(MATE_CP, r.score)) : 0);
-    best.push(r?.action ?? null);
+    const [e, a] = evalPly(s, evals[evals.length - 1] ?? 0, ms, opts?.maxDepth ?? 12);
+    evals.push(e); best.push(a);
   }
-  const marks: (Mark | null)[] = [];
-  for (let i = 0; i + 1 < states.length; i++) marks.push(classify(evals[i], evals[i + 1], states[i].turn));
-  return { evals, best, marks, moments: findKeyMoments(states, opts?.maxMoments ?? 3, evals) };
+  return finish(states, evals, best, opts?.maxMoments ?? 3);
+}
+
+/**
+ * Wie reviewGame, aber für den Haupt-Thread (kein Worker): nach jedem Halbzug eine Pause, damit die Seite bedienbar bleibt.
+ * Liefert null, sobald cancelled() wahr ist.
+ */
+export async function reviewGameAsync(states: State[], cancelled: () => boolean, opts?: ReviewOpts): Promise<GameReview | null> {
+  const ms = Math.min(120, msFor(states, opts)); // ponytail: Häppchen bis 120 ms; feiner nur, wenn das noch ruckelt
+  const evals: number[] = [];
+  const best: (Action | null)[] = [];
+  for (const s of states) {
+    await new Promise((r) => setTimeout(r, 0));
+    if (cancelled()) return null;
+    const [e, a] = evalPly(s, evals[evals.length - 1] ?? 0, ms, opts?.maxDepth ?? 12);
+    evals.push(e); best.push(a);
+  }
+  return cancelled() ? null : finish(states, evals, best, opts?.maxMoments ?? 3);
 }

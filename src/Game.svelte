@@ -665,6 +665,10 @@
     .own-full { display: block; }
     .own-chips { display: none; }
   }
+  /* Sehr breite Monitore (ab 2200 px, z. B. 2560×1440): Seitenspalte wächst mit dem Brett */
+  @media (min-width: 2200px) and (orientation: landscape) and (min-height: 1200px) {
+    .game { --side: 500px; }
+  }
 
   /* Sehr flaches Querformat (z. B. 844×390): Brett volle Höhe, Leisten und Chips beider Seiten in der Seitenspalte */
   @media (min-width: 640px) and (orientation: landscape) and (max-height: 519px) {

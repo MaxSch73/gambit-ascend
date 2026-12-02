@@ -226,6 +226,12 @@
     .tx { font-size: 14px; line-height: 1.42; }
     .st { font-size: 13px; }
   }
+  @media (min-width: 2200px) and (min-height: 1200px) {
+    .nm { font-size: 18px; }
+    .meta { font-size: 14px; }
+    .tx { font-size: 16px; }
+    .st { font-size: 14.5px; }
+  }
 
   /* Kompaktere Höhe auf 1366×768 oder im schmalen Seitenstreifen, damit 2×3 Karten ohne Scrollbalken sitzen */
   @media (min-width: 640px) and (orientation: landscape) and (max-height: 820px),

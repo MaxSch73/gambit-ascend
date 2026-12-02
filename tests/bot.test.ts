@@ -349,6 +349,16 @@ await testAsync('botWorker & botClient: Request-Handler und Node-Fallback funkti
   client.cancel();
   assert.equal(await pending, null);
 
+  // Analyse ohne Worker: läuft in Häppchen, liefert ein Ergebnis und lässt sich mittendrin abbrechen
+  const states = [newGame(NONE, NONE), s];
+  const review = await client.analyzeGame(states, 1);
+  assert.equal(review?.evals.length, 2);
+  const longStates = Array.from({ length: 30 }, () => newGame(NONE, NONE));
+  const running = client.analyzeGame(longStates, 1);
+  await new Promise((r) => setTimeout(r, 30));
+  client.cancel();
+  assert.equal(await running, null, 'abgebrochene Analyse liefert null');
+
   client.dispose();
   assert.equal(await client.requestMove(s, 1), null);
 });

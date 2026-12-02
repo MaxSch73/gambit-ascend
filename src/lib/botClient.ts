@@ -6,11 +6,7 @@
 import type { State } from '../core/chess.ts';
 import type { BotLevel, BotResult } from './bot.ts';
 import type { GameReview } from './review.ts';
-import {
-  handleBotWorkerRequest,
-  type BotWorkerRequest,
-  type BotWorkerResponse,
-} from './botWorker.ts';
+import type { BotWorkerRequest, BotWorkerResponse } from './botWorker.ts';
 
 export interface BotClient {
   requestMove(
@@ -62,15 +58,26 @@ export function createBotClient(options?: BotClientOptions): BotClient {
     if (entry.inFallback) return;
     clearEntryTimer(entry);
     entry.inFallback = true;
-    entry.timer = setTimeout(() => {
-      if (disposed || !pending.has(id)) return;
-      pending.delete(id);
+    entry.timer = setTimeout(async () => {
       entry.timer = null;
+      if (disposed || !pending.has(id)) return;
       try {
-        const resp = handleBotWorkerRequest(entry.req);
-        if (resp.type === 'move') entry.resolve(resp.result);
-        else entry.resolve(resp.review);
+        // Erst bei Bedarf laden: Suche und Analyse gehören sonst in den Worker, nicht ins Hauptpaket
+        const req = entry.req;
+        if (req.type === 'analyze') {
+          const { reviewGameAsync } = await import('./review.ts');
+          // Abgebrochen, wenn cancel()/dispose() den Eintrag entfernt haben
+          const review = await reviewGameAsync(req.states, () => disposed || pending.get(id) !== entry, { maxMoments: req.maxMoments });
+          if (pending.get(id) === entry) { pending.delete(id); entry.resolve(review); }
+          return;
+        }
+        const { handleBotWorkerRequest } = await import('./botWorker.ts');
+        if (disposed || pending.get(id) !== entry) return;
+        pending.delete(id);
+        const resp = handleBotWorkerRequest(req);
+        entry.resolve(resp.type === 'move' ? resp.result : resp.review);
       } catch {
+        if (pending.get(id) === entry) pending.delete(id);
         entry.resolve(null);
       }
     }, 0);
