@@ -1,20 +1,34 @@
 <script lang="ts">
   import { account, onlineEnabled } from '../lib/account.svelte';
   import Icon from '../lib/Icon.svelte';
-  import { pieceUrl } from '../lib/pieces';
-  import { prefs, PIECE_SETS, nextPieces, nextTheme, toggleLang, toggleSound } from '../lib/prefs.svelte';
-  import { piecesAria, t, themeAria, themeName as getThemeName } from '../lib/i18n';
-  import { readPuzzleCount, app } from '../lib/session.svelte';
+  import NavMenu from '../lib/NavMenu.svelte';
+  import Settings from './Settings.svelte';
+  import { prefs, toggleSound } from '../lib/prefs.svelte';
+  import { t } from '../lib/i18n';
+  import { BUSY_SCREENS, app, readPuzzleCount } from '../lib/session.svelte';
+  import { PUZZLES } from '../lib/puzzles';
   import { leaveReplay } from '../lib/play.svelte';
 
   const tr = $derived(t(prefs.lang));
-    const curThemeName = $derived(getThemeName(prefs.board, prefs.lang));
-    const curPiecesName = $derived(PIECE_SETS.find((p) => p.id === prefs.pieces)?.name ?? 'Merida');
+  const busy = $derived(BUSY_SCREENS.includes(app.screen));
+  const scr = $derived(app.screen);
+  const curPlay = $derived(scr === 'localSetup' || scr === 'botSetup' || scr === 'online' || scr === 'queue');
+  const curLearn = $derived(scr === 'learn' || scr === 'campaign');
+
+  // Mobil führt das Zahnrad nicht in ein Menü, sondern die Tab-Leiste („Mehr“) auf die Seite #settings
+  let mobile = $state(false);
+  $effect(() => {
+    const mq = matchMedia('(max-width: 720px)');
+    mobile = mq.matches;
+    const on = () => (mobile = mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  });
 </script>
 
 <header class="top">
-  {#if app.screen === 'game' || app.screen === 'lobby' || app.screen === 'draft'}
-    <span class="logo static">{tr.brand} <span>Ascend</span></span>
+  {#if busy}
+    <span class="logo static">{tr.brand} <em>Ascend</em></span>
   {:else}
     <button
       type="button"
@@ -27,10 +41,34 @@
         }
       }}
     >
-      {tr.brand} <span>Ascend</span>
+      {tr.brand} <em>Ascend</em>
     </button>
   {/if}
-  <nav>
+
+  {#if !busy}
+    <nav class="grps" aria-label={tr.navMain}>
+      <NavMenu label={tr.navPlay} cur={curPlay} color="var(--evo)">
+        <a href="#bot" aria-current={scr === 'botSetup' ? 'page' : undefined}><b>{tr.modeBotTitle}</b><small>{tr.modeBotDesc}</small></a>
+        <a href="#local" aria-current={scr === 'localSetup' ? 'page' : undefined}><b>{tr.modeLocalTitle}</b><small>{tr.modeLocalDesc}</small></a>
+        <a href="#online" aria-current={scr === 'online' ? 'page' : undefined}><b>{tr.modeOnlineTitle}</b><small>{tr.modeOnlineDesc}</small></a>
+        {#if onlineEnabled}
+          <a href="#ranked" aria-current={scr === 'queue' ? 'page' : undefined}><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>
+        {/if}
+      </NavMenu>
+      <NavMenu label={tr.navPuzzles} cur={scr === 'puzzles'} color="var(--hero-hi)">
+        <a href="#puzzles"><b>{tr.modePuzzlesTitle}</b><small>{tr.modePuzzlesDesc}</small><i class="tnum">{app.puzzleSolved} / {PUZZLES.length}</i></a>
+        <a href="#puzzles/daily"><b>{tr.modeDailyTitle}</b><small>{tr.modeDailyDesc}</small></a>
+        <a href="#puzzles/rush"><b>{tr.modeRushTitle}</b><small>{tr.modeRushDesc}</small></a>
+      </NavMenu>
+      <a class="lk" class:cur={curLearn} style="--g: var(--champ-hi)" href="#learn" aria-current={scr === 'learn' ? 'page' : undefined}>{tr.navLearn}</a>
+      {#if onlineEnabled}
+        <a class="lk" class:cur={scr === 'leaderboard'} style="--g: var(--ok)" href="#leaderboard" aria-current={scr === 'leaderboard' ? 'page' : undefined}>{tr.leaderboardTitle}</a>
+      {/if}
+    </nav>
+  {/if}
+
+  <span class="sp"></span>
+  <div class="tools">
     {#if app.conn && (app.screen === 'game' || app.screen === 'draft')}
       <span
         class="conn {app.conn}"
@@ -40,87 +78,67 @@
     {/if}
     <button
       type="button"
-      class="link"
+      class="tool"
       onclick={toggleSound}
       aria-label={prefs.sound ? tr.soundOffAria : tr.soundOnAria}
       title={prefs.sound ? tr.soundOffTitle : tr.soundOnTitle}
     >
       <span class="ico"><Icon name={prefs.sound ? 'sound' : 'mute'} /></span>
     </button>
-    <button
-      type="button"
-      class="link"
-      onclick={nextTheme}
-      aria-label={themeAria(curThemeName, prefs.lang)}
-      title={tr.themeTitle}
-    >
-      <span class="swatch" data-board={prefs.board}></span><span class="lbl">{curThemeName}</span>
-    </button>
-    <button
-      type="button"
-      class="link"
-      onclick={nextPieces}
-      aria-label={piecesAria(curPiecesName, prefs.lang)}
-      title={tr.piecesTitle}
-    >
-      <img class="piece-ico" src={pieceUrl('w', 'n')} alt="" /><span class="lbl">{curPiecesName}</span>
-    </button>
-    <button
-      type="button"
-      class="link lang-btn"
-      onclick={toggleLang}
-      aria-label={tr.langAria}
-      title={tr.langTitle}
-    >
-      <span class:on={prefs.lang === 'de'}>DE</span><span class="sep">/</span><span class:on={prefs.lang === 'en'}>EN</span>
-    </button>
-    <button type="button" class="link" onclick={() => (app.showRules = true)}>{tr.rules}</button>
+    {#if !mobile || busy}
+      <NavMenu label={tr.settingsTitle} align="right" plain>
+        {#snippet trigger()}<span class="ico"><Icon name="settings" /></span><span class="lbl">{tr.settingsTitle}</span>{/snippet}
+        <Settings inMenu />
+      </NavMenu>
+    {/if}
+    <button type="button" class="tool" onclick={() => (app.showRules = true)}>{tr.rules}</button>
     {#if onlineEnabled}
-      <button type="button" class="link acct" onclick={() => (app.showAccount = true)}>
+      <button type="button" class="tool acct" onclick={() => (app.showAccount = true)}>
         {#if account.profile}<span class="lbl">{account.profile.name}</span> <b class="tnum">{account.profile.rating}</b>{:else}{tr.accSignIn}{/if}
       </button>
     {/if}
-  </nav>
+  </div>
 </header>
 
 <style>
-  .top {
-    height: var(--bar); display: flex; justify-content: space-between; align-items: center;
-    padding: 0 12px 0 16px; border-bottom: 1px solid var(--line);
-  }
-  .top nav { display: flex; gap: 6px; align-items: center; }
-  .logo { all: unset; cursor: pointer; font: 400 20px/1 var(--display); letter-spacing: .01em; }
+  .top { position: relative; z-index: 30; min-height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+  .logo { all: unset; cursor: pointer; font: 400 22px/1 var(--display); white-space: nowrap; margin-right: 14px; }
   .logo.static { cursor: default; }
-  .logo:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
-  .logo span { color: var(--muted); font-weight: 400; }
-  .link {
-    all: unset; cursor: pointer; color: var(--muted); font-size: 14px;
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    min-height: 36px; min-width: 36px; padding: 0 8px; border-radius: 5px;
-    transition: background-color 120ms var(--ease), color 120ms var(--ease);
+  .logo:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 3px; border-radius: 3px; }
+  .logo em { font-style: normal; color: var(--evo-hi); }
+  .grps { display: flex; gap: 2px; align-items: center; }
+  .lk {
+    position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 99px;
+    text-decoration: none; font-size: 15px; color: var(--muted); transition: background-color 120ms var(--ease), color 120ms var(--ease);
   }
-  .link:hover { color: var(--ink); background: var(--panel); }
-  .link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .lang-btn { font-size: 12px; letter-spacing: .04em; gap: 2px; padding: 0 7px; }
-  .lang-btn .on { color: var(--ink); font-weight: 600; }
-  .lang-btn .sep { opacity: .45; }
-  .swatch {
-    width: 15px; height: 15px; border-radius: 2px; flex: none;
-    background: conic-gradient(var(--sq-light) 0 25%, var(--sq-dark) 0 50%, var(--sq-light) 0 75%, var(--sq-dark) 0);
-    box-shadow: 0 0 0 1px rgb(0 0 0 / .45);
+  .lk:hover { color: var(--ink); background: var(--panel); }
+  .lk.cur { color: var(--ink); }
+  .lk.cur::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--g); }
+  .sp { flex: 1; }
+  .tools { display: flex; align-items: center; gap: 2px; }
+  .tool {
+    all: unset; cursor: pointer; box-sizing: border-box; min-height: 40px; min-width: 40px; padding: 0 12px; border-radius: 99px; color: var(--muted); font-size: 14px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background-color 120ms var(--ease), color 120ms var(--ease);
   }
-  .piece-ico { width: 18px; height: 18px; display: block; flex: none; }
-  @media (max-width: 640px) {
+  .tool:hover { color: var(--ink); background: var(--panel); }
+  .tool:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
+  .acct { border: 2px solid var(--line); color: var(--ink); }
+  .acct b { margin-left: 2px; }
+  .ico { display: inline-block; width: 18px; height: 18px; flex: none; }
+  .tools :global(.nm-btn) { font-size: 14px; }
+  .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; margin-right: 6px; }
+  .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  /* Menüeinträge (Inhalt der Aufklappmenüs, daher :global) */
+  :global(.menu a) { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 10px 12px; border-radius: 10px; text-decoration: none; align-items: center; color: var(--ink); }
+  :global(.menu a:hover), :global(.menu a:focus-visible) { background: var(--panel-2); outline: none; }
+  :global(.menu a:focus-visible) { box-shadow: inset 0 0 0 2px var(--evo-hi); }
+  :global(.menu a[aria-current='page']) { box-shadow: inset 3px 0 0 var(--evo); }
+  :global(.menu a b) { font-weight: 600; font-size: 15px; }
+  :global(.menu a small) { grid-column: 1; color: var(--muted); font-size: 13px; line-height: 1.35; }
+  :global(.menu a i) { grid-row: 1 / 3; grid-column: 2; font-size: 12px; font-style: normal; color: var(--evo-hi); }
+  @media (max-width: 720px) {
+    .top { padding: 0 12px 0 16px; }
+    .grps { display: none; }
     .lbl { display: none; }
   }
-  @media (max-width: 560px) {
-    .top { padding: 0 8px 0 14px; }
-    .top nav { gap: 3px; }
-    .link { min-width: 32px; padding: 0 6px; }
-  }
-  .acct b { margin-left: 4px; }
-  button:disabled { opacity: .4; cursor: not-allowed; }
-  .ico { display: inline-block; width: 16px; height: 16px; flex: none; }
-  .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
-  .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
 </style>

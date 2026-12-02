@@ -980,3 +980,6 @@ export function buildPuzzleState(setup: PuzzleSetup): State {
     result: null,
   };
 }
+
+/** Tutorial: das erste Rätsel jeder Karte, in Reihenfolge der Karten. */
+export const TUTORIAL_PUZZLES: readonly Puzzle[] = PUZZLES.filter((p, i) => PUZZLES.findIndex((q) => q.slot === p.slot && q.kind === p.kind) === i);

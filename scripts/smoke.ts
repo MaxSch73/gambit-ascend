@@ -49,6 +49,7 @@ try {
     const host = watch(await ctx.newPage(), 'host');
     await host.goto(base + '?net=local');
     await host.getByRole('button', { name: /Online spielen/ }).click();
+    await host.getByRole('button', { name: 'Raum erstellen' }).click();
     await host.waitForURL(/#room=/);
     const link = await host.getByRole('textbox', { name: /Einladungslink|Link/ }).inputValue();
     const guest = watch(await ctx.newPage(), 'guest');

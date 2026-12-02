@@ -8,12 +8,16 @@
   import { unlockAudio } from './lib/sound';
   import { decodeReplay } from './lib/replay';
   import { keysWithPrefix, readJson, readSession, readText, removeKey, writeJson, writeText } from './lib/storage';
-  import { MATCH_PREFIX, recKey, readPuzzleCount, app } from './lib/session.svelte';
+  import { BUSY_SCREENS, MATCH_PREFIX, recKey, readPuzzleCount, app } from './lib/session.svelte';
   import { botClient, cancelBot, openReplay, initPlayEffects } from './lib/play.svelte';
   import { openRoom, leave, initOnlineEffects } from './lib/online.svelte';
-  import { cancelQueue, initRankedEffects } from './lib/ranked.svelte';
+  import { cancelQueue, initRankedEffects, openLeaderboard } from './lib/ranked.svelte';
   import { formatHash, parseHash, type Route } from './lib/route';
   import Header from './screens/Header.svelte';
+  import TabBar from './screens/TabBar.svelte';
+  import Learn from './screens/Learn.svelte';
+  import Settings from './screens/Settings.svelte';
+  import Online from './screens/Online.svelte';
   import Home from './screens/Home.svelte';
   import LocalSetup from './screens/LocalSetup.svelte';
   import BotSetup from './screens/BotSetup.svelte';
@@ -88,7 +92,7 @@
   // ---------- Hash-Router (reine Funktionen in src/lib/route.ts) ----------
   // Die Adresse folgt dem Bildschirm: Menüseiten, Raum und Replay haben eine eigene, alles Flüchtige (Partie, Auswahl,
   // Übergabe, Draft) heißt #play. Zurück-Knopf und Links laufen über hashchange.
-  const MENU_PAGES = ['localSetup', 'botSetup', 'campaign', 'queue', 'leaderboard', 'puzzles'] as const;
+  const MENU_PAGES = ['localSetup', 'botSetup', 'campaign', 'queue', 'leaderboard', 'puzzles', 'learn', 'settings', 'online'] as const;
   const urlOf = (r: Route) => location.pathname + location.search + formatHash(r);
 
   function routeOfScreen(): Route {
@@ -141,8 +145,10 @@
       }
       const next = r.kind === 'menu' ? r.page : 'home';
       if (next !== 'queue' && app.queueSince !== null) void cancelQueue(); // Zurück im Browser beendet die Suche wie der Knopf
+      app.puzzleSolved = readPuzzleCount();
       app.screen = next;
       if (r.kind === 'menu' && r.page === 'puzzles') app.puzzleMode = r.mode;
+      if (next === 'leaderboard') void openLeaderboard();
       history.replaceState(null, '', urlOf(routeOfScreen()));
     }
   }
@@ -179,7 +185,7 @@
 
 <Header />
 
-<main class:play={app.screen === 'game' || app.screen === 'replay'}>
+<main class:play={app.screen === 'game' || app.screen === 'replay'} class:tabs={!BUSY_SCREENS.includes(app.screen)}>
   {#if app.screen === 'home'}
     <Home />
   {:else if app.screen === 'localSetup'}
@@ -201,14 +207,22 @@
   {:else if app.screen === 'puzzles'}
     <!-- Rätsel samt Rush-Daten als eigener Chunk, erst beim Öffnen geladen -->
     {#await import('./PuzzleView.svelte') then { default: PuzzleView }}
-      <PuzzleView
-        mode={app.puzzleMode}
-        onback={() => {
-          app.puzzleSolved = readPuzzleCount();
-          app.screen = 'home';
-        }}
-      />
+      {#key app.puzzleMode}
+        <PuzzleView
+          mode={app.puzzleMode}
+          onback={() => {
+            app.puzzleSolved = readPuzzleCount();
+            app.screen = 'home';
+          }}
+        />
+      {/key}
     {/await}
+  {:else if app.screen === 'learn'}
+    <Learn />
+  {:else if app.screen === 'settings'}
+    <Settings />
+  {:else if app.screen === 'online'}
+    <Online />
   {:else if app.screen === 'lobby'}
     <Lobby />
   {:else if (app.screen === 'game' || app.screen === 'replay') && app.game}
@@ -219,10 +233,15 @@
   {#if app.showAccount}<AccountPanel onclose={() => (app.showAccount = false)} />{/if}
 </main>
 
+{#if !BUSY_SCREENS.includes(app.screen)}<TabBar />{/if}
+
 <style>
   main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 40px; }
   main.play { max-width: none; padding: 0; }
-  @media (max-width: 640px) {
+  @media (max-width: 720px) {
     main { padding: 16px 14px 32px; }
+    /* Platz für die Tab-Leiste (60 px) samt Safe-Area */
+    main.tabs:not(.play) { padding-bottom: calc(60px + env(safe-area-inset-bottom) + 24px); }
+    main.tabs.play { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   }
 </style>

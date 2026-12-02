@@ -25,12 +25,16 @@ check('Menüseiten und Rätselmodus', () => {
   assert.deepEqual(parseHash('#puzzles/quatsch'), { kind: 'menu', page: 'puzzles', mode: 'all' });
   assert.deepEqual(parseHash('#play'), { kind: 'play' });
 });
+check('Lernen, Einstellungen und Online', () => {
+  for (const page of ['learn', 'settings', 'online'] as const) assert.deepEqual(parseHash('#' + page), { kind: 'menu', page, mode: 'all' }, page);
+});
 check('format ist die Umkehrung von parse', () => {
   const routes: Route[] = [
     { kind: 'home' }, { kind: 'play' }, { kind: 'room', code: 'abc123' },
     { kind: 'menu', page: 'localSetup', mode: 'all' }, { kind: 'menu', page: 'queue', mode: 'all' },
     { kind: 'menu', page: 'leaderboard', mode: 'all' }, { kind: 'menu', page: 'campaign', mode: 'all' },
     { kind: 'menu', page: 'puzzles', mode: 'all' }, { kind: 'menu', page: 'puzzles', mode: 'rush' },
+    { kind: 'menu', page: 'learn', mode: 'all' }, { kind: 'menu', page: 'settings', mode: 'all' }, { kind: 'menu', page: 'online', mode: 'all' },
   ];
   for (const r of routes) assert.deepEqual(parseHash(formatHash(r)), r, formatHash(r));
 });

@@ -3,10 +3,7 @@
   import { prefs } from '../lib/prefs.svelte';
   import { t } from '../lib/i18n';
   import { PUZZLES } from '../lib/puzzles';
-  import { CHAPTERS } from '../lib/campaign';
-  import { parseRoom, newRoomCode } from '../net';
   import { app } from '../lib/session.svelte';
-  import { openRoom } from '../lib/online.svelte';
   import { openLeaderboard } from '../lib/ranked.svelte';
 
   const tr = $derived(t(prefs.lang));
@@ -25,7 +22,7 @@
       <b>{tr.modeBotTitle}</b>
       <small>{tr.modeBotDesc}</small>
     </button>
-    <button type="button" class="big primary" onclick={() => openRoom(newRoomCode(), true)}>
+    <button type="button" class="big primary" onclick={() => (app.screen = 'online')}>
       <b>{tr.modeOnlineTitle}</b>
       <small>{tr.modeOnlineDesc}</small>
     </button>
@@ -46,32 +43,6 @@
         <small>{tr.leaderboardDesc}</small>
       </button>
     {/if}
-    <button type="button" class="big campaign-btn" onclick={() => (app.screen = 'campaign')}>
-      <span class="big-top">
-        <b>{tr.modeCampaignTitle}</b>
-        <span class="badge tnum">{app.campaignDone} / {CHAPTERS.length}</span>
-      </span>
-      <small>{tr.modeCampaignDesc}</small>
-    </button>
-    <div class="mini-modes">
-      {#each [['tutorial', tr.modeTutorialTitle, tr.modeTutorialDesc], ['daily', tr.modeDailyTitle, tr.modeDailyDesc], ['rush', tr.modeRushTitle, tr.modeRushDesc]] as [m, title, desc]}
-        <button type="button" class="big small-mode" onclick={() => { app.puzzleMode = m as typeof app.puzzleMode; app.screen = 'puzzles'; }}>
-          <b>{title}</b>
-          <small>{desc}</small>
-        </button>
-      {/each}
-    </div>
-    <form
-      class="join"
-      onsubmit={(e) => {
-        e.preventDefault();
-        const c = parseRoom(app.joinInput);
-        if (c) openRoom(c, false);
-      }}
-    >
-      <input placeholder={tr.joinPlaceholder} aria-label={tr.joinAria} bind:value={app.joinInput} />
-      <button type="submit" disabled={!parseRoom(app.joinInput)}>{tr.joinBtn}</button>
-    </form>
     <p class="legal">
       {tr.p2pNote}
       <a href="datenschutz.html">{tr.privacy}</a> · <a href="impressum.html">{tr.imprint}</a>
@@ -105,20 +76,12 @@
     font-size: 12px; font-weight: 600; color: var(--muted); padding: 1px 7px; border-radius: 99px;
     border: 1px solid var(--line); background: var(--table); white-space: nowrap;
   }
-  .campaign-btn { grid-column: 1 / -1; border-left: 3px solid var(--champ, #b22a40); }
-  .mini-modes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .small-mode { padding: 12px 14px; font-size: 15px; }
-  @media (max-width: 640px) {
-    .mini-modes { grid-template-columns: 1fr; }
-  }
-  .join { grid-column: 1 / -1; display: flex; gap: 8px; }
-  .join input { flex: 1; min-width: 0; }
-  button.primary:not(.big), .join button {
+  button.primary:not(.big) {
     border-radius: 5px; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
     transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
   }
-  button.primary:not(.big):hover:not(:disabled), .join button:hover:not(:disabled) { opacity: .92; }
+  button.primary:not(.big):hover:not(:disabled) { opacity: .92; }
   button:disabled { opacity: .4; cursor: not-allowed; }
   /* Bots mit Charakter */
   .legal {

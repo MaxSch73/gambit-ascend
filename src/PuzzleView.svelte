@@ -3,7 +3,7 @@
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { CHAMPS, EVOS, HEROES, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
-  import { PUZZLES, actionMatches, buildPuzzleState, type CardSlot, type Puzzle } from './lib/puzzles';
+  import { PUZZLES, TUTORIAL_PUZZLES, actionMatches, buildPuzzleState, type CardSlot, type Puzzle } from './lib/puzzles';
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, nextStreak, rushOrder } from './lib/rushPuzzles';
   import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
@@ -30,8 +30,7 @@
     );
   }
 
-  // Tutorial: das erste Rätsel jeder Karte, in Reihenfolge der Karten
-  const tutorialList = PUZZLES.filter((p, i) => PUZZLES.findIndex((q) => q.slot === p.slot && q.kind === p.kind) === i);
+  const tutorialList = TUTORIAL_PUZZLES;
   const today = dayNumber(new Date());
   // svelte-ignore state_referenced_locally
   const list: Puzzle[] =

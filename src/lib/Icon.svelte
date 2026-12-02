@@ -3,7 +3,7 @@
   export type IconName =
     | 'diamond' | 'crown' | 'shield' | 'lock' | 'dots' | 'chevron'
     | 'sound' | 'mute' | 'close' | 'link' | 'share'
-    | 'prev' | 'next' | 'first' | 'last' | 'flip' | 'eye' | 'info' | 'swap' | 'check';
+    | 'play' | 'puzzle' | 'learn' | 'more' | 'settings' | 'prev' | 'next' | 'first' | 'last' | 'flip' | 'eye' | 'info' | 'swap' | 'check';
 </script>
 
 <script lang="ts">
@@ -34,6 +34,16 @@
     <path class="line thin" d="M6.8 9.2l2.4-2.4M7.6 4.6l1-1a2.6 2.6 0 0 1 3.7 3.7l-1 1M8.4 11.4l-1 1a2.6 2.6 0 0 1-3.7-3.7l1-1" />
   {:else if name === 'share'}
     <path class="line thin" d="M8 10V2.5M5 5.2 8 2.3l3 2.9M3.5 8.5v4.5h9V8.5" />
+  {:else if name === 'play'}
+    <path class="line thin" d="M5 3v10l8-5Z" />
+  {:else if name === 'puzzle'}
+    <path class="line thin" d="M2.5 6.5h3.2a1.6 1.6 0 1 1 3.2 0h4.6v3h-1.4a1.6 1.6 0 1 0 0 3.2h1.4v1.3H2.5Z" />
+  {:else if name === 'learn'}
+    <path class="line thin" d="M8 4.2C6.6 3 4.4 2.8 2.2 3.2v8.8c2.2-.4 4.4-.2 5.8 1 1.4-1.2 3.6-1.4 5.8-1V3.2c-2.2-.4-4.4-.2-5.8 1ZM8 4.2v8.6" />
+  {:else if name === 'more'}
+    <circle class="flat" cx="3.5" cy="8" r="1.4" /><circle class="flat" cx="8" cy="8" r="1.4" /><circle class="flat" cx="12.5" cy="8" r="1.4" />
+  {:else if name === 'settings'}
+    <path class="line thin" d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" /><circle class="flat" cx="10" cy="4.5" r="1.7" /><circle class="flat" cx="5.5" cy="8" r="1.7" /><circle class="flat" cx="11" cy="11.5" r="1.7" />
   {:else if name === 'prev'}
     <path class="line thin" d="M10 3.5 5.5 8 10 12.5" />
   {:else if name === 'next'}

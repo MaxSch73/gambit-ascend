@@ -75,16 +75,21 @@ export const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
 export const FORMATS: readonly GameFormat[] = ['mirror', 'draft', 'free'];
 const PUZZLE_IDS = new Set(PUZZLES.map((p) => p.id));
 
-export function readPuzzleCount(): number {
-  const arr = readJson<string[]>('s27:puzzles', [], (raw) =>
+/** Gelöste Rätsel-IDs (gegen die bekannten IDs geprüft). */
+export function readSolved(): string[] {
+  return readJson<string[]>('s27:puzzles', [], (raw) =>
     Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && PUZZLE_IDS.has(x)) : [],
   );
-  return arr.length;
 }
+
+export const readPuzzleCount = (): number => readSolved().length;
 
 export type Screen =
   | 'home' | 'localSetup' | 'botSetup' | 'pickW' | 'handoff' | 'pickB' | 'draft' | 'lobby' | 'game' | 'replay'
-  | 'puzzles' | 'campaign' | 'queue' | 'leaderboard';
+  | 'puzzles' | 'campaign' | 'queue' | 'leaderboard' | 'learn' | 'settings' | 'online';
+
+/** Partie, Lobby, Auswahl, Übergabe und Draft: Kopf-Menü und Tab-Leiste sind dort ausgeblendet. */
+export const BUSY_SCREENS: readonly Screen[] = ['game', 'lobby', 'draft', 'pickW', 'pickB', 'handoff'];
 
 /** Gewertete Partie: `key` eigenes Signaturpaar (privat nur in sessionStorage), `gameId` die gewertete Partie im
  *  Raum (Revanchen zählen nicht), `recs` alle bekannten signierten Einträge, `sent` so viele davon hat der Server,

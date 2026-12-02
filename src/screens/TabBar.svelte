@@ -1,0 +1,56 @@
+<script lang="ts">
+  // Mobile Tab-Leiste unten: Spielen, Rätsel, Lernen, Mehr. Desktop zeigt sie nicht (CSS), die Kopfzeile übernimmt.
+  import { onlineEnabled } from '../lib/account.svelte';
+  import Icon, { type IconName } from '../lib/Icon.svelte';
+  import NavMenu from '../lib/NavMenu.svelte';
+  import { prefs } from '../lib/prefs.svelte';
+  import { t } from '../lib/i18n';
+  import { app } from '../lib/session.svelte';
+
+  const tr = $derived(t(prefs.lang));
+  const scr = $derived(app.screen);
+  const tabs = $derived<{ href: string; icon: IconName; label: string; cur: boolean }[]>([
+    { href: '#', icon: 'play', label: tr.navPlay, cur: scr === 'home' || scr === 'localSetup' || scr === 'botSetup' || scr === 'online' || scr === 'queue' },
+    { href: '#puzzles', icon: 'puzzle', label: tr.navPuzzles, cur: scr === 'puzzles' },
+    { href: '#learn', icon: 'learn', label: tr.navLearn, cur: scr === 'learn' || scr === 'campaign' },
+  ]);
+  const moreCur = $derived(scr === 'settings' || scr === 'leaderboard');
+</script>
+
+<nav class="tabs" aria-label={tr.navMainMobile}>
+  {#each tabs as tab}
+    <a href={tab.href} aria-current={tab.cur ? 'page' : undefined}><span class="ico"><Icon name={tab.icon} /></span>{tab.label}</a>
+  {/each}
+  <NavMenu label={tr.navMore} cur={moreCur} plain>
+    {#snippet trigger()}<span class="ico"><Icon name="more" /></span>{tr.navMore}{/snippet}
+    {#if onlineEnabled}<a href="#leaderboard"><b>{tr.leaderboardTitle}</b></a>{/if}
+    <a href="#settings"><b>{tr.settingsTitle}</b></a>
+    <!-- Regeln und Konto sind Aktionen, keine Seiten: als Link-Attrappe mit Rolle Button wäre falsch, daher echte Tasten unten -->
+    <button type="button" class="m" onclick={() => (app.showRules = true)}>{tr.rules}</button>
+    {#if onlineEnabled}<button type="button" class="m" onclick={() => (app.showAccount = true)}>{tr.accSignIn}</button>{/if}
+    <a href="datenschutz.html"><small>{tr.privacy}</small></a>
+    <a href="impressum.html"><small>{tr.imprint}</small></a>
+  </NavMenu>
+</nav>
+
+<style>
+  .tabs { display: none; }
+  @media (max-width: 720px) {
+    .tabs {
+      display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: #1d1322f2; border-top: 1px solid var(--line);
+      padding-bottom: env(safe-area-inset-bottom); backdrop-filter: blur(8px);
+    }
+    .tabs > a, .tabs :global(.nm) { flex: 1; }
+    .tabs > a, .tabs :global(.nm-btn) {
+      min-height: 60px; display: grid; justify-items: center; align-content: center; gap: 2px; text-decoration: none; font-size: 12px; color: var(--muted);
+      width: 100%; border-radius: 0; padding: 0;
+    }
+    .tabs > a[aria-current='page'], .tabs :global(.nm.cur .nm-btn) { color: var(--evo-hi); }
+    .tabs > a:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: -4px; }
+    .ico { width: 22px; height: 22px; display: block; }
+    .tabs :global(.menu) { top: auto; bottom: calc(100% + 8px); left: auto; right: 8px; width: min(280px, calc(100vw - 16px)); }
+    .m { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 10px 12px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 15px; color: var(--ink); }
+    .m:hover, .m:focus-visible { background: var(--panel-2); }
+    .m:focus-visible { box-shadow: inset 0 0 0 2px var(--evo-hi); }
+  }
+</style>

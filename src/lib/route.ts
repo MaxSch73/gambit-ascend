@@ -3,7 +3,7 @@
 import { REPLAY_HASH_PREFIX } from './replay.ts';
 
 export type PuzzleMode = 'all' | 'tutorial' | 'daily' | 'rush';
-export type MenuPage = 'localSetup' | 'botSetup' | 'campaign' | 'queue' | 'leaderboard' | 'puzzles';
+export type MenuPage = 'localSetup' | 'botSetup' | 'campaign' | 'queue' | 'leaderboard' | 'puzzles' | 'learn' | 'settings' | 'online';
 export type Route =
   | { kind: 'home' }
   | { kind: 'menu'; page: MenuPage; mode: PuzzleMode }
@@ -13,6 +13,7 @@ export type Route =
 
 const PAGES: Record<string, MenuPage> = {
   local: 'localSetup', bot: 'botSetup', campaign: 'campaign', ranked: 'queue', leaderboard: 'leaderboard', puzzles: 'puzzles',
+  learn: 'learn', settings: 'settings', online: 'online',
 };
 const MODES: readonly PuzzleMode[] = ['all', 'tutorial', 'daily', 'rush'];
 
