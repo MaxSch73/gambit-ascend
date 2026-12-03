@@ -3,6 +3,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Color, Loadout } from '../core/chess.ts';
 import type { RankedRecord } from '../core/ranked.ts';
+import { needsAccountCheck } from './route.ts';
+import { keysWithPrefix } from './storage.ts';
 
 // Öffentliche Projektdaten: Der anon-Key ist für den Browser gedacht, geschützt wird über RLS (supabase/schema.sql).
 const URL = (import.meta.env?.VITE_SUPABASE_URL as string | undefined) ?? '';
@@ -25,6 +27,10 @@ async function sb(): Promise<SupabaseClient> {
     const { createClient } = await import('@supabase/supabase-js');
     // PKCE schickt den Login-Code als ?code=, so bleibt der #room=-Hash der App unberührt
     client = createClient(URL, KEY, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true } });
+    client.auth.onAuthStateChange((_e, session) => {
+      // Callback darf nicht awaiten (Supabase-Deadlock), darum entkoppelt
+      setTimeout(() => void setUser(session?.user), 0);
+    });
   }
   return client;
 }
@@ -45,14 +51,14 @@ async function setUser(u: { id: string; email?: string } | null | undefined) {
 
 export async function initAccount(): Promise<void> {
   if (!onlineEnabled) return;
+  // Ohne Sitzung und ohne Login-Rücksprung kein Supabase beim Start (rund 220 kB); Anmelden lädt es dann über sb().
+  if (!needsAccountCheck(keysWithPrefix('sb-'), location.search, location.hash)) {
+    account.ready = true;
+    return;
+  }
   try {
-    const c = await sb();
-    const { data } = await c.auth.getSession();
+    const { data } = await (await sb()).auth.getSession();
     await setUser(data.session?.user);
-    c.auth.onAuthStateChange((_e, session) => {
-      // Callback darf nicht awaiten (Supabase-Deadlock), darum entkoppelt
-      setTimeout(() => void setUser(session?.user), 0);
-    });
   } catch {
     account.ready = true;
   }

@@ -1,6 +1,6 @@
 // Tests des Hash-Routers: node --no-warnings tests/route.test.ts
 import assert from 'node:assert/strict';
-import { formatHash, parseHash, type Route } from '../src/lib/route.ts';
+import { formatHash, needsAccountCheck, parseHash, type Route } from '../src/lib/route.ts';
 import { REPLAY_HASH_PREFIX } from '../src/lib/replay.ts';
 
 let count = 0;
@@ -37,5 +37,15 @@ check('format ist die Umkehrung von parse', () => {
     { kind: 'menu', page: 'learn', mode: 'all' }, { kind: 'menu', page: 'settings', mode: 'all' }, { kind: 'menu', page: 'online', mode: 'all' },
   ];
   for (const r of routes) assert.deepEqual(parseHash(formatHash(r)), r, formatHash(r));
+});
+check('needsAccountCheck: Supabase nur bei Sitzung oder Login-Rücksprung', () => {
+  assert.equal(needsAccountCheck([], '', ''), false);
+  assert.equal(needsAccountCheck(['sb-abc-auth-token'], '', ''), true);
+  assert.equal(needsAccountCheck(['sb-abc-auth-token-code-verifier'], '', ''), true);
+  assert.equal(needsAccountCheck(['s27:prefs', 'sb-other'], '', '#room=abcd'), false);
+  assert.equal(needsAccountCheck([], '?code=xyz', ''), true);
+  assert.equal(needsAccountCheck([], '?net=local&error_description=x', ''), true);
+  assert.equal(needsAccountCheck([], '', '#access_token=t&type=recovery'), true);
+  assert.equal(needsAccountCheck([], '?net=local', '#replay=abc'), false);
 });
 console.log(`\n${count} Gruppen ok`);

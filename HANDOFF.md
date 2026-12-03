@@ -10,6 +10,7 @@ Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) un
   - Übergänge nur noch mit den Motion-Tokens; Grundübergang für alles Anklickbare in `src/app.css`.
   - Farben auf Tokens, Schrift mindestens 12 px, Seitenstreifen durch volle Rahmen ersetzt, Kopfzeile 44 px, `winChance` in eigenem Modul (Hauptpaket kleiner).
   - Ungeprüft: echte Screenreader (nur DOM-Inhalt der Live-Region gemessen), Online- und Ranked-Bildschirme nur im Detektor.
+  - Kleineres Hauptpaket: Bildschirme außer Start, Kopfzeile, Einrichtung und Einstellungen laden per `import()` nach (`src/App.svelte`, im Leerlauf vorgeladen, bei Ladefehler Knopf „Neu laden“). Supabase lädt beim Start nur mit gespeicherter Sitzung oder Login-Rücksprung (`needsAccountCheck` in `src/lib/route.ts`). Ungeprüft: echter Login und Google-Rücksprung nach dieser Änderung.
 - **Abarbeitung des Session-Prompts (2. Dezember 2026)**:
   - Startseite mit Auftritts-Animationen und vollständigen Kartentexten; Impressum und Datenschutz als Vite-Seiten im Stil der App.
   - `svelte-check` ohne Fehler, als Prüfbefehl in `CLAUDE.md` und im Deploy-Workflow.

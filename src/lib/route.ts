@@ -45,3 +45,10 @@ export function formatHash(r: Route): string {
     }
   }
 }
+
+/** Muss beim Start schon Supabase geladen werden? Nur bei gespeicherter Sitzung (`sb-…-auth-token`) oder einem Login-Rücksprung
+ *  in der Adresse (PKCE-`?code=`, Fehlermeldung, alter Implicit-Hash). Sonst lädt die Bibliothek erst beim Anmelden. */
+export function needsAccountCheck(storedKeys: readonly string[], search: string, hash: string): boolean {
+  if (storedKeys.some((k) => k.startsWith('sb-') && k.includes('-auth-token'))) return true;
+  return /[?&](code|error_description)=/.test(search) || /[#&]access_token=/.test(hash);
+}

@@ -1,7 +1,5 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import RulesDrawer from './RulesDrawer.svelte';
-  import AccountPanel from './AccountPanel.svelte';
   import { account, initAccount } from './lib/account.svelte';
   import { prefs } from './lib/prefs.svelte';
   import { t } from './lib/i18n';
@@ -12,25 +10,32 @@
   import { botClient, cancelBot, openReplay, initPlayEffects } from './lib/play.svelte';
   import { joinRoom, leave, initOnlineEffects } from './lib/online.svelte';
   import { initWatchEffects, leaveWatch, watch, watchRoom } from './lib/watch.svelte';
-  import Watch from './screens/Watch.svelte';
   import { cancelQueue, initRankedEffects, openLeaderboard } from './lib/ranked.svelte';
   import { formatHash, parseHash, type Route } from './lib/route';
   import Header from './screens/Header.svelte';
   import TabBar from './screens/TabBar.svelte';
-  import Learn from './screens/Learn.svelte';
   import Settings from './screens/Settings.svelte';
   import Online from './screens/Online.svelte';
   import Home from './screens/Home.svelte';
   import LocalSetup from './screens/LocalSetup.svelte';
   import BotSetup from './screens/BotSetup.svelte';
-  import Pick from './screens/Pick.svelte';
-  import Handoff from './screens/Handoff.svelte';
-  import Draft from './screens/Draft.svelte';
-  import Queue from './screens/Queue.svelte';
-  import Leaderboard from './screens/Leaderboard.svelte';
-  import Campaign from './screens/Campaign.svelte';
-  import Lobby from './screens/Lobby.svelte';
-  import Play from './screens/Play.svelte';
+  // Alles außer Start, Kopfzeile und Einrichtung lädt erst bei Bedarf (kleineres Hauptpaket).
+  // Nach dem ersten Bild holt der Browser die Teile im Leerlauf vor, damit der Wechsel sofort geht.
+  const loadWatch = () => import('./screens/Watch.svelte');
+  const loadLearn = () => import('./screens/Learn.svelte');
+  const loadPick = () => import('./screens/Pick.svelte');
+  const loadHandoff = () => import('./screens/Handoff.svelte');
+  const loadDraft = () => import('./screens/Draft.svelte');
+  const loadQueue = () => import('./screens/Queue.svelte');
+  const loadLeaderboard = () => import('./screens/Leaderboard.svelte');
+  const loadCampaign = () => import('./screens/Campaign.svelte');
+  const loadLobby = () => import('./screens/Lobby.svelte');
+  const loadPlay = () => import('./screens/Play.svelte');
+  const loadRulesDrawer = () => import('./RulesDrawer.svelte');
+  const loadAccountPanel = () => import('./AccountPanel.svelte');
+  const tr = $derived(t(prefs.lang));
+  const preload = () => [loadPlay, loadLearn, loadPick, loadHandoff, loadDraft, loadLobby, loadRulesDrawer].forEach((l) => l().catch(() => {}));
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(preload, { timeout: 4000 }); else setTimeout(preload, 2000);
 
   const MATCH_TTL = 3 * 24 * 60 * 60 * 1000;
 
@@ -194,6 +199,10 @@
 
 <svelte:window onpointerdown={unlockAudio} onkeydown={onGlobalKey} onhashchange={onHashChange} />
 
+{#snippet failed()}
+  <p class="lazy-err" role="alert">{tr.loadFailed} <button type="button" onclick={() => location.reload()}>{tr.updateReload}</button></p>
+{/snippet}
+
 <Header />
 
 <main class:play={app.screen === 'game' || app.screen === 'replay'} class:tabs={!BUSY_SCREENS.includes(app.screen)}>
@@ -204,17 +213,17 @@
   {:else if app.screen === 'botSetup'}
     <BotSetup />
   {:else if app.screen === 'pickW' || app.screen === 'pickB'}
-    <Pick />
+    {#await loadPick() then { default: Pick }}<Pick />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'handoff'}
-    <Handoff />
+    {#await loadHandoff() then { default: Handoff }}<Handoff />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'draft' && app.draftSession}
-    <Draft />
+    {#await loadDraft() then { default: Draft }}<Draft />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'queue'}
-    <Queue />
+    {#await loadQueue() then { default: Queue }}<Queue />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'leaderboard'}
-    <Leaderboard />
+    {#await loadLeaderboard() then { default: Leaderboard }}<Leaderboard />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'campaign'}
-    <Campaign />
+    {#await loadCampaign() then { default: Campaign }}<Campaign />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'puzzles'}
     <!-- Rätsel samt Rush-Daten als eigener Chunk, erst beim Öffnen geladen -->
     {#await import('./PuzzleView.svelte') then { default: PuzzleView }}
@@ -227,23 +236,25 @@
           }}
         />
       {/key}
+    {:catch}
+      {@render failed()}
     {/await}
   {:else if app.screen === 'learn'}
-    <Learn />
+    {#await loadLearn() then { default: Learn }}<Learn />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'settings'}
     <Settings />
   {:else if app.screen === 'online'}
     <Online />
   {:else if app.screen === 'lobby'}
-    <Lobby />
+    {#await loadLobby() then { default: Lobby }}<Lobby />{:catch}{@render failed()}{/await}
   {:else if (app.screen === 'game' || app.screen === 'replay') && app.game}
-    <Play />
+    {#await loadPlay() then { default: Play }}<Play />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'watch'}
-    <Watch />
+    {#await loadWatch() then { default: Watch }}<Watch />{:catch}{@render failed()}{/await}
   {/if}
 
-  {#if app.showRules}<RulesDrawer onclose={() => (app.showRules = false)} />{/if}
-  {#if app.showAccount}<AccountPanel onclose={() => (app.showAccount = false)} />{/if}
+  {#if app.showRules}{#await loadRulesDrawer() then { default: RulesDrawer }}<RulesDrawer onclose={() => (app.showRules = false)} />{:catch}{@render failed()}{/await}{/if}
+  {#if app.showAccount}{#await loadAccountPanel() then { default: AccountPanel }}<AccountPanel onclose={() => (app.showAccount = false)} />{:catch}{@render failed()}{/await}{/if}
 </main>
 
 {#if !BUSY_SCREENS.includes(app.screen)}<TabBar />{/if}
@@ -251,6 +262,8 @@
 <style>
   main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 40px; }
   main.play { max-width: none; padding: 0; }
+  .lazy-err { text-align: center; color: var(--muted); }
+  .lazy-err button { margin-left: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
   @media (max-width: 720px) {
     main { padding: 16px 14px 32px; }
     /* Platz für die Tab-Leiste (60 px) samt Safe-Area */
