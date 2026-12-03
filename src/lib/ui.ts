@@ -317,3 +317,12 @@ export function humanThinkMs(s: State, level: 1 | 2 | 3, rnd: number): number {
   else if (/x|★|♚|♛/.test(last)) ms *= 1.35;
   return Math.min(2500, Math.round(ms * (0.7 + 0.6 * rnd)));
 }
+
+/** Ansage für Screenreader nach jedem Zug: wer was gezogen hat, am Ende „Partie beendet“. Leer vor dem ersten Zug.
+ *  `turn` ist die Seite, die jetzt zieht; gezogen hat also die andere. */
+export function moveAnnouncement(sans: readonly string[], turn: Color, over: boolean, lang: Lang): string {
+  const tr = t(lang);
+  const last = sans[sans.length - 1];
+  if (!last) return over ? tr.gameOver : '';
+  return `${turn === 'w' ? tr.black : tr.white}: ${last}${over ? '. ' + tr.gameOver : ''}`;
+}

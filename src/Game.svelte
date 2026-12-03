@@ -23,7 +23,7 @@
   import EmoteBar from './EmoteBar.svelte';
   import Icon from './lib/Icon.svelte';
   import { legalActions, inCheck, type State, type Action, type Color } from './core/chess';
-  import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind, replayStates, sameLoadout } from './lib/ui';
+  import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind, moveAnnouncement, replayStates, sameLoadout } from './lib/ui';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
   import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t } from './lib/i18n';
   import { play as sfx } from './lib/sound';
@@ -112,6 +112,8 @@
   const viewingHistory = $derived(viewPly !== null && viewPly < s.history.length);
   const display = $derived(viewingHistory && states[activePly] ? states[activePly] : s);
   const sans = $derived(sanList(states, actions, prefs.figurines ? 'figurine' : prefs.lang, prefs.lang));
+  // Ansage ohne Figurinen, damit Screenreader „Sf3“ statt eines Symbols vorlesen
+  const spoken = $derived(moveAnnouncement(prefs.figurines ? sanList(states, actions, prefs.lang, prefs.lang) : sans, s.turn, !!s.result, prefs.lang));
   const marked = $derived(rev ? sans.map((x, i) => (rev!.marks[i] ? x + MARK_GLYPH[rev!.marks[i]!] : x)) : sans);
   // Eröffnungsname bis zur ersten Fähigkeit (detectOpening hält dort an)
   const opening = $derived(detectOpening(actions.slice(0, activePly)));
@@ -423,6 +425,7 @@
   <div class="a-moves">
     {#if opening}<p class="opening" title={opening.eco}><span class="tnum">{opening.eco}</span> {opening.name[prefs.lang]}</p>{/if}
     <MoveList history={marked} {activePly} onselect={selectPly} />
+    <p class="sr" aria-live="polite" aria-atomic="true">{spoken}</p>
   </div>
   <div class="a-actions">
     <div class="abil">

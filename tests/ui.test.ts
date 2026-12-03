@@ -9,7 +9,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, replayStates, lastActionKind,
-  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, type Drawing,
+  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -492,6 +492,13 @@ test('sameLoadout erkennt die Spiegelpartie', () => {
   assert.equal(sameLoadout(lo, { ...lo }), true);
   assert.equal(sameLoadout(lo, { ...lo, hero: 'r' }), false);
   assert.equal(sameLoadout(NONE, NONE), true);
+});
+
+test('moveAnnouncement: nennt die Seite, die gezogen hat, und das Partieende', () => {
+  assert.equal(moveAnnouncement([], 'w', false, 'de'), '');
+  assert.equal(moveAnnouncement(['e4'], 'b', false, 'de'), 'Weiß: e4');
+  assert.equal(moveAnnouncement(['e4', 'e5'], 'w', false, 'en'), 'Black: e5');
+  assert.equal(moveAnnouncement(['f3', 'e5', 'g4', 'Dh4#'], 'w', true, 'de'), 'Schwarz: Dh4#. Partie beendet');
 });
 
 console.log(count + ' UI-Tests bestanden');
