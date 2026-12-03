@@ -38,7 +38,7 @@
   .chapters li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel); }
   .chapters li > div { display: grid; gap: 3px; }
   .chapters li small { color: var(--muted); font-size: 13.5px; }
-  .chapters li.done { border-left: 3px solid var(--evo); }
+  .chapters li.done { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
   .chapters li.locked { opacity: .55; }
   .chapters .ch-meta { font-size: 12px; }
   button.primary:not(.big), button.ghost {

@@ -547,7 +547,7 @@
 <style>
   .rush-bar { display: flex; align-items: center; gap: 18px; font-size: 15px; }
   .rush-time { font: 400 26px/1 var(--display); min-width: 3.2em; }
-  .rush-time.low { color: var(--danger, #d0503c); }
+  .rush-time.low { color: var(--danger-ink); }
   .rush-score b { font-size: 20px; }
   .rush-lives { display: inline-flex; gap: 6px; }
   .rush-lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--evo); }
@@ -577,18 +577,15 @@
   .pill {
     flex: none; display: inline-flex; align-items: center; gap: 6px;
     height: 34px; padding: 0 10px; border-radius: var(--r-s);
-    border: 1px solid var(--line); border-left-width: 3px;
+    border: 1px solid var(--line);
     background: var(--panel); cursor: pointer; font-size: 13px; white-space: nowrap;
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .pill:hover { background: var(--panel-2); }
-  .pill.evo { border-left-color: var(--evo); }
-  .pill.hero { border-left-color: var(--hero); }
-  .pill.champ { border-left-color: var(--champ); }
+  .pill.evo { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
+  .pill.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); }
+  .pill.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); }
   .pill.on { background: var(--panel-2); border-color: var(--ink); font-weight: 600; }
-  .pill.on.evo { border-left-color: var(--evo); }
-  .pill.on.hero { border-left-color: var(--hero); }
-  .pill.on.champ { border-left-color: var(--champ); }
   .pill .ic { width: 12px; height: 12px; flex: none; }
   .pill.evo .ic { color: var(--evo-hi); }
   .pill.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
@@ -605,12 +602,12 @@
 
   .card-box {
     display: grid; gap: 10px; padding: 12px 14px;
-    border-radius: var(--r-s); border: 1px solid var(--line); border-left-width: 3px;
+    border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--panel);
   }
-  .card-box.evo { border-left-color: var(--evo); }
-  .card-box.hero { border-left-color: var(--hero); }
-  .card-box.champ { border-left-color: var(--champ); }
+  .card-box.evo { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
+  .card-box.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); }
+  .card-box.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); }
 
   .card-head { display: flex; gap: 11px; align-items: flex-start; }
   .card-info { display: grid; gap: 4px; min-width: 0; flex: 1; }
@@ -623,7 +620,7 @@
   .card-sub { color: var(--muted); }
   .solved-tag {
     margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
-    font-size: 11.5px; font-weight: 600; color: var(--evo-hi);
+    font-size: 12px; font-weight: 600; color: var(--evo-hi);
   }
   .sic { width: 12px; height: 12px; display: block; }
   .card-info h2 { margin: 0; font: 400 17px/1.25 var(--display); }
@@ -655,8 +652,8 @@
   }
   .ab:hover { background: var(--panel-2); }
   .ab .ic { width: 14px; height: 14px; margin-top: 3px; flex: none; }
-  .ab.hero { border-left: 3px solid var(--hero); } .ab.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
-  .ab.champ { border-left: 3px solid var(--champ); } .ab.champ .ic { color: var(--champ); --icon-rim: var(--ink); }
+  .ab.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .ab.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
+  .ab.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .ab.champ .ic { color: var(--champ); --icon-rim: var(--ink); }
   .tx { display: grid; gap: 1px; min-width: 0; }
   .tx b { font-weight: 600; font-size: 14.5px; line-height: 1.25; }
   .tx small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }

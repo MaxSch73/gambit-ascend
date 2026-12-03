@@ -15,13 +15,8 @@ export interface GameReview {
   moments: KeyMoment[];
 }
 
-export const MATE_CP = 10000;
-
-/** Gewinnchance in [-1, 1] aus Sicht von Weiß (gleiche Kurve wie lichess, Idee übernommen). */
-export function winChance(cp: number): number {
-  const c = Math.max(-2000, Math.min(2000, cp));
-  return 2 / (1 + Math.exp(-0.00368208 * c)) - 1;
-}
+import { MATE_CP, winChance } from './winchance.ts';
+export { MATE_CP, winChance };
 
 /** Fehlerstufe nach Verlust an Gewinnchance für den Ziehenden. */
 export function classify(before: number, after: number, mover: Color): Mark | null {

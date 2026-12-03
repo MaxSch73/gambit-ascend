@@ -611,8 +611,8 @@
   }
   .ab:hover { background: var(--panel-2); }
   .ab .ic { width: 14px; height: 14px; margin-top: 3px; flex: none; }
-  .ab.hero { border-left: 3px solid var(--hero); } .ab.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
-  .ab.champ { border-left: 3px solid var(--champ); } .ab.champ .ic { color: var(--champ); --icon-rim: var(--ink); }
+  .ab.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .ab.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
+  .ab.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .ab.champ .ic { color: var(--champ); --icon-rim: var(--ink); }
   .tx { display: grid; gap: 1px; min-width: 0; }
   .tx b { font-weight: 600; font-size: 15px; line-height: 1.25; }
   .tx small { color: var(--muted); font-size: 13px; line-height: 1.35; }
@@ -629,7 +629,7 @@
   .offer {
     display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap;
     padding: 7px 8px 7px 11px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--muted);
-    border-left: 3px solid var(--ink); font-size: 14px;
+    border-color: color-mix(in srgb, var(--ink) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--ink) 10%, transparent), color-mix(in srgb, var(--ink) 10%, transparent)); font-size: 14px;
   }
   .offer-msg { font-weight: 600; min-width: 0; }
   .offer-btns { display: flex; gap: 6px; }
@@ -647,7 +647,7 @@
   .replay-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--evo-hi); flex: none; }
   .btn.primary { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
   .btn.primary:hover { opacity: .92; background: var(--ink); }
-  .btn.danger { border-color: var(--danger); color: #f6b3a8; }
+  .btn.danger { border-color: var(--danger); color: var(--danger-ink); }
   .bic { width: 14px; height: 14px; display: block; flex: none; }
 
   @media (max-width: 639px), (orientation: portrait), (max-height: 519px) {

@@ -92,11 +92,9 @@
 <style>
   .strip {
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 48px; padding: 6px 10px; box-sizing: border-box;
-    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); position: relative;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); position: relative; transition: border-color var(--dur-s) var(--ease);
   }
-  .strip.active::before {
-    content: ''; position: absolute; left: -1px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--ink);
-  }
+  .strip.active { border-color: color-mix(in srgb, var(--ink) 70%, var(--line)); }
   .head { display: flex; align-items: center; gap: 4px 8px; min-width: 0; flex: 1 1 0; flex-wrap: wrap; }
   .who { display: flex; align-items: center; gap: 7px; min-width: 0; }
   .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
@@ -110,12 +108,12 @@
   :global(.no-motion) .think i { animation: none; opacity: .8; }
   @media (prefers-reduced-motion: reduce) { .think i { animation: none; opacity: .8; } }
   .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(241 233 218 / .45); }
-  .dot.w { background: #f4efe4; } .dot.b { background: var(--table); }
+  .dot.w { background: var(--ink); } .dot.b { background: var(--table); }
 
   .mat { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
   .cap-pill {
     display: inline-flex; align-items: center; padding: 1px 4px; border-radius: 3px;
-    background: #dfd2b8; box-shadow: inset 0 0 0 1px rgb(27 23 20 / .25);
+    background: var(--tile); box-shadow: inset 0 0 0 1px rgb(27 23 20 / .25);
   }
   .cap-pill img { width: 14px; height: 14px; display: block; margin-left: 1px; }
   .cap-pill img:first-child { margin-left: 0; }
@@ -136,7 +134,7 @@
     background: var(--table); border: 1px solid var(--line); min-width: 58px; text-align: center;
   }
   .clock.run { color: var(--ink); border-color: var(--muted); }
-  .clock.low { color: #f6b3a8; border-color: rgb(216 67 47 / .6); background: rgb(216 67 47 / .1); }
+  .clock.low { color: var(--danger-ink); border-color: rgb(216 67 47 / .6); background: rgb(216 67 47 / .1); }
 
   /* Schmal (Mobil hoch oder flaches Querformat): Farbname weg, Rest bleibt einzeilig */
   @media (max-width: 639px), (orientation: portrait), (max-height: 519px) {

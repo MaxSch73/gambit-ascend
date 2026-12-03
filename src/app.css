@@ -11,7 +11,8 @@
 :root {
   /* Tisch (Stil B: Dunkelviolett mit Gold) */
   --table: #170f1c; --panel: #241829; --panel-2: #2f2036; --line: #46314f;
-  --ink: #f6ecdc; --ink-2: #e2d8c7; --danger-ink: #f7c3ba; --evo-edge: #8f6a14; --muted: #bdacc0; --ink-dark: #170f1c; --on-evo: #231606; --ok: #8fd19e;
+  --ink: #f6ecdc; --ink-2: #e2d8c7; --danger-ink: #f7c3ba; --evo-edge: #8f6a14; --muted: #bdacc0; --ink-dark: #170f1c; --on-evo: #231606; --on-mech: #fff; --ok: #8fd19e;
+  --tile: #e2d5bb; /* helle Kachel hinter Figurensymbolen in Chips und Spielerleiste */
 
   /* Mechaniken: nur für Spielzustand */
   --evo: #e8b84a; --evo-hi: #f4c860; --evo-lo: #2b2117;

@@ -102,7 +102,7 @@
   .n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 700 14px var(--mono); background: var(--line); grid-row: 1 / 2; }
   .done .n { background: var(--ok); color: #10261a; }
   b { font-weight: 600; align-self: center; }
-  .tag { display: inline-block; margin-left: 6px; font: 700 11px var(--ui); padding: 1px 8px; border-radius: var(--r-pill); background: var(--evo); color: var(--on-evo); }
+  .tag { display: inline-block; margin-left: 6px; font: 700 12px var(--ui); padding: 1px 8px; border-radius: var(--r-pill); background: var(--evo); color: var(--on-evo); }
   small, a { grid-column: 1 / -1; color: var(--muted); font-size: 13px; line-height: 1.35; }
   a { text-decoration: underline; min-height: 24px; }
   a:hover { color: var(--ink); }

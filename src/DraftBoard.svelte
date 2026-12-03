@@ -348,7 +348,7 @@
     background: rgb(217 162 58 / .14); color: var(--evo-hi);
   }
   .phase-badge.ban {
-    border-color: var(--danger); background: rgb(216 67 47 / .14); color: #f4a498;
+    border-color: var(--danger); background: rgb(216 67 47 / .14); color: var(--danger-ink);
   }
   .phase-badge.done {
     border-color: var(--muted); background: var(--panel-2); color: var(--ink);
@@ -367,7 +367,7 @@
   .disc {
     width: 11px; height: 11px; border-radius: 50%; flex: none; display: inline-block;
   }
-  .disc.w { background: #f4ecdc; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .35); }
+  .disc.w { background: var(--ink); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .35); }
   .disc.b { background: #26211d; box-shadow: inset 0 0 0 1.5px #a3968a; }
 
   .bans {
@@ -380,7 +380,7 @@
   .ban-chip {
     display: inline-flex; align-items: center; gap: 5px;
     padding: 2px 8px; border-radius: 4px; font-size: 12.5px;
-    background: rgb(216 67 47 / .1); border: 1px solid rgb(216 67 47 / .45); color: #e9c2bc;
+    background: rgb(216 67 47 / .1); border: 1px solid rgb(216 67 47 / .45); color: var(--danger-ink);
   }
   .ban-chip .bn { text-decoration: line-through; text-decoration-color: rgb(244 164 152 / .7); }
   .ban-chip .ic { width: 11px; height: 11px; flex: none; }
@@ -415,7 +415,7 @@
   .col-head { display: flex; align-items: center; gap: 8px; }
   .col h2 { margin: 0; font: 400 18px/1.2 var(--display); }
   .slot-done {
-    margin-left: auto; font-size: 11.5px; color: var(--muted);
+    margin-left: auto; font-size: 12px; color: var(--muted);
     padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line);
   }
   .col-head .ic, .tab .ic { width: 13px; height: 13px; flex: none; }
@@ -427,14 +427,14 @@
 
   .opt {
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
-    padding: 9px 11px 9px 9px; border-radius: var(--r-s); border: 1px solid var(--line); border-left-width: 3px;
+    padding: 9px 11px 9px 9px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--panel); cursor: pointer;
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
   }
   .opt:hover:not(:disabled) { background: var(--panel-2); border-color: var(--muted); }
   .opt.ban-mode:hover:not(:disabled) { border-color: var(--danger); background: rgb(216 67 47 / .09); }
   .opt:disabled { cursor: default; opacity: .6; }
-  .opt.banned { opacity: .48; border-left-color: var(--danger); background: rgb(216 67 47 / .04); }
+  .opt.banned { opacity: .48; border-color: color-mix(in srgb, var(--danger) 60%, var(--line)); background: rgb(216 67 47 / .08); }
   .opt.banned .name { text-decoration: line-through; }
   .opt.banned .diag-wrap { filter: grayscale(.85); opacity: .75; }
   .opt.conflict { opacity: .52; }
@@ -453,15 +453,15 @@
   .cost b { font-weight: 600; margin-right: 2px; }
 
   .tag {
-    margin-left: auto; font-size: 11px; font-weight: 600; line-height: 1.2;
+    margin-left: auto; font-size: 12px; font-weight: 600; line-height: 1.2;
     padding: 2px 6px; border-radius: 4px; white-space: nowrap;
   }
-  .tag-ban { color: #f4a498; background: rgb(216 67 47 / .18); border: 1px solid rgb(216 67 47 / .45); }
+  .tag-ban { color: var(--danger-ink); background: rgb(216 67 47 / .18); border: 1px solid rgb(216 67 47 / .45); }
   .tag-lock { color: var(--muted); background: var(--table); border: 1px solid var(--line); }
 
   .owners { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
   .pip { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-  .pip.w { background: #f4ecdc; box-shadow: 0 0 0 1px rgb(0 0 0 / .45); }
+  .pip.w { background: var(--ink); box-shadow: 0 0 0 1px rgb(0 0 0 / .45); }
   .pip.b { background: #1d1814; box-shadow: 0 0 0 1.5px #c5b8a8; }
 
   .opt.empty { padding: 9px 12px; color: var(--muted); }
@@ -477,7 +477,7 @@
       border-bottom-width: 3px; background: var(--panel); cursor: pointer; min-width: 0;
     }
     .tab .tt { font-weight: 600; font-size: 13.5px; }
-    .tab .cv { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tab .cv { grid-column: 1 / -1; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tab.on.evo { border-bottom-color: var(--evo); }
     .tab.on.hero { border-bottom-color: var(--hero); }
     .tab.on.champ { border-bottom-color: var(--champ); }

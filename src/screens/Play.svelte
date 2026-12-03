@@ -171,8 +171,8 @@
   .result p { margin: 4px 0 0; color: var(--muted); }
   .result .row { justify-content: center; margin-top: 10px; gap: 8px; }
   .elo-line { color: var(--ink) !important; }
-  .elo-line .up { color: #6fbf73; }
-  .elo-line .down { color: #d0503c; }
+  .elo-line .up { color: var(--ok); }
+  .elo-line .down { color: var(--danger-ink); }
   .card-stats { margin: 12px auto 0; border-collapse: collapse; font-size: 13px; text-align: left; }
   .card-stats th, .card-stats td { padding: 3px 8px; border-bottom: 1px solid var(--line); }
   .card-stats thead th { color: var(--muted); font-weight: 600; }

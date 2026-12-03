@@ -86,7 +86,7 @@
   .b .n {
     position: absolute; left: 100%; top: 50%; transform: translate(2px, -50%);
     font: 600 clamp(9.5px, 16cqw, 12.5px)/1.05 var(--ui); font-style: normal;
-    background: var(--nb, var(--champ)); color: #fff; padding: 1px 4px; border-radius: 99px;
+    background: var(--nb, var(--champ)); color: var(--on-mech); padding: 1px 4px; border-radius: 99px;
     box-shadow: 0 0 0 1px rgb(27 23 20 / .6);
   }
   /* Restzüge links neben den Zustandssymbolen oben rechts */

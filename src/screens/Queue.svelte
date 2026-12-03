@@ -98,7 +98,7 @@
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .seg-card:hover { background: var(--panel-2); border-color: var(--muted); }
-  .seg-card.on { background: var(--panel-2); border-color: var(--ink); box-shadow: inset 3px 0 0 var(--ink); }
+  .seg-card.on { background: var(--panel-2); border-color: var(--ink); }
   .seg-card b { font-size: 14.5px; font-weight: 600; }
   .seg-card small { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
   .pills { display: flex; flex-wrap: wrap; gap: 6px; }

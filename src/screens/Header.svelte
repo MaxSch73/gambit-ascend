@@ -105,13 +105,13 @@
 
 <style>
   .top { position: relative; z-index: 30; min-height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 20px; border-bottom: 1px solid var(--line); }
-  .logo { all: unset; cursor: pointer; font: 400 22px/1 var(--display); white-space: nowrap; margin-right: 14px; }
+  .logo { all: unset; cursor: pointer; padding: 11px 0; font: 400 22px/1 var(--display); white-space: nowrap; margin-right: 14px; }
   .logo.static { cursor: default; }
   .logo:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 3px; border-radius: 3px; }
   .logo em { font-style: normal; color: var(--evo-hi); }
   .grps { display: flex; gap: 2px; align-items: center; }
   .lk {
-    position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill);
+    position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--r-pill);
     text-decoration: none; font-size: 15px; color: var(--muted); transition: background-color var(--dur-s) var(--ease), color var(--dur-s) var(--ease);
   }
   .lk:hover { color: var(--ink); background: var(--panel); }
@@ -120,7 +120,7 @@
   .sp { flex: 1; }
   .tools { display: flex; align-items: center; gap: 2px; }
   .tool {
-    all: unset; cursor: pointer; box-sizing: border-box; min-height: 40px; min-width: 40px; padding: 0 12px; border-radius: var(--r-pill); color: var(--muted); font-size: 14px;
+    all: unset; cursor: pointer; box-sizing: border-box; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: var(--r-pill); color: var(--muted); font-size: 14px;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background-color var(--dur-s) var(--ease), color var(--dur-s) var(--ease);
   }
   .tool:hover { color: var(--ink); background: var(--panel); }
@@ -135,7 +135,7 @@
   :global(.menu a) { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 10px 12px; border-radius: var(--r-m); text-decoration: none; align-items: center; color: var(--ink); }
   :global(.menu a:hover), :global(.menu a:focus-visible) { background: var(--panel-2); outline: none; }
   :global(.menu a:focus-visible) { box-shadow: inset 0 0 0 2px var(--evo-hi); }
-  :global(.menu a[aria-current='page']) { box-shadow: inset 3px 0 0 var(--evo); }
+  :global(.menu a[aria-current='page']) { background: color-mix(in srgb, var(--evo) 14%, transparent); color: var(--ink); }
   :global(.menu a b) { font-weight: 600; font-size: 15px; }
   :global(.menu a small) { grid-column: 1; color: var(--muted); font-size: 13px; line-height: 1.35; }
   :global(.menu a i) { grid-row: 1 / 3; grid-column: 2; font-size: 12px; font-style: normal; color: var(--evo-hi); }
@@ -144,7 +144,7 @@
     .grps { display: none; }
     .lbl { display: none; }
     .logo { font-size: 19px; margin-right: 4px; }
-    .tool { padding: 0 8px; min-width: 36px; }
+    .tool { padding: 0 8px; min-width: 44px; }
     /* In Partie, Draft und Lobby fehlt die Tab-Leiste, dafür steht das Einstellungs-Symbol oben: Anmelden ist dort entbehrlich. */
     .ingame .acct { display: none; }
   }

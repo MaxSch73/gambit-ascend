@@ -154,7 +154,7 @@
   .rh { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); min-width: 0; }
   .who { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(241 233 218 / .45); }
-  .dot.w { background: #f4efe4; } .dot.b { background: var(--table); }
+  .dot.w { background: var(--ink); } .dot.b { background: var(--table); }
   .tg {
     margin-left: auto; flex: none; width: 28px; height: 28px; padding: 5px; border: 0; border-radius: 4px;
     background: transparent; color: var(--muted); cursor: pointer;
@@ -167,13 +167,13 @@
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; align-content: start; overflow: auto; min-height: 0; }
   .card {
     display: grid; gap: 2.5px; padding: 6px 10px 7px; border-radius: var(--r-s); min-width: 0;
-    background: var(--panel); border: 1px solid var(--line); border-left: 3px solid;
+    background: var(--panel); border: 1px solid var(--line);
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .card:hover, .card:focus-visible { background: var(--panel-2); outline: none; border-right-color: var(--muted); border-top-color: var(--muted); border-bottom-color: var(--muted); }
-  .card.evo { border-left-color: var(--evo); } .card.evo .ic { color: var(--evo-hi); }
-  .card.hero { border-left-color: var(--hero); } .card.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
-  .card.champ { border-left-color: var(--champ); } .card.champ .ic { color: var(--ink-dark); --icon-rim: var(--champ-hi); }
+  .card.evo { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); } .card.evo .ic { color: var(--evo-hi); }
+  .card.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .card.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
+  .card.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .card.champ .ic { color: var(--ink-dark); --icon-rim: var(--champ-hi); }
   .card.champ.on .ic { color: var(--champ); --icon-rim: var(--ink); }
   .card.off { opacity: .6; } .card.off .nm { text-decoration: line-through; }
 
@@ -181,13 +181,13 @@
   .ic { width: 13px; height: 13px; flex: none; }
   .ptile {
     width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 4px; background: #e4d7be; box-shadow: inset 0 0 0 1px rgb(27 23 20 / .24);
+    border-radius: 4px; background: var(--tile); box-shadow: inset 0 0 0 1px rgb(27 23 20 / .24);
   }
   .ptile img { width: 20px; height: 20px; display: block; }
   .nm { font-weight: 600; font-size: 15px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .meta { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
   .tx, .st { margin: 0; font-size: 13.5px; line-height: 1.38; }
-  .tx { color: #e2d8c9; }
+  .tx { color: var(--ink-2); }
   .cost { color: var(--champ-hi); }
   .st { font-size: 12.5px; line-height: 1.3; color: var(--muted); }
   .card.evo.on .st { color: var(--evo-hi); }
@@ -197,10 +197,10 @@
   /* Chips: Farbe je Slot, Zustand als Text plus ●/○, Ladung als Segmente */
   .chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   .chip {
-    --c: var(--evo); --f: #231606; position: relative; display: grid; gap: 1px; justify-items: start; text-align: left;
+    --c: var(--evo); --f: var(--on-evo); position: relative; display: grid; gap: 1px; justify-items: start; text-align: left;
     min-height: 44px; padding: 4px 10px; border-radius: var(--r-m); border: 2px solid var(--c); background: transparent; color: var(--ink); cursor: pointer; min-width: 0;
   }
-  .chip.hero { --c: var(--hero); --f: #fff; } .chip.champ { --c: var(--champ); --f: #fff; }
+  .chip.hero { --c: var(--hero); --f: var(--on-mech); } .chip.champ { --c: var(--champ); --f: var(--on-mech); }
   .chip.on { background: var(--c); color: var(--f); }
   .chip:hover { filter: brightness(1.1); }
   .cn { display: inline-flex; align-items: center; gap: 4px; font: 600 13px/1.2 var(--ui); overflow-wrap: anywhere; max-width: 100%; }

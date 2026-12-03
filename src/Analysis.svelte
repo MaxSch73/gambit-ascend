@@ -8,7 +8,8 @@
   // Auswertung nach der Partie: Bewertungsleiste, Bewertungsgraph, Einstufung des gezeigten Zugs, Schlüsselmomente.
   import { play, type Action, type State } from './core/chess';
   import { displaySan } from './lib/san';
-  import { MATE_CP, winChance, type GameReview } from './lib/review';
+  import { MATE_CP, winChance } from './lib/winchance';
+  import type { GameReview } from './lib/review';
   import { keyMomentLabel, t, type Lang } from './lib/i18n';
   import { prefs } from './lib/prefs.svelte';
 
@@ -149,12 +150,12 @@
 </section>
 
 <style>
-  .ana { display: grid; gap: 6px; --m-blunder: #d8432f; --m-mistake: #c98a1e; --m-inaccuracy: #4f86e8; }
+  .ana { display: grid; gap: 6px; --m-blunder: var(--danger); --m-mistake: #c98a1e; --m-inaccuracy: #4f86e8; }
   .note { margin: 0; font-size: 13px; color: var(--muted); }
 
   .bar { position: relative; height: 18px; border-radius: 4px; background: var(--ink-dark); border: 1px solid var(--line); overflow: hidden; }
   .fill { position: absolute; inset: 0 auto 0 0; background: var(--ink); transition: width var(--dur-m) var(--ease); }
-  .val { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: 11.5px; font-weight: 600; color: var(--ink-dark); }
+  .val { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 600; color: var(--ink-dark); }
   .val.dark { color: var(--ink); }
 
   .plot { position: relative; height: 72px; border-radius: 4px; background: var(--ink-dark); border: 1px solid var(--line); cursor: pointer; touch-action: pan-y; }
@@ -190,12 +191,12 @@
 
   .moments { display: flex; flex-wrap: wrap; gap: 6px; }
   .mchip {
-    height: 28px; padding: 0 9px; border-radius: 4px; border: 1px solid var(--line); border-left-width: 3px;
+    height: 28px; padding: 0 9px; border-radius: 4px; border: 1px solid var(--line);
     background: var(--panel); font-size: 12.5px; cursor: pointer; white-space: nowrap;
   }
   .mchip:hover, .mchip.on { background: var(--panel-2); }
-  .mchip.blunder { border-left-color: var(--danger); }
-  .mchip.mistake { border-left-color: var(--evo); }
-  .mchip.brilliant { border-left-color: var(--hero); }
-  .mchip.turning { border-left-color: var(--muted); }
+  .mchip.blunder { border-color: color-mix(in srgb, var(--danger) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--danger) 10%, transparent), color-mix(in srgb, var(--danger) 10%, transparent)); }
+  .mchip.mistake { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
+  .mchip.brilliant { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); }
+  .mchip.turning { border-color: color-mix(in srgb, var(--muted) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--muted) 10%, transparent), color-mix(in srgb, var(--muted) 10%, transparent)); }
 </style>

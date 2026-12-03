@@ -84,9 +84,9 @@
   b { font-weight: 600; font-size: 17px; }
   small { grid-column: 2; color: var(--muted); font-size: 14px; line-height: 1.35; }
   .stat { grid-row: 1 / 3; grid-column: 3; font: 500 13px var(--mono); color: var(--muted); text-align: right; }
-  a.next { box-shadow: inset 3px 0 0 var(--evo); background: linear-gradient(90deg, #e8b84a1f, transparent 60%); }
+  a.next { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--evo) 60%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--evo) 12%, transparent), transparent 60%); }
   a.next .n { background: var(--evo); color: var(--on-evo); }
-  .badge { display: inline-block; font: 700 11px var(--ui); padding: 2px 10px; border-radius: var(--r-pill); background: var(--evo); color: var(--on-evo); margin-left: 8px; vertical-align: 2px; }
+  .badge { display: inline-block; font: 700 12px var(--ui); padding: 2px 10px; border-radius: var(--r-pill); background: var(--evo); color: var(--on-evo); margin-left: 8px; vertical-align: 2px; }
   h2 { font: 400 24px/1.2 var(--display); margin: 22px 0 0; display: flex; gap: 10px; align-items: baseline; }
   .cnt { font: 500 14px var(--mono); color: var(--muted); }
   .ach { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
@@ -94,6 +94,6 @@
   .ach li.got { border: 1px solid var(--evo-edge); background: var(--panel); color: var(--ink); }
   .ach b { font-weight: 700; font-size: 16px; }
   .ach small { grid-column: 1; font-size: 13px; line-height: 1.4; }
-  .ach .st { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+  .ach .st { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
   .ach li.got .st { color: var(--evo-hi); }
 </style>
