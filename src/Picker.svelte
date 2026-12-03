@@ -196,7 +196,7 @@
   .opt {
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
     padding: 9px 11px 9px 9px; border-radius: var(--r-s); border: 1px solid var(--line); border-left-width: 3px;
-    background: var(--panel); cursor: pointer; transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
+    background: var(--panel); cursor: pointer; transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .opt.card { cursor: default; }
   .opt:not(.card):hover { background: var(--panel-2); }

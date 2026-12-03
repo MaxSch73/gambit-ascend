@@ -143,7 +143,7 @@
     background: var(--panel); cursor: pointer; font-size: 14px; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     width: 100%;
-    transition: background-color 120ms var(--ease), border-color 120ms var(--ease), opacity 120ms var(--ease);
+    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
   }
   .btn:hover:not(:disabled) { background: var(--panel-2); }
   .btn.open { border-color: var(--muted); background: var(--panel-2); }
@@ -165,7 +165,7 @@
     padding: 7px 8px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--table); cursor: pointer; font-size: 13px; line-height: 1.25;
     min-width: 0;
-    transition: background-color 110ms var(--ease), border-color 110ms var(--ease);
+    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .item:hover:not(:disabled) { background: var(--panel-2); border-color: var(--muted); }
   .item:disabled { opacity: .45; cursor: default; }

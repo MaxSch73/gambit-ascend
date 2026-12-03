@@ -37,7 +37,7 @@
   button.ghost {
     border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
-    transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
+    transition: background-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
   }
   button.ghost { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 500; }
   button.ghost:hover:not(:disabled) { background: var(--panel); }

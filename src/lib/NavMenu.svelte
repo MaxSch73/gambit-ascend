@@ -55,13 +55,13 @@
   .nm-btn {
     all: unset; cursor: pointer; box-sizing: border-box; min-height: 40px; padding: 0 12px; border-radius: var(--r-pill);
     display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--muted);
-    transition: background-color 120ms var(--ease), color 120ms var(--ease);
+    transition: background-color var(--dur-s) var(--ease), color var(--dur-s) var(--ease);
   }
   .nm-btn:hover, .nm-btn[aria-expanded='true'] { color: var(--ink); background: var(--panel); }
   .nm-btn:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
   .nm.cur .nm-btn { color: var(--ink); }
   .nm.cur:not(.plain)::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--g); }
-  .chev { width: 12px; height: 12px; display: block; transition: transform 250ms var(--ease); transform: rotate(180deg); }
+  .chev { width: 12px; height: 12px; display: block; transition: transform var(--dur-m) var(--ease); transform: rotate(180deg); }
   .nm-btn[aria-expanded='true'] .chev { transform: none; }
   .menu {
     position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; width: min(340px, calc(100vw - 24px)); padding: 8px;

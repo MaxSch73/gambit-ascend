@@ -158,7 +158,7 @@
   button.primary:not(.big), button.ghost {
     border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
-    transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
+    transition: background-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
   }
   button.primary:not(.big):hover:not(:disabled) { opacity: .92; }
   button.ghost { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 500; }
@@ -176,7 +176,7 @@
   .pill {
     height: 34px; padding: 0 12px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--table); color: var(--ink); cursor: pointer; font-size: 14px; white-space: nowrap;
-    transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
+    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .pill:hover { background: var(--panel-2); border-color: var(--muted); }
   .pill.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }

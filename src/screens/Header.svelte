@@ -112,7 +112,7 @@
   .grps { display: flex; gap: 2px; align-items: center; }
   .lk {
     position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill);
-    text-decoration: none; font-size: 15px; color: var(--muted); transition: background-color 120ms var(--ease), color 120ms var(--ease);
+    text-decoration: none; font-size: 15px; color: var(--muted); transition: background-color var(--dur-s) var(--ease), color var(--dur-s) var(--ease);
   }
   .lk:hover { color: var(--ink); background: var(--panel); }
   .lk.cur { color: var(--ink); }
@@ -121,7 +121,7 @@
   .tools { display: flex; align-items: center; gap: 2px; }
   .tool {
     all: unset; cursor: pointer; box-sizing: border-box; min-height: 40px; min-width: 40px; padding: 0 12px; border-radius: var(--r-pill); color: var(--muted); font-size: 14px;
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background-color 120ms var(--ease), color 120ms var(--ease);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background-color var(--dur-s) var(--ease), color var(--dur-s) var(--ease);
   }
   .tool:hover { color: var(--ink); background: var(--panel); }
   .tool:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }

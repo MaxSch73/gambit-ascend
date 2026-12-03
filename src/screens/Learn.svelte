@@ -76,7 +76,7 @@
   .list li { border-bottom: 1px solid var(--line); }
   a, .row {
     all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 44px 1fr auto; gap: 0 14px; align-items: center;
-    padding: 14px 8px; min-height: 72px; color: var(--ink); transition: background-color 120ms var(--ease);
+    padding: 14px 8px; min-height: 72px; color: var(--ink); transition: background-color var(--dur-s) var(--ease);
   }
   a:hover, .row:hover { background: var(--panel-2); }
   a:focus-visible, .row:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: -2px; }

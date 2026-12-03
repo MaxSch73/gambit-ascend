@@ -389,7 +389,7 @@
   .side-card {
     display: grid; gap: 7px; padding: 9px 11px; border-radius: var(--r-s);
     border: 1px solid var(--line); background: var(--panel);
-    transition: border-color 140ms var(--ease);
+    transition: border-color var(--dur-s) var(--ease);
   }
   .side-card.acting { border-color: var(--evo); background: rgb(217 162 58 / .06); }
   .side-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
@@ -429,7 +429,7 @@
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
     padding: 9px 11px 9px 9px; border-radius: var(--r-s); border: 1px solid var(--line); border-left-width: 3px;
     background: var(--panel); cursor: pointer;
-    transition: background-color 120ms var(--ease), border-color 120ms var(--ease), opacity 120ms var(--ease);
+    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
   }
   .opt:hover:not(:disabled) { background: var(--panel-2); border-color: var(--muted); }
   .opt.ban-mode:hover:not(:disabled) { border-color: var(--danger); background: rgb(216 67 47 / .09); }

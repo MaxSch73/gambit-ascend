@@ -55,9 +55,10 @@
   .err { min-height: 1.5em; font-size: 14px; color: var(--champ-hi); }
   .btn {
     justify-self: start; min-height: 48px; padding: 0 28px; border-radius: var(--r-pill); border: 0; background: var(--evo); color: var(--on-evo);
-    font-weight: 700; font-size: 16px; cursor: pointer; box-shadow: 0 3px 0 var(--evo-edge); transition: transform 200ms var(--ease);
+    font-weight: 700; font-size: 16px; cursor: pointer; box-shadow: 0 3px 0 var(--evo-edge); transition: transform var(--dur-m) var(--ease), box-shadow var(--dur-m) var(--ease);
   }
-  .btn:hover { transform: translateY(-1px); }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 0 var(--evo-edge); }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--evo-edge); }
   .card > .btn:last-child { margin-top: auto; }
   .back { justify-self: start; min-height: 44px; padding: 0 18px; border-radius: var(--r-pill); border: 2px solid var(--line); background: none; color: var(--ink); cursor: pointer; font-size: 15px; }
   .back:hover { background: var(--panel); }

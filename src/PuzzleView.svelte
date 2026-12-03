@@ -579,7 +579,7 @@
     height: 34px; padding: 0 10px; border-radius: var(--r-s);
     border: 1px solid var(--line); border-left-width: 3px;
     background: var(--panel); cursor: pointer; font-size: 13px; white-space: nowrap;
-    transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
+    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .pill:hover { background: var(--panel-2); }
   .pill.evo { border-left-color: var(--evo); }
@@ -651,7 +651,7 @@
   .ab {
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
     padding: 8px 10px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--line); cursor: pointer;
-    transition: background-color 120ms var(--ease);
+    transition: background-color var(--dur-s) var(--ease);
   }
   .ab:hover { background: var(--panel-2); }
   .ab .ic { width: 14px; height: 14px; margin-top: 3px; flex: none; }

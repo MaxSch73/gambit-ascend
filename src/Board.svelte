@@ -498,7 +498,7 @@
     touch-action: none; user-select: none; -webkit-user-select: none;
     border-radius: 3px; overflow: hidden; outline: none;
     box-shadow: 0 0 0 1px rgb(0 0 0 / .5), 0 14px 34px rgb(0 0 0 / .4);
-    transition: box-shadow 120ms var(--ease);
+    transition: box-shadow var(--dur-s) var(--ease);
   }
   .board.history {
     box-shadow: 0 0 0 2px rgb(163 150 138 / .55), 0 8px 22px rgb(0 0 0 / .32);

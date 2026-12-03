@@ -159,7 +159,7 @@
     margin-left: auto; flex: none; width: 28px; height: 28px; padding: 5px; border: 0; border-radius: 4px;
     background: transparent; color: var(--muted); cursor: pointer;
   }
-  .tg :global(svg) { transform: rotate(90deg); transition: transform 120ms var(--ease); }
+  .tg :global(svg) { transform: rotate(90deg); transition: transform var(--dur-s) var(--ease); }
   .tg[aria-pressed='true'] :global(svg) { transform: rotate(-90deg); }
   .tg:hover { color: var(--ink); background: var(--panel-2); }
   .none { margin: 0; font-size: 13.5px; color: var(--muted); }
@@ -168,7 +168,7 @@
   .card {
     display: grid; gap: 2.5px; padding: 6px 10px 7px; border-radius: var(--r-s); min-width: 0;
     background: var(--panel); border: 1px solid var(--line); border-left: 3px solid;
-    transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
+    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .card:hover, .card:focus-visible { background: var(--panel-2); outline: none; border-right-color: var(--muted); border-top-color: var(--muted); border-bottom-color: var(--muted); }
   .card.evo { border-left-color: var(--evo); } .card.evo .ic { color: var(--evo-hi); }
