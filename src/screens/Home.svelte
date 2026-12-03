@@ -139,7 +139,7 @@
   .bots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 auto 8px; max-width: 860px; }
   .bot {
     display: grid; justify-items: center; gap: 2px; padding: 12px 6px 10px; border-radius: var(--r-l); background: var(--panel); color: var(--ink);
-    border: 2px solid transparent; position: relative; cursor: pointer; min-height: 44px; transition: background-color .2s var(--ease), border-color .2s var(--ease), transform .25s var(--ease);
+    border: 2px solid transparent; position: relative; cursor: pointer; min-height: 44px; transition: background-color var(--dur-m) var(--ease), border-color var(--dur-m) var(--ease), transform var(--dur-m) var(--ease);
   }
   .bot:hover { background: var(--panel-2); }
   .bot[aria-checked='true'] { border-color: var(--evo); background: var(--panel-2); }
@@ -157,7 +157,7 @@
   .time button[aria-checked='true'] { border-color: var(--evo); background: var(--panel-2); }
   .btn {
     font: 700 18px var(--ui); padding: 15px 40px; min-height: 44px; border-radius: var(--r-pill); border: 0; background: var(--evo); color: var(--on-evo); cursor: pointer;
-    box-shadow: 0 4px 0 var(--evo-edge); transition: transform .25s var(--ease), box-shadow .25s var(--ease);
+    box-shadow: 0 4px 0 var(--evo-edge); transition: transform var(--dur-m) var(--ease), box-shadow var(--dur-m) var(--ease);
   }
   .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--evo-edge); }
   .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--evo-edge); }
@@ -177,6 +177,7 @@
     all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 2px; padding: 12px 16px; border-radius: var(--r-m); background: var(--panel);
     border: 1px solid var(--line); min-height: 64px; color: var(--ink);
   }
+  .mini { transition: background-color var(--dur-m) var(--ease); }
   .mini:hover { background: var(--panel-2); }
   .mini:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
   .mini b { font-weight: 600; }
@@ -187,9 +188,9 @@
   .fan { position: relative; height: 215px; margin: 0 0 56px; display: flex; justify-content: center; align-items: flex-end; overflow-x: clip; }
   .card {
     --c1: #f0c25a; --c2: #d9a23a; --fg: #231606; --fg2: #33230a; position: absolute; bottom: 0; width: 280px; min-height: 170px; box-sizing: border-box; cursor: default; padding: 14px 16px; border-radius: var(--r-l); color: var(--fg);
-    text-align: left; transform: translate(var(--x, 0), var(--y, 0)); transition: transform .6s var(--ease); animation: deal .9s var(--ease) both;
+    text-align: left; transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--rot, 0deg)); transition: transform var(--dur-m) var(--ease); animation: deal .9s var(--ease) backwards;
   }
-  .card::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--r-l); background: linear-gradient(170deg, var(--c1), var(--c2)); box-shadow: 0 0 0 1px #0004, 0 24px 28px -16px #000c; transform: rotate(var(--rot, 0deg)); }
+  .card::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--r-l); background: linear-gradient(170deg, var(--c1), var(--c2)); box-shadow: 0 0 0 1px #0004, 0 24px 28px -16px #000c; }
   .card.hero { --c1: #2f6bd8; --c2: #1b43a0; --fg: #fff; --fg2: #eaf0ff; }
   .card.champ { --c1: #c4304c; --c2: #7e1527; --fg: #fff; --fg2: #ffe9ed; }
   .card .kind { font: 700 12px var(--ui); color: var(--fg2); }
@@ -200,25 +201,25 @@
   .f2 { z-index: 2; animation-delay: .5s; }
   .f3 { --x: 292px; --y: 18px; --rot: 4deg; animation-delay: .62s; }
   .f1 { animation-delay: .38s; }
-  /* Hover hebt die Karte nach vorn (nur transform) */
-  .card:hover { z-index: 3; --y: -10px; transition-duration: .3s; }
+  /* Hover hebt die Karte samt Text an (nur transform). Einblenden mit `backwards`: `both` hielte transform fest, der Hover spränge. */
+  .card:hover { z-index: 3; --y: -10px; }
   @keyframes deal { from { opacity: 0; transform: translate(0, 60px) scale(.9); } }
   /* Auftritt der Startseite: Blöcke steigen nacheinander auf, Bots einzeln */
-  .home > :is(h1, .h2, .style, .startrow, .picks, .opts, .again, .more) { animation: rise .6s var(--ease) both; }
+  .home > :is(h1, .h2, .style, .startrow, .picks, .opts, .again, .more) { animation: rise .6s var(--ease) backwards; }
   .home > .h2 { animation-delay: .08s; }
   .home > .style { animation-delay: .22s; }
   .home > .startrow { animation-delay: .26s; }
   .home > :is(.picks, .opts) { animation-delay: .32s; }
   .home > :is(.again, .more) { animation-delay: .36s; }
-  .bot { animation: rise .5s var(--ease) both; animation-delay: calc(.1s + var(--i, 0) * 45ms); }
+  .bot { animation: rise .5s var(--ease) backwards; animation-delay: calc(.1s + var(--i, 0) * 45ms); }
   .bot:hover { transform: translateY(-3px); }
-  .bot :global(svg), .bot :global(img) { transition: transform .3s var(--ease); }
+  .bot :global(svg), .bot :global(img) { transition: transform var(--dur-m) var(--ease); }
   .bot:hover :global(svg), .bot:hover :global(img), .bot[aria-checked='true'] :global(svg) { transform: scale(1.08) rotate(-4deg); }
-  h1 em { display: inline-block; animation: pop .7s var(--ease) both; }
+  h1 em { display: inline-block; animation: pop .7s var(--ease) backwards; }
   h1 .evo { animation-delay: .15s; }
   h1 .hero { animation-delay: .27s; }
   h1 .champ { animation-delay: .39s; }
-  .btn { animation: rise .6s var(--ease) .26s both, glow 2.4s var(--ease) 1.2s 2; }
+  .btn { animation: rise .6s var(--ease) .26s backwards, glow 2.4s var(--ease) 1.2s 2; }
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
   @keyframes pop { from { opacity: 0; transform: translateY(.35em) scale(.85); } }
   @keyframes glow { 50% { transform: scale(1.04); } }
@@ -227,6 +228,7 @@
   .more { display: none; text-align: left; max-width: 760px; margin: 26px auto 0; }
   .list { display: grid; border-top: 1px solid var(--line); }
   .li { display: grid; gap: 2px; align-items: center; padding: 14px 8px; min-height: 72px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+  .li { transition: background-color var(--dur-m) var(--ease); }
   .li:hover { background: var(--panel-2); }
   .li b { font-weight: 600; font-size: 17px; }
   .li small { color: var(--muted); font-size: 14px; line-height: 1.35; }
