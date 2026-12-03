@@ -7,7 +7,7 @@ Die Seite läuft ohne eigenen Server. Konten, gewertete Partien und die Ranglist
 2. Im Projekt **SQL Editor** öffnen, den Inhalt von [`supabase/schema.sql`](../supabase/schema.sql) einfügen und ausführen. Erneutes Ausführen schadet nicht, auch nach jeder Änderung an der Datei: wieder komplett ausführen.
 3. **Authentication → Sign In / Providers → Email**: „Confirm email“ ausschalten, sonst braucht jede Registrierung eine Bestätigungsmail. Der eingebaute Mailversand von Supabase schafft nur wenige Mails pro Stunde.
 4. **Authentication → URL Configuration**: Als „Site URL“ die Adresse der GitHub-Pages-Seite eintragen, und dieselbe Adresse unter „Redirect URLs“.
-5. Optional Google-Login: **Authentication → Providers → Google** aktivieren. Dafür braucht es in der Google Cloud Console einen OAuth-Client. Supabase zeigt dort die Redirect-URL, die man bei Google einträgt.
+5. Optional Google-Login: **Authentication → Providers → Google** aktivieren. Dafür braucht es in der Google Cloud Console einen OAuth-Client. Supabase zeigt dort die Redirect-URL, die man bei Google einträgt. Erst danach `VITE_GOOGLE_LOGIN=1` in `.env` und als GitHub-Actions-Variable setzen, sonst bleibt der Google-Knopf ausgeblendet (ohne eingeschalteten Anbieter meldet Supabase „provider is not enabled“).
 6. **Project Settings → API**: „Project URL“ und den „anon public“-Key eintragen, lokal in `.env` (Vorlage: `.env.example`) und für den Deploy als GitHub-Actions-Variablen gleichen Namens (**Settings → Secrets and variables → Actions → Variables**):
    ```
    VITE_SUPABASE_URL=https://xxxx.supabase.co

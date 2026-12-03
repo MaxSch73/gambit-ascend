@@ -33,6 +33,8 @@
 
   // Captcha (Cloudflare Turnstile) nur, wenn ein Site-Key eingetragen ist; Einrichtung in docs/ONLINE.md
   const SITEKEY = (import.meta.env?.VITE_TURNSTILE_SITEKEY as string | undefined) ?? '';
+  // Google erst zeigen, wenn der Anbieter in Supabase eingeschaltet ist (docs/ONLINE.md, Schritt 5).
+  const GOOGLE = import.meta.env?.VITE_GOOGLE_LOGIN === '1';
   type Turnstile = { render(el: HTMLElement, o: object): string; reset(id: string): void; remove(id: string): void };
   let captcha = $state<string | undefined>(undefined);
   let captchaBox = $state<HTMLDivElement | null>(null);
@@ -97,8 +99,10 @@
   {:else}
     <h2>{mode === 'in' ? tr.accSignIn : tr.accSignUp}</h2>
     <p class="muted">{tr.accWhy}</p>
-    <button type="button" class="google" disabled={busy} onclick={() => void run(signInGoogle)}>{tr.accGoogle}</button>
-    <div class="or"><span>{tr.accOr}</span></div>
+    {#if GOOGLE}
+      <button type="button" class="google" disabled={busy} onclick={() => void run(signInGoogle)}>{tr.accGoogle}</button>
+      <div class="or"><span>{tr.accOr}</span></div>
+    {/if}
     <form onsubmit={submit}>
       {#if mode === 'up'}
         <label>{tr.yourName}<input bind:value={name} required minlength="2" maxlength="20" autocomplete="nickname" /></label>

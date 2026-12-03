@@ -33,6 +33,7 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_TURNSTILE_SITEKEY: ${{ vars.VITE_TURNSTILE_SITEKEY }}
+          VITE_GOOGLE_LOGIN: ${{ vars.VITE_GOOGLE_LOGIN }}
       # Bot-Partie und Online in zwei Tabs im installierten Chrome gegen dist/ (scripts/smoke.ts)
       - run: npm run smoke
       - uses: actions/configure-pages@v5
