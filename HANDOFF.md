@@ -5,6 +5,11 @@ Die Aufgaben aus [docs/PROMPT-NAECHSTE-SESSION.md](docs/PROMPT-NAECHSTE-SESSION.
 Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) und [STAND.md](STAND.md) lesen. Agenten arbeiten direkt auf `main`, jeder Push geht live. Was wann gebaut wurde, steht in `git log`.
 
 ## Zuletzt erledigt
+- **Impeccable-Audit und Fixes (3. Dezember 2026)**: `PRODUCT.md` und `DESIGN.md` (mit `.impeccable/design.json`) beschreiben Zielgruppe, Grenzen und das Designsystem; Berichte unter `.impeccable/audit/` (nicht committet).
+  - Züge werden Screenreadern angesagt (`moveAnnouncement` in `src/lib/ui.ts`, aria-live in `Game.svelte`).
+  - Übergänge nur noch mit den Motion-Tokens; Grundübergang für alles Anklickbare in `src/app.css`.
+  - Farben auf Tokens, Schrift mindestens 12 px, Seitenstreifen durch volle Rahmen ersetzt, Kopfzeile 44 px, `winChance` in eigenem Modul (Hauptpaket kleiner).
+  - Ungeprüft: echte Screenreader (nur DOM-Inhalt der Live-Region gemessen), Online- und Ranked-Bildschirme nur im Detektor.
 - **Abarbeitung des Session-Prompts (2. Dezember 2026)**:
   - Startseite mit Auftritts-Animationen und vollständigen Kartentexten; Impressum und Datenschutz als Vite-Seiten im Stil der App.
   - `svelte-check` ohne Fehler, als Prüfbefehl in `CLAUDE.md` und im Deploy-Workflow.

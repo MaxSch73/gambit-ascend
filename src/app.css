@@ -53,7 +53,9 @@ html[data-board='tournament'] { --table: #13201a; --panel: #1a2b22; --panel-2: #
   main:not(.play) :where(.pill, .preset, .opt, .btn, .ghost, .back-btn, .sm-btn, .seg-card) { min-height: 44px; }
 }
 html, body { margin: 0; background: var(--table) radial-gradient(ellipse 60% 50% at 50% 0%, #4a2a4f66, transparent 70%) no-repeat; color: var(--ink); font: 16px/1.5 var(--ui); -webkit-font-smoothing: antialiased; overflow-x: clip; }
-h1, h2, h3 { font-family: var(--display); font-weight: 400; }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; text-wrap: balance; }
+p { text-wrap: pretty; }
+::placeholder { color: var(--muted); opacity: 1; }
 body { margin: 0; background: var(--table); color: var(--ink); font: 16px/1.5 var(--ui); -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T10:00:00Z",
+  "title": "Design System: Gambit Ascend",
+  "extensions": {
+    "colorMeta": {
+      "table": { "role": "neutral", "displayName": "Abendtisch" },
+      "panel": { "role": "neutral", "displayName": "Filz" },
+      "panel-2": { "role": "neutral", "displayName": "Filz hell" },
+      "line": { "role": "neutral", "displayName": "Kante" },
+      "ink": { "role": "neutral", "displayName": "Elfenbein" },
+      "muted": { "role": "neutral", "displayName": "Asche" },
+      "evo": { "role": "primary", "displayName": "Kartengold" },
+      "hero": { "role": "secondary", "displayName": "Heldenblau" },
+      "champ": { "role": "tertiary", "displayName": "Championsrot" }
+    },
+    "shadows": [
+      { "name": "button-press", "value": "0 4px 0 var(--evo-edge)", "purpose": "Harter Schatten nur unter dem Hauptknopf; Hover 0 6px 0, Druck 0 1px 0." },
+      { "name": "menu-drop", "value": "0 30px 50px -20px #000", "purpose": "Aufklappmenüs über dem Inhalt." }
+    ],
+    "motion": [
+      { "name": "dur-s", "value": "180ms", "purpose": "Farb-, Rahmen- und Deckkraftwechsel (Hover, Auswahl)." },
+      { "name": "dur-m", "value": "240ms", "purpose": "Bewegung: Hover-Lift, Züge, Pfeile." },
+      { "name": "dur-l", "value": "420ms", "purpose": "Fähigkeiten auf dem Brett." },
+      { "name": "ease", "value": "cubic-bezier(.2, .8, .2, 1)", "purpose": "Ankommen: schnell los, weich aus. Standard." },
+      { "name": "ease-io", "value": "cubic-bezier(.65, 0, .35, 1)", "purpose": "Fähigkeiten: sichtbar anfahren und abbremsen." }
+    ],
+    "breakpoints": [
+      { "name": "narrow", "value": "720px" },
+      { "name": "fan-flat", "value": "899px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Hauptknopf",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Die eine Hauptaktion einer Seite, greifbar mit hartem Schatten.",
+      "html": "<button class=\"ds-btn-primary\">Partie starten</button>",
+      "css": ".ds-btn-primary { font: 700 18px var(--ui, sans-serif); padding: 15px 40px; border: 0; border-radius: 99px; background: var(--evo, #e8b84a); color: var(--on-evo, #231606); box-shadow: 0 4px 0 var(--evo-edge, #8f6a14); cursor: pointer; transition: transform 240ms cubic-bezier(.2,.8,.2,1), box-shadow 240ms cubic-bezier(.2,.8,.2,1); } .ds-btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--evo-edge, #8f6a14); } .ds-btn-primary:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--evo-edge, #8f6a14); } .ds-btn-primary:focus-visible { outline: 2px solid var(--evo-hi, #f4c860); outline-offset: 2px; }"
+    },
+    {
+      "name": "Sekundärknopf",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Alle übrigen Aktionen.",
+      "html": "<button class=\"ds-btn-ghost\">Remis anbieten</button>",
+      "css": ".ds-btn-ghost { font: 600 15px var(--ui, sans-serif); padding: 10px 16px; border: 1px solid var(--line, #46314f); border-radius: 6px; background: var(--panel, #241829); color: var(--ink, #f6ecdc); cursor: pointer; transition: background-color 180ms cubic-bezier(.2,.8,.2,1); } .ds-btn-ghost:hover { background: var(--panel-2, #2f2036); } .ds-btn-ghost:focus-visible { outline: 2px solid var(--evo-hi, #f4c860); outline-offset: 2px; }"
+    },
+    {
+      "name": "Kartenkasten Held",
+      "kind": "card",
+      "refersTo": "card-panel",
+      "description": "Karte in Leiste und Rätsel: voller Rahmen in der Kartenfarbe, leichte Tönung.",
+      "html": "<div class=\"ds-cardbox\"><b>Seher</b><small>Held · Läufer</small></div>",
+      "css": ".ds-cardbox { display: grid; gap: 2px; padding: 9px 11px; border-radius: 6px; color: var(--ink, #f6ecdc); background: var(--panel, #241829); border: 1px solid color-mix(in srgb, var(--hero, #2f6bd8) 60%, var(--line, #46314f)); background-image: linear-gradient(color-mix(in srgb, var(--hero, #2f6bd8) 10%, transparent), color-mix(in srgb, var(--hero, #2f6bd8) 10%, transparent)); } .ds-cardbox small { color: var(--muted, #bdacc0); font-size: 12px; }"
+    },
+    {
+      "name": "Kartenchip Evolution",
+      "kind": "chip",
+      "refersTo": "chip-evo",
+      "description": "Kartenname als Pille in der Mechanik-Farbe.",
+      "html": "<span class=\"ds-chip\">Wilder Sprung</span>",
+      "css": ".ds-chip { font: 700 12px var(--ui, sans-serif); padding: 3px 10px; border-radius: 99px; background: var(--evo, #e8b84a); color: var(--on-evo, #231606); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Der Spieltisch am Abend",
+    "overview": "Ein warmer, dunkler Tisch, auf dem Brett und Karten liegen. Farbe gehört den drei Kartenarten, das Brett ist der hellste Gegenstand. Greifbar und verspielt, mit kurzen weichen Übergängen.",
+    "keyCharacteristics": ["Dunkler, warmer Tisch; Farbe gehört den Kartenarten", "Serife für Überschriften, Grotesk für Bedienung, Mono für Zahlen", "Greifbare Knöpfe, gefächerte Karten"],
+    "rules": [
+      { "name": "Die Mechanik-Regel", "body": "Gold, Blau und Rot stehen für Evolution, Held und Champion.", "section": "colors" },
+      { "name": "Die Knopf-Regel", "body": "Nur der Hauptknopf trägt den harten Schatten.", "section": "elevation" }
+    ],
+    "dos": ["Do Übergänge nur mit --dur-s/--dur-m/--dur-l und --ease", "Do Farben über Tokens aus src/app.css"],
+    "donts": ["Don't Casino- oder Gacha-Effekte", "Don't steriles graues Turnier-Portal", "Don't Comic-Optik oder Bonbonfarben", "Don't Streifen an einer Seite, Karten in Karten"]
+  }
+}

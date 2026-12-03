@@ -1,0 +1,199 @@
+---
+name: Gambit Ascend
+description: Schach mit Evolutionen, Helden und Champions
+colors:
+  table: "#170f1c"
+  panel: "#241829"
+  panel-2: "#2f2036"
+  line: "#46314f"
+  ink: "#f6ecdc"
+  ink-2: "#e2d8c7"
+  muted: "#bdacc0"
+  evo: "#e8b84a"
+  evo-hi: "#f4c860"
+  evo-edge: "#8f6a14"
+  on-evo: "#231606"
+  hero: "#2f6bd8"
+  hero-hi: "#9dbdf6"
+  champ: "#b22a40"
+  champ-hi: "#ee7183"
+  on-mech: "#ffffff"
+  danger: "#d8432f"
+  danger-ink: "#f7c3ba"
+  ok: "#8fd19e"
+  tile: "#e2d5bb"
+typography:
+  display:
+    fontFamily: "Young Serif, Georgia, serif"
+    fontSize: "clamp(28px, 3vw, 40px)"
+    fontWeight: 400
+    lineHeight: 1.1
+    letterSpacing: "-0.01em"
+  headline:
+    fontFamily: "Young Serif, Georgia, serif"
+    fontSize: "24px"
+    fontWeight: 400
+    lineHeight: 1.2
+  title:
+    fontFamily: "Young Serif, Georgia, serif"
+    fontSize: "18px"
+    fontWeight: 400
+    lineHeight: 1.2
+  body:
+    fontFamily: "Schibsted Grotesk Variable, Arial, sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.5
+  label:
+    fontFamily: "Schibsted Grotesk Variable, Arial, sans-serif"
+    fontSize: "12px"
+    fontWeight: 600
+  data:
+    fontFamily: "JetBrains Mono Variable, Courier New, monospace"
+    fontSize: "13px"
+    fontWeight: 500
+    fontFeature: "tnum"
+rounded:
+  s: "6px"
+  m: "12px"
+  l: "16px"
+  pill: "99px"
+components:
+  button-primary:
+    backgroundColor: "{colors.evo}"
+    textColor: "{colors.on-evo}"
+    rounded: "{rounded.pill}"
+    padding: "15px 40px"
+  button-ghost:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.s}"
+    padding: "10px 16px"
+  chip-evo:
+    backgroundColor: "{colors.evo}"
+    textColor: "{colors.on-evo}"
+    rounded: "{rounded.pill}"
+  chip-hero:
+    backgroundColor: "{colors.hero}"
+    textColor: "{colors.on-mech}"
+    rounded: "{rounded.pill}"
+  chip-champ:
+    backgroundColor: "{colors.champ}"
+    textColor: "{colors.on-mech}"
+    rounded: "{rounded.pill}"
+  card-panel:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.s}"
+---
+
+# Design System: Gambit Ascend
+
+Quelle der Werte ist `src/app.css` (`:root`). Weicht diese Datei davon ab, gilt der Code.
+
+## Overview
+
+**Creative North Star: „Der Spieltisch am Abend“**
+
+Ein warmer, dunkler Tisch, auf dem Brett und Karten liegen. Die Fläche ist ruhig und dunkelviolett, Text ist warmes Elfenbein, und Farbe kommt fast nur von den Karten: Gold für Evolutionen, Blau für Helden, Rot für Champions. Das Brett bleibt der hellste und wichtigste Gegenstand im Raum.
+
+Die Haptik ist greifbar und verspielt: Der Hauptknopf sitzt mit hartem Schatten wie ein echter Knopf auf dem Tisch und gibt beim Drücken nach, Karten liegen gefächert und heben sich beim Hover. Bewegung ist kurz und weich, nie verspielt um ihrer selbst willen.
+
+Gambit Ascend sieht nie aus wie ein Casino oder Gacha-Spiel (kein Neon, keine Lootbox-Effekte, keine Belohnungs-Explosionen), nie wie ein steriles Schach-Portal in Grau und Weiß und nie wie ein Kinderspiel (keine Comic-Optik, keine Bonbonfarben).
+
+**Key Characteristics:**
+- Dunkler, warmer Tisch; Farbe gehört den drei Kartenarten.
+- Serifenschrift für Überschriften und Kartennamen, Grotesk für alles Bedienbare, Mono nur für Zahlen und Notation.
+- Greifbare Knöpfe, gefächerte Karten, kurze weiche Übergänge.
+
+## Colors
+
+Dunkelviolette Flächen in drei Stufen, Elfenbein als Schrift, drei Mechanik-Farben mit je heller und dunkler Variante.
+
+### Primary
+- **Kartengold** (`--evo` #e8b84a): Evolutionen, Hauptknopf, Fokusring (`--evo-hi`), aktuelle Seite. Schrift darauf `--on-evo`.
+
+### Secondary
+- **Heldenblau** (`--hero` #2f6bd8): alles, was Helden betrifft. Helle Variante `--hero-hi` für Text auf dunklem Grund.
+
+### Tertiary
+- **Championsrot** (`--champ` #b22a40): Champions und ihre Nachteile. Helle Variante `--champ-hi` für Text.
+
+### Neutral
+- **Abendtisch** (`--table` #170f1c): Seitengrund.
+- **Filz** (`--panel` #241829) und **Filz hell** (`--panel-2` #2f2036): Panels, Hover und gewählte Zustände.
+- **Kante** (`--line` #46314f): Rahmen und Trennlinien.
+- **Elfenbein** (`--ink` #f6ecdc), **Elfenbein gedämpft** (`--ink-2`), **Asche** (`--muted` #bdacc0): Text in drei Stufen.
+- **Kachel** (`--tile` #e2d5bb): heller Grund hinter Figurensymbolen in Chips und Spielerleiste.
+
+### Named Rules
+**Die Mechanik-Regel.** Gold, Blau und Rot stehen für Evolution, Held und Champion und für nichts anderes (Gold zusätzlich für Hauptaktion und Fokus). Neue Farben bekommen ein Token in `src/app.css`, keine Hex-Werte in Komponenten.
+
+**Die Warn-Regel.** Fehler, Zeitnot und Aufgeben nutzen `--danger` für Rahmen und Flächen und `--danger-ink` für Text.
+
+## Typography
+
+**Display Font:** Young Serif (mit maßgleicher Georgia-Ersatzschrift)
+**Body Font:** Schibsted Grotesk Variable (mit maßgleicher Arial-Ersatzschrift)
+**Label/Mono Font:** JetBrains Mono Variable, nur für Zahlen, Zeiten, Elo und Notation
+
+**Character:** Eine freundliche, leicht altmodische Serife gibt Karten und Überschriften Gewicht, die Grotesk hält die Bedienung sachlich.
+
+### Hierarchy
+- **Display** (400, clamp(28px, 3vw, 40px), 1.1): Seitentitel und Startseiten-Überschrift.
+- **Headline** (400, 24px, 1.2): Abschnitte und Kartennamen.
+- **Title** (400, 18px, 1.2): Unterabschnitte, Kartennamen in Listen.
+- **Body** (400, 16px, 1.5): Fließtext; Kartentexte 13–14px.
+- **Label** (600, 12px): Kartenart und Badges. Nie kleiner als 12px; einzige Ausnahme sind Brettkoordinaten (mindestens 10px).
+
+## Layout
+
+Inhalt mittig mit max. 780px (Einrichtung) bis 980px (breite Ansichten), Partie zweispaltig ab Desktop, darunter einspaltig mit Tab-Leiste unten. Kopfzeile 56px. Ab 720px Breite abwärts sind alle Bedienelemente mindestens 44px hoch, Kopfzeile und Menügruppen überall.
+
+## Elevation & Depth
+
+Tiefe entsteht durch Tonstufen (`--table` → `--panel` → `--panel-2`), nicht durch weiche Schatten. Die Ausnahme ist der Hauptknopf mit hartem Schatten ohne Unschärfe nach unten (`box-shadow: 0 4px 0 var(--evo-edge)`), der ihn als drückbaren Gegenstand zeigt; dazu ein weicher Schlagschatten unter Aufklappmenüs.
+
+### Named Rules
+**Die Knopf-Regel.** Nur der Hauptknopf einer Seite trägt den harten Schatten. Hover hebt ihn um 2px (Schatten wächst auf 6px), Druck senkt ihn um 3px.
+
+## Shapes
+
+Radien in vier Stufen: `--r-s` 6px (Felder, Listen, Kartenkästen), `--r-m` 12px (Karten, Menüzeilen), `--r-l` 16px (Panels, Gegner-Kacheln), `--r-pill` für Knöpfe, Chips und Eingaben. Rahmen 1px in `--line`, gewählte Zustände 2px oder in `--ink`.
+
+## Components
+
+### Buttons
+- **Primary:** Kartengold, Pille, harter Schatten, Hover hebt um 2px in `--dur-m`.
+- **Ghost / Sekundär:** `--panel` mit Rahmen `--line`, Hover `--panel-2` in `--dur-s`.
+- **Focus:** 2px Umriss in `--evo-hi`, Abstand 2px (`:focus-visible`).
+
+### Chips
+- **Kartenchips:** Grund in der Mechanik-Farbe, Schrift `--on-evo` bzw. `--on-mech`, Pille, 12px fett.
+
+### Cards / Containers
+- **Kartenkästen** (Kartenleiste, Rätsel, Auswahl): `--panel`, voller 1px-Rahmen in der Kartenfarbe (60 % mit `--line` gemischt) und 10 % Tönung. Keine Streifen an nur einer Seite.
+- **Panels:** `--panel`, Rahmen `--line`, Radius `--r-s` bis `--r-l`. Keine Karte in einer Karte: Gruppen ohne eigenen Rahmen, die Überschrift gruppiert.
+
+### Inputs / Fields
+- **Style:** Pille, 2px Rahmen `--line`, Grund `--panel`, 16px Schrift (kein Zoom auf iOS). Fehler: Rahmen `--champ-hi`.
+
+### Navigation
+- Kopfzeile mit Logo, Menügruppen (Aufklappmenüs) und Werkzeugen; aktuelle Seite mit goldener Tönung. Auf dem Handy Tab-Leiste unten.
+
+### Gefächerte Karten (Startseite)
+Drei Karten in Gold, Blau, Rot, je ±4° gedreht samt Text, überlappend. Hover hebt die Karte um 10px in `--dur-m`. Auf schmalen Schirmen gerade.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** Übergänge nur mit `--dur-s` (180ms, Farbe), `--dur-m` (240ms, Bewegung) und `--dur-l` (420ms, Fähigkeiten), Kurve `--ease` bzw. `--ease-io`. Alles Anklickbare hat über `:where(...)` in `src/app.css` einen Grundübergang.
+- **Do** Animationen nur über `transform` und `opacity`, Auftritte mit `animation-fill-mode: backwards`, damit Hover danach gleitet.
+- **Do** `prefers-reduced-motion` und die Einstellung „ohne Animationen“ (`html.no-motion`) in jeder animierten Komponente beachten.
+- **Do** Farben über Tokens aus `src/app.css`.
+
+### Don't:
+- **Don't** Casino- oder Gacha-Effekte: kein Neon, kein Glitzer, keine Lootbox-Animationen.
+- **Don't** graues, steriles Turnier-Portal-Design.
+- **Don't** Comic-Optik oder Bonbonfarben.
+- **Don't** Streifen an nur einer Seite eines abgerundeten Kastens, Karten in Karten, feste Millisekunden in `transition`.
