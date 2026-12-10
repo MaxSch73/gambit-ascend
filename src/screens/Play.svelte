@@ -2,6 +2,7 @@
   import { ratingText } from '../lib/botRating';
   import Game, { type ClockView, type DrawControl, type EmoteControl } from '../Game.svelte';
   import { prefs } from '../lib/prefs.svelte';
+  import FeedbackLink from '../lib/FeedbackLink.svelte';
   import { achCopy, botLevelName, champCopy, evoCopy, formatName, formatResultReason, heroCopy, t, timeControlName, winsText } from '../lib/i18n';
   import { abandonRemaining, clockRemaining } from '../lib/clock';
   import { botById } from '../lib/bots';
@@ -155,6 +156,7 @@
       {/if}
       <button type="button" class="ghost" onclick={() => { app.hideResult = true; app.gameView?.review(); }}>{tr.reviewGame}</button>
       <button type="button" class="ghost" onclick={toMenu}>{app.game.start ? tr.leaveRoom : tr.mainMenu}</button>
+      <FeedbackLink variant="ghost" />
     </div>
   </div>
 {/if}

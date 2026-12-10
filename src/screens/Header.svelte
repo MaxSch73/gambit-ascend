@@ -1,6 +1,7 @@
 <script lang="ts">
   import { account, onlineEnabled, ratingLabel } from '../lib/account.svelte';
   import Icon from '../lib/Icon.svelte';
+  import FeedbackLink from '../lib/FeedbackLink.svelte';
   import NavMenu from '../lib/NavMenu.svelte';
   import Settings from './Settings.svelte';
   import { prefs, toggleSound } from '../lib/prefs.svelte';
@@ -95,6 +96,11 @@
       <NavMenu label={tr.settingsTitle} align="right" plain>
         {#snippet trigger()}<span class="ico"><Icon name="settings" /></span><span class="lbl">{tr.settingsTitle}</span>{/snippet}
         <Settings inMenu />
+      </NavMenu>
+    {/if}
+    {#if !mobile || busy}
+      <NavMenu label={tr.navMore} align="right" plain>
+        <FeedbackLink />
       </NavMenu>
     {/if}
     <button type="button" class="tool" onclick={() => (app.showRules = true)}>{tr.rules}</button>

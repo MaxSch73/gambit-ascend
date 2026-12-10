@@ -1,0 +1,26 @@
+name: Feedback
+description: Rückmeldung, Fehler oder Idee zu Gambit Ascend
+labels: [needs-triage]
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: Was ist dir aufgefallen?
+      description: Fehler, Idee oder Lob. Bitte keine privaten Daten eintragen.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Automatisch ausgefüllt.
+  - type: input
+    id: lang
+    attributes:
+      label: Sprache
+      description: Automatisch ausgefüllt.
+  - type: input
+    id: screen
+    attributes:
+      label: Bildschirm
+      description: Automatisch ausgefüllt.

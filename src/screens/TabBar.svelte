@@ -2,6 +2,7 @@
   // Mobile Tab-Leiste unten: Spielen, Rätsel, Lernen, Mehr. Desktop zeigt sie nicht (CSS), die Kopfzeile übernimmt.
   import { account, onlineEnabled } from '../lib/account.svelte';
   import Icon, { type IconName } from '../lib/Icon.svelte';
+  import FeedbackLink from '../lib/FeedbackLink.svelte';
   import NavMenu from '../lib/NavMenu.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { t } from '../lib/i18n';
@@ -29,6 +30,7 @@
     <!-- Regeln und Konto sind Aktionen, keine Seiten: als Link-Attrappe mit Rolle Button wäre falsch, daher echte Tasten unten -->
     <button type="button" class="m" onclick={() => (app.showRules = true)}>{tr.rules}</button>
     {#if onlineEnabled}<button type="button" class="m" onclick={() => (app.showAccount = true)}>{tr.accSignIn}</button>{/if}
+    <FeedbackLink />
     <a href="datenschutz.html"><small>{tr.privacy}</small></a>
     <a href="impressum.html"><small>{tr.imprint}</small></a>
   </NavMenu>

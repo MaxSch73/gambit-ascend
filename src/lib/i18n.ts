@@ -345,6 +345,8 @@ const DE = {
   p2pNote: 'Online-Partien verbinden die Browser direkt: Dein Gegner sieht dabei deine IP-Adresse.',
   imprint: 'Impressum',
   privacy: 'Datenschutz',
+  feedback: 'Feedback geben',
+  feedbackMail: 'Feedback per E-Mail',
 
   // Bot-Modus
   modeBotTitle: 'Gegen den Computer',
@@ -849,6 +851,8 @@ const EN: Dict = {
   p2pNote: 'Online games connect the browsers directly: your opponent can see your IP address.',
   imprint: 'Imprint',
   privacy: 'Privacy',
+  feedback: 'Give feedback',
+  feedbackMail: 'Feedback by email',
 
   // Bot mode
   modeBotTitle: 'Play the computer',
