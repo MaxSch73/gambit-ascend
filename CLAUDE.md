@@ -28,3 +28,17 @@ npm run build
 ```
 `npm test` bricht beim ersten Fehler ab: dann jede `tests/*.test.ts` einzeln laufen lassen. Vor dem Push zusätzlich `npm run smoke`.
 Oberfläche im Browser prüfen: `npx vite preview`, zwei Tabs mit `?net=local` für den Online-Ablauf.
+
+## Agent skills
+
+### Issue tracker
+
+Issues liegen in GitHub Issues von `MaxSch73/gambit-ascend` (`gh`-CLI). Siehe `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Die fünf Standard-Labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Siehe `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: ein `GLOSSARY.md` und `docs/adr/` im Hauptordner, entstehen erst bei Bedarf. Siehe `docs/agents/domain.md`.
