@@ -474,7 +474,7 @@ language sql stable set search_path = '' as $$
       cross join pg_catalog.pg_class c
       join pg_catalog.pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
       join pg_catalog.pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-      where c.relkind = 'r' and pg_catalog.has_column_privilege(r.rol, c.oid, a.attnum, 'SELECT')
+      where c.relkind in ('r', 'v', 'p') and pg_catalog.has_column_privilege(r.rol, c.oid, a.attnum, 'SELECT')
     union all
     select r.rol || ' rpc ' || p.proname || '(' || pg_catalog.array_to_string(coalesce(p.proargnames, '{}'), ',') || ')'
       from (values ('authenticated'::name), ('service_role'::name)) r(rol)
