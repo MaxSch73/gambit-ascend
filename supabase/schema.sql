@@ -357,3 +357,35 @@ select cron.schedule('ga-ranked-sweep', '* * * * *', $cron$
     body := '{"sweep": true}'::jsonb)
 $cron$);
 grant execute on function public.leaderboard(int), public.card_winrates() to anon, authenticated;
+
+-- ---------- Anonyme Tageszähler (#25) ----------
+-- Nur Tag, Ereignis, grober Schlüssel und Anzahl: keine IDs, IPs oder Uhrzeiten. Schreiben nur über count_event,
+-- lesen nur über admin_stats; die Tabelle selbst ist für anon und authenticated gesperrt (RLS ohne Policy plus revoke).
+create table if not exists public.daily_counts (
+  day date not null default current_date,
+  event text not null,
+  key text not null default '',
+  n bigint not null default 0,
+  primary key (day, event, key)
+);
+alter table public.daily_counts enable row level security;
+revoke all on public.daily_counts from anon, authenticated;
+
+-- Feste Ereignisliste; Spielschlüssel sind Modus/Format, Fehlerschlüssel gekürzter Fehlertyp (counter.ts). Zählt nur hoch.
+create or replace function public.count_event(p_event text, p_key text default '') returns void
+language plpgsql security definer set search_path = public as $$
+declare k text := coalesce(p_key, '');
+begin
+  if not (
+    (p_event in ('game_start', 'game_end', 'game_abort') and k ~ '^(local|bot|online|ranked)/(mirror|draft|free)$')
+    or (p_event = 'error' and k ~ '^[A-Za-z]{1,30}(: [^\n]{1,48})?$')
+    or (p_event = 'return_visit' and k = '')
+  ) then raise exception 'unbekanntes Ereignis'; end if;
+  -- Fehlertypen pro Tag begrenzen, damit niemand die Tabelle mit Zufallstexten füllt
+  if p_event = 'error' and not exists (select 1 from public.daily_counts where day = current_date and event = p_event and key = k)
+     and (select count(*) from public.daily_counts where day = current_date and event = 'error') >= 200 then return; end if;
+  insert into public.daily_counts (day, event, key, n) values (current_date, p_event, k, 1)
+    on conflict (day, event, key) do update set n = public.daily_counts.n + 1;
+end $$;
+revoke execute on function public.count_event(text, text) from public;
+grant execute on function public.count_event(text, text) to anon, authenticated;

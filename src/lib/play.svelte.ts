@@ -6,6 +6,8 @@ import { cleanName, deriveMatchKey, makeNonce, type MatchStart, type PlayerSide 
 import { canDraftBan, canDraftPick, createDraft, seed960, draftBan, draftLoadouts, draftPick, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type DraftState, type GameFormat } from './modes';
 import { clockAdvanceMove, clockCheckFlag, clockStop, createClock, isAbandoned, timeoutResult, type TimeControlId } from './clock';
 import { createBotClient } from './botClient';
+import { counter } from './telemetry';
+import { trackGame, type GameMode, type Live } from './counter';
 import { canSendEmote, emoteLabel, type EmoteId } from './emotes';
 import type { ReplayData } from './replay';
 import { BOT_RATING, rate } from './elo';
@@ -451,6 +453,19 @@ export function onact(a: Action) {
 
 /** Effekte der Partie: Bot-Elo, Kampagne, Draft-Bot, Bot-Züge, Schachuhr. Einmal aus App.svelte aufrufen. */
 export function initPlayEffects() {
+  // Anonyme Tageszähler: Start, Ende und Abbruch jeder Partie (counter.ts)
+  let live: Live | null = null;
+  $effect(() => {
+    const g = app.game;
+    const mode: GameMode | null = !g || app.screen === 'replay' ? null
+      : g.bot ? 'bot'
+      : g.start ? (app.ranked && (!app.ranked.gameId || app.ranked.gameId === g.id) ? 'ranked' : 'online')
+      : 'local';
+    const r = trackGame(live, g && mode ? { mode, format: g.format, ply: g.s.ply, over: !!g.s.result } : null);
+    live = r.live;
+    for (const [event, key] of r.events) counter.send(event, key);
+  });
+
   // Bot-Elo: jede beendete Bot-Partie zählt genau einmal (delta markiert sie als gewertet)
   $effect(() => {
     const g = app.game;
