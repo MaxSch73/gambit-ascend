@@ -11,10 +11,15 @@
   import { cardStats, replayStates } from '../lib/ui';
   import { app } from '../lib/session.svelte';
   import { botClient, sendEmote, offerDraw, replyDraw, restart, toMenu, onact, leaveReplay } from '../lib/play.svelte';
-  import { rankedOn } from '../lib/ranked.svelte';
+  import { rankedOn, watchRatingChange } from '../lib/ranked.svelte';
   import { createHandoverLink } from '../lib/online.svelte';
 
   const tr = $derived(t(prefs.lang));
+  // Gewertete Partie zu Ende: Wertungsänderung holen, sobald der Server sie verbucht hat
+  $effect(() => {
+    const g = app.game;
+    if (g?.s.result && app.ranked?.key && app.ranked.gameId === g.id) void watchRatingChange();
+  });
   let handoverEl = $state<HTMLInputElement>();
   let handoverCopied = $state(false);
   async function copyHandover() {
@@ -126,6 +131,9 @@
     <p>{formatResultReason(app.game.s.result, prefs.lang)}</p>
     {#if app.game.bot?.delta !== undefined}
       <p class="elo-line tnum">{tr.botElo} <b>{ratingText(app.botRating)}</b> <span class:up={app.game.bot.delta > 0} class:down={app.game.bot.delta < 0}>({app.game.bot.delta > 0 ? '+' : ''}{app.game.bot.delta})</span></p>
+    {/if}
+    {#if app.ratingChange && app.ratingChange.match === app.ranked?.id && app.ranked?.gameId === app.game.id}
+      <p class="elo-line tnum">{tr.rankedChange} <b>{app.ratingChange.rating}</b> <span class:up={app.ratingChange.delta > 0} class:down={app.ratingChange.delta < 0}>({app.ratingChange.delta > 0 ? '+' : ''}{app.ratingChange.delta})</span></p>
     {/if}
     {#if resultCards}
       {@const { lo, st } = resultCards}

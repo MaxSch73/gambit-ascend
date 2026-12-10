@@ -1,6 +1,6 @@
 // Gewertete Partien: Warteschlange und signierte Züge an den Server (src/core/ranked.ts, Edge Function „ranked“).
-import { account, joinQueue, leaderboard, leaveQueue, leaveQueueOnExit, loadMatch, matchActs, matchKeys, pollQueue, registerKey, reportSetup, runningMatch, submitRanked, switchKey } from './account.svelte';
-import { actionKey, keyForPly, newKeyPair, recordText, signText, verifyRecord, verifyText, type RankedRecord, type SeatKeys } from '../core/ranked';
+import { account, joinQueue, leaderboard, leaveQueue, leaveQueueOnExit, loadMatch, matchActs, matchKeys, matchResult, pollQueue, registerKey, reportSetup, runningMatch, submitRanked, switchKey } from './account.svelte';
+import { actionKey, keyForPly, newKeyPair, ratingChange, recordText, signText, verifyRecord, verifyText, type RankedRecord, type SeatKeys } from '../core/ranked';
 import { newGame, other, play, type Action, type Color } from '../core/chess';
 import { isToken, makeNonce, type MatchRecord, type MatchStart } from './protocol';
 import type { GameFormat } from './modes';
@@ -60,6 +60,21 @@ export function addRecs(recs: RankedRecord[]) {
 /** Signatur zu Aktion Nr. i (Index = Halbzug, die Aufgabe ist immer die letzte Aktion). */
 export function sigFor(i: number, a: Action): string {
   return app.ranked?.recs?.find((r) => r.kind === 'act' && r.ply === i && r.action && actionKey(r.action) === actionKey(a))?.sig ?? '';
+}
+
+let watching: string | null = null;
+/** Nach Partieende die verbuchte Wertungsänderung holen (der Server wertet, sobald beide Seiten eingereicht haben); Ergebnis in `app.ratingChange`. */
+export async function watchRatingChange() {
+  const r = app.ranked;
+  const uid = account.userId;
+  if (!r || !uid || watching === r.id || app.ratingChange?.match === r.id) return;
+  watching = r.id;
+  for (let i = 0; i < 10 && app.ranked?.id === r.id; i++) {
+    const c = ratingChange(await matchResult(r.id).catch(() => null), uid);
+    if (c) { app.ratingChange = { match: r.id, ...c }; break; }
+    await new Promise((res) => setTimeout(res, i < 2 ? 1000 : 3000));
+  }
+  if (watching === r.id) watching = null;
 }
 
 let flushing = false;

@@ -169,6 +169,12 @@ export async function loadMatch(id: string): Promise<RankedMatch | null> {
   return { id: data.id, room: data.room, tc: data.tc, format: data.format, color, opponent: opp };
 }
 
+/** Zeile der eigenen Partie mit den verbuchten Wertungsänderungen (leer/active, bis der Server gewertet hat). */
+export async function matchResult(id: string) {
+  const { data } = await (await sb()).from('matches').select('white, black, status, delta_w, delta_b, rating_w, rating_b').eq('id', id).maybeSingle();
+  return data;
+}
+
 /** Tab wird geschlossen: Suche sofort verlassen (keepalive überlebt das Entladen). Sonst fällt man nach 20 s raus. */
 export function leaveQueueOnExit(): void {
   if (!client) return;

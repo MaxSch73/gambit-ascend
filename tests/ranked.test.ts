@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Action, Color, Loadout } from '../src/core/chess.ts';
 import {
   judge, parseRecord, newKeyPair, recordText, signText, verifyText, actionKey, keyForPly, parseSeatKeys, verifyRecord, type SeatKeys,
-  ABORT_MS, ABSENT_MS, GRACE_MS, type JudgeInput,
+  ABORT_MS, ABSENT_MS, GRACE_MS, ratingChange, type JudgeInput,
 } from '../src/core/ranked.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -24,6 +24,17 @@ function input(ucis: string[], over: Partial<JudgeInput> = {}, step = 1000): Jud
   };
 }
 const MATE = ['f2f3', 'e7e5', 'g2g4', 'd8h4'];
+
+await test('Wertungsänderung aus der verbuchten Partie, je nach Farbe; erst wenn verbucht', () => {
+  const row = { white: 'u1', black: 'u2', status: 'done', delta_w: 12, delta_b: -12, rating_w: 1200, rating_b: 1300 };
+  assert.deepEqual(ratingChange(row, 'u1'), { delta: 12, rating: 1212 });
+  assert.deepEqual(ratingChange(row, 'u2'), { delta: -12, rating: 1288 });
+  assert.deepEqual(ratingChange({ ...row, delta_w: 0, delta_b: 0 }, 'u1'), { delta: 0, rating: 1200 }); // Anti-Farming
+  assert.equal(ratingChange({ ...row, status: 'active', delta_w: null, delta_b: null, rating_w: null, rating_b: null }, 'u1'), null);
+  assert.equal(ratingChange({ ...row, status: 'abandoned', delta_w: null, delta_b: null, rating_w: null, rating_b: null }, 'u1'), null);
+  assert.equal(ratingChange(row, 'u3'), null);
+  assert.equal(ratingChange(null, 'u1'), null);
+});
 
 await test('Signatur passt nur zum signierten Text und Schlüssel', async () => {
   const a = await newKeyPair(), b = await newKeyPair();

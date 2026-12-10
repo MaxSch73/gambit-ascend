@@ -125,6 +125,8 @@ class App {
   ranked = $state<RankedState | null>(readRanked());
   /** Laufende gewertete Partie des angemeldeten Spielers (Server-ID) oder null, siehe `refreshOngoing`. */
   ongoing = $state<string | null>(null);
+  /** Eigene Wertungsänderung der letzten gewerteten Partie (`match`), sobald der Server sie verbucht hat. */
+  ratingChange = $state<{ match: string; delta: number; rating: number } | null>(null);
   queueSince = $state<number | null>(null);
   queueErr = $state<string | null>(null);
   queueNow = $state(Date.now());

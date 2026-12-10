@@ -190,3 +190,15 @@ export function judge(x: JudgeInput): Verdict {
   }
   return { result: null, ply: s.ply };
 }
+
+/** Eigene Wertungsänderung aus der Zeile in `matches`; null, solange die Partie nicht verbucht ist (oder abgebrochen wurde). */
+export function ratingChange(
+  m: { white: string | null; black: string | null; status: string; delta_w: number | null; delta_b: number | null; rating_w: number | null; rating_b: number | null } | null,
+  userId: string,
+): { delta: number; rating: number } | null {
+  if (!m || m.status !== 'done') return null;
+  const w = m.white === userId;
+  if (!w && m.black !== userId) return null;
+  const [delta, before] = w ? [m.delta_w, m.rating_w] : [m.delta_b, m.rating_b];
+  return delta === null || before === null ? null : { delta, rating: before + delta };
+}
