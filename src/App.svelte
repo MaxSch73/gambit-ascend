@@ -57,6 +57,8 @@
     const l = prefs.lang;
     document.documentElement.lang = l;
     document.title = t(l).title;
+    // Das erste Tag ohne lang-Attribut ist die deutsche Vorgabe; die Laufzeit-Sprache überschreibt es.
+    document.querySelector('meta[name="description"]')?.setAttribute('content', t(l).metaDescription);
     if (l !== prevLang) {
       const curName = untrack(() => app.name);
       if (curName === t(prevLang).defaultPlayer) app.name = t(l).defaultPlayer;

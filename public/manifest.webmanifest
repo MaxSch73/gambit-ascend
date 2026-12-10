@@ -1,8 +1,7 @@
 {
   "name": "Gambit Ascend",
   "short_name": "Gambit Ascend",
-  "description": "Schach mit Evolutionen, Helden und Champions. Gegen Bots, mit Rätseln oder online.",
-  "lang": "de",
+  "description": "Chess with evolutions, heroes and champions. Schach mit Evolutionen, Helden und Champions.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
