@@ -25,6 +25,10 @@ check('Menüseiten und Rätselmodus', () => {
   assert.deepEqual(parseHash('#puzzles/quatsch'), { kind: 'menu', page: 'puzzles', mode: 'all' });
   assert.deepEqual(parseHash('#play'), { kind: 'play' });
 });
+check('Statistik #stats ist eine Menüseite', () => {
+  assert.deepEqual(parseHash('#stats'), { kind: 'menu', page: 'stats', mode: 'all' });
+  assert.equal(formatHash({ kind: 'menu', page: 'stats', mode: 'all' }), '#stats');
+});
 check('Lernen, Einstellungen und Online', () => {
   for (const page of ['learn', 'settings', 'online'] as const) assert.deepEqual(parseHash('#' + page), { kind: 'menu', page, mode: 'all' }, page);
 });

@@ -17,11 +17,12 @@ export const onlineEnabled = !!(URL && KEY);
 export interface Profile { id: string; name: string; rating: number; games: number; wins: number; draws: number; losses: number }
 export interface RankedMatch { id: string; room: string; tc: string; format: string; color: Color; opponent: Profile }
 
-export const account = $state<{ ready: boolean; userId: string | null; email: string | null; profile: Profile | null }>({
+export const account = $state<{ ready: boolean; userId: string | null; email: string | null; profile: Profile | null; isAdmin: boolean }>({
   ready: !onlineEnabled,
   userId: null,
   email: null,
   profile: null,
+  isAdmin: false,
 });
 
 let client: SupabaseClient | null = null;
@@ -45,10 +46,17 @@ async function loadProfile(id: string): Promise<Profile | null> {
   return (data as Profile | null) ?? null;
 }
 
+/** Admin-Kennzeichen (nur lesbar; setzt der Maintainer im SQL Editor). Eigene Abfrage, damit ein fehlender Schema-Stand nichts anderes stört. */
+async function loadIsAdmin(id: string): Promise<boolean> {
+  const { data } = await (await sb()).from('profiles').select('is_admin').eq('id', id).maybeSingle();
+  return data?.is_admin === true;
+}
+
 async function setUser(u: { id: string; email?: string } | null | undefined) {
   account.userId = u?.id ?? null;
   account.email = u?.email ?? null;
   account.profile = u ? await loadProfile(u.id) : null;
+  account.isAdmin = u ? await loadIsAdmin(u.id) : false;
   account.ready = true;
 }
 
@@ -200,4 +208,13 @@ export async function leaderboard(): Promise<Profile[]> {
   const { data, error } = await (await sb()).rpc('leaderboard', { p_limit: 100 });
   if (error) throw error;
   return (data as Profile[] | null) ?? [];
+}
+
+// ---------- Statistik (nur Admins, RPC admin_stats) ----------
+export interface StatRow { day: string; event: string; key: string; n: number }
+
+export async function loadStats(): Promise<StatRow[]> {
+  const { data, error } = await (await sb()).rpc('admin_stats');
+  if (error) throw error;
+  return data as StatRow[];
 }

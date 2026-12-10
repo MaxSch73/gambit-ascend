@@ -94,7 +94,7 @@ export const readPuzzleCount = (): number => readSolved().length;
 
 export type Screen =
   | 'home' | 'localSetup' | 'botSetup' | 'pickW' | 'handoff' | 'pickB' | 'draft' | 'lobby' | 'game' | 'replay'
-  | 'puzzles' | 'campaign' | 'queue' | 'leaderboard' | 'learn' | 'settings' | 'online' | 'watch';
+  | 'puzzles' | 'campaign' | 'queue' | 'leaderboard' | 'learn' | 'settings' | 'online' | 'watch' | 'stats';
 
 /** Partie, Lobby, Auswahl, Übergabe und Draft: Kopf-Menü und Tab-Leiste sind dort ausgeblendet. */
 export const BUSY_SCREENS: readonly Screen[] = ['game', 'lobby', 'draft', 'pickW', 'pickB', 'handoff', 'watch'];

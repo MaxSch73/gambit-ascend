@@ -1,6 +1,6 @@
 <script lang="ts">
   // Mobile Tab-Leiste unten: Spielen, Rätsel, Lernen, Mehr. Desktop zeigt sie nicht (CSS), die Kopfzeile übernimmt.
-  import { onlineEnabled } from '../lib/account.svelte';
+  import { account, onlineEnabled } from '../lib/account.svelte';
   import Icon, { type IconName } from '../lib/Icon.svelte';
   import NavMenu from '../lib/NavMenu.svelte';
   import { prefs } from '../lib/prefs.svelte';
@@ -14,7 +14,7 @@
     { href: '#puzzles', icon: 'puzzle', label: tr.navPuzzles, cur: scr === 'puzzles' },
     { href: '#learn', icon: 'learn', label: tr.navLearn, cur: scr === 'learn' || scr === 'campaign' },
   ]);
-  const moreCur = $derived(scr === 'settings' || scr === 'leaderboard');
+  const moreCur = $derived(scr === 'settings' || scr === 'leaderboard' || scr === 'stats');
 </script>
 
 <nav class="tabs" aria-label={tr.navMainMobile}>
@@ -24,6 +24,7 @@
   <NavMenu label={tr.navMore} cur={moreCur} plain>
     {#snippet trigger()}<span class="ico"><Icon name="more" /></span>{tr.navMore}{/snippet}
     {#if onlineEnabled}<a href="#leaderboard"><b>{tr.leaderboardTitle}</b></a>{/if}
+    {#if account.isAdmin}<a href="#stats"><b>{tr.statsTitle}</b></a>{/if}
     <a href="#settings"><b>{tr.settingsTitle}</b></a>
     <!-- Regeln und Konto sind Aktionen, keine Seiten: als Link-Attrappe mit Rolle Button wäre falsch, daher echte Tasten unten -->
     <button type="button" class="m" onclick={() => (app.showRules = true)}>{tr.rules}</button>

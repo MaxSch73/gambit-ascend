@@ -29,6 +29,7 @@
   const loadDraft = () => import('./screens/Draft.svelte');
   const loadQueue = () => import('./screens/Queue.svelte');
   const loadLeaderboard = () => import('./screens/Leaderboard.svelte');
+  const loadStats = () => import('./screens/Stats.svelte');
   const loadCampaign = () => import('./screens/Campaign.svelte');
   const loadLobby = () => import('./screens/Lobby.svelte');
   const loadPlay = () => import('./screens/Play.svelte');
@@ -110,10 +111,15 @@
     if (Date.now() - at > MATCH_TTL) removeKey(k);
   }
 
+  // Statistik nur für Admins: alle anderen landen auf der Startseite (die RPC prüft es zusätzlich serverseitig)
+  $effect(() => {
+    if (app.screen === 'stats' && account.ready && !account.isAdmin) app.screen = 'home';
+  });
+
   // ---------- Hash-Router (reine Funktionen in src/lib/route.ts) ----------
   // Die Adresse folgt dem Bildschirm: Menüseiten, Raum und Replay haben eine eigene, alles Flüchtige (Partie, Auswahl,
   // Übergabe, Draft) heißt #play. Zurück-Knopf und Links laufen über hashchange.
-  const MENU_PAGES = ['localSetup', 'botSetup', 'campaign', 'queue', 'leaderboard', 'puzzles', 'learn', 'settings', 'online'] as const;
+  const MENU_PAGES = ['localSetup', 'botSetup', 'campaign', 'queue', 'leaderboard', 'puzzles', 'learn', 'settings', 'online', 'stats'] as const;
   const urlOf = (r: Route) => location.pathname + location.search + formatHash(r);
 
   function routeOfScreen(): Route {
@@ -225,6 +231,8 @@
     {#await loadQueue()}<Pending />{:then { default: Queue }}<Queue />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'leaderboard'}
     {#await loadLeaderboard()}<Pending />{:then { default: Leaderboard }}<Leaderboard />{:catch}{@render failed()}{/await}
+  {:else if app.screen === 'stats'}
+    {#if account.isAdmin}{#await loadStats()}<Pending />{:then { default: Stats }}<Stats />{:catch}{@render failed()}{/await}{:else}<Pending />{/if}
   {:else if app.screen === 'campaign'}
     {#await loadCampaign()}<Pending />{:then { default: Campaign }}<Campaign />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'puzzles'}

@@ -358,7 +358,7 @@ select cron.schedule('ga-ranked-sweep', '* * * * *', $cron$
 $cron$);
 grant execute on function public.leaderboard(int), public.card_winrates() to anon, authenticated;
 
--- ---------- Anonyme Tageszähler (#25) ----------
+-- ---------- Anonyme Tageszähler (#25) und Statistik für Admins (#27) ----------
 -- Nur Tag, Ereignis, grober Schlüssel und Anzahl: keine IDs, IPs oder Uhrzeiten. Schreiben nur über count_event,
 -- lesen nur über admin_stats; die Tabelle selbst ist für anon und authenticated gesperrt (RLS ohne Policy plus revoke).
 create table if not exists public.daily_counts (
@@ -389,3 +389,20 @@ begin
 end $$;
 revoke execute on function public.count_event(text, text) from public;
 grant execute on function public.count_event(text, text) to anon, authenticated;
+
+-- Admin-Kennzeichen: Clients können es nicht ändern (`grant update (name)` oben). Der Maintainer setzt es einmal im SQL Editor
+-- (docs/SUPABASE-CHECKLIST.md).
+alter table public.profiles add column if not exists is_admin boolean not null default false;
+
+-- Zähler der letzten 30 Tage, nur für Admins; alle anderen bekommen einen Fehler.
+create or replace function public.admin_stats() returns table (day date, event text, key text, n bigint)
+language plpgsql security definer set search_path = public stable as $$
+begin
+  if not exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin) then
+    raise exception 'nur für Admins' using errcode = '42501';
+  end if;
+  return query select c.day, c.event, c.key, c.n from public.daily_counts c
+    where c.day >= current_date - 29 order by c.day desc, c.event, c.key;
+end $$;
+revoke execute on function public.admin_stats() from public, anon;
+grant execute on function public.admin_stats() to authenticated;

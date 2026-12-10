@@ -64,6 +64,9 @@
       {#if onlineEnabled}
         <a class="lk" class:cur={scr === 'leaderboard'} style="--g: var(--ok)" href="#leaderboard" aria-current={scr === 'leaderboard' ? 'page' : undefined}>{tr.leaderboardTitle}</a>
       {/if}
+      {#if account.isAdmin}
+        <a class="lk" class:cur={scr === 'stats'} style="--g: var(--ok)" href="#stats" aria-current={scr === 'stats' ? 'page' : undefined}>{tr.statsTitle}</a>
+      {/if}
     </nav>
   {/if}
 
