@@ -10,7 +10,7 @@ import { counter } from './telemetry';
 import { trackGame, type GameMode, type Live } from './counter';
 import { canSendEmote, emoteLabel, type EmoteId } from './emotes';
 import type { ReplayData } from './replay';
-import { BOT_RATING, rate } from './elo';
+import { BOT_RATING, rateVsBot } from './botRating';
 import { botById, botReaction, defaultBot, type BotId, type BotEvent } from './bots';
 import { CHAPTERS } from './campaign';
 import { humanThinkMs, replayStates } from './ui';
@@ -473,12 +473,12 @@ export function initPlayEffects() {
     const w = g.s.result.winner;
     const cur = untrack(() => app.botRating);
     const oppElo = g.bot.id ? botById(g.bot.id).elo : BOT_RATING[g.bot.level];
-    const r = rate(cur.rating, oppElo, w === null ? 0.5 : w === g.me ? 1 : 0, cur.games);
+    const r = rateVsBot(cur, oppElo, w === null ? 0.5 : w === g.me ? 1 : 0);
     if (g.bot.id) untrack(() => botSays(g.bot!.id!, other(g.me!), { kind: 'end', won: w === null ? null : w !== g.me }));
-    app.botRating = { rating: r, games: cur.games + 1 };
+    app.botRating = r;
     writeJson(BOT_ELO_KEY, app.botRating);
     markStep('game');
-    app.game = { ...g, bot: { ...g.bot, delta: r - cur.rating } };
+    app.game = { ...g, bot: { ...g.bot, delta: Math.round(r.rating) - Math.round(cur.rating) } };
   });
 
   // Erfolge: jede beendete Partie mit eigener Seite (Bot, online) wird genau einmal ausgewertet (ach markiert sie)

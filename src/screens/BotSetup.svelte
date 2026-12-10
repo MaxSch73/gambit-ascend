@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ratingText } from '../lib/botRating';
   import Picker from '../Picker.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { botLevelName, formatDesc, formatName, t, timeControlName } from '../lib/i18n';
@@ -15,7 +16,7 @@
 
 <section class="setup" class:wide={app.botFormat === 'free'}>
   <h1>{tr.modeBotTitle}</h1>
-  <p class="muted">{tr.modeBotDesc} <span class="tnum">{tr.botElo} <b>{app.botRating.rating}</b></span></p>
+  <p class="muted">{tr.modeBotDesc} <span class="tnum">{tr.botElo} <b>{ratingText(app.botRating)}</b></span></p>
 
   <div class="cfg-panel">
     <div class="cfg-two">

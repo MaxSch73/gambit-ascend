@@ -12,7 +12,7 @@ import { rollMirrorLoadout, type DraftState, type GameFormat } from './modes';
 import type { ClockState, TimeControlId } from './clock';
 import type { BotLevel } from './bot';
 import { PUZZLES } from './puzzles';
-import { sanitizeBotRating } from './elo';
+import { sanitizeBotRating } from './botRating';
 import { BOTS, defaultBot, type BotId } from './bots';
 import { sanitizeProgress } from './campaign';
 import { readJson, readSession, readText } from './storage';

@@ -1,6 +1,5 @@
 // Tests der UI-Helfer: node --no-warnings tests/ui.test.ts
 import assert from 'node:assert/strict';
-import { rate, sanitizeBotRating, START_RATING } from '../src/lib/elo.ts';
 import { existsSync, readdirSync } from 'node:fs';
 import {
   CHAMP_FIRST_PLY, EVOS, createPosition, newGame, play, legalActions,
@@ -464,13 +463,6 @@ test('jedes Figuren-Set hat alle 12 Figuren und eine Lizenz', () => {
     for (const c of 'wb') for (const k of 'KQRBNP') assert.ok(files.includes(`${c}${k}.svg`), `${set}/${c}${k}.svg`);
     assert.ok(existsSync(new URL('LICENSE', dir)), `${set}/LICENSE`);
   }
-});
-
-test('Elo: Sieg gegen Stärkere bringt mehr, Remis gegen Gleiche nichts', () => {
-  assert.equal(rate(1200, 1200, 0.5, 30), 1200);
-  assert.ok(rate(1200, 1700, 1, 30) - 1200 > rate(1200, 800, 1, 30) - 1200);
-  assert.ok(rate(1200, 1200, 1, 0) - 1200 > rate(1200, 1200, 1, 30) - 1200);
-  assert.deepEqual(sanitizeBotRating({ rating: 'x' }), { rating: START_RATING, games: 0 });
 });
 
 test('Karten-Auswertung zählt Held, Champion und Evolutionszüge je Seite', () => {

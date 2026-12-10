@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ratingText } from '../lib/botRating';
   import Game, { type ClockView, type DrawControl, type EmoteControl } from '../Game.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { achCopy, botLevelName, champCopy, evoCopy, formatName, formatResultReason, heroCopy, t, timeControlName, winsText } from '../lib/i18n';
@@ -99,7 +100,7 @@
     <h2>{app.game.s.result.winner ? winsText(app.game.s.result.winner === 'w' ? app.gameNames.w : app.gameNames.b, prefs.lang) : tr.draw}</h2>
     <p>{formatResultReason(app.game.s.result, prefs.lang)}</p>
     {#if app.game.bot?.delta !== undefined}
-      <p class="elo-line tnum">{tr.botElo} <b>{app.botRating.rating}</b> <span class:up={app.game.bot.delta > 0} class:down={app.game.bot.delta < 0}>({app.game.bot.delta > 0 ? '+' : ''}{app.game.bot.delta})</span></p>
+      <p class="elo-line tnum">{tr.botElo} <b>{ratingText(app.botRating)}</b> <span class:up={app.game.bot.delta > 0} class:down={app.game.bot.delta < 0}>({app.game.bot.delta > 0 ? '+' : ''}{app.game.bot.delta})</span></p>
     {/if}
     {#if resultCards}
       {@const { lo, st } = resultCards}

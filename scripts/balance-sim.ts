@@ -188,7 +188,7 @@ function runBotGame(job: BotJob, o: Opts, book: string[][]): BotGame {
 
 /** Elo aus Rundenturnier (Bradley-Terry, iterativ), verankert: ANCHOR hat ANCHOR_ELO. */
 const ANCHOR = 'kasimir';
-const ANCHOR_ELO = 1300; // entspricht der früheren Vereinsstufe (gleiche Suchtiefe), siehe BOT_RATING in src/lib/elo.ts
+const ANCHOR_ELO = 1300; // entspricht der früheren Vereinsstufe (gleiche Suchtiefe), siehe BOT_RATING in src/lib/botRating.ts
 function fitElo(games: BotGame[], ids: string[]): Record<string, number> {
   const r: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 0]));
   // Je Paarung ein gedachtes Remis, damit 100 % nicht unendlich viel Elo ergeben
