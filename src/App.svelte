@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pending from './lib/Pending.svelte';
   import { untrack } from 'svelte';
   import { account, initAccount } from './lib/account.svelte';
   import { prefs } from './lib/prefs.svelte';
@@ -213,20 +214,22 @@
   {:else if app.screen === 'botSetup'}
     <BotSetup />
   {:else if app.screen === 'pickW' || app.screen === 'pickB'}
-    {#await loadPick() then { default: Pick }}<Pick />{:catch}{@render failed()}{/await}
+    {#await loadPick()}<Pending />{:then { default: Pick }}<Pick />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'handoff'}
-    {#await loadHandoff() then { default: Handoff }}<Handoff />{:catch}{@render failed()}{/await}
+    {#await loadHandoff()}<Pending />{:then { default: Handoff }}<Handoff />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'draft' && app.draftSession}
-    {#await loadDraft() then { default: Draft }}<Draft />{:catch}{@render failed()}{/await}
+    {#await loadDraft()}<Pending />{:then { default: Draft }}<Draft />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'queue'}
-    {#await loadQueue() then { default: Queue }}<Queue />{:catch}{@render failed()}{/await}
+    {#await loadQueue()}<Pending />{:then { default: Queue }}<Queue />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'leaderboard'}
-    {#await loadLeaderboard() then { default: Leaderboard }}<Leaderboard />{:catch}{@render failed()}{/await}
+    {#await loadLeaderboard()}<Pending />{:then { default: Leaderboard }}<Leaderboard />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'campaign'}
-    {#await loadCampaign() then { default: Campaign }}<Campaign />{:catch}{@render failed()}{/await}
+    {#await loadCampaign()}<Pending />{:then { default: Campaign }}<Campaign />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'puzzles'}
     <!-- Rätsel samt Rush-Daten als eigener Chunk, erst beim Öffnen geladen -->
-    {#await import('./PuzzleView.svelte') then { default: PuzzleView }}
+    {#await import('./PuzzleView.svelte')}
+      <Pending />
+    {:then { default: PuzzleView }}
       {#key app.puzzleMode}
         <PuzzleView
           mode={app.puzzleMode}
@@ -240,17 +243,17 @@
       {@render failed()}
     {/await}
   {:else if app.screen === 'learn'}
-    {#await loadLearn() then { default: Learn }}<Learn />{:catch}{@render failed()}{/await}
+    {#await loadLearn()}<Pending />{:then { default: Learn }}<Learn />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'settings'}
     <Settings />
   {:else if app.screen === 'online'}
     <Online />
   {:else if app.screen === 'lobby'}
-    {#await loadLobby() then { default: Lobby }}<Lobby />{:catch}{@render failed()}{/await}
+    {#await loadLobby()}<Pending />{:then { default: Lobby }}<Lobby />{:catch}{@render failed()}{/await}
   {:else if (app.screen === 'game' || app.screen === 'replay') && app.game}
-    {#await loadPlay() then { default: Play }}<Play />{:catch}{@render failed()}{/await}
+    {#await loadPlay()}<Pending />{:then { default: Play }}<Play />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'watch'}
-    {#await loadWatch() then { default: Watch }}<Watch />{:catch}{@render failed()}{/await}
+    {#await loadWatch()}<Pending />{:then { default: Watch }}<Watch />{:catch}{@render failed()}{/await}
   {/if}
 
   {#if app.showRules}{#await loadRulesDrawer() then { default: RulesDrawer }}<RulesDrawer onclose={() => (app.showRules = false)} />{:catch}{@render failed()}{/await}{/if}
