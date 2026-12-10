@@ -1,8 +1,8 @@
 // Anonyme Zähler (Spec #17): ein Ereignis mit grobem Schlüssel, ohne Kennung, ohne Bibliothek, ohne Cookies.
 // Rein und mit eingespeistem fetch/Datum/Speicher testbar (tests/counter.test.ts). Gegenstück: RPC count_event in supabase/schema.sql.
 
-/** Wiederkehr-Meldung: hier abschalten, falls die rechtliche Prüfung (#28) dagegen spricht. */
-export const REPORT_RETURN = true;
+/** Wiederkehr-Meldung: aus, bis der Datenschutztext (#28) entschieden ist; dann auf true setzen (Entscheidung des Maintainers). */
+export const REPORT_RETURN = false;
 
 export const EVENTS = ['game_start', 'game_end', 'game_abort', 'error', 'return_visit'] as const;
 export type CounterEvent = (typeof EVENTS)[number];
@@ -10,7 +10,8 @@ export type GameMode = 'local' | 'bot' | 'online' | 'ranked';
 export type GameEvent = 'game_start' | 'game_end' | 'game_abort';
 
 const GAME_KEY = /^(local|bot|online|ranked)\/(mirror|draft|free)$/;
-const LAST_WEEK_KEY = 's27:lastWeek';
+const VISITS_KEY = 's27:visits'; // "<Woche>:<Besuche>", Besuche zählen bis 2
+const SEEN_KEY = 's27:visitSeen'; // je Sitzung (Browser-Tab), damit Neuladen nicht zählt
 const MAX_MSG = 48;
 
 export interface CounterConfig {
@@ -20,6 +21,8 @@ export interface CounterConfig {
   /** Fehler pro Sitzung (Instanz). */
   maxErrors?: number;
   storage?: { get(k: string): string | null; set(k: string, v: string): void };
+  /** Sitzungsspeicher (sessionStorage): ein Besuch zählt höchstens einmal je Sitzung. */
+  session?: { get(k: string): string | null; set(k: string, v: string): void };
   now?: () => Date;
   reportReturn?: boolean;
 }
@@ -30,7 +33,9 @@ export function cleanError(name: string, message: string): string {
   const m = message
     .replace(/\S+:\/\/\S+/g, '')
     .replace(/\S+@\S+/g, '')
-    .replace(/(["'`])[^"'`]*\1/g, '')
+    .replace(/\S*[\\/]\S*|\bwww\.\S+/gi, '') // Pfade und Adressen ohne Schema
+    .replace(/(["'`])[^"'`]*\1|„[^“”"]*[“”"]|[«‹][^»›]*[»›]|[‚‘“”][^‘’“”]*[‘’“”]/g, '') // Inhalt in Anführungszeichen
+    .replace(/["'`„“”‚‘’«»‹›].*$/, '') // übrig gebliebenes (unpaariges) Zeichen: Rest weg
     .replace(/[A-Za-z0-9_-]{20,}/g, '?')
     .replace(/\d+/g, '#')
     .replace(/\s+/g, ' ')
@@ -48,13 +53,16 @@ export function isoWeek(d: Date): string {
   return `${t.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
 
-/** Erster Besuch in einer neuen Woche, nachdem man schon einmal da war. */
-export const isReturnVisit = (last: string | null, now: string): boolean => !!last && /^\d{4}-W\d\d$/.test(last) && last !== now;
-
-const localStore = {
-  get: (k: string) => { try { return globalThis.localStorage.getItem(k); } catch { return null; } },
-  set: (k: string, v: string) => { try { globalThis.localStorage.setItem(k, v); } catch { /* ohne Speicher keine Wiederkehr */ } },
+/** Besuche in der laufenden Woche nach dem Merker „<Woche>:<n>“ (0 bei neuer Woche oder kaputtem Merker). */
+export const visitsThisWeek = (stored: string | null, week: string): number => {
+  const m = /^(\d{4}-W\d\d):([12])$/.exec(stored ?? '');
+  return m && m[1] === week ? Number(m[2]) : 0;
 };
+
+const webStore = (which: 'localStorage' | 'sessionStorage') => ({
+  get: (k: string) => { try { return globalThis[which].getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { globalThis[which].setItem(k, v); } catch { /* ohne Speicher keine Wiederkehr */ } },
+});
 
 export function createCounter(cfg: CounterConfig) {
   const f = cfg.fetch ?? globalThis.fetch?.bind(globalThis);
@@ -79,15 +87,18 @@ export function createCounter(cfg: CounterConfig) {
       seen.add(key);
       send('error', key);
     },
-    /** Beim Start aufrufen: merkt die Woche und meldet höchstens einmal pro Woche die Wiederkehr. */
+    /** Beim Start aufrufen: meldet höchstens einmal pro Kalenderwoche den zweiten Besuch (Sitzung). Ohne Projekt oder abgeschaltet: nichts gemerkt. */
     visit(): void {
-      if (!(cfg.reportReturn ?? REPORT_RETURN)) return;
-      const store = cfg.storage ?? localStore;
+      if (!cfg.url || !cfg.key || !(cfg.reportReturn ?? REPORT_RETURN)) return;
+      const session = cfg.session ?? webStore('sessionStorage');
+      if (session.get(SEEN_KEY)) return;
+      session.set(SEEN_KEY, '1');
+      const store = cfg.storage ?? webStore('localStorage');
       const week = isoWeek((cfg.now ?? (() => new Date()))());
-      const last = store.get(LAST_WEEK_KEY);
-      if (last === week) return;
-      store.set(LAST_WEEK_KEY, week);
-      if (isReturnVisit(last, week)) send('return_visit');
+      const n = visitsThisWeek(store.get(VISITS_KEY), week);
+      if (n >= 2) return;
+      store.set(VISITS_KEY, `${week}:${n + 1}`);
+      if (n === 1) send('return_visit');
     },
   };
 }

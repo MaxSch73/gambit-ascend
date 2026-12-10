@@ -1,6 +1,6 @@
 // Tests des anonymen Zähler-Clients: node --no-warnings tests/counter.test.ts
 import assert from 'node:assert/strict';
-import { cleanError, createCounter, isoWeek, isReturnVisit, trackGame, type Snap } from '../src/lib/counter.ts';
+import { cleanError, createCounter, isoWeek, trackGame, visitsThisWeek, type Snap } from '../src/lib/counter.ts';
 
 let count = 0;
 const check = async (name: string, fn: () => void | Promise<void>) => { await fn(); count++; console.log('ok ' + name); };
@@ -57,6 +57,13 @@ await check('Fehlertyp ohne URLs, Zahlen, Anführungsstriche, Adressen; gekürzt
   assert.equal(cleanError('Error', 'token ' + 'a1B2c3D4e5F6g7H8i9J0k1L2'), 'Error: token ?');
   assert.equal(cleanError('<script>', 'boom'), 'Error: boom'); // Name wird nur als Bezeichner akzeptiert
   assert.equal(cleanError('Error', ''), 'Error');
+  // Lücken: unpaarige und typografische Anführungszeichen, Pfade, Adressen ohne Schema
+  assert.equal(cleanError('Error', "can't parse secretValue here"), "Error: can");
+  assert.equal(cleanError('Error', 'bad „geheim“ and «x» and ‚y‘ and “z”'), 'Error: bad and and and');
+  assert.equal(cleanError('Error', 'open C:\\Users\\max\\file.txt failed'), 'Error: open failed');
+  assert.equal(cleanError('Error', 'GET /home/max/x failed and www.example.com down'), 'Error: GET failed and down');
+  assert.equal(cleanError('Error', 'host localhost:3000/api broke'), 'Error: host broke');
+  assert.doesNotMatch(cleanError('Error', 'a@b.de 123456 "q" https://x.y tok_' + 'z'.repeat(30)), /[@"\d/]|https|zzz/);
 });
 await check('Fehler gedrosselt pro Sitzung, gleiche nur einmal', () => {
   const r = recorder();
@@ -67,35 +74,46 @@ await check('Fehler gedrosselt pro Sitzung, gleiche nur einmal', () => {
   assert.equal(body(r.calls[0]).p_event, 'error');
   assert.equal(body(r.calls[0]).p_key, 'Error: a');
 });
-await check('Kalenderwoche (ISO, UTC) und Wiederkehr', () => {
+await check('Kalenderwoche (ISO, UTC) und Besuchsmerker', () => {
   assert.equal(isoWeek(new Date('2026-12-10T12:00:00Z')), '2026-W50');
   assert.equal(isoWeek(new Date('2021-01-03T12:00:00Z')), '2020-W53');
   assert.equal(isoWeek(new Date('2024-12-30T12:00:00Z')), '2025-W01');
-  assert.equal(isReturnVisit(null, '2026-W50'), false); // erster Besuch
-  assert.equal(isReturnVisit('2026-W50', '2026-W50'), false); // gleiche Woche
-  assert.equal(isReturnVisit('2026-W49', '2026-W50'), true);
-  assert.equal(isReturnVisit('kaputt', '2026-W50'), false);
+  assert.equal(visitsThisWeek(null, '2026-W50'), 0);
+  assert.equal(visitsThisWeek('2026-W50:1', '2026-W50'), 1);
+  assert.equal(visitsThisWeek('2026-W49:2', '2026-W50'), 0); // neue Woche
+  assert.equal(visitsThisWeek('kaputt', '2026-W50'), 0);
 });
-await check('Wiederkehr wird höchstens einmal pro Woche gemeldet', () => {
+const mem = (store: Record<string, string> = {}) => ({ store, get: (k: string) => store[k] ?? null, set: (k: string, v: string) => { store[k] = v; } });
+const visiting = (o: { local?: ReturnType<typeof mem>; session?: ReturnType<typeof mem>; day?: string; url?: string; reportReturn?: boolean }) => {
   const r = recorder();
-  const store: Record<string, string> = {};
-  const mem = { get: (k: string) => store[k] ?? null, set: (k: string, v: string) => { store[k] = v; } };
-  const c = createCounter({ url: 'https://x', key: 'k', fetch: r.fetch, storage: mem, now: () => new Date('2026-12-10T10:00:00Z') });
-  c.visit(); // erster Besuch: nur Woche merken
+  const local = o.local ?? mem(), session = o.session ?? mem();
+  createCounter({ url: o.url ?? 'https://x', key: 'k', fetch: r.fetch, storage: local, session, reportReturn: o.reportReturn ?? true, now: () => new Date(o.day ?? '2026-12-10T10:00:00Z') }).visit();
+  return r;
+};
+await check('Wiederkehr: erst der zweite Besuch einer Kalenderwoche wird gemeldet, höchstens einmal', () => {
+  const local = mem();
+  assert.equal(visiting({ local }).calls.length, 0); // 1. Besuch
+  assert.equal(visiting({ local, day: '2026-12-11T10:00:00Z' }).calls.length, 1); // 2. Besuch derselben Woche
+  const r = visiting({ local, day: '2026-12-12T10:00:00Z' }); // 3.: schon gemeldet
   assert.equal(r.calls.length, 0);
-  store['s27:lastWeek'] = '2026-W49';
-  c.visit(); c.visit();
-  assert.equal(r.calls.length, 1);
+  assert.equal(local.store['s27:visits'], '2026-W50:2');
+  assert.equal(visiting({ local, day: '2026-12-14T10:00:00Z' }).calls.length, 0); // neue Woche: wieder 1. Besuch
+  assert.equal(visiting({ local, day: '2026-12-15T10:00:00Z' }).calls.length, 1);
+});
+await check('Wiederkehr: Neuladen in derselben Sitzung zählt nicht; Meldung hat keine Kennung', () => {
+  const local = mem(), session = mem();
+  visiting({ local, session });
+  assert.equal(visiting({ local, session }).calls.length, 0);
+  assert.equal(local.store['s27:visits'], '2026-W50:1');
+  const r = visiting({ local });
   assert.deepEqual(body(r.calls[0]), { p_event: 'return_visit', p_key: '' });
-  assert.equal(store['s27:lastWeek'], '2026-W50');
 });
-await check('Wiederkehr abgeschaltet: nichts gesendet, nichts gemerkt', () => {
-  const r = recorder();
-  const store: Record<string, string> = { 's27:lastWeek': '2026-W49' };
-  const mem = { get: (k: string) => store[k] ?? null, set: (k: string, v: string) => { store[k] = v; } };
-  createCounter({ url: 'https://x', key: 'k', fetch: r.fetch, storage: mem, now: () => new Date('2026-12-10T10:00:00Z'), reportReturn: false }).visit();
-  assert.equal(r.calls.length, 0);
-  assert.equal(store['s27:lastWeek'], '2026-W49');
+await check('Wiederkehr abgeschaltet oder ohne Projekt: nichts gesendet, nichts gespeichert', () => {
+  for (const o of [{ reportReturn: false }, { url: '' }]) {
+    const local = mem(), session = mem();
+    assert.equal(visiting({ ...o, local, session }).calls.length, 0);
+    assert.deepEqual([local.store, session.store], [{}, {}]);
+  }
 });
 
 const snap = (o: Partial<Snap> = {}): Snap => ({ mode: 'bot', format: 'free', ply: 0, over: false, ...o });
