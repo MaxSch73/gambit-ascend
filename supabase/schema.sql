@@ -60,8 +60,8 @@ alter table public.queue enable row level security; -- keine Policies: nur über
 
 create table if not exists public.matches (
   id uuid primary key default gen_random_uuid(),
-  white uuid not null references public.profiles on delete cascade,
-  black uuid not null references public.profiles on delete cascade,
+  white uuid references public.profiles on delete set null,
+  black uuid references public.profiles on delete set null,
   room text not null,
   tc text not null,
   format text not null,
@@ -87,6 +87,13 @@ alter table public.matches add column if not exists setup_b jsonb;
 alter table public.matches add column if not exists seen_w timestamptz;
 alter table public.matches add column if not exists seen_b timestamptz;
 alter table public.matches add column if not exists equivocated text check (equivocated in ('w', 'b'));
+-- Konto löschen (#22): Partien bleiben, der gelöschte Spieler wird null (anonym). Für Bestand: Spalten freigeben, Fremdschlüssel ersetzen.
+alter table public.matches alter column white drop not null;
+alter table public.matches alter column black drop not null;
+alter table public.matches drop constraint if exists matches_white_fkey;
+alter table public.matches add constraint matches_white_fkey foreign key (white) references public.profiles on delete set null;
+alter table public.matches drop constraint if exists matches_black_fkey;
+alter table public.matches add constraint matches_black_fkey foreign key (black) references public.profiles on delete set null;
 create index if not exists matches_white on public.matches (white, created_at desc);
 create index if not exists matches_black on public.matches (black, created_at desc);
 alter table public.matches enable row level security;
@@ -117,7 +124,7 @@ declare
   sw numeric; ew numeric; dw int; db int;
 begin
   select * into mt from public.matches where id = p_match for update;
-  if not found or mt.status <> 'active' then return; end if;
+  if not found or mt.status <> 'active' or mt.white is null or mt.black is null then return; end if;
   -- Gegen Elo-Farming: dieselbe Paarung zählt höchstens 3-mal in 24 Stunden
   if (select count(*) from public.matches where status = 'done' and delta_w <> 0
         and finished_at > now() - interval '24 hours'
@@ -274,11 +281,23 @@ language sql security definer set search_path = public stable as $$
   group by 1, 2 order by 1, 2;
 $$;
 
+-- Eigenes Konto löschen (#22): Suche beenden, laufende Partien ohne Wertung abbrechen (der Gegner behält seine Wertung),
+-- dann den Anmeldedatensatz löschen. Profil geht per Kaskade mit, abgeschlossene Partien bleiben mit white/black = null.
+create or replace function public.delete_account() returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'nicht angemeldet'; end if;
+  delete from public.queue where user_id = me;
+  update public.matches set status = 'abandoned', finished_at = now() where status = 'active' and me in (white, black);
+  delete from auth.users where id = me;
+end $$;
+
 -- Funktionen sind in Postgres standardmäßig für PUBLIC ausführbar: erst entziehen, dann gezielt erlauben
 revoke execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.register_key(uuid, text), public.report_setup(uuid, jsonb), public.handle_new_user() from public, anon;
+  public.register_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account(), public.handle_new_user() from public, anon;
 grant execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.register_key(uuid, text), public.report_setup(uuid, jsonb) to authenticated;
+  public.register_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account() to authenticated;
 
 -- ---------- Zeitgesteuert (pg_cron) ----------
 -- Aufräumen jede Minute, auch wenn gerade niemand sucht. cron.schedule mit gleichem Namen ersetzt den Job.

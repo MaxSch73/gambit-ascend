@@ -98,6 +98,15 @@ export async function signOut(): Promise<void> {
   await (await sb()).auth.signOut();
 }
 
+/** Eigenes Konto löschen (RPC delete_account in supabase/schema.sql), danach lokal abmelden. */
+export async function deleteAccount(): Promise<AccResult> {
+  const c = await sb();
+  const { error } = await c.rpc('delete_account');
+  if (error) return accountErrorKey(error);
+  await c.auth.signOut({ scope: 'local' });
+  return null;
+}
+
 export async function rename(name: string): Promise<AccResult> {
   if (!account.userId) return 'accErrGeneric';
   const { error } = await (await sb()).from('profiles').update({ name }).eq('id', account.userId);

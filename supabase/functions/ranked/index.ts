@@ -19,7 +19,7 @@ const json = (body: unknown, status = 200) =>
 
 const MATCH_COLS = 'id, white, black, status, tc, created_at, key_w, key_b, loadout_w, loadout_b, seen_w, seen_b, equivocated';
 type MatchRow = {
-  id: string; white: string; black: string; status: string; tc: string; created_at: string;
+  id: string; white: string | null; black: string | null; status: string; tc: string; created_at: string;
   key_w: string | null; key_b: string | null; loadout_w: unknown; loadout_b: unknown;
   seen_w: string | null; seen_b: string | null; equivocated: Color | null;
 };

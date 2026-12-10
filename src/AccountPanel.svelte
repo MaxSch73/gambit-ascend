@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { account, type AccResult, rename, resetPassword, signIn, signInGoogle, signOut, signUp } from './lib/account.svelte';
+  import { account, type AccResult, deleteAccount, rename, resetPassword, signIn, signInGoogle, signOut, signUp } from './lib/account.svelte';
   import { prefs } from './lib/prefs.svelte';
   import { t } from './lib/i18n';
   import { accountErrorKey } from './lib/accountError';
@@ -14,6 +14,7 @@
   let msg = $state<string | null>(null);
   let busy = $state(false);
   let newName = $state('');
+  let confirmDelete = $state(false);
   // Profil kann nach dem Öffnen nachladen (Login im selben Fenster)
   $effect(() => {
     const n = account.profile?.name;
@@ -97,6 +98,15 @@
       <button type="submit" class="ghost" disabled={busy || newName.trim().length < 2}>{tr.accRename}</button>
     </form>
     <button type="button" class="ghost" onclick={() => void signOut()}>{tr.accSignOut}</button>
+    {#if confirmDelete}
+      <p class="muted">{tr.accDeleteAsk}</p>
+      <div class="row">
+        <button type="button" class="ghost" disabled={busy} onclick={() => (confirmDelete = false)}>{tr.cancel}</button>
+        <button type="button" class="danger" disabled={busy} onclick={() => void run(deleteAccount)}>{tr.accDeleteYes}</button>
+      </div>
+    {:else}
+      <button type="button" class="txt" onclick={() => (confirmDelete = true)}>{tr.accDelete}</button>
+    {/if}
   {:else}
     <h2>{mode === 'in' ? tr.accSignIn : tr.accSignUp}</h2>
     <p class="muted">{tr.accWhy}</p>
@@ -143,6 +153,8 @@
   button { cursor: pointer; border-radius: var(--r-s); padding: 9px 14px; font-size: 15px; }
   .primary { background: var(--ink); color: var(--table); border: 0; font-weight: 600; }
   .ghost { background: none; border: 1px solid var(--line); color: var(--ink); }
+  .danger { background: none; border: 1px solid #c0392b; color: #e5655a; font-weight: 600; }
+  div.row { display: flex; gap: 8px; }
   .google { background: #fff; color: #222; border: 1px solid var(--line); font-weight: 600; }
   .or { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
   .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
