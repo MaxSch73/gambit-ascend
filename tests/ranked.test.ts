@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import type { Action, Color, Loadout } from '../src/core/chess.ts';
 import {
-  judge, parseRecord, newKeyPair, recordText, signText, verifyText, actionKey, keyForPly, parseSeatKeys, verifyRecord, type SeatKeys,
+  judge, parseRecord, mergeRecords, storedAction, newKeyPair, recordText, signText, verifyText, actionKey, keyForPly, parseSeatKeys, verifyRecord, type SeatKeys,
   ABORT_MS, ABSENT_MS, GRACE_MS, ratingChange, type JudgeInput,
 } from '../src/core/ranked.ts';
 
@@ -149,6 +149,34 @@ await test('Schlüsselliste aus der Datenbank wird bereinigt', () => {
   assert.deepEqual(parseSeatKeys(null, null), { first: null, changes: [] });
   assert.deepEqual(parseSeatKeys(ok, 'kaputt'), { first: ok, changes: [] });
   assert.deepEqual(parseSeatKeys(ok, [{ from: -1, key: ok }, { from: 1.5, key: ok }, { from: 3, key: 5 }, null]), { first: ok, changes: [] });
+});
+
+await test('Gespeicherte Zeile: Zug ohne Signatur lesen, Remis und Kaputtes ergeben null', () => {
+  assert.deepEqual(storedAction({ ply: 0, kind: 'act', by: 'w', action: { to: 28, t: 'move', from: 12 } }), { t: 'move', from: 12, to: 28 });
+  assert.equal(storedAction({ ply: 4, kind: 'draw', by: 'b', action: null }), null);
+  assert.equal(storedAction({ ply: 1, kind: 'act', by: 'b', action: { t: 'move', from: 99, to: 1 } }), null);
+});
+
+await test('Abgleich: neue Einträge übernehmen, zwei verschiedene Züge für denselben Halbzug = Doppel-Signatur', () => {
+  const act = (ply: number, by: 'w' | 'b', from: number, to: number) => ({ ply, kind: 'act' as const, by, action: { t: 'move' as const, from, to }, sig: 's' + from });
+  const row = ({ sig: _s, ...r }: ReturnType<typeof act>) => r;
+  const e4 = act(0, 'w', 12, 28), d4 = act(0, 'w', 11, 27), e5 = act(1, 'b', 52, 36);
+  const draw = { ply: 2, kind: 'draw' as const, by: 'b' as const, sig: 'x' };
+  // Nur Neues, Duplikat im selben Paket zählt einmal
+  assert.deepEqual(mergeRecords([row(e4)], [e4, e5, e5, draw], null), { fresh: [e5, draw], equivocated: null });
+  // Gleicher Zug noch einmal: nichts Neues, keine Doppel-Signatur
+  assert.deepEqual(mergeRecords([row(e4)], [{ ...e4, sig: 'anders' }], null), { fresh: [], equivocated: null });
+  // Anderer Zug für Halbzug 0: Weiß hat doppelt signiert
+  assert.deepEqual(mergeRecords([row(e4)], [d4, e5], null), { fresh: [e5], equivocated: 'w' });
+  // Zwei verschiedene im selben Paket: der erste zählt, der zweite verrät die Doppel-Signatur
+  assert.deepEqual(mergeRecords([], [e4, d4], null), { fresh: [e4], equivocated: 'w' });
+  // Remis-Einträge lösen nie eine Doppel-Signatur aus
+  assert.deepEqual(mergeRecords([{ ply: 2, kind: 'draw', by: 'b', action: null }], [draw], null), { fresh: [], equivocated: null });
+  // Schon gesetzt: bleibt, auch wenn jetzt die andere Seite doppelt signiert
+  assert.deepEqual(mergeRecords([row(e5)], [act(1, 'b', 51, 35)], 'w'), { fresh: [], equivocated: 'w' });
+  // Gleichzeitige Anfrage: Nach dem Speichern steht ein anderer Zug in der Datenbank als der eigene neue
+  assert.equal(mergeRecords([row(d4)], [e4], null).equivocated, 'w');
+  assert.equal(mergeRecords([row(e4)], [e4], null).equivocated, null);
 });
 
 console.log(`${count} Ranked-Tests bestanden`);

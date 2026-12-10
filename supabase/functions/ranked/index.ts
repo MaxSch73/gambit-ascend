@@ -6,7 +6,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { sanitizeLoadout, type Color } from '../_shared/core/chess.ts';
 import { rateGame, type Glicko } from '../_shared/core/glicko.ts';
-import { actionKey, judge, parseRecord, parseSeatKeys, verifyRecord, type RankedRecord } from '../_shared/core/ranked.ts';
+import { judge, mergeRecords, parseRecord, parseSeatKeys, storedAction, verifyRecord, type RankedRecord } from '../_shared/core/ranked.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
@@ -24,7 +24,7 @@ type MatchRow = {
   key_w: string | null; key_b: string | null; keys_w: unknown; keys_b: unknown; loadout_w: unknown; loadout_b: unknown;
   seen_w: string | null; seen_b: string | null; equivocated: Color | null;
 };
-type StoredRecord = { ply: number; kind: string; by: Color; action: unknown; at: string };
+type RecordRow = { ply: number; kind: string; by: Color; action: unknown; at: string };
 const ms = (t: string | null) => (t ? Date.parse(t) : null);
 
 /** Partie nachspielen und, falls entschieden, werten. Gibt den neuen Status zurück. */
@@ -35,10 +35,10 @@ async function settle(m: MatchRow): Promise<{ status: string; ply?: number }> {
     return { status: m.status };
   }
   const { data } = await db.from('match_records').select('ply, kind, by, action, at').eq('match_id', m.id);
-  const rows = (data ?? []) as StoredRecord[];
+  const rows = (data ?? []) as RecordRow[];
   const acts = rows.flatMap((r) => {
-    const p = r.kind === 'act' ? parseRecord({ ...r, sig: '' }) : null;
-    return p?.action ? [{ ply: p.ply, by: p.by, action: p.action, at: Date.parse(r.at) }] : [];
+    const action = storedAction(r);
+    return action ? [{ ply: r.ply, by: r.by, action, at: Date.parse(r.at) }] : [];
   });
   const draws = rows.filter((r) => r.kind === 'draw').map((r) => ({ ply: r.ply, by: r.by }));
   const v = judge({
@@ -79,44 +79,32 @@ async function settle(m: MatchRow): Promise<{ status: string; ply?: number }> {
   return { status: 'done' };
 }
 
-/** Signaturen prüfen, neue Einträge speichern, Doppel-Signaturen erkennen. */
+/** Signaturen prüfen, neue Einträge speichern, Doppel-Signaturen erkennen (Regel: mergeRecords in core/ranked.ts). */
 async function store(m: MatchRow, raw: unknown[]): Promise<void> {
-  const { data } = await db.from('match_records').select('ply, kind, by, action').eq('match_id', m.id);
   const keys = { w: parseSeatKeys(m.key_w, m.keys_w), b: parseSeatKeys(m.key_b, m.keys_b) };
-  const known = new Map((data ?? []).map((r) => [`${r.ply}|${r.kind}|${r.by}`, r]));
-  const fresh: Record<string, unknown>[] = [];
+  const valid: RankedRecord[] = [];
   for (const x of raw.slice(0, 60)) {
-    const r: RankedRecord | null = parseRecord(x);
-    if (!r) continue;
-    if (!(await verifyRecord(keys, m.id, r))) continue; // Schlüssel je Halbzug, siehe keyForPly
-    const id = `${r.ply}|${r.kind}|${r.by}`;
-    const old = known.get(id);
-    if (old) {
-      const prev = r.kind === 'act' ? parseRecord({ ...old, sig: '' }) : null;
-      if (r.action && prev?.action && actionKey(prev.action) !== actionKey(r.action) && !m.equivocated) {
-        m.equivocated = r.by; // zwei gültig signierte, verschiedene Züge für denselben Halbzug
-        await db.from('matches').update({ equivocated: r.by }).eq('id', m.id);
-      }
-      continue;
-    }
-    known.set(id, { ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? null });
-    fresh.push({ match_id: m.id, ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? null, sig: r.sig });
+    const r = parseRecord(x);
+    if (r && (await verifyRecord(keys, m.id, r))) valid.push(r); // Schlüssel je Halbzug, siehe keyForPly
   }
+  const { data: before } = await db.from('match_records').select('ply, kind, by, action').eq('match_id', m.id);
+  const { fresh, equivocated } = mergeRecords(before ?? [], valid, m.equivocated);
+  await markEquivocated(m, equivocated);
   if (!fresh.length) return;
-  await db.from('match_records').upsert(fresh, { onConflict: 'match_id,ply,kind,by', ignoreDuplicates: true });
+  await db.from('match_records').upsert(
+    fresh.map((r) => ({ match_id: m.id, ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? null, sig: r.sig })),
+    { onConflict: 'match_id,ply,kind,by', ignoreDuplicates: true },
+  );
   // Gleichzeitige Einreichung desselben Halbzugs: Hat eine andere Anfrage vorher einen anderen Zug gespeichert,
   // ist das ebenfalls eine Doppel-Signatur.
-  const { data: now } = await db.from('match_records').select('ply, kind, by, action').eq('match_id', m.id).eq('kind', 'act');
-  for (const f of fresh) {
-    if (f.kind !== 'act' || m.equivocated) continue;
-    const stored = (now ?? []).find((r) => r.ply === f.ply && r.by === f.by);
-    const a = stored ? parseRecord({ ...stored, sig: '' })?.action : undefined;
-    const b = parseRecord({ ...f, sig: '' })?.action;
-    if (a && b && actionKey(a) !== actionKey(b)) {
-      m.equivocated = f.by as Color;
-      await db.from('matches').update({ equivocated: f.by }).eq('id', m.id);
-    }
-  }
+  const { data: after } = await db.from('match_records').select('ply, kind, by, action').eq('match_id', m.id).eq('kind', 'act');
+  await markEquivocated(m, mergeRecords(after ?? [], fresh, m.equivocated).equivocated);
+}
+
+async function markEquivocated(m: MatchRow, by: Color | null) {
+  if (!by || m.equivocated) return;
+  m.equivocated = by;
+  await db.from('matches').update({ equivocated: by }).eq('id', m.id);
 }
 
 Deno.serve(async (req) => {

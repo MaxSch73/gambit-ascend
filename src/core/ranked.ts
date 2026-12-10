@@ -57,6 +57,35 @@ export function parseRecord(raw: unknown): RankedRecord | null {
   return action ? { ply, kind: 'act', by: r.by, action, sig: r.sig } : null;
 }
 
+/** Eintrag, wie ihn der Server speichert (ohne Signatur). */
+export interface StoredRecord { ply: number; kind: string; by: string; action: unknown }
+
+/** Zug einer gespeicherten Zeile, wieder über `parseRecord` geprüft; null bei Remis oder Kaputtem. */
+export function storedAction(row: StoredRecord): Action | null {
+  return (row.kind === 'act' && parseRecord({ ...row, sig: '' })?.action) || null;
+}
+
+/** Geprüfte neue Einträge gegen bekannte abgleichen: `fresh` sind die zu speichernden (je Halbzug, Art und Seite einer),
+ *  `equivocated` die Seite, die zwei verschiedene Züge für denselben Halbzug signiert hat (die erste gefundene; schon
+ *  gesetzt bleibt). Der Server ruft es zweimal: vor dem Speichern und danach gegen den gespeicherten Stand, weil eine
+ *  gleichzeitige Anfrage dazwischen einen anderen Zug gespeichert haben kann. */
+export function mergeRecords(known: StoredRecord[], incoming: RankedRecord[], equivocated: Color | null): { fresh: RankedRecord[]; equivocated: Color | null } {
+  const id = (r: { ply: number; kind: string; by: string }) => `${r.ply}|${r.kind}|${r.by}`;
+  const seen = new Map<string, Action | null>(known.map((r) => [id(r), storedAction(r)]));
+  const fresh: RankedRecord[] = [];
+  for (const r of incoming) {
+    const k = id(r);
+    if (seen.has(k)) {
+      const prev = seen.get(k);
+      if (!equivocated && r.action && prev && actionKey(prev) !== actionKey(r.action)) equivocated = r.by;
+      continue;
+    }
+    seen.set(k, r.action ?? null);
+    fresh.push(r);
+  }
+  return { fresh, equivocated };
+}
+
 // ---------- Signaturen (ECDSA P-256, überall in WebCrypto vorhanden) ----------
 
 const ALG = { name: 'ECDSA', namedCurve: 'P-256' } as const;
