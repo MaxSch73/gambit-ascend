@@ -1,6 +1,6 @@
 # Coding-Standards: Netz und Datenbank
 
-Für Implementer und Reviewer. Mechanisch prüfbare Regeln stehen nicht hier, sondern als Test in `tests/schema.test.ts`: `security definer` nur mit `set search_path`, jede Tabelle mit RLS, `profiles` nur spaltenweise lesbar, jede Spalte und RPC, die der Code nutzt, existiert in `supabase/schema.sql`.
+Für Implementer und Reviewer. Mechanisch prüfbare Regeln stehen nicht hier, sondern als Test in `tests/schema.test.ts`: `security definer` nur mit `set search_path`, jede Tabelle mit RLS, `profiles` nur spaltenweise lesbar, jede Spalte und RPC, die der Code nutzt, existiert in `supabase/schema.sql`. Rechte-Proben gegen echtes Postgres (anon/authenticated dürfen, was sie sollen, und nicht mehr) stehen in `tests/db.test.ts`.
 
 Was ein Test nicht fängt, prüft das Review:
 

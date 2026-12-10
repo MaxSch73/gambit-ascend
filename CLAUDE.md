@@ -8,7 +8,7 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - `src/App.svelte` (Kopf, Hash-Router-Verdrahtung), `src/screens/` (ein Bildschirm pro Datei), `src/Board.svelte` (Brett, Fähigkeiten), `src/Picker.svelte` (Loadout-Wahl).
 - `src/lib/session.svelte.ts` (gemeinsamer Zustand `app`), `play.svelte.ts` (lokal, Bot, Draft, Zugabwicklung), `online.svelte.ts` (Lobby, Commit-Reveal, Wiederaufnahme, alle Netz-Nachrichten), `ranked.svelte.ts` (Warteschlange, signierte Züge), `route.ts` (Hash-Router, reine Funktionen).
 - `tests/engine.test.ts`: Tests mit `node:assert`, ohne Framework.
-- `supabase/schema.sql` ist idempotent und wird immer ganz im SQL Editor ausgeführt; Prüfschritte je Änderung in `docs/SUPABASE-CHECKLIST.md`. Das Deploy bricht ab, solange das Live-Schema Spalten oder RPCs nicht hat, die der Code liest (`scripts/schema-check.ts`).
+- `supabase/schema.sql` ist idempotent und wird immer ganz im SQL Editor ausgeführt; Prüfschritte je Änderung in `docs/SUPABASE-CHECKLIST.md`. Ohne Datenbank prüfbar: `tests/db.test.ts` führt es in PGlite (echtes Postgres) zweimal aus und macht Rechte-Proben; neue Rechte dort mit einer Probe absichern. Das Deploy bricht ab, solange das Live-Schema Spalten oder RPCs nicht hat, die der Code liest (`scripts/schema-check.ts`).
 - `supabase/functions/ranked/`: Edge Function für gewertete Partien. Signaturen prüft `store()` dort, nicht `judge`. Code aus `src/core` kommt über `scripts/sync-functions.ts` hinein: braucht sie ein neues Modul, dort eintragen.
 
 ## Regeln
