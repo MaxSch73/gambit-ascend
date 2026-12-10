@@ -13,6 +13,8 @@ const errors: string[] = [];
 
 function watch(page: Page, name: string) {
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+  // CSP-Verstöße (Meta-Tag aus vite.config.ts) landen als Konsolenfehler
+  page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) errors.push(`${name}: ${m.text()}`); });
   return page;
 }
 const square = (page: Page, name: string) => page.locator(`.board [aria-label^="${name}"]`);
