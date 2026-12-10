@@ -1,0 +1,85 @@
+# Gambit Ascend
+
+Schach mit Karten, die einzelnen Figurenarten Fähigkeiten geben. Dieses Glossar legt fest, welches Wort für welche Sache gilt, in Oberfläche, Issues und Gesprächen.
+
+## Karten
+
+**Karte**:
+Eine Fähigkeit, die an genau eine Figurenart gebunden ist. Es gibt drei Arten: Evolution, Held, Champion.
+_Avoid_: Fähigkeitskarte, Power-up
+
+**Evolution**:
+Karte, die eine Figur durch Ladung dauerhaft verwandelt.
+_Avoid_: Evo (nur im Code)
+
+**Held**:
+Karte mit einer Fähigkeit, die der Spieler aktiv einsetzt.
+
+**Champion**:
+Karte für König oder Dame, frühestens ab einem festen Zug einsetzbar.
+
+**Ladung**:
+Fortschritt einer Figur bis zu ihrer Evolution.
+_Avoid_: Kampfladung, Aufladung
+
+**Karten** (eines Spielers):
+Die eine Evolution, der eine Held und der eine Champion, mit denen ein Spieler in die Partie geht.
+_Avoid_: Loadout, Deck, Hand
+
+## Formate
+
+**Spiegelpartie**:
+Beide Spieler spielen dieselben, ausgewürfelten Karten.
+_Avoid_: Mirror
+
+**Abwechselnd wählen**:
+Die Spieler sperren und wählen Karten abwechselnd, sichtbar füreinander.
+_Avoid_: Draft
+
+**Freie Wahl**:
+Jeder Spieler wählt seine Karten verdeckt.
+_Avoid_: Free pick, Custom
+
+## Online
+
+**Raum**:
+Verbindung zweier Spieler (plus Zuschauer) für eine Partie ohne Konto, betreten per Raum-Code oder Einladungslink.
+_Avoid_: Lobby (ist nur der Bildschirm vor dem Start), Room
+
+**Gewertete Partie**:
+Partie zwischen zwei angemeldeten Spielern, die die Online-Wertung ändert.
+_Avoid_: Ranked, Ranglistenpartie
+
+**Übergabe-Link**:
+Link, mit dem ein Spieler seine laufende Partie ohne Konto auf einem anderen Gerät fortsetzt.
+_Avoid_: Fortsetzungslink, Resume-Link
+
+## Wertung
+
+**Online-Wertung**:
+Spielstärke eines angemeldeten Spielers aus gewerteten Partien.
+_Avoid_: Elo, Rating, Ranking
+
+**Bot-Wertung**:
+Spielstärke aus Partien gegen Bots, nur auf dem eigenen Gerät.
+_Avoid_: Bot-Elo, Elo
+
+**Vorläufige Wertung**:
+Wertung, die noch zu unsicher ist; erscheint mit „?“ und nicht in der Rangliste.
+
+## Lernen
+
+**Lernen**:
+Der Bereich mit Grundkurs, Kartenkurs, Kampagne, Rätseln und Erfolgen.
+
+**Grundkurs**:
+Aufgaben zu den normalen Schachregeln.
+_Avoid_: Basics
+
+**Kartenkurs**:
+Geführte Erklärung jeder Karte mit Diagramm und passendem Rätsel.
+_Avoid_: Tutorial
+
+**Einführung**:
+Die Schritte, die neue Spieler auf der Startseite durch ihre ersten Partien führen.
+_Avoid_: Onboarding
