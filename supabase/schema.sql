@@ -24,11 +24,15 @@ revoke update on public.profiles from anon, authenticated;
 grant update (name) on public.profiles to authenticated;
 
 -- Glicko-2 (#32): Unsicherheit (rd) und Volatilität (vol). Bestehende Profile behalten ihre Zahl,
--- rd je nach Partienzahl (wie startRd in src/core/glicko.ts: 350 neu, linear bis 150 ab 20 Partien).
+-- rd je nach Partienzahl (wie startRd in src/core/glicko.ts: 350 neu, linear bis 100 ab 20 Partien).
 -- Umstellung nur für Zeilen ohne rd, ein erneutes Ausführen ändert nichts.
 alter table public.profiles add column if not exists rd double precision;
 alter table public.profiles add column if not exists vol double precision;
-update public.profiles set rd = 350 - 200 * least(games, 20) / 20.0, vol = 0.06 where rd is null or vol is null;
+update public.profiles set rd = 350 - 250 * least(games, 20) / 20.0, vol = 0.06 where rd is null or vol is null;
+-- Korrektur: Zeilen, die mit der früheren Formel (bis 150) umgestellt wurden und seitdem keine gewertete Partie hatten (rd und vol
+-- unverändert, jede Wertung ändert sie), bekommen die neue. Trifft nach der Korrektur keine Zeile mehr.
+update public.profiles set rd = 350 - 250 * least(games, 20) / 20.0
+  where games > 0 and vol = 0.06 and rd = 350 - 200 * least(games, 20) / 20.0;
 alter table public.profiles alter column rd set default 350, alter column rd set not null;
 alter table public.profiles alter column vol set default 0.06, alter column vol set not null;
 

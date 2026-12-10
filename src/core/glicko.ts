@@ -7,7 +7,7 @@ export interface Result { rating: number; rd: number; /** 1 Sieg, 0,5 Remis, 0 N
 export const START_RATING = 1200;
 export const START_VOL = 0.06;
 export const NEW_RD = 350;
-export const SETTLED_RD = 150;
+export const SETTLED_RD = 100; // unter PROVISIONAL_RD, damit Bestandsspieler mit vielen Partien nicht vorläufig sind
 export const SETTLED_GAMES = 20;
 /** Ab dieser RD (nicht darüber) gilt eine Wertung als sicher; sonst vorläufig („?“, nicht in der Rangliste). */
 export const PROVISIONAL_RD = 110;
@@ -15,7 +15,7 @@ export const PROVISIONAL_RD = 110;
 const TAU = 0.5; // Systemkonstante, Glickman empfiehlt 0,3 bis 1,2
 const Q = 173.7178; // 400 / ln 10
 
-/** Start-RD nach Partienzahl: 350 neu, linear bis 150 ab 20 Partien (für Übernahme alter Elo-Werte). */
+/** Start-RD nach Partienzahl: 350 neu, linear bis 100 ab 20 Partien (für Übernahme alter Elo-Werte). */
 export const startRd = (games: number) => NEW_RD - (NEW_RD - SETTLED_RD) * Math.min(Math.max(games, 0), SETTLED_GAMES) / SETTLED_GAMES;
 
 export const isProvisional = (p: Glicko) => p.rd > PROVISIONAL_RD;
