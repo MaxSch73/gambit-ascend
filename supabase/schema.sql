@@ -130,11 +130,15 @@ create policy "eigene zuege" on public.match_records for select
 -- Gewertete Partie verbuchen und abschließen. Die Edge Function „ranked“ rechnet die neuen Werte mit
 -- src/core/glicko.ts (rateGame); hier wird nur gespeichert. Anti-Farming bleibt hier: dieselbe Paarung zählt
 -- höchstens 3-mal in 24 Stunden, danach Delta 0 und rd/vol unverändert (die übergebenen Werte werden ignoriert).
+-- Optimistische Sperre: die Function übergibt mit, bei welcher Partienzahl (games) sie gerechnet hat. `games` zählt bei jeder
+-- Verbuchung hoch; stimmt sie unter der Zeilensperre nicht mehr, hat eine gleichzeitige Partie desselben Spielers verbucht
+-- und der Aufruf scheitert mit 40001, die Function liest neu und rechnet noch einmal (kein verlorenes Update).
 drop function if exists public.apply_result(uuid, text);
+drop function if exists public.apply_result(uuid, text, int, double precision, double precision, int, double precision, double precision);
 create or replace function public.apply_result(
   p_match uuid, p_res text,
-  p_rating_w int, p_rd_w double precision, p_vol_w double precision,
-  p_rating_b int, p_rd_b double precision, p_vol_b double precision
+  p_rating_w int, p_rd_w double precision, p_vol_w double precision, p_games_w int,
+  p_rating_b int, p_rd_b double precision, p_vol_b double precision, p_games_b int
 ) returns void
 language plpgsql security definer set search_path = public as $$
 declare
@@ -150,6 +154,9 @@ begin
   end if;
   select * into pw from public.profiles where id = mt.white for update;
   select * into pb from public.profiles where id = mt.black for update;
+  if pw.games <> p_games_w or pb.games <> p_games_b then
+    raise exception 'profil geändert' using errcode = '40001';
+  end if;
   -- ponytail: rating bleibt int (Rundung je Partie), double precision erst bei messbarem Drift
   update public.profiles set rating = p_rating_w, rd = p_rd_w, vol = p_vol_w, games = games + 1,
     wins = wins + (p_res = 'w')::int, draws = draws + (p_res = 'd')::int, losses = losses + (p_res = 'b')::int
@@ -160,8 +167,8 @@ begin
   update public.matches set status = 'done', result = p_res, rating_w = pw.rating, rating_b = pb.rating,
     delta_w = p_rating_w - pw.rating, delta_b = p_rating_b - pb.rating, finished_at = now() where id = p_match;
 end $$;
-revoke execute on function public.apply_result(uuid, text, int, double precision, double precision, int, double precision, double precision) from public, anon, authenticated;
-grant execute on function public.apply_result(uuid, text, int, double precision, double precision, int, double precision, double precision) to service_role;
+revoke execute on function public.apply_result(uuid, text, int, double precision, double precision, int, int, double precision, double precision, int) from public, anon, authenticated;
+grant execute on function public.apply_result(uuid, text, int, double precision, double precision, int, int, double precision, double precision, int) to service_role;
 
 -- Aufräumen (pg_cron jede Minute, siehe unten): Geister aus der Warteschlange, hängende Partien.
 -- Gewertet wird nur in der Edge Function „ranked“, die die signierten Züge mit chess.ts nachspielt.

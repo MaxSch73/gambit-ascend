@@ -53,24 +53,29 @@ async function settle(m: MatchRow): Promise<{ status: string; ply?: number }> {
     return { status: 'abandoned' };
   }
   // Neue Werte hier rechnen (gleiches Modul wie im Browser); die Datenbank verbucht nur und wendet Anti-Farming an.
-  const { data: ps } = await db.from('profiles').select('id, rating, rd, vol, games').in('id', [m.white, m.black].filter((x): x is string => !!x));
-  const prof = (id: string | null): Glicko | null => {
-    const p = ps?.find((x) => x.id === id);
-    return p ? { rating: p.rating, rd: p.rd, vol: p.vol, games: p.games } : null;
-  };
-  const pw = prof(m.white), pb = prof(m.black);
-  if (!pw || !pb) {
-    // Ein Konto wurde gelöscht: wie bisher keine Wertung, die Datenbank schließt die Partie ab.
-    await db.from('matches').update({ status: 'abandoned', finished_at: new Date().toISOString() }).eq('id', m.id).eq('status', 'active');
-    return { status: 'abandoned' };
+  // Optimistisch: apply_result prüft unter Sperre, dass sich die Partienzahl seit dem Lesen nicht geändert hat (40001),
+  // dann neu lesen und rechnen. ponytail: 4 Versuche, danach Fehler; der nächste Sweep versucht die Partie erneut.
+  for (let attempt = 0; ; attempt++) {
+    const { data: ps } = await db.from('profiles').select('id, rating, rd, vol, games').in('id', [m.white, m.black].filter((x): x is string => !!x));
+    const prof = (id: string | null): Glicko | null => {
+      const p = ps?.find((x) => x.id === id);
+      return p ? { rating: p.rating, rd: p.rd, vol: p.vol, games: p.games } : null;
+    };
+    const pw = prof(m.white), pb = prof(m.black);
+    if (!pw || !pb) {
+      // Ein Konto wurde gelöscht: wie bisher keine Wertung, die Datenbank schließt die Partie ab.
+      await db.from('matches').update({ status: 'abandoned', finished_at: new Date().toISOString() }).eq('id', m.id).eq('status', 'active');
+      return { status: 'abandoned' };
+    }
+    const n = rateGame(pw, pb, v.result);
+    const { error } = await db.rpc('apply_result', {
+      p_match: m.id, p_res: v.result,
+      p_rating_w: Math.round(n.w.rating), p_rd_w: n.w.rd, p_vol_w: n.w.vol, p_games_w: pw.games,
+      p_rating_b: Math.round(n.b.rating), p_rd_b: n.b.rd, p_vol_b: n.b.vol, p_games_b: pb.games,
+    });
+    if (!error) break;
+    if (error.code !== '40001' || attempt >= 3) throw error;
   }
-  const n = rateGame(pw, pb, v.result);
-  const { error } = await db.rpc('apply_result', {
-    p_match: m.id, p_res: v.result,
-    p_rating_w: Math.round(n.w.rating), p_rd_w: n.w.rd, p_vol_w: n.w.vol,
-    p_rating_b: Math.round(n.b.rating), p_rd_b: n.b.rd, p_vol_b: n.b.vol,
-  });
-  if (error) throw error;
   return { status: 'done' };
 }
 
