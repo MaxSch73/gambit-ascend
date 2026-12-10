@@ -1,10 +1,14 @@
-# Übergabe an die nächste Session (2. Dezember 2026)
+# Übergabe an die nächste Session (10. Dezember 2026)
 
 Die Aufgaben aus [docs/PROMPT-NAECHSTE-SESSION.md](docs/PROMPT-NAECHSTE-SESSION.md) sind abgearbeitet (Abschnitt „Zuletzt erledigt“). Die Entscheidungen des Nutzers darin gelten weiter.
 
 Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) und [STAND.md](STAND.md) lesen. Agenten arbeiten direkt auf `main`, jeder Push geht live. Was wann gebaut wurde, steht in `git log`.
 
 ## Zuletzt erledigt
+- **Retro zu Spec #17 und Architektur-Review (10. Dezember 2026)**: alle Retro-Punkte und die fünf Kandidaten des Architektur-Reviews erledigt, Überblick in `STAND.md` unter „Architektur-Umbau“.
+  - Retro: Schema-Check vor dem Deploy, statischer Schema-Test, PGlite-Test, `CODING_STANDARDS.md`, Git-Regel für Skills mit Branches, `.gitattributes` (LF).
+  - Kandidaten 1–4: Zugprotokoll (`rankedLog.ts`), Raum (`room.ts`), `matchStart`, `mergeRecords`; Kandidat 5 ohne Umbau geschlossen (ADR 0002). Edge Function `ranked` danach vom Nutzer neu deployt.
+  - Ungeprüft: gewertete Partie mit zwei echten Konten im Browser, vor allem der Gerätewechsel (`rtake`/`rrec` hat keinen Szenario-Test); Edge Function nur mit tsc und Deno-Stub typgeprüft, kein `deno check`.
 - **Impeccable-Audit und Fixes (3. Dezember 2026)**: `PRODUCT.md` und `DESIGN.md` (mit `.impeccable/design.json`) beschreiben Zielgruppe, Grenzen und das Designsystem; Berichte unter `.impeccable/audit/` (nicht committet).
   - Züge werden Screenreadern angesagt (`moveAnnouncement` in `src/lib/ui.ts`, aria-live in `Game.svelte`).
   - Übergänge nur noch mit den Motion-Tokens; Grundübergang für alles Anklickbare in `src/app.css`.
