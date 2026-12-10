@@ -13,6 +13,7 @@ import {
   deriveMatchKey,
   isToken,
   makeNonce,
+  matchStart,
   parseMatchRecord,
   PROTOCOL_VERSION,
   replaySync,
@@ -732,6 +733,24 @@ await test('storage-Wrapper lesen/schreiben sicher und fangen Speicherfehler ab'
     if (origSS) Object.defineProperty(globalThis, 'sessionStorage', origSS);
     else delete (globalThis as any).sessionStorage;
   }
+});
+
+await test('matchStart: Seiten nach Gastgeberfarbe, Spiegel aus beiden Nonces, Schlüssel und 960 hängen an der Nonce-Reihenfolge', () => {
+  const hLo: Loadout = { evo: 'n', hero: 'b', champ: 'q' }, gLo: Loadout = { evo: 'r', hero: 'p', champ: 'k' };
+  const h = { name: 'Hanna', loadout: hLo, nonce: 'a'.repeat(32) }, g = { name: 'Gus', loadout: gLo, nonce: 'b'.repeat(32) };
+  const free = matchStart({ matchId: 'm1', hostColor: 'b', host: h, guest: g, mirror: false, c960: false });
+  assert.deepEqual(free.start, { w: { name: 'Gus', loadout: gLo }, b: { name: 'Hanna', loadout: hLo }, hostColor: 'b' });
+  assert.equal(free.key.length, 64);
+  const swapped = matchStart({ matchId: 'm1', hostColor: 'b', host: { ...h, nonce: g.nonce }, guest: { ...g, nonce: h.nonce }, mirror: false, c960: false });
+  assert.notEqual(swapped.key, free.key);
+  const mir = matchStart({ matchId: 'm1', hostColor: 'w', host: h, guest: g, mirror: true, c960: true });
+  assert.deepEqual(mir.start.w.loadout, mir.start.b.loadout);
+  assert.equal(mir.start.w.name, 'Hanna');
+  assert.equal(mir.key, free.key, 'Schlüssel hängt nicht an Format oder Farbe');
+  assert.ok(Number.isInteger(mir.start.p960) && mir.start.p960! >= 0 && mir.start.p960! < 960);
+  const many = new Set(Array.from({ length: 12 }, (_, i) => matchStart({ matchId: 'm', hostColor: 'w', host: { ...h, nonce: String(i).padStart(32, 'x') }, guest: g, mirror: true, c960: true }).start.p960));
+  assert.ok(many.size > 1, '960 hängt an den Nonces');
+  assert.equal(free.start.p960, undefined);
 });
 
 console.log(count + ' Net/Protocol-Tests bestanden');

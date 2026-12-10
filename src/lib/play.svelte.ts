@@ -2,8 +2,8 @@
 import { untrack } from 'svelte';
 import { prefs } from './prefs.svelte';
 import { newGame, play, sanitizeLoadout, other, type Action, type Color, type GameResult, type Kind, type Loadout, type State } from '../core/chess';
-import { cleanName, deriveMatchKey, makeNonce, type MatchStart, type PlayerSide } from './protocol';
-import { canDraftBan, canDraftPick, createDraft, seed960, draftBan, draftLoadouts, draftPick, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type DraftState, type GameFormat } from './modes';
+import { cleanName, makeNonce, matchStart, type MatchStart } from './protocol';
+import { canDraftBan, canDraftPick, createDraft, draftBan, draftLoadouts, draftPick, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type DraftState, type GameFormat } from './modes';
 import { clockAdvanceMove, clockCheckFlag, clockStop, createClock, isAbandoned, timeoutResult, type TimeControlId } from './clock';
 import { createBotClient } from './botClient';
 import { counter } from './telemetry';
@@ -260,14 +260,11 @@ export function finishDraftIfDone(ds: DraftSession) {
     startBotGame(los.w, los.b, ds.myColor, ds.botId, 'draft', ds.tc);
   } else {
     if (!ds.hostNonce || !ds.guestNonce) return;
-    const hostSide: PlayerSide = { name: ds.hostName, loadout: ds.hostColor === 'w' ? los.w : los.b };
-    const guestSide: PlayerSide = { name: ds.guestName, loadout: ds.hostColor === 'w' ? los.b : los.w };
-    const start: MatchStart =
-      ds.hostColor === 'w'
-        ? { w: hostSide, b: guestSide, hostColor: 'w' }
-        : { w: guestSide, b: hostSide, hostColor: 'b' };
-    if (ds.c960) start.p960 = seed960(ds.hostNonce, ds.guestNonce);
-    const key = deriveMatchKey(ds.matchId, ds.hostNonce, ds.guestNonce);
+    const { start, key } = matchStart({
+      matchId: ds.matchId, hostColor: ds.hostColor, mirror: false, c960: !!ds.c960,
+      host: { name: ds.hostName, loadout: ds.hostColor === 'w' ? los.w : los.b, nonce: ds.hostNonce },
+      guest: { name: ds.guestName, loadout: ds.hostColor === 'w' ? los.b : los.w, nonce: ds.guestNonce },
+    });
     app.draftSession = null;
     begin(start, ds.matchId, key, 'draft', ds.tc);
   }

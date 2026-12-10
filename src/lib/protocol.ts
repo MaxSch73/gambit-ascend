@@ -15,7 +15,7 @@ import {
   type State,
 } from '../core/chess.ts';
 import { isTimeControlId, type TimeControlId } from './clock.ts';
-import type { GameFormat } from './modes.ts';
+import { combineMirrorSeed, rollMirrorLoadout, seed960, type GameFormat } from './modes.ts';
 
 export interface PlayerSide {
   name: string;
@@ -182,6 +182,24 @@ export type Seat = 'h' | 'g';
  */
 export function deriveMatchKey(matchId: string, hostNonce: string, guestNonce: string): string {
   return sha256Sync(`s27-match|${matchId}|${hostNonce}|${guestNonce}`);
+}
+
+/** Eine Seite beim Aufdecken: Name, gewählte Karten, aufgedeckte Nonce. */
+export interface RevealedSide { name: string; loadout: Loadout; nonce: string }
+
+/**
+ * Partiebeginn und Partieschlüssel aus beiden aufgedeckten Seiten. Gastgeber und Gast rufen das mit denselben Werten auf;
+ * die Nonce-Reihenfolge (Gastgeber zuerst) steht nur hier, sonst rechnen beide Seiten verschiedene Partien.
+ * Spiegelpartie: Karten aus beiden Nonces gewürfelt, die gewählten zählen nicht.
+ */
+export function matchStart(o: { matchId: string; hostColor: Color; host: RevealedSide; guest: RevealedSide; mirror: boolean; c960: boolean }): { start: MatchStart; key: string } {
+  const { host, guest } = o;
+  const rolled = o.mirror ? rollMirrorLoadout(combineMirrorSeed(host.nonce, guest.nonce)) : null;
+  const h: PlayerSide = { name: host.name, loadout: rolled ?? host.loadout };
+  const g: PlayerSide = { name: guest.name, loadout: rolled ?? guest.loadout };
+  const start: MatchStart = o.hostColor === 'w' ? { w: h, b: g, hostColor: 'w' } : { w: g, b: h, hostColor: 'b' };
+  if (o.c960) start.p960 = seed960(host.nonce, guest.nonce);
+  return { start, key: deriveMatchKey(o.matchId, host.nonce, guest.nonce) };
 }
 
 /** Antwort auf die Herausforderung des Gegners: beweist den Sitz, ohne den Schlüssel zu verraten. */

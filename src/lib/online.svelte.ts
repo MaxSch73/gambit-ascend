@@ -4,8 +4,8 @@ import type { RankedRecord } from '../core/ranked';
 import type { NetErrorKey } from './i18n';
 import { play, sanitizeLoadout, other, type Color } from '../core/chess';
 import { decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, checkTakeover, makeReplayGuard, makeTakeover } from './handover';
-import { applyCatchup, checkSeatProof, cleanName, commitLoadout, compatTag, deriveMatchKey, isToken, makeNonce, parseMatchRecord, seatProof, validateRemoteAct, verifyCommit, type MatchRecord, type MatchStart, type PlayerSide } from './protocol';
-import { combineMirrorSeed, seed960, createDraft, draftBan, draftPick, draftProgress, rollMirrorLoadout, type GameFormat } from './modes';
+import { applyCatchup, checkSeatProof, cleanName, commitLoadout, compatTag, isToken, makeNonce, matchStart, parseMatchRecord, seatProof, validateRemoteAct, verifyCommit, type MatchRecord } from './protocol';
+import { createDraft, draftBan, draftPick, draftProgress, type GameFormat } from './modes';
 import { clockAdvanceMove, clockRemaining, clockStop, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timeoutResult, type TimeControlId } from './clock';
 import { isValidEmoteId } from './emotes';
 import { readJson, readSession, readText, writeJson, writeSession } from './storage';
@@ -21,7 +21,7 @@ function isGameFormat(x: unknown): x is GameFormat {
 }
 
 // Ablauf: `hello` (Commitment, Herausforderung, Partie-ID) -> beim Start `reveal-req`/`reveal-res`/`start`.
-// Im Spiegel-Match nutzen beide Nonces aus demselben Commit-Reveal-Handshake für `combineMirrorSeed`.
+// Im Spiegel-Match nutzen beide Nonces aus demselben Commit-Reveal-Handshake, zusammengesetzt in `matchStart` (protocol.ts).
 // Nach dem Wiederverbinden beweisen beide mit `resume` ihren Sitz und holen fehlende Züge per `catchup` nach.
 // Wer in einer laufenden Partie seinen Sitz nicht beweist, wird abgewiesen (`busy`) und übersprungen.
 let roomGen = 0;
@@ -48,7 +48,7 @@ let rtakeUntil = 0;
 
 // ---------- Online (online-hardening 100% bewahrt) ----------
 // Ablauf: `hello` (Commitment, Herausforderung, Partie-ID) -> beim Start `reveal-req`/`reveal-res`/`start`.
-// Im Spiegel-Match nutzen beide Nonces aus demselben Commit-Reveal-Handshake für `combineMirrorSeed`.
+// Im Spiegel-Match nutzen beide Nonces aus demselben Commit-Reveal-Handshake, zusammengesetzt in `matchStart` (protocol.ts).
 // Nach dem Wiederverbinden beweisen beide mit `resume` ihren Sitz und holen fehlende Züge per `catchup` nach.
 // Wer in einer laufenden Partie seinen Sitz nicht beweist, wird abgewiesen (`busy`) und übersprungen.
 
@@ -396,16 +396,12 @@ export async function openRoom(code: string, host: boolean) {
     const fmt: 'free' | 'mirror' = d.format === 'mirror' ? 'mirror' : 'free';
     const tc: TimeControlId = isTimeControlId(d.tc) ? d.tc : 'none';
     const myName = cleanName(app.name, app.tr.defaultPlayer);
-    const finalHostLo = fmt === 'mirror' ? rollMirrorLoadout(combineMirrorSeed(hostNonce, mine.nonce)) : hostLo;
-    const finalGuestLo = fmt === 'mirror' ? finalHostLo : mine.lo;
-    const hostSide: PlayerSide = { name: cleanName(d.name, app.peerName ?? app.tr.defaultOpponent), loadout: finalHostLo };
-    const guestSide: PlayerSide = { name: myName, loadout: finalGuestLo };
-    const start: MatchStart =
-      d.hostColor === 'w'
-        ? { w: hostSide, b: guestSide, hostColor: 'w' }
-        : { w: guestSide, b: hostSide, hostColor: 'b' };
-    if (d.c960 === true) start.p960 = seed960(hostNonce, mine.nonce);
-    pendingGuest = { id: d.matchId, start, key: deriveMatchKey(d.matchId, hostNonce, mine.nonce), format: fmt, tc };
+    const { start, key } = matchStart({
+      matchId: d.matchId, hostColor: d.hostColor === 'w' ? 'w' : 'b', mirror: fmt === 'mirror', c960: d.c960 === true,
+      host: { name: cleanName(d.name, app.peerName ?? app.tr.defaultOpponent), loadout: hostLo, nonce: hostNonce },
+      guest: { name: myName, loadout: mine.lo, nonce: mine.nonce },
+    });
+    pendingGuest = { id: d.matchId, start, key, format: fmt, tc };
     revealedUnstarted = true;
     app.netErrorKey = null;
     connNet.send('reveal-res', { matchId: d.matchId, name: myName, loadout: mine.lo, nonce: mine.nonce });
@@ -430,18 +426,14 @@ export async function openRoom(code: string, host: boolean) {
       connNet.send('reveal-err', { matchId: pm.id, reason: 'commit-mismatch' });
       return;
     }
-    const finalHostLo = pm.format === 'mirror' ? rollMirrorLoadout(combineMirrorSeed(pm.mine.nonce, guestNonce)) : pm.mine.lo;
-    const finalGuestLo = pm.format === 'mirror' ? finalHostLo : guestLo;
-    const hostSide: PlayerSide = { name: pm.name, loadout: finalHostLo };
-    const guestSide: PlayerSide = { name: cleanName(d.name, app.peerName ?? app.tr.defaultOpponent), loadout: finalGuestLo };
-    const start: MatchStart =
-      pm.hostColor === 'w'
-        ? { w: hostSide, b: guestSide, hostColor: 'w' }
-        : { w: guestSide, b: hostSide, hostColor: 'b' };
-    if (pm.c960) start.p960 = seed960(pm.mine.nonce, guestNonce);
+    const { start, key } = matchStart({
+      matchId: pm.id, hostColor: pm.hostColor, mirror: pm.format === 'mirror', c960: !!pm.c960,
+      host: { name: pm.name, loadout: pm.mine.lo, nonce: pm.mine.nonce },
+      guest: { name: cleanName(d.name, app.peerName ?? app.tr.defaultOpponent), loadout: guestLo, nonce: guestNonce },
+    });
     connNet.send('start', { matchId: pm.id });
     app.netErrorKey = null;
-    begin(start, pm.id, deriveMatchKey(pm.id, pm.mine.nonce, guestNonce), pm.format, pm.tc);
+    begin(start, pm.id, key, pm.format, pm.tc);
   });
 
   connNet.on('start', (d) => {
