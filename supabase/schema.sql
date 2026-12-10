@@ -96,6 +96,8 @@ alter table public.matches drop constraint if exists matches_black_fkey;
 alter table public.matches add constraint matches_black_fkey foreign key (black) references public.profiles on delete set null;
 create index if not exists matches_white on public.matches (white, created_at desc);
 create index if not exists matches_black on public.matches (black, created_at desc);
+-- Status (#24): Sweep (active), Kartenstatistik (done) und Aufräumen (abandoned, disputed nach finished_at)
+create index if not exists matches_status on public.matches (status, finished_at);
 alter table public.matches enable row level security;
 drop policy if exists "eigene partien" on public.matches;
 create policy "eigene partien" on public.matches for select using (auth.uid() in (white, black));
@@ -326,10 +328,24 @@ revoke execute on function public.join_queue(text, text), public.poll_queue(), p
 grant execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
   public.register_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data() to authenticated;
 
+-- Löschfristen (#24): die Frist steht nur hier. Signierte Züge beendeter Partien und abgebrochene/strittige Partien
+-- verfallen nach 30 Tagen; Ergebnis, Wertung und Wertungsänderung abgeschlossener Partien bleiben. Laufende Partien nie.
+create or replace function public.cleanup_old_data() returns void
+language plpgsql security definer set search_path = public as $$
+declare keep interval := interval '30 days';
+begin
+  delete from public.match_records r using public.matches m
+    where m.id = r.match_id and m.status = 'done' and m.finished_at < now() - keep;
+  delete from public.matches where status in ('abandoned', 'disputed') and finished_at < now() - keep; -- match_records per Kaskade
+end $$;
+revoke execute on function public.cleanup_old_data() from public, anon, authenticated;
+
 -- ---------- Zeitgesteuert (pg_cron) ----------
 -- Aufräumen jede Minute, auch wenn gerade niemand sucht. cron.schedule mit gleichem Namen ersetzt den Job.
 create extension if not exists pg_cron;
 select cron.schedule('ga-finalize-stale', '* * * * *', 'select public.finalize_stale()');
+-- Löschfristen einmal täglich (Frist in cleanup_old_data)
+select cron.schedule('ga-cleanup-old-data', '17 3 * * *', 'select public.cleanup_old_data()');
 -- Partien auf Zeit und Abwesenheit prüfen: ruft die Edge Function „ranked“ auf. Braucht pg_net und zwei
 -- Einträge im Vault (Schritt 8 in docs/ONLINE.md). Fehlen sie, schlägt nur dieser Job fehl.
 create extension if not exists pg_net;
