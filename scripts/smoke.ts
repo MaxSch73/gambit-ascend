@@ -64,7 +64,10 @@ try {
     }
     assert.equal(await page.evaluate(() => window.scrollY), 0);
     assert.equal(await page.getByRole('heading', { name: 'Evolution, Held, Champion' }).count(), 0, 'Kartenfächer gehört nach Lernen');
-    assert.ok(await page.getByRole('region', { name: /Einführung|startklar/i }).count() > 0 || await page.locator('.hub').count() > 0, 'Einführung fehlt unter dem Start');
+    const hub = page.getByRole('region', { name: 'Einführung' });
+    assert.equal(await hub.count(), 1, 'Einführung fehlt unter dem Start');
+    const [hubBox, startBox] = [await hub.boundingBox(), await start.boundingBox()];
+    assert.ok(hubBox && startBox && hubBox.y > startBox.y, 'Einführung gehört unter den Start');
     await start.click();
     await square(page, 'e2').waitFor();
     console.log('ok Handy-Startseite: Bot, Zeit, Start ohne Scrollen, Partie startet');
