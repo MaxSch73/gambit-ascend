@@ -59,3 +59,12 @@ export function update(p: Glicko, rs: Result[]): Glicko {
   const mu2 = mu + phi2 * phi2 * dSum;
   return { rating: mu2 * Q + 1500, rd: phi2 * Q, vol, games: p.games + rs.length };
 }
+
+/** Gewertete Partie: neue Werte beider Seiten, jede rechnet gegen die Werte des Gegners vor der Partie. */
+export function rateGame(w: Glicko, b: Glicko, res: 'w' | 'b' | 'd'): { w: Glicko; b: Glicko } {
+  const sw = res === 'w' ? 1 : res === 'b' ? 0 : 0.5;
+  return {
+    w: update(w, [{ rating: b.rating, rd: b.rd, score: sw }]),
+    b: update(b, [{ rating: w.rating, rd: w.rd, score: 1 - sw }]),
+  };
+}

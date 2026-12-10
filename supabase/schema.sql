@@ -2,7 +2,7 @@
 -- Einmal komplett im Supabase SQL Editor ausführen. Erneutes Ausführen ist gefahrlos (idempotent).
 --
 -- Sicherheitsmodell: Clients lesen Profile und eigene Partien direkt (RLS), schreiben aber nur ihren Namen.
--- Alles andere (Warteschlange, Ergebnis, Elo) läuft über die SECURITY-DEFINER-Funktionen unten.
+-- Alles andere (Warteschlange, Ergebnis, Wertung) läuft über die SECURITY-DEFINER-Funktionen unten.
 
 -- ---------- Profile ----------
 create table if not exists public.profiles (
@@ -22,6 +22,15 @@ drop policy if exists "eigener name" on public.profiles;
 create policy "eigener name" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
 revoke update on public.profiles from anon, authenticated;
 grant update (name) on public.profiles to authenticated;
+
+-- Glicko-2 (#32): Unsicherheit (rd) und Volatilität (vol). Bestehende Profile behalten ihre Zahl,
+-- rd je nach Partienzahl (wie startRd in src/core/glicko.ts: 350 neu, linear bis 150 ab 20 Partien).
+-- Umstellung nur für Zeilen ohne rd, ein erneutes Ausführen ändert nichts.
+alter table public.profiles add column if not exists rd double precision;
+alter table public.profiles add column if not exists vol double precision;
+update public.profiles set rd = 350 - 200 * least(games, 20) / 20.0, vol = 0.06 where rd is null or vol is null;
+alter table public.profiles alter column rd set default 350, alter column rd set not null;
+alter table public.profiles alter column vol set default 0.06, alter column vol set not null;
 
 -- Namen sind eindeutig (ohne Groß-/Kleinschreibung). Vorhandene Doppel bekommen einmalig ein Kürzel angehängt.
 update public.profiles p set name = left(p.name, 15) || '-' || left(p.id::text, 4)
@@ -118,16 +127,21 @@ drop policy if exists "eigene zuege" on public.match_records;
 create policy "eigene zuege" on public.match_records for select
   using (exists (select 1 from public.matches m where m.id = match_id and auth.uid() in (m.white, m.black)));
 
--- Elo verbuchen (K = 40 für die ersten 20 Partien, danach 20), Partie abschließen
-create or replace function public.apply_result(p_match uuid, p_res text) returns void
+-- Gewertete Partie verbuchen und abschließen. Die Edge Function „ranked“ rechnet die neuen Werte mit
+-- src/core/glicko.ts (rateGame); hier wird nur gespeichert. Anti-Farming bleibt hier: dieselbe Paarung zählt
+-- höchstens 3-mal in 24 Stunden, danach Delta 0 und rd/vol unverändert (die übergebenen Werte werden ignoriert).
+drop function if exists public.apply_result(uuid, text);
+create or replace function public.apply_result(
+  p_match uuid, p_res text,
+  p_rating_w int, p_rd_w double precision, p_vol_w double precision,
+  p_rating_b int, p_rd_b double precision, p_vol_b double precision
+) returns void
 language plpgsql security definer set search_path = public as $$
 declare
   mt public.matches; pw public.profiles; pb public.profiles;
-  sw numeric; ew numeric; dw int; db int;
 begin
   select * into mt from public.matches where id = p_match for update;
   if not found or mt.status <> 'active' or mt.white is null or mt.black is null then return; end if;
-  -- Gegen Elo-Farming: dieselbe Paarung zählt höchstens 3-mal in 24 Stunden
   if (select count(*) from public.matches where status = 'done' and delta_w <> 0
         and finished_at > now() - interval '24 hours'
         and ((white = mt.white and black = mt.black) or (white = mt.black and black = mt.white))) >= 3 then
@@ -136,21 +150,18 @@ begin
   end if;
   select * into pw from public.profiles where id = mt.white for update;
   select * into pb from public.profiles where id = mt.black for update;
-  sw := case p_res when 'w' then 1 when 'b' then 0 else 0.5 end;
-  ew := 1 / (1 + power(10, (pb.rating - pw.rating) / 400.0));
-  dw := round((case when pw.games < 20 then 40 else 20 end) * (sw - ew));
-  db := round((case when pb.games < 20 then 40 else 20 end) * ((1 - sw) - (1 - ew)));
-  update public.profiles set rating = rating + dw, games = games + 1,
+  -- ponytail: rating bleibt int (Rundung je Partie), double precision erst bei messbarem Drift
+  update public.profiles set rating = p_rating_w, rd = p_rd_w, vol = p_vol_w, games = games + 1,
     wins = wins + (p_res = 'w')::int, draws = draws + (p_res = 'd')::int, losses = losses + (p_res = 'b')::int
     where id = mt.white;
-  update public.profiles set rating = rating + db, games = games + 1,
+  update public.profiles set rating = p_rating_b, rd = p_rd_b, vol = p_vol_b, games = games + 1,
     wins = wins + (p_res = 'b')::int, draws = draws + (p_res = 'd')::int, losses = losses + (p_res = 'w')::int
     where id = mt.black;
   update public.matches set status = 'done', result = p_res, rating_w = pw.rating, rating_b = pb.rating,
-    delta_w = dw, delta_b = db, finished_at = now() where id = p_match;
+    delta_w = p_rating_w - pw.rating, delta_b = p_rating_b - pb.rating, finished_at = now() where id = p_match;
 end $$;
-revoke execute on function public.apply_result(uuid, text) from public, anon, authenticated;
-grant execute on function public.apply_result(uuid, text) to service_role;
+revoke execute on function public.apply_result(uuid, text, int, double precision, double precision, int, double precision, double precision) from public, anon, authenticated;
+grant execute on function public.apply_result(uuid, text, int, double precision, double precision, int, double precision, double precision) to service_role;
 
 -- Aufräumen (pg_cron jede Minute, siehe unten): Geister aus der Warteschlange, hängende Partien.
 -- Gewertet wird nur in der Edge Function „ranked“, die die signierten Züge mit chess.ts nachspielt.
@@ -262,7 +273,8 @@ create or replace function public.leaderboard(p_limit int default 100)
 returns table (id uuid, name text, rating int, games int, wins int, draws int, losses int)
 language sql security definer set search_path = public stable as $$
   select id, name, rating, games, wins, draws, losses from public.profiles
-  where games > 0 order by rating desc, games desc limit least(greatest(p_limit, 1), 200);
+  where games > 0 and rd <= 110 -- vorläufig ab rd > PROVISIONAL_RD (src/core/glicko.ts), Wert dort ändern = hier ändern
+  order by rating desc, games desc limit least(greatest(p_limit, 1), 200);
 $$;
 
 -- Index für die Rangliste (where games > 0 order by rating desc)

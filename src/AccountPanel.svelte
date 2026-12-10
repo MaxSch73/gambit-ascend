@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { account, type AccResult, deleteAccount, downloadMyData, rename, resetPassword, signIn, signInGoogle, signOut, signUp } from './lib/account.svelte';
+  import { account, ratingLabel, type AccResult, deleteAccount, downloadMyData, rename, resetPassword, signIn, signInGoogle, signOut, signUp } from './lib/account.svelte';
   import { prefs } from './lib/prefs.svelte';
   import { t } from './lib/i18n';
   import { accountErrorKey } from './lib/accountError';
@@ -89,7 +89,7 @@
     <h2>{p.name}</h2>
     <p class="muted">{account.email}</p>
     <div class="stats tnum">
-      <div><b>{p.rating}</b><small>{tr.onlineScore}</small></div>
+      <div><b>{ratingLabel(p)}</b><small>{tr.onlineScore}</small></div>
       <div><b>{p.games}</b><small>{tr.accGames}</small></div>
       <div><b>{p.wins} / {p.draws} / {p.losses}</b><small>{tr.accWdl}</small></div>
     </div>

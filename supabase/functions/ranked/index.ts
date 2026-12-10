@@ -5,6 +5,7 @@
 // POST { sweep: true }      pg_cron (Header x-sweep-secret): alle laufenden Partien auf Zeit/Abwesenheit prüfen.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { sanitizeLoadout, type Color } from '../_shared/core/chess.ts';
+import { rateGame, type Glicko } from '../_shared/core/glicko.ts';
 import { actionKey, judge, parseRecord, recordText, verifyText, type RankedRecord } from '../_shared/core/ranked.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -51,7 +52,24 @@ async function settle(m: MatchRow): Promise<{ status: string; ply?: number }> {
     await db.from('matches').update({ status: 'abandoned', finished_at: new Date().toISOString() }).eq('id', m.id).eq('status', 'active');
     return { status: 'abandoned' };
   }
-  const { error } = await db.rpc('apply_result', { p_match: m.id, p_res: v.result });
+  // Neue Werte hier rechnen (gleiches Modul wie im Browser); die Datenbank verbucht nur und wendet Anti-Farming an.
+  const { data: ps } = await db.from('profiles').select('id, rating, rd, vol, games').in('id', [m.white, m.black].filter((x): x is string => !!x));
+  const prof = (id: string | null): Glicko | null => {
+    const p = ps?.find((x) => x.id === id);
+    return p ? { rating: p.rating, rd: p.rd, vol: p.vol, games: p.games } : null;
+  };
+  const pw = prof(m.white), pb = prof(m.black);
+  if (!pw || !pb) {
+    // Ein Konto wurde gelöscht: wie bisher keine Wertung, die Datenbank schließt die Partie ab.
+    await db.from('matches').update({ status: 'abandoned', finished_at: new Date().toISOString() }).eq('id', m.id).eq('status', 'active');
+    return { status: 'abandoned' };
+  }
+  const n = rateGame(pw, pb, v.result);
+  const { error } = await db.rpc('apply_result', {
+    p_match: m.id, p_res: v.result,
+    p_rating_w: Math.round(n.w.rating), p_rd_w: n.w.rd, p_vol_w: n.w.vol,
+    p_rating_b: Math.round(n.b.rating), p_rd_b: n.b.rd, p_vol_b: n.b.vol,
+  });
   if (error) throw error;
   return { status: 'done' };
 }

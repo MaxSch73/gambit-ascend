@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { account, onlineEnabled } from '../lib/account.svelte';
+  import { account, onlineEnabled, ratingLabel } from '../lib/account.svelte';
   import Icon from '../lib/Icon.svelte';
   import NavMenu from '../lib/NavMenu.svelte';
   import Settings from './Settings.svelte';
@@ -100,7 +100,7 @@
     <button type="button" class="tool" onclick={() => (app.showRules = true)}>{tr.rules}</button>
     {#if onlineEnabled}
       <button type="button" class="tool acct" onclick={() => (app.showAccount = true)}>
-        {#if account.profile}<span class="lbl">{account.profile.name}</span> <b class="tnum">{account.profile.rating}</b>{:else}{tr.accSignIn}{/if}
+        {#if account.profile}<span class="lbl">{account.profile.name}</span> <b class="tnum">{ratingLabel(account.profile)}</b>{:else}{tr.accSignIn}{/if}
       </button>
     {/if}
   </div>

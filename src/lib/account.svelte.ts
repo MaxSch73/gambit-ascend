@@ -1,6 +1,7 @@
 // Konto, Warteschlange und Rangliste über Supabase. Ohne eingetragenes Projekt ist alles abgeschaltet.
 // Die Bibliothek wird erst beim ersten Gebrauch geladen, damit Offline-Spieler sie nie herunterladen.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { PROVISIONAL_RD } from '../core/glicko.ts';
 import type { Color, Loadout } from '../core/chess.ts';
 import type { RankedRecord } from '../core/ranked.ts';
 import { accountErrorKey, type AccountErrorKey } from './accountError.ts';
@@ -14,7 +15,7 @@ const URL = (import.meta.env?.VITE_SUPABASE_URL as string | undefined) ?? '';
 const KEY = (import.meta.env?.VITE_SUPABASE_ANON_KEY as string | undefined) ?? '';
 export const onlineEnabled = !!(URL && KEY);
 
-export interface Profile { id: string; name: string; rating: number; games: number; wins: number; draws: number; losses: number }
+export interface Profile { id: string; name: string; rating: number; /** Unsicherheit; über PROVISIONAL_RD = vorläufig. Fehlt in Ranglisten-Zeilen (dort nur sichere). */ rd?: number; games: number; wins: number; draws: number; losses: number }
 export interface RankedMatch { id: string; room: string; tc: string; format: string; color: Color; opponent: Profile }
 
 export const account = $state<{ ready: boolean; userId: string | null; email: string | null; profile: Profile | null; isAdmin: boolean }>({
@@ -39,7 +40,10 @@ async function sb(): Promise<SupabaseClient> {
   return client;
 }
 
-const PROFILE_COLS = 'id, name, rating, games, wins, draws, losses';
+/** Wertung als Text, mit „?“ solange vorläufig. */
+export const ratingLabel = (p: Pick<Profile, 'rating' | 'rd'>) => `${p.rating}${p.rd !== undefined && p.rd > PROVISIONAL_RD ? '?' : ''}`;
+
+const PROFILE_COLS = 'id, name, rating, rd, games, wins, draws, losses';
 
 async function loadProfile(id: string): Promise<Profile | null> {
   const { data } = await (await sb()).from('profiles').select(PROFILE_COLS).eq('id', id).maybeSingle();

@@ -1,6 +1,6 @@
 // Glicko-2: Referenzbeispiel aus Glickmans Papier, Startwerte, vorläufig, Übernahme der alten Bot-Wertung.
 import assert from 'node:assert/strict';
-import { PROVISIONAL_RD, START_VOL, startRd, isProvisional, update, fromLegacy } from '../src/core/glicko.ts';
+import { PROVISIONAL_RD, START_VOL, startRd, isProvisional, update, fromLegacy, newPlayer, rateGame } from '../src/core/glicko.ts';
 import { BOT_RD, sanitizeBotRating, rateVsBot } from '../src/lib/botRating.ts';
 
 const near = (a: number, b: number, eps: number) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
@@ -44,4 +44,17 @@ const near = (a: number, b: number, eps: number) => assert.ok(Math.abs(a - b) < 
   assert.ok(hi.rating > lo.rating && hi.rd < p.rd && hi.games === 1);
   assert.ok(BOT_RD < 50);
   console.log('ok Bot-Wertung');
+}
+
+{
+  // gewertete Partie: beide Seiten rechnen mit den Werten vor der Partie, Gewinner steigt, Verlierer fällt, beide werden sicherer
+  const w = newPlayer(), b = newPlayer();
+  const r = rateGame(w, b, 'w');
+  near(r.w.rating + r.b.rating, 2400, 1e-6); // symmetrisch
+  assert.ok(r.w.rating > 1200 && r.b.rating < 1200);
+  assert.ok(r.w.rd < w.rd && r.b.rd < b.rd && r.w.games === 1 && r.b.games === 1);
+  near(rateGame(w, b, 'd').w.rating, 1200, 1e-6);
+  const strong = { rating: 1600, rd: 60, vol: 0.06, games: 50 };
+  assert.ok(rateGame(strong, b, 'w').w.rating - 1600 < rateGame(b, strong, 'w').w.rating - 1200);
+  console.log('ok gewertete Partie', r.w.rating, r.w.rd);
 }
