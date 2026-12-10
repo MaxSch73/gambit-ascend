@@ -89,7 +89,7 @@ export async function enterRanked(id: string) {
 // ---------- Gerätewechsel (#34) ----------
 // Neues Gerät: neuen Schlüssel registrieren (gilt ab dem nächsten Halbzug), im Raum per `rtake` beweisen, dass man ihn
 // besitzt, und den Spielstand per `rrec` von Gegner oder altem Gerät holen. Das alte Gerät erkennt am Server-Schlüssel,
-// dass es abgelöst ist. Nachrichten und Handler: online.svelte.ts.
+// dass es abgelöst ist. Nachrichten und Handler: room.ts.
 const rtakeText = (match: string, nonce: string, at: number) => `take|${match}|${nonce}|${at}`;
 
 /** Laufende gewertete Partie dieses Kontos suchen; null, wenn dieses Gerät sie gerade selbst spielt. */

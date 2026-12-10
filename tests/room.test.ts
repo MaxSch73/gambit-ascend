@@ -1,0 +1,284 @@
+// Szenario-Tests für den Raum (src/lib/room.ts): zwei oder drei Instanzen über ein nachgebautes BroadcastChannel,
+// Oberfläche als einfaches Objekt, Spielaktionen mit echter chess.ts. node --no-warnings tests/room.test.ts
+import assert from 'node:assert/strict';
+import { newGame, other, play, type Action, type Color, type Loadout } from '../src/core/chess.ts';
+import { canDraftBan, canDraftPick, draftBan, draftPick, draftProgress, type DraftSlot } from '../src/lib/modes.ts';
+import { commitLoadout, makeNonce } from '../src/lib/protocol.ts';
+import { NO_LOG } from '../src/lib/rankedLog.ts';
+import { recKey, writeJson } from '../src/lib/storage.ts';
+import { connect, type Net } from '../src/net.ts';
+import { createRoom, currentRecord, type GamePort, type RankedPort, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
+
+// ---------- Umgebung: lokales Netz und Speicher wie im Browser mit ?net=local ----------
+const channels = new Map<string, Set<MockBC>>();
+class MockBC {
+  name: string;
+  closed = false;
+  onmessage: ((ev: { data: any }) => void) | null = null;
+  constructor(name: string) {
+    this.name = name;
+    let set = channels.get(name);
+    if (!set) channels.set(name, (set = new Set()));
+    set.add(this);
+  }
+  postMessage(data: any) {
+    if (this.closed) throw new Error('InvalidStateError: channel closed');
+    const snapshot = JSON.parse(JSON.stringify(data));
+    const peers = [...(channels.get(this.name) ?? [])];
+    setTimeout(() => { for (const p of peers) if (p !== this && !p.closed && p.onmessage) p.onmessage({ data: snapshot }); }, 0);
+  }
+  close() { this.closed = true; channels.get(this.name)?.delete(this); }
+}
+const memStorage = () => {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), key: (i: number) => [...m.keys()][i] ?? null, get length() { return m.size; } };
+};
+Object.assign(globalThis, {
+  BroadcastChannel: MockBC, location: { search: '?net=local' }, localStorage: memStorage(), sessionStorage: memStorage(),
+  addEventListener: () => {}, removeEventListener: () => {},
+});
+
+// ---------- Hilfen ----------
+let count = 0;
+const test = async (name: string, fn: () => Promise<void>) => { await fn(); count++; console.log('ok ' + name); };
+async function until(cond: () => unknown, what: string, ms = 2000) {
+  const end = Date.now() + ms;
+  while (!cond()) {
+    if (Date.now() > end) throw new Error('Zeitüberschreitung: ' + what);
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
+const pause = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+
+const L1: Loadout = { evo: 'p', hero: 'n', champ: 'q' };
+const L2: Loadout = { evo: 'b', hero: 'r', champ: 'k' };
+const L3: Loadout = { evo: 'n', hero: 'b', champ: 'q' };
+const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
+const mv = (u: string): Action => ({ t: 'move', from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) });
+let roomNo = 0;
+const newCode = () => 'room-test-' + ++roomNo;
+
+function makeView(name: string, loadout: Loadout): RoomView {
+  return {
+    loadout, name, tr: { defaultPlayer: 'Spieler', defaultOpponent: 'Gegner' }, room: '', isHost: false, screen: 'home',
+    onlineFormat: 'free', onlineTc: 'none', c960: false, game: null, clock: null, drawOffer: 'none', draftSession: null,
+    ranked: null, emotesMuted: false, watchers: 0, disconnectedAt: null, peerConnected: false, peerGone: false, peerName: null,
+    peerCommit: null, starting: false, netErrorKey: null, netKind: null, handedOver: false,
+  } as unknown as RoomView;
+}
+/** Spielaktionen wie play.svelte.ts, nur ohne Uhr, Bot und Erfolge. */
+const gamePort = (v: RoomView): GamePort => ({
+  applyStart(start, state, actions, id, key, format, tc) {
+    const me: Color = v.isHost ? start.hostColor : other(start.hostColor);
+    v.game = { s: state, names: null, me, start, actions, id, key, format, tc } as RoomView['game'];
+    v.screen = 'game';
+  },
+  finishGame(result) { if (v.game) v.game = { ...v.game, s: { ...v.game.s, result } }; },
+  resetMatchExtras() { v.drawOffer = 'none'; },
+  showReaction() {},
+}) as GamePort;
+const unranked = { log: () => NO_LOG, rankedLog: () => null, rankedOn: () => false, makeRTake: async () => null, checkRTake: async () => null } as unknown as RankedPort;
+
+async function side(code: string, host: boolean, name: string, lo: Loadout, extra: Partial<RoomOpts> = {}) {
+  const v = makeView(name, lo);
+  const room = createRoom({
+    code, host, compat: 'test', view: v, game: gamePort(v), ranked: unranked, setHash() {}, reopen() {},
+    admitMs: 400, startMs: 400, ...extra,
+  });
+  await room.ready;
+  return { v, room };
+}
+type Side = Awaited<ReturnType<typeof side>>;
+
+async function lobby(code = newCode()) {
+  const A = await side(code, true, 'Anna', L1);
+  const B = await side(code, false, 'Ben', L2);
+  await until(() => A.v.peerConnected && B.v.peerConnected && A.v.peerCommit && B.v.peerCommit, 'Lobby verbunden');
+  await pause();
+  return { code, A, B };
+}
+async function started(format: 'free' | 'mirror' = 'free') {
+  const r = await lobby();
+  r.A.v.onlineFormat = format;
+  r.A.room.hostStart('w');
+  await until(() => r.A.v.game && r.B.v.game, 'Partie begonnen');
+  return r;
+}
+/** Eigener Zug wie play.svelte.ts onact (ohne Uhr). */
+function move(p: Side, a: Action) {
+  const g = p.v.game!;
+  const ply = g.s.ply;
+  p.v.game = { ...g, s: play(g.s, a)!, actions: [...g.actions, a] };
+  p.room.send.act(g.id!, { ply, a });
+}
+
+// ---------- Szenarien ----------
+await test('Lobby: beide verbunden, Einstellungen des Gastgebers kommen beim Gast an', async () => {
+  const { A, B } = await lobby();
+  assert.equal(A.v.peerName, 'Ben');
+  assert.equal(B.v.peerName, 'Anna');
+  A.v.onlineFormat = 'mirror';
+  A.v.c960 = true;
+  A.room.lobbyCfg();
+  await until(() => B.v.onlineFormat === 'mirror' && B.v.c960, 'lobby-cfg');
+  A.room.close(); B.room.close();
+});
+
+await test('Freie Wahl: beide beginnen dieselbe Partie mit demselben Schlüssel und den gewählten Karten', async () => {
+  const { A, B } = await started('free');
+  assert.deepEqual(A.v.game!.start, B.v.game!.start);
+  assert.equal(A.v.game!.key, B.v.game!.key);
+  assert.equal(A.v.game!.me, 'w');
+  assert.equal(B.v.game!.me, 'b');
+  assert.deepEqual(A.v.game!.start!.w.loadout, L1);
+  assert.deepEqual(A.v.game!.start!.b.loadout, L2);
+  A.room.close(); B.room.close();
+});
+
+await test('Freie Wahl: nach dem Klick geänderte Karten des Gasts zählen nicht (eingefrorenes Commitment)', async () => {
+  const { A, B } = await lobby();
+  B.v.loadout = L3;
+  B.room.renewNonce();
+  await B.room.hello(); // neues Commitment ist unterwegs, beim Gastgeber aber noch nicht verarbeitet
+  A.room.hostStart('w');
+  await until(() => A.v.game && B.v.game, 'Partie begonnen');
+  assert.deepEqual(A.v.game!.start!.b.loadout, L2);
+  assert.deepEqual(B.v.game!.start, A.v.game!.start);
+  A.room.close(); B.room.close();
+});
+
+await test('Spiegelpartie: beide Seiten mit denselben gewürfelten Karten', async () => {
+  const { A, B } = await started('mirror');
+  assert.deepEqual(A.v.game!.start!.w.loadout, A.v.game!.start!.b.loadout);
+  assert.deepEqual(A.v.game!.start, B.v.game!.start);
+  A.room.close(); B.room.close();
+});
+
+await test('Gefälschtes Aufdecken: Karten passen nicht zum Commitment -> reveal-err, keine Partie', async () => {
+  const code = newCode();
+  const B = await side(code, false, 'Ben', L2);
+  const X: Net = await connect(code);
+  let bCommit = '';
+  const errs: any[] = [];
+  X.on('hello', (d) => { bCommit = d.commit; });
+  X.on('reveal-err', (d) => errs.push(d));
+  const nX = makeNonce();
+  X.onJoin = () => {};
+  await until(() => bCommit, 'hello vom Gast');
+  X.send('hello', { v: 'test', name: 'X', commit: await commitLoadout(L1, nX), chal: makeNonce(), match: null });
+  await until(() => B.v.peerConnected, 'Gast sieht X');
+  X.send('reveal-req', { matchId: makeNonce(), hostColor: 'w', name: 'X', loadout: L3, nonce: nX, expect: bCommit, format: 'free', tc: 'none' });
+  await until(() => errs.length, 'reveal-err');
+  assert.equal(errs[0].reason, 'commit-mismatch');
+  assert.equal(B.v.netErrorKey, 'hostCommitMismatch');
+  assert.equal(B.v.game, null);
+  X.leave(); B.room.close();
+});
+
+await test('Züge: Zug des Gastgebers kommt an, Zug außer der Reihe wird verworfen', async () => {
+  const { A, B } = await started();
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  A.room.send.act(A.v.game!.id!, { ply: 1, a: mv('d2d4') }); // Weiß ist nicht am Zug
+  await pause();
+  assert.equal(B.v.game!.actions.length, 1);
+  move(B, mv('e7e5'));
+  await until(() => A.v.game!.actions.length === 2, 'Antwort beim Gastgeber');
+  assert.deepEqual(A.v.game!.s, B.v.game!.s);
+  A.room.close(); B.room.close();
+});
+
+await test('Wiederaufnahme: Gast verbindet sich mit gespeicherter Partie neu und holt fehlende Züge nach', async () => {
+  const { code, A, B } = await started();
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  move(B, mv('e7e5'));
+  await until(() => A.v.game!.actions.length === 2, 'Antwort beim Gastgeber');
+  writeJson(recKey(code, false), currentRecord(B.v)); // wie der Speicher-Effekt in online.svelte.ts
+  B.room.close();
+  await until(() => A.v.peerGone, 'Gastgeber merkt Abgang');
+  assert.equal(A.room.canSend(), false);
+  move(A, mv('g1f3')); // nur lokal beim Gastgeber: Gast ist weg
+  assert.equal(A.v.game!.actions.length, 3);
+  const B2 = await side(code, false, 'Ben', L2);
+  assert.equal(B2.v.game!.actions.length, 2, 'gespeicherter Stand');
+  await until(() => B2.v.game!.actions.length === 3 && A.v.peerConnected && B2.v.peerConnected, 'catchup nach resume');
+  assert.equal(A.room.canSend(), true);
+  assert.deepEqual(B2.v.game!.s, A.v.game!.s);
+  A.room.close(); B2.room.close();
+});
+
+await test('Eindringling: Peer ohne Sitznachweis in laufender Partie wird nach der Frist mit busy abgewiesen', async () => {
+  const { code, A, B } = await started();
+  B.room.close();
+  await until(() => A.v.peerGone, 'Gast weg');
+  const C: Net = await connect(code);
+  let busy = false;
+  C.on('busy', () => (busy = true));
+  C.onJoin = () => C.send('hello', { v: 'test', name: 'C', commit: 'c'.repeat(64), chal: makeNonce(), match: null });
+  await until(() => busy, 'busy an den Eindringling', 3000);
+  assert.equal(A.v.netErrorKey, 'intruder');
+  assert.equal(A.v.peerConnected, false);
+  C.leave(); A.room.close();
+});
+
+await test('Übergabe-Link: neues Gerät mit Partieschlüssel löst das alte ab, Gegner spielt mit dem neuen weiter', async () => {
+  const { code, A, B } = await started();
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  writeJson(recKey(code, true), currentRecord(A.v));
+  const g = A.v.game!;
+  const claim: TakeoverClaim = { key: g.key!, id: g.id!, seat: 'h', until: Date.now() + 30_000 };
+  const A2 = await side(code, true, 'Anna', L1, { takeover: claim });
+  await until(() => A.v.handedOver, 'altes Gerät abgelöst');
+  assert.equal(A.v.netErrorKey, 'handedOver');
+  await until(() => A2.v.peerConnected && B.v.peerConnected, 'Gast mit neuem Gerät verbunden');
+  move(B, mv('e7e5'));
+  await until(() => A2.v.game!.actions.length === 2, 'Zug kommt beim neuen Gerät an');
+  assert.equal(A.v.game!.actions.length, 1, 'altes Gerät bekommt nichts mehr');
+  A2.room.close(); B.room.close();
+});
+
+await test('Abwechselnd wählen online: Sperren und Wählen der Reihe nach, am Ende beginnen beide dieselbe Partie', async () => {
+  const { A, B } = await lobby();
+  A.v.onlineFormat = 'draft';
+  A.room.hostStart('w');
+  await until(() => B.v.draftSession && A.v.draftSession?.mode === 'online' && A.v.draftSession.guestNonce, 'Draft begonnen');
+  const KINDS: Record<DraftSlot, string[]> = { evo: ['p', 'n', 'b', 'r'], hero: ['p', 'n', 'b', 'r'], champ: ['k', 'q'] };
+  for (let i = 0; i < 40 && !(A.v.game && B.v.game); i++) {
+    const ds = A.v.draftSession ?? B.v.draftSession;
+    if (!ds || ds.mode !== 'online') { await pause(10); continue; }
+    const prog = draftProgress(ds.state);
+    if (prog.phase === 'done' || !prog.actor) { await pause(10); continue; }
+    const actor = prog.actor === ds.hostColor ? A : B;
+    const mine = actor.v.draftSession!;
+    if (mine.mode !== 'online' || mine.state.step !== ds.state.step) { await pause(10); continue; }
+    let done = false;
+    for (const slot of ['evo', 'hero', 'champ'] as DraftSlot[]) {
+      for (const kind of KINDS[slot] as any[]) {
+        const ok = prog.phase === 'ban' ? canDraftBan(mine.state, slot, kind) : canDraftPick(mine.state, slot, kind);
+        if (!ok) continue;
+        const next = prog.phase === 'ban' ? draftBan(mine.state, slot, kind) : draftPick(mine.state, slot, kind);
+        const upd = { ...mine, state: next! };
+        actor.v.draftSession = upd;
+        const payload = { matchId: mine.matchId, step: mine.state.step, slot, kind };
+        if (prog.phase === 'ban') actor.room.send.draftBan(payload); else actor.room.send.draftPick(payload);
+        actor.room.finishDraft(upd);
+        done = true;
+        break;
+      }
+      if (done) break;
+    }
+    assert.ok(done, 'kein erlaubter Schritt gefunden');
+    const other = actor === A ? B : A;
+    await until(() => other.v.game || (other.v.draftSession?.mode === 'online' && other.v.draftSession.state.step === mine.state.step + 1), 'Schritt beim Gegner');
+  }
+  await until(() => A.v.game && B.v.game, 'Partie nach dem Wählen');
+  assert.deepEqual(A.v.game!.start, B.v.game!.start);
+  assert.equal(A.v.game!.key, B.v.game!.key);
+  assert.equal(A.v.game!.format, 'draft');
+  assert.deepEqual(A.v.game!.s, newGame(A.v.game!.start!.w.loadout, A.v.game!.start!.b.loadout));
+  A.room.close(); B.room.close();
+});
+
+console.log(`\n${count} Raum-Szenarien bestanden`);

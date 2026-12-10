@@ -1,5 +1,5 @@
 // Gemeinsamer Zustand der App (ein Objekt, reaktiv durch Svelte 5): Bildschirme, Partie, Online, gewertete Partie.
-// Logik steht in play.svelte.ts (lokal, Bot, Draft), online.svelte.ts (Lobby, Commit-Reveal, Wiederaufnahme) und
+// Logik steht in play.svelte.ts (lokal, Bot, Draft), online.svelte.ts mit room.ts (Raum, Commit-Reveal, Wiederaufnahme) und
 // ranked.svelte.ts (Warteschlange, Gerätewechsel) mit rankedLog.ts (Zugprotokoll: signierte Züge); Bildschirme in src/screens/.
 
 import type { Profile, RankedMatch } from './account.svelte';

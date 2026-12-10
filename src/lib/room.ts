@@ -109,7 +109,7 @@ export function createRoom(o: RoomOpts) {
   // Nacheinander abarbeiten: Signaturprüfung ist asynchron, ein Zug darf den nächsten nicht überholen
   let actQueue = Promise.resolve();
 
-  const canSend = () => v.peerConnected && seatShown;
+  const canSend = () => !closed && v.peerConnected && seatShown;
   const open = () => !closed && !!net && !net.closed;
 
   async function sendHello() {
