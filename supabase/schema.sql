@@ -436,6 +436,16 @@ grant execute on function public.count_event(text, text) to anon, authenticated;
 -- Admin-Kennzeichen: Clients können es nicht ändern (`grant update (name)` oben). Der Maintainer setzt es einmal im SQL Editor
 -- (docs/SUPABASE-CHECKLIST.md).
 alter table public.profiles add column if not exists is_admin boolean not null default false;
+-- Lesen: die öffentliche Leseregel gilt zeilenweise für alle, darum nur ausgewählte Spalten freigeben (is_admin nicht).
+-- Wer Admin ist, prüft der Client über is_admin() (nur für das eigene Konto).
+revoke select on public.profiles from anon, authenticated;
+grant select (id, name, rating, rd, vol, games, wins, draws, losses, created_at) on public.profiles to anon, authenticated;
+create or replace function public.is_admin() returns boolean
+language sql security definer set search_path = public stable as $$
+  select coalesce((select p.is_admin from public.profiles p where p.id = auth.uid()), false)
+$$;
+revoke execute on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
 
 -- Zähler der letzten 30 Tage, nur für Admins; alle anderen bekommen einen Fehler.
 create or replace function public.admin_stats() returns table (day date, event text, key text, n bigint)

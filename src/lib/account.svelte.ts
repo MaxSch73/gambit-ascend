@@ -50,17 +50,17 @@ async function loadProfile(id: string): Promise<Profile | null> {
   return (data as Profile | null) ?? null;
 }
 
-/** Admin-Kennzeichen (nur lesbar; setzt der Maintainer im SQL Editor). Eigene Abfrage, damit ein fehlender Schema-Stand nichts anderes stört. */
-async function loadIsAdmin(id: string): Promise<boolean> {
-  const { data } = await (await sb()).from('profiles').select('is_admin').eq('id', id).maybeSingle();
-  return data?.is_admin === true;
+/** Admin-Kennzeichen (nur lesbar; setzt der Maintainer im SQL Editor). Die Spalte selbst ist nicht lesbar, nur der RPC `is_admin`. */
+async function loadIsAdmin(): Promise<boolean> {
+  const { data } = await (await sb()).rpc('is_admin');
+  return data === true;
 }
 
 async function setUser(u: { id: string; email?: string } | null | undefined) {
   account.userId = u?.id ?? null;
   account.email = u?.email ?? null;
   account.profile = u ? await loadProfile(u.id) : null;
-  account.isAdmin = u ? await loadIsAdmin(u.id) : false;
+  account.isAdmin = u ? await loadIsAdmin() : false;
   account.ready = true;
 }
 
