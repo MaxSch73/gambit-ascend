@@ -21,7 +21,7 @@ import { dayNumber } from './puzzles';
 import { writeJson, writeText } from './storage';
 import { markStep } from './onboarding.svelte';
 import { type DraftSession, CAMPAIGN_KEY, BOT_ELO_KEY, LAST_BOT_KEY, app } from './session.svelte';
-import { hostStart, leave } from './online.svelte';
+import { canSend, hostStart, leave, send } from './online.svelte';
 import { log, rankedOn } from './ranked.svelte';
 const DRAFT_SLOTS: readonly DraftSlot[] = ['evo', 'hero', 'champ'];
 const PIECE_KINDS: readonly Kind[] = ['p', 'n', 'b', 'r'];
@@ -97,17 +97,17 @@ export function sendEmote(id: EmoteId) {
   lastEmoteSentAt = now;
   const col = g.me ?? g.s.turn;
   showReaction(col, id);
-  if (g.id && app.peerConnected && app.seatShown) app.net?.send('emote', { match: g.id, id });
+  if (g.id) send.emote(g.id, id);
 }
 
 export function offerDraw() {
   const g = app.game;
   if (!g || g.s.result || g.bot || app.drawOffer !== 'none') return;
   if (g.id) {
-    if (!app.peerConnected || !app.seatShown || app.peerGone) return;
+    if (!canSend() || app.peerGone) return;
     app.drawOffer = 'outgoing';
     // Gewertet: Zustimmung signieren, damit der Server das Remis werten kann (ungewertet: keine Signatur)
-    void log(g).ownDraw(g.s).then((sig) => app.net?.send('draw-offer', sig ? { match: g.id, sig } : { match: g.id }));
+    void log(g).ownDraw(g.s).then((sig) => send.drawOffer(sig ? { match: g.id, sig } : { match: g.id }));
   } else {
     // Lokal: Banner für den Gegner zur Bestätigung
     app.drawOffer = 'incoming';
@@ -120,7 +120,7 @@ export function replyDraw(accept: boolean) {
   app.drawOffer = 'none';
   if (g.id) {
     void (accept ? log(g).ownDraw(g.s) : Promise.resolve('')).then((sig) => {
-      if (app.peerConnected && app.seatShown) app.net?.send('draw-reply', sig ? { match: g.id, accept, sig } : { match: g.id, accept });
+      send.drawReply(sig ? { match: g.id, accept, sig } : { match: g.id, accept });
     });
   }
   if (accept) finishGame({ winner: null, reason: 'agreement' });
@@ -275,7 +275,7 @@ export function handleDraftBan(slot: DraftSlot, kind: Kind) {
   if (!next) return;
   const updated = { ...ds, state: next };
   app.draftSession = updated;
-  if (ds.mode === 'online') app.net?.send('draft-ban', { matchId: ds.matchId, step: prevStep, slot, kind });
+  if (ds.mode === 'online') send.draftBan({ matchId: ds.matchId, step: prevStep, slot, kind });
   finishDraftIfDone(updated);
 }
 
@@ -294,7 +294,7 @@ export function handleDraftPick(slot: DraftSlot, kind: Kind | null) {
   if (!next) return;
   const updated = { ...ds, state: next };
   app.draftSession = updated;
-  if (ds.mode === 'online') app.net?.send('draft-pick', { matchId: ds.matchId, step: prevStep, slot, kind });
+  if (ds.mode === 'online') send.draftPick({ matchId: ds.matchId, step: prevStep, slot, kind });
   finishDraftIfDone(updated);
 }
 
@@ -413,7 +413,7 @@ export function onact(a: Action) {
     if (adv.flagged) {
       app.clock = clockStop(adv, now);
       finishGame(timeoutResult(g.s, adv.flagged));
-      if (g.id && app.peerConnected && app.seatShown) app.net?.send('flag', { match: g.id, c: adv.flagged });
+      if (g.id) send.flag(g.id, adv.flagged);
       return;
     }
     nextClock = adv;
@@ -430,7 +430,7 @@ export function onact(a: Action) {
   if (g.id) {
     // Gewertet: erst signieren, dann senden (der Gegner nimmt nur signierte Züge an)
     void log(g).own(g.s, a).then((sig) => {
-      if (app.game?.id === g.id && app.peerConnected && app.seatShown) app.net?.send('act', sig ? { ...payload, sig } : payload);
+      send.act(g.id!, sig ? { ...payload, sig } : payload);
     });
   }
 }
@@ -557,7 +557,7 @@ export function initPlayEffects() {
         if (flagged) {
           app.clock = clockStop({ ...app.clock, flagged, ms: { ...app.clock.ms, [flagged]: 0 } }, now);
           finishGame(timeoutResult(cur.s, flagged));
-          if (cur.id && app.peerConnected && app.seatShown) app.net?.send('flag', { match: cur.id, c: flagged });
+          if (cur.id) send.flag(cur.id, flagged);
           return;
         }
       }

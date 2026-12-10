@@ -72,6 +72,28 @@ export async function sendHello() {
   }
 }
 
+/** Darf in die laufende Partie gesendet werden: Gegner verbunden und kennt unseren Sitz. */
+export const canSend = () => app.peerConnected && app.seatShown;
+
+/** Alles, was Partie, Draft und Zuschauer an den Gegner senden. Wann gesendet werden darf, steht nur hier. */
+export const send = {
+  /** Eigener Zug; nur, solange diese Partie noch läuft (das Signieren davor ist asynchron). */
+  act(gameId: string, payload: object) { if (app.game?.id === gameId && canSend()) app.net?.send('act', payload); },
+  flag(match: string, c: Color) { if (canSend()) app.net?.send('flag', { match, c }); },
+  emote(match: string, id: string) { if (canSend()) app.net?.send('emote', { match, id }); },
+  /** offerDraw prüft Verbindung und Sitz schon vor dem Signieren. */
+  drawOffer(payload: object) { app.net?.send('draw-offer', payload); },
+  drawReply(payload: object) { if (canSend()) app.net?.send('draw-reply', payload); },
+  draftBan(payload: object) { app.net?.send('draft-ban', payload); },
+  draftPick(payload: object) { app.net?.send('draft-pick', payload); },
+  watchers(n: number) { if (app.isHost && app.peerConnected && app.net && !app.net.closed) app.net.send('watchers', { n }); },
+};
+
+/** Verbindung trennen, ohne den Raum zu verlassen (Wiederholung oder Übergabe-Link öffnen). */
+export function closeNet() {
+  if (app.net && !app.net.closed) app.net.leave();
+}
+
 export function resetConn() {
   connSeq++;
   clearTimeout(app.admitTimer);

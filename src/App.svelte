@@ -9,7 +9,7 @@
   import { keysWithPrefix, readJson, removeKey, writeJson, writeText } from './lib/storage';
   import { BUSY_SCREENS, MATCH_PREFIX, readPuzzleCount, app } from './lib/session.svelte';
   import { botClient, cancelBot, openReplay, initPlayEffects } from './lib/play.svelte';
-  import { acceptHandover, joinRoom, leave, initOnlineEffects } from './lib/online.svelte';
+  import { acceptHandover, closeNet, joinRoom, leave, initOnlineEffects } from './lib/online.svelte';
   import { initWatchEffects, leaveWatch, watch, watchRoom } from './lib/watch.svelte';
   import { cancelQueue, initRankedEffects, openLeaderboard } from './lib/ranked.svelte';
   import { formatHash, parseHash, type Route } from './lib/route';
@@ -148,10 +148,10 @@
     if (r.kind === 'replay') {
       const rep = decodeReplay(r.hash);
       if (!rep) return;
-      if (app.net && !app.net.closed) app.net.leave();
+      closeNet();
       openReplay(rep);
     } else if (r.kind === 'handover') {
-      if (app.net && !app.net.closed) app.net.leave();
+      closeNet();
       if (!acceptHandover(r.hash)) app.screen = 'home';
     } else if (r.kind === 'room') {
       if (r.code !== app.room) joinRoom(r.code);

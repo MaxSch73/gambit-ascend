@@ -12,7 +12,7 @@
   import { app } from '../lib/session.svelte';
   import { botClient, sendEmote, offerDraw, replyDraw, restart, toMenu, onact, leaveReplay } from '../lib/play.svelte';
   import { rankedOn, watchRatingChange } from '../lib/ranked.svelte';
-  import { createHandoverLink } from '../lib/online.svelte';
+  import { canSend, createHandoverLink } from '../lib/online.svelte';
 
   const tr = $derived(t(prefs.lang));
   // Gewertete Partie zu Ende: Wertungsänderung holen, sobald der Server sie verbucht hat
@@ -60,7 +60,7 @@
     const drawControl = $derived.by<DrawControl | null>(() => {
       const g = app.game;
       if (!g || g.bot || app.screen === 'replay') return null;
-      const canOffer = !g.s.result && (!g.start || (app.peerConnected && app.seatShown && !app.peerGone));
+      const canOffer = !g.s.result && (!g.start || (canSend() && !app.peerGone));
       return {
         incoming: app.drawOffer === 'incoming',
         outgoing: app.drawOffer === 'outgoing',

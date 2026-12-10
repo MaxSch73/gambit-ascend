@@ -7,6 +7,7 @@ import { connectCast, type Cast } from '../net';
 import { clockRemaining } from './clock';
 import { makeWatchPayload, readWatchPayload, type WatchClock, type WatchView } from './watch';
 import { app } from './session.svelte';
+import { send } from './online.svelte';
 
 export const watch = $state({ room: '', view: null as WatchView | null, at: 0 });
 
@@ -90,6 +91,6 @@ export function initWatchEffects() {
   });
   $effect(() => {
     const n = app.watchers;
-    if (app.isHost && app.peerConnected && app.net && !app.net.closed) app.net.send('watchers', { n });
+    send.watchers(n);
   });
 }
