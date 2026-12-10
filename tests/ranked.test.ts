@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import type { Action, Color, Loadout } from '../src/core/chess.ts';
 import {
-  judge, parseRecord, newKeyPair, recordText, signText, verifyText, actionKey,
+  judge, parseRecord, newKeyPair, recordText, signText, verifyText, actionKey, keyForPly, parseSeatKeys, verifyRecord, type SeatKeys,
   ABORT_MS, ABSENT_MS, GRACE_MS, type JudgeInput,
 } from '../src/core/ranked.ts';
 
@@ -99,6 +99,45 @@ await test('Einträge aus dem Netz werden geprüft', () => {
     { ply: 1, kind: 'act', by: 'w', sig: 'x', action: { t: 'resign', c: 'z' } }]) {
     assert.equal(parseRecord(bad), null, JSON.stringify(bad));
   }
+});
+
+await test('Schlüsselwechsel: je Halbzug gilt der Schlüssel, der ab da registriert ist', async () => {
+  const a = await newKeyPair(), b = await newKeyPair(), opp = await newKeyPair();
+  const mid = 'm1';
+  const rec = (ply: number, by: Color) => ({ ply, kind: 'act' as const, by, action: mv('e2e4') });
+  const signed = async (k: typeof a, ply: number, by: Color) => ({ ...rec(ply, by), sig: await signText(k.priv, recordText(mid, rec(ply, by))) });
+  // Weiß wechselt ab Halbzug 4 von a auf b (Weiß zog zuletzt bei 2, wechselt also vor dem eigenen nächsten Zug)
+  const keys: Record<Color, SeatKeys> = { w: { first: a.pub, changes: [{ from: 4, key: b.pub }] }, b: { first: opp.pub, changes: [] } };
+  assert.equal(keyForPly(keys.w, 0), a.pub);
+  assert.equal(keyForPly(keys.w, 3), a.pub);
+  assert.equal(keyForPly(keys.w, 4), b.pub);
+  assert.equal(keyForPly(keys.w, 900), b.pub);
+  assert.equal(await verifyRecord(keys, mid, await signed(a, 2, 'w')), true, 'Zug vor dem Wechsel: alter Schlüssel gilt weiter');
+  assert.equal(await verifyRecord(keys, mid, await signed(b, 2, 'w')), false, 'neuer Schlüssel gilt nicht rückwirkend');
+  assert.equal(await verifyRecord(keys, mid, await signed(a, 4, 'w')), false, 'alter Schlüssel ab dem Wechsel abgelehnt');
+  assert.equal(await verifyRecord(keys, mid, await signed(b, 4, 'w')), true, 'neuer Schlüssel ab dem Wechsel');
+  assert.equal(await verifyRecord(keys, mid, await signed(b, 6, 'w')), true);
+  assert.equal(await verifyRecord(keys, mid, await signed(opp, 3, 'b')), true, 'Gegner unberührt');
+  assert.equal(await verifyRecord(keys, mid, await signed(b, 3, 'b')), false, 'Schlüssel gelten nur für die eigene Seite');
+  // Wechsel nach dem eigenen Zug bei Halbzug 4: Zug 4 bleibt mit dem alten Schlüssel gültig, erst 6 braucht den neuen
+  const k2 = { ...keys, w: { first: a.pub, changes: [{ from: 5, key: b.pub }] } };
+  assert.equal(await verifyRecord(k2, mid, await signed(a, 4, 'w')), true);
+  assert.equal(await verifyRecord(k2, mid, await signed(a, 6, 'w')), false);
+  assert.equal(await verifyRecord(k2, mid, await signed(b, 6, 'w')), true);
+  // Ohne ersten Schlüssel wird nichts gewertet
+  assert.equal(await verifyRecord({ ...keys, w: { first: null, changes: [] } }, mid, await signed(a, 0, 'w')), false);
+  // Mehrere Wechsel: der zuletzt gültige zählt
+  const two: SeatKeys = { first: a.pub, changes: [{ from: 2, key: b.pub }, { from: 6, key: opp.pub }] };
+  assert.equal(keyForPly(two, 5), b.pub);
+  assert.equal(keyForPly(two, 6), opp.pub);
+});
+
+await test('Schlüsselliste aus der Datenbank wird bereinigt', () => {
+  const ok = 'A'.repeat(100);
+  assert.deepEqual(parseSeatKeys(ok, [{ from: 6, key: ok }, { from: 2, key: ok }]), { first: ok, changes: [{ from: 2, key: ok }, { from: 6, key: ok }] }, 'sortiert nach Halbzug');
+  assert.deepEqual(parseSeatKeys(null, null), { first: null, changes: [] });
+  assert.deepEqual(parseSeatKeys(ok, 'kaputt'), { first: ok, changes: [] });
+  assert.deepEqual(parseSeatKeys(ok, [{ from: -1, key: ok }, { from: 1.5, key: ok }, { from: 3, key: 5 }, null]), { first: ok, changes: [] });
 });
 
 console.log(`${count} Ranked-Tests bestanden`);

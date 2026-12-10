@@ -1,7 +1,8 @@
 // Gewertete Partien: Warteschlange und signierte Züge an den Server (src/core/ranked.ts, Edge Function „ranked“).
-import { joinQueue, leaderboard, leaveQueue, leaveQueueOnExit, loadMatch, matchKeys, pollQueue, registerKey, reportSetup, submitRanked } from './account.svelte';
-import { actionKey, newKeyPair, recordText, signText, verifyText, type RankedRecord } from '../core/ranked';
-import { other, type Action } from '../core/chess';
+import { account, joinQueue, leaderboard, leaveQueue, leaveQueueOnExit, loadMatch, matchActs, matchKeys, pollQueue, registerKey, reportSetup, runningMatch, submitRanked, switchKey } from './account.svelte';
+import { actionKey, keyForPly, newKeyPair, recordText, signText, verifyRecord, verifyText, type RankedRecord, type SeatKeys } from '../core/ranked';
+import { newGame, other, play, type Action, type Color } from '../core/chess';
+import { isToken, makeNonce, type MatchRecord, type MatchStart } from './protocol';
 import type { GameFormat } from './modes';
 import type { TimeControlId } from './clock';
 import { writeSession } from './storage';
@@ -15,14 +16,19 @@ let setupSent: Promise<void> = Promise.resolve();
 // Signatur. Beide reichen alles beim Server ein, der nachspielt und wertet. Ein Ergebnis melden muss niemand.
 export const rankedOn = (g: typeof app.game) => !!app.ranked?.key && !app.ranked.done && !!g?.id && g.id === app.ranked.gameId;
 
-export async function oppKey(): Promise<string | null> {
+let freshAt = 0;
+/** Schlüssel beider Seiten laut Server. Cache, bis `fresh` verlangt wird (Gegner kann das Gerät gewechselt haben);
+ *  wartet, bis der Gegner seinen ersten registriert hat. */
+export async function seatKeys(fresh = false): Promise<Record<Color, SeatKeys> | null> {
   for (let i = 0; i < 10; i++) {
     const r = app.ranked;
     if (!r) return null;
-    if (r.oppKey) return r.oppKey;
-    const k = (await matchKeys(r.id).catch(() => null))?.[other(r.color)];
-    if (k) {
-      if (app.ranked?.id === r.id) app.ranked = { ...app.ranked, oppKey: k };
+    const cached = r.keys?.[other(r.color)].first && r.keys;
+    if (cached && (!fresh || Date.now() - freshAt < 500)) return cached;
+    const k = await matchKeys(r.id).catch(() => null);
+    if (k?.[other(r.color)].first) {
+      freshAt = Date.now();
+      if (app.ranked?.id === r.id) app.ranked = { ...app.ranked, keys: k };
       return k;
     }
     await new Promise((res) => setTimeout(res, 1000));
@@ -36,8 +42,13 @@ export async function signRec(rec: Omit<RankedRecord, 'sig'>): Promise<RankedRec
 }
 
 export async function checkRec(rec: RankedRecord): Promise<boolean> {
-  const id = app.ranked?.id, k = await oppKey();
-  return !!id && !!k && verifyText(k, recordText(id, rec), rec.sig);
+  const id = app.ranked?.id;
+  const keys = await seatKeys();
+  if (!id || !keys) return false;
+  if (await verifyRecord(keys, id, rec)) return true;
+  // Der Gegner kann auf ein anderes Gerät gewechselt haben: einmal frisch laden
+  const fresh = await seatKeys(true);
+  return !!fresh && verifyRecord(fresh, id, rec);
 }
 
 export function addRecs(recs: RankedRecord[]) {
@@ -100,6 +111,74 @@ export async function enterRanked(id: string) {
   await openRoom(m.room, m.color === 'w');
 }
 
+// ---------- Gerätewechsel (#34) ----------
+// Neues Gerät: neuen Schlüssel registrieren (gilt ab dem nächsten Halbzug), im Raum per `rtake` beweisen, dass man ihn
+// besitzt, und den Spielstand per `rrec` von Gegner oder altem Gerät holen. Das alte Gerät erkennt am Server-Schlüssel,
+// dass es abgelöst ist. Nachrichten und Handler: online.svelte.ts.
+const rtakeText = (match: string, nonce: string) => `take|${match}|${nonce}`;
+
+/** Laufende gewertete Partie dieses Kontos suchen; null, wenn dieses Gerät sie gerade selbst spielt. */
+export async function refreshOngoing() {
+  const id = await runningMatch().catch(() => null);
+  const r = app.ranked;
+  app.ongoing = id && !(r?.id === id && r.key && !r.done) ? id : null;
+}
+
+/** Laufende Partie auf diesem Gerät fortsetzen. */
+export async function continueRanked() {
+  const id = app.ongoing;
+  if (!id) return;
+  const m = await loadMatch(id);
+  if (!m) return;
+  const key = await newKeyPair();
+  await switchKey(m.id, key.pub);
+  app.ongoing = null;
+  app.ranked = { ...m, key, recs: [], sent: 0, resuming: true };
+  app.onlineFormat = m.format as GameFormat;
+  app.onlineTc = m.tc as TimeControlId;
+  app.c960 = false;
+  await openRoom(m.room, m.color === 'w');
+}
+
+/** Nachricht `rtake`: beweist mit dem neuen Schlüssel den Sitz (`game`: Partie-ID, sobald dieses Gerät sie hat). */
+export async function makeRTake() {
+  const r = app.ranked;
+  if (!r?.key) return null;
+  const nonce = makeNonce();
+  return { match: r.id, seat: r.color, nonce, sig: await signText(r.key.priv, rtakeText(r.id, nonce)), game: app.game?.id ?? null };
+}
+
+/** Sitz und Schlüssel des Absenders, wenn die Signatur zum aktuell gültigen Schlüssel dieser Seite beim Server passt. */
+export async function checkRTake(d: any): Promise<{ seat: Color; key: string } | null> {
+  const r = app.ranked;
+  if (!r || !d || d.match !== r.id || (d.seat !== 'w' && d.seat !== 'b') || !isToken(d.nonce, 32) || typeof d.sig !== 'string' || d.sig.length > 200) return null;
+  const keys = await seatKeys(true);
+  const key = keys && keyForPly(keys[d.seat as Color], Infinity);
+  return key && (await verifyText(key, rtakeText(r.id, d.nonce), d.sig)) ? { seat: d.seat, key } : null;
+}
+
+/** Spielstand für ein neues Gerät: nur annehmen, wenn er zu den signierten Zügen beim Server passt; Züge, die der Server
+ *  noch nicht hat, brauchen gültige Signaturen. So kann niemand dem neuen Gerät eine falsche Stellung unterschieben. */
+export async function recordTrusted(rec: MatchRecord, sigs: unknown): Promise<boolean> {
+  const r = app.ranked;
+  if (!r) return false;
+  const [server, keys] = [await matchActs(r.id).catch(() => null), await seatKeys(true)];
+  if (!server || !keys || rec.actions.length < server.length) return false;
+  const st: MatchStart = rec.start;
+  let s = newGame(st.w.loadout, st.b.loadout, st.p960);
+  for (const [i, a] of rec.actions.entries()) {
+    const by: Color = a.t === 'resign' ? a.c : s.turn;
+    const known = server[i];
+    const ok = known
+      ? known.ply === s.ply && actionKey(known.action) === actionKey(a)
+      : await verifyRecord(keys, r.id, { ply: s.ply, kind: 'act', by, action: a, sig: String(Array.isArray(sigs) ? sigs[i] ?? '' : '') });
+    const n = ok ? play(s, a) : null;
+    if (!n) return false;
+    s = n;
+  }
+  return true;
+}
+
 export async function openLeaderboard() {
   app.screen = 'leaderboard';
   app.board = null;
@@ -148,6 +227,12 @@ export function initRankedEffects() {
     if (!app.rankedLive) return;
     const iv = setInterval(() => void flushRanked(), 20_000);
     return () => clearInterval(iv);
+  });
+
+  // Laufende Partie auf anderem Gerät anbieten: nach Anmeldung und bei jedem Wechsel des Bildschirms
+  $effect(() => {
+    void app.screen;
+    if (account.userId) void refreshOngoing();
   });
 
   // Tab zu während der Suche: sofort aus der Warteschlange

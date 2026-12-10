@@ -6,7 +6,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { sanitizeLoadout, type Color } from '../_shared/core/chess.ts';
 import { rateGame, type Glicko } from '../_shared/core/glicko.ts';
-import { actionKey, judge, parseRecord, recordText, verifyText, type RankedRecord } from '../_shared/core/ranked.ts';
+import { actionKey, judge, parseRecord, parseSeatKeys, verifyRecord, type RankedRecord } from '../_shared/core/ranked.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
@@ -18,10 +18,10 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
-const MATCH_COLS = 'id, white, black, status, tc, created_at, key_w, key_b, loadout_w, loadout_b, seen_w, seen_b, equivocated';
+const MATCH_COLS = 'id, white, black, status, tc, created_at, key_w, key_b, keys_w, keys_b, loadout_w, loadout_b, seen_w, seen_b, equivocated';
 type MatchRow = {
   id: string; white: string | null; black: string | null; status: string; tc: string; created_at: string;
-  key_w: string | null; key_b: string | null; loadout_w: unknown; loadout_b: unknown;
+  key_w: string | null; key_b: string | null; keys_w: unknown; keys_b: unknown; loadout_w: unknown; loadout_b: unknown;
   seen_w: string | null; seen_b: string | null; equivocated: Color | null;
 };
 type StoredRecord = { ply: number; kind: string; by: Color; action: unknown; at: string };
@@ -77,13 +77,13 @@ async function settle(m: MatchRow): Promise<{ status: string; ply?: number }> {
 /** Signaturen prüfen, neue Einträge speichern, Doppel-Signaturen erkennen. */
 async function store(m: MatchRow, raw: unknown[]): Promise<void> {
   const { data } = await db.from('match_records').select('ply, kind, by, action').eq('match_id', m.id);
+  const keys = { w: parseSeatKeys(m.key_w, m.keys_w), b: parseSeatKeys(m.key_b, m.keys_b) };
   const known = new Map((data ?? []).map((r) => [`${r.ply}|${r.kind}|${r.by}`, r]));
   const fresh: Record<string, unknown>[] = [];
   for (const x of raw.slice(0, 60)) {
     const r: RankedRecord | null = parseRecord(x);
     if (!r) continue;
-    const key = r.by === 'w' ? m.key_w : m.key_b;
-    if (!key || !(await verifyText(key, recordText(m.id, r), r.sig))) continue;
+    if (!(await verifyRecord(keys, m.id, r))) continue; // Schlüssel je Halbzug, siehe keyForPly
     const id = `${r.ply}|${r.kind}|${r.by}`;
     const old = known.get(id);
     if (old) {

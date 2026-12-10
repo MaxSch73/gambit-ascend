@@ -14,6 +14,7 @@
   import { dailyStatus } from '../lib/progress';
   import { app } from '../lib/session.svelte';
   import { quickStartBot } from '../lib/play.svelte';
+  import { continueRanked } from '../lib/ranked.svelte';
 
   const tr = $derived(t(prefs.lang));
   const returning = $derived(onb.skipped || onb.done);
@@ -37,6 +38,12 @@
 
 <section class="home" class:two={hasAfter}>
   <h1>{tr.homeH1Before}<em class="evo">{tr.homeEvoPlural}</em>{tr.homeH1Mid}<em class="hero">{tr.homeHeroPlural}</em>{tr.homeH1And}<em class="champ">{tr.homeChampPlural}</em>{tr.homeH1After}</h1>
+
+  {#if app.ongoing}
+    <div class="opt">
+      <button type="button" class="mini" onclick={continueRanked}><span>{tr.modeRankedTitle}</span><b>{tr.continueRanked}</b><small>{tr.continueRankedSub}</small></button>
+    </div>
+  {/if}
 
   <div class="start">
     <h2 class="h2">{tr.homeChooseBot}</h2>

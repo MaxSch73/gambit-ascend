@@ -233,6 +233,30 @@ begin
   else raise exception 'nicht beteiligt'; end if;
 end $$;
 
+-- Gerätewechsel (#34): Neuer Schlüssel für die eigene Seite der eigenen laufenden Partie. Er gilt ab dem nächsten
+-- Halbzug, den der Server noch nicht kennt (keys_w/keys_b: Liste {from, key}); Einträge davor prüft der Server weiter
+-- mit dem alten Schlüssel, ab dann nur mit dem neuen (src/core/ranked.ts, keyForPly). Gibt den Halbzug zurück.
+alter table public.matches add column if not exists keys_w jsonb not null default '[]';
+alter table public.matches add column if not exists keys_b jsonb not null default '[]';
+create or replace function public.switch_key(p_match uuid, p_key text) returns int
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); mt public.matches; p int;
+begin
+  if me is null then raise exception 'nicht angemeldet'; end if;
+  if p_key !~ '^[A-Za-z0-9+/=]{80,200}$' then raise exception 'ungültig'; end if;
+  select * into mt from public.matches where id = p_match for update;
+  if not found or mt.status <> 'active' then raise exception 'keine laufende partie'; end if;
+  p := coalesce((select max(ply) from public.match_records where match_id = p_match and kind = 'act'), -1) + 1;
+  if me = mt.white and mt.key_w is not null then
+    update public.matches set keys_w = coalesce((select jsonb_agg(e) from jsonb_array_elements(keys_w) e where (e->>'from')::int < p), '[]'::jsonb)
+      || jsonb_build_array(jsonb_build_object('from', p, 'key', p_key)) where id = p_match;
+  elsif me = mt.black and mt.key_b is not null then
+    update public.matches set keys_b = coalesce((select jsonb_agg(e) from jsonb_array_elements(keys_b) e where (e->>'from')::int < p), '[]'::jsonb)
+      || jsonb_build_array(jsonb_build_object('from', p, 'key', p_key)) where id = p_match;
+  else raise exception 'nicht beteiligt'; end if;
+  return p;
+end $$;
+
 -- Karten beider Seiten melden (nach dem Aufdecken, spätestens vor dem ersten Zug von Schwarz). Widersprechen sich die
 -- Meldungen, wird die Partie nicht gewertet. Speist auch card_winrates().
 create or replace function public.report_setup(p_match uuid, p_lo jsonb) returns void
@@ -336,9 +360,9 @@ end $$;
 
 -- Funktionen sind in Postgres standardmäßig für PUBLIC ausführbar: erst entziehen, dann gezielt erlauben
 revoke execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.register_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data(), public.handle_new_user() from public, anon;
+  public.register_key(uuid, text), public.switch_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data(), public.handle_new_user() from public, anon;
 grant execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.register_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data() to authenticated;
+  public.register_key(uuid, text), public.switch_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data() to authenticated;
 
 -- Löschfristen (#24): die Frist steht nur hier. Signierte Züge beendeter Partien und abgebrochene/strittige Partien
 -- verfallen nach 30 Tagen; Ergebnis, Wertung und Wertungsänderung abgeschlossener Partien bleiben. Laufende Partien nie.

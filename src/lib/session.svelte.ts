@@ -3,7 +3,7 @@
 // ranked.svelte.ts (Warteschlange, signierte Züge); Bildschirme in src/screens/.
 
 import type { Profile, RankedMatch } from './account.svelte';
-import type { RankedRecord } from '../core/ranked';
+import type { RankedRecord, SeatKeys } from '../core/ranked';
 import { prefs } from './prefs.svelte';
 import { connReadyText, netErrorText, t, type NetErrorKey } from './i18n';
 import { sanitizeLoadout, type Action, type Color, type Loadout, type State } from '../core/chess';
@@ -101,9 +101,10 @@ export const BUSY_SCREENS: readonly Screen[] = ['game', 'lobby', 'draft', 'pickW
 
 /** Gewertete Partie: `key` eigenes Signaturpaar (privat nur in sessionStorage), `gameId` die gewertete Partie im
  *  Raum (Revanchen zählen nicht), `recs` alle bekannten signierten Einträge, `sent` so viele davon hat der Server,
- *  `done` der Server hat entschieden. */
+ *  `done` der Server hat entschieden, `keys` Schlüssel beider Seiten laut Server (Cache), `resuming` dieses Gerät setzt
+ *  die Partie fort und wartet auf den Spielstand. */
 export type RankedState = RankedMatch & {
-  key?: { pub: string; priv: JsonWebKey }; oppKey?: string; gameId?: string;
+  key?: { pub: string; priv: JsonWebKey }; keys?: Record<Color, SeatKeys>; resuming?: boolean; gameId?: string;
   recs?: RankedRecord[]; sent?: number; done?: boolean;
 };
 
@@ -122,6 +123,8 @@ class App {
   showAccount = $state(false);
   showRules = $state(false);
   ranked = $state<RankedState | null>(readRanked());
+  /** Laufende gewertete Partie des angemeldeten Spielers (Server-ID) oder null, siehe `refreshOngoing`. */
+  ongoing = $state<string | null>(null);
   queueSince = $state<number | null>(null);
   queueErr = $state<string | null>(null);
   queueNow = $state(Date.now());

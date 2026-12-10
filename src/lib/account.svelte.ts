@@ -2,8 +2,8 @@
 // Die Bibliothek wird erst beim ersten Gebrauch geladen, damit Offline-Spieler sie nie herunterladen.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PROVISIONAL_RD } from '../core/glicko.ts';
-import type { Color, Loadout } from '../core/chess.ts';
-import type { RankedRecord } from '../core/ranked.ts';
+import type { Action, Color, Loadout } from '../core/chess.ts';
+import { parseRecord, parseSeatKeys, type RankedRecord, type SeatKeys } from '../core/ranked.ts';
 import { accountErrorKey, type AccountErrorKey } from './accountError.ts';
 import { needsAccountCheck } from './route.ts';
 import { keysWithPrefix } from './storage.ts';
@@ -189,10 +189,31 @@ export async function registerKey(match: string, pub: string): Promise<void> {
   if (error) throw error;
 }
 
-/** Öffentliche Schlüssel beider Seiten, sobald registriert. */
-export async function matchKeys(match: string): Promise<Record<Color, string | null>> {
-  const { data } = await (await sb()).from('matches').select('key_w, key_b').eq('id', match).maybeSingle();
-  return { w: data?.key_w ?? null, b: data?.key_b ?? null };
+/** Öffentliche Schlüssel beider Seiten samt Wechseln, sobald registriert. */
+export async function matchKeys(match: string): Promise<Record<Color, SeatKeys>> {
+  const { data } = await (await sb()).from('matches').select('key_w, key_b, keys_w, keys_b').eq('id', match).maybeSingle();
+  return { w: parseSeatKeys(data?.key_w, data?.keys_w), b: parseSeatKeys(data?.key_b, data?.keys_b) };
+}
+
+/** Neuer Schlüssel für die eigene Seite (Gerätewechsel); gibt den Halbzug zurück, ab dem er gilt. */
+export async function switchKey(match: string, pub: string): Promise<number> {
+  const { data, error } = await (await sb()).rpc('switch_key', { p_match: match, p_key: pub });
+  if (error) throw error;
+  return data as number;
+}
+
+/** Die laufende gewertete Partie des Spielers (mit eigenem Schlüssel, höchstens einen Tag alt) oder null. */
+export async function runningMatch(): Promise<string | null> {
+  if (!account.userId) return null;
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const { data } = await (await sb()).from('matches').select('id, white, key_w, key_b').eq('status', 'active').gte('created_at', since).order('created_at', { ascending: false }).limit(5);
+  return data?.find((m) => (m.white === account.userId ? m.key_w : m.key_b))?.id ?? null;
+}
+
+/** Vom Server gespeicherte, signaturgeprüfte Züge (Halbzug, Aktion) in Reihenfolge. */
+export async function matchActs(match: string): Promise<{ ply: number; action: Action }[]> {
+  const { data } = await (await sb()).from('match_records').select('ply, action').eq('match_id', match).eq('kind', 'act').order('ply');
+  return (data ?? []).flatMap((r) => { const p = parseRecord({ ply: r.ply, kind: 'act', by: 'w', sig: '', action: r.action }); return p?.action ? [{ ply: p.ply, action: p.action }] : []; });
 }
 
 export async function reportSetup(match: string, lo: Record<Color, Loadout>): Promise<void> {

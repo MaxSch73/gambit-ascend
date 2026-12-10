@@ -12,7 +12,7 @@ import { readJson, readSession, readText, writeJson, writeSession } from './stor
 import { connect, type Net } from '../net';
 import { type Sent, type PendingHost, type PendingGuest, type DraftSession, recKey, app } from './session.svelte';
 import { resetMatchExtras, cancelBot, finishGame, showReaction, finishDraftIfDone, applyStart, begin } from './play.svelte';
-import { rankedOn, checkRec, addRecs, sigFor } from './ranked.svelte';
+import { rankedOn, checkRec, addRecs, sigFor, makeRTake, checkRTake, recordTrusted } from './ranked.svelte';
 const COMPAT = compatTag(__RULES_HASH__);
 const ADMIT_MS = 8000;
 
@@ -41,6 +41,8 @@ let replied = false;
 let takeover: ReturnType<typeof makeTakeover> | null = null;
 let takeoverUntil = 0;
 const TAKEOVER_MS = 30_000;
+// Gewertet, Gerätewechsel: bis dahin schickt das neue Gerät `rtake` (siehe ranked.svelte.ts)
+let rtakeUntil = 0;
 
 // ---------- Online (online-hardening 100% bewahrt) ----------
 // Ablauf: `hello` (Commitment, Herausforderung, Partie-ID) -> beim Start `reveal-req`/`reveal-res`/`start`.
@@ -179,6 +181,15 @@ export async function openRoom(code: string, host: boolean) {
   connNet.onPeer = sendTakeover;
   sendTakeover();
 
+  // Gewertete Partie auf neuem Gerät: Sitz mit dem neuen Server-Schlüssel beweisen, bis die Partie läuft und der Gegner uns hat
+  const rtakePump = async () => {
+    if (gen !== roomGen || !(app.ranked?.resuming || (Date.now() < rtakeUntil && !app.peerConnected))) return;
+    const m = await makeRTake();
+    if (m && gen === roomGen) connNet.sendAll('rtake', m);
+    setTimeout(rtakePump, 3000);
+  };
+  void rtakePump();
+
   connNet.onError = () => {
     if (gen !== roomGen) return;
     app.netErrorKey = 'connProblem';
@@ -283,11 +294,41 @@ export async function openRoom(code: string, host: boolean) {
     maybeCatchup(connNet);
   });
 
+  // Gewertete Partie, Gerätewechsel: Wer mit dem beim Server gültigen Schlüssel unseres Gegners (oder unseres Sitzes) signiert,
+  // ist dessen neues Gerät. Hat es die Partie noch nicht, bekommt es den Stand (`rrec`); hat es sie, löst es das alte ab.
+  connNet.onAny('rtake', async (d, peerId) => {
+    const g = app.game, r = app.ranked;
+    if (gen !== roomGen || !r?.key || !g?.id || g.s.result || !rankedOn(g)) return;
+    const who = await checkRTake(d);
+    if (!who || gen !== roomGen || app.game !== g || !app.ranked?.key) return;
+    const mine = who.seat === r.color;
+    if (mine && who.key === app.ranked.key.pub) return; // Echo unseres eigenen Schlüssels
+    if (d.game !== g.id) {
+      const rec = currentRecord();
+      if (rec) connNet.sendAll('rrec', { match: r.id, rec, sigs: rec.actions.map((a, i) => sigFor(i, a)) });
+    } else if (mine) supersede(connNet);
+    else connNet.switchTo(peerId);
+  });
+
+  connNet.onAny('rrec', async (d) => {
+    const r = app.ranked;
+    if (gen !== roomGen || !r?.key || !r.resuming || app.game || !d || d.match !== r.id) return;
+    const rec = parseMatchRecord(d.rec);
+    if (!rec || rec.state.result || rec.start.hostColor === undefined) return;
+    if ((app.isHost ? rec.start.hostColor : other(rec.start.hostColor)) !== r.color) return;
+    if (!(await recordTrusted(rec, d.sigs)) || gen !== roomGen || app.game || !app.ranked?.resuming) return;
+    const { state: _state, ...plain } = rec;
+    writeJson(recKey(app.room, app.isHost), plain);
+    app.ranked = { ...app.ranked, resuming: false, gameId: rec.id };
+    rtakeUntil = Date.now() + TAKEOVER_MS;
+    void openRoom(app.room, app.isHost); // liest den Stand wie nach einem Neuladen
+  });
+
   // Übergabe: Wer den Sitz-Schlüssel kennt, löst das Gerät desselben Sitzes ab. Gleicher Sitz = wir sind das alte Gerät
   // (stumm schalten); anderer Sitz = der Gegner wechselt das Gerät (neuestes Gerät übernehmen).
   connNet.onAny('takeover', (d, peerId) => {
     const g = app.game;
-    if (gen !== roomGen || !g?.id || !g.key || g.s.result) return;
+    if (gen !== roomGen || !g?.id || !g.key || g.s.result || rankedOn(g)) return; // gewertet: nur `rtake` (Server-Schlüssel), nicht der Partieschlüssel des Gegners
     const seat = checkTakeover(g.key, g.id, d);
     if (!seat) return;
     if (seat === (app.isHost ? 'h' : 'g')) supersede(connNet);
@@ -576,6 +617,7 @@ function supersede(cur: Net) {
   app.net = null;
   app.handedOver = true;
   app.netErrorKey = 'handedOver';
+  if (app.ranked) app.ranked = { ...app.ranked, key: undefined }; // gewertet: nichts mehr signieren oder einreichen
   app.peerConnected = false;
   app.drawOffer = 'none';
   app.disconnectedAt = null;
@@ -625,7 +667,7 @@ export function acceptHandover(hash: string): boolean {
 }
 
 export function hostStart(hostColor: Color) {
-  if (!app.isHost || !app.peerConnected || app.peerGone || app.starting || !app.net) return;
+  if (!app.isHost || !app.peerConnected || app.peerGone || app.starting || !app.net || app.ranked?.resuming) return;
   if (app.game?.id && !app.game.s.result) return;
   if (app.onlineFormat === 'draft') {
     const matchId = makeNonce();

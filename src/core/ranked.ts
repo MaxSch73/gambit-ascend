@@ -85,6 +85,33 @@ export async function verifyText(pub: string, text: string, sig: string): Promis
   }
 }
 
+// ---------- Schlüssel je Halbzug ----------
+// Wer auf einem anderen Gerät weiterspielt, registriert einen neuen Schlüssel: Er gilt für Einträge ab Halbzug `from`,
+// davor bleibt der alte gültig. Edge Function und Clients wählen den Schlüssel nur hier.
+
+export interface SeatKeys { first: string | null; changes: { from: number; key: string }[] }
+
+/** Schlüssel, mit dem ein Eintrag bei Halbzug `ply` signiert sein muss (null: keiner registriert). */
+export function keyForPly(k: SeatKeys, ply: number): string | null {
+  let key = k.first;
+  for (const c of k.changes) if (c.from <= ply) key = c.key;
+  return key;
+}
+
+/** Schlüsselliste aus der Datenbank (jsonb) bereinigen: nur gültige Einträge, nach Halbzug sortiert. */
+export function parseSeatKeys(first: unknown, changes: unknown): SeatKeys {
+  const list = Array.isArray(changes) ? changes : [];
+  const ok = list.flatMap((c) =>
+    c && typeof c === 'object' && Number.isInteger(c.from) && c.from >= 0 && typeof c.key === 'string' ? [{ from: c.from as number, key: c.key as string }] : []);
+  return { first: typeof first === 'string' ? first : null, changes: ok.sort((a, b) => a.from - b.from) };
+}
+
+/** Stimmt die Signatur mit dem Schlüssel, der für diese Seite bei diesem Halbzug gilt? */
+export async function verifyRecord(keys: Record<Color, SeatKeys>, match: string, r: RankedRecord): Promise<boolean> {
+  const key = keyForPly(keys[r.by], r.ply);
+  return !!key && verifyText(key, recordText(match, r), r.sig);
+}
+
 // ---------- Urteil ----------
 
 /** Puffer für Netzlatenz zwischen P2P-Uhr und Server-Zeitstempeln. */
