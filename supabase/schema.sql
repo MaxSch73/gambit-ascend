@@ -463,3 +463,24 @@ begin
 end $$;
 revoke execute on function public.admin_stats() from public, anon;
 grant execute on function public.admin_stats() to authenticated;
+
+-- Deploy-Sperre (scripts/schema-check.ts): welche Spalten authenticated/service_role lesen und welche RPCs sie aufrufen dürfen,
+-- als „rolle col tabelle.spalte“ und „rolle rpc name(argumentnamen)“. Nur Katalogdaten, die auch in dieser Datei stehen; läuft als Aufrufer.
+create or replace function public.schema_info() returns jsonb
+language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+    select r.rol || ' col ' || c.relname || '.' || a.attname as x
+      from (values ('authenticated'::name), ('service_role'::name)) r(rol)
+      cross join pg_catalog.pg_class c
+      join pg_catalog.pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+      join pg_catalog.pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+      where c.relkind = 'r' and pg_catalog.has_column_privilege(r.rol, c.oid, a.attnum, 'SELECT')
+    union all
+    select r.rol || ' rpc ' || p.proname || '(' || pg_catalog.array_to_string(coalesce(p.proargnames, '{}'), ',') || ')'
+      from (values ('authenticated'::name), ('service_role'::name)) r(rol)
+      cross join pg_catalog.pg_proc p
+      join pg_catalog.pg_namespace n on n.oid = p.pronamespace and n.nspname = 'public'
+      where pg_catalog.has_function_privilege(r.rol, p.oid, 'EXECUTE')
+  ) t
+$$;
+grant execute on function public.schema_info() to anon, authenticated;

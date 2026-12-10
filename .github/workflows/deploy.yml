@@ -28,6 +28,12 @@ jobs:
       # Typprüfung der .svelte-Dateien; per npx, weil svelte-check als Peer noch TypeScript < 7 verlangt
       - run: npx --yes svelte-check@4.7.9 --threshold error
       - run: npm test
+      # Sperre: bricht ab, wenn das Live-Schema Spalten/RPCs nicht hat, die die App braucht (scripts/schema-check.ts).
+      # Dann supabase/schema.sql ausführen und den Workflow neu starten.
+      - run: npm run schema-check
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}

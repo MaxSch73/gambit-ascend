@@ -8,14 +8,18 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - `src/App.svelte` (Kopf, Hash-Router-Verdrahtung), `src/screens/` (ein Bildschirm pro Datei), `src/Board.svelte` (Brett, Fähigkeiten), `src/Picker.svelte` (Loadout-Wahl).
 - `src/lib/session.svelte.ts` (gemeinsamer Zustand `app`), `play.svelte.ts` (lokal, Bot, Draft, Zugabwicklung), `online.svelte.ts` (Lobby, Commit-Reveal, Wiederaufnahme, alle Netz-Nachrichten), `ranked.svelte.ts` (Warteschlange, signierte Züge), `route.ts` (Hash-Router, reine Funktionen).
 - `tests/engine.test.ts`: Tests mit `node:assert`, ohne Framework.
+- `supabase/schema.sql` ist idempotent und wird immer ganz im SQL Editor ausgeführt; Prüfschritte je Änderung in `docs/SUPABASE-CHECKLIST.md`. Das Deploy bricht ab, solange das Live-Schema Spalten oder RPCs nicht hat, die der Code liest (`scripts/schema-check.ts`).
+- `supabase/functions/ranked/`: Edge Function für gewertete Partien. Signaturen prüft `store()` dort, nicht `judge`. Code aus `src/core` kommt über `scripts/sync-functions.ts` hinein: braucht sie ein neues Modul, dort eintragen.
 
 ## Regeln
 - Eingaben vom Netz sind fremd: nur über `play()` bzw. `sanitizeLoadout()` übernehmen, nie direkt (Netz-Handler stehen in `online.svelte.ts`).
 - Neue Karte = Eintrag in `EVOS`/`HEROES`/`CHAMPS` plus Logik in `attacks`/`pseudoMoves`/`abilityActions`/`perform` plus Test.
 - Kartentexte im Spiel kommen aus `chess.ts`; README nennt keine Werte, sondern verweist dorthin.
+- Sicherheit bei Netz und Datenbank: `CODING_STANDARDS.md` (Implementer beachten, Reviewer prüfen dagegen).
 
 ## Git
 - Jeder Agent arbeitet direkt auf `main`: kein eigener Branch, kein Pull Request. Committen und auf `main` pushen ist ausdrücklich erlaubt.
+- Skills, die Branches oder Worktrees vorsehen (z. B. `/implement-spec`), laufen hier nacheinander direkt auf `main`.
 - Vor dem Push die Prüfbefehle unten laufen lassen, denn jeder Push auf `main` geht sofort live.
 - Vor dem Arbeiten `git pull`, damit kein Agent auf einem alten Stand aufsetzt. `.claude/` wird nicht committet.
 
