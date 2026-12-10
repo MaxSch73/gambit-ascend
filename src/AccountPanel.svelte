@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { account, rename, resetPassword, signIn, signInGoogle, signOut, signUp } from './lib/account.svelte';
+  import { account, type AccResult, rename, resetPassword, signIn, signInGoogle, signOut, signUp } from './lib/account.svelte';
   import { prefs } from './lib/prefs.svelte';
   import { t } from './lib/i18n';
+  import { accountErrorKey } from './lib/accountError';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -19,14 +20,14 @@
     if (n && !newName) newName = n;
   });
 
-  async function run(fn: () => Promise<string | null>, okMsg: string | null = null) {
+  async function run(fn: () => Promise<AccResult>, okMsg: string | null = null) {
     busy = true;
     msg = null;
     try {
       const err = await fn();
-      msg = err === 'confirm' ? tr.accConfirmMail : err === 'name-taken' ? tr.accNameTaken : err === 'name-blocked' ? tr.accNameBlocked : err ?? okMsg;
+      msg = err === 'confirm' ? tr.accConfirmMail : err ? tr[err] : okMsg;
     } catch (e) {
-      msg = e instanceof Error ? e.message : String(e);
+      msg = tr[accountErrorKey(e)];
     }
     busy = false;
   }
@@ -60,7 +61,7 @@
     return () => { if (widget) ts()?.remove(widget); widget = null; };
   });
   /** Ein Token gilt nur einmal: nach jedem Versuch neu holen. */
-  async function withCaptcha(fn: (tok?: string) => Promise<string | null>): Promise<string | null> {
+  async function withCaptcha(fn: (tok?: string) => Promise<AccResult>): Promise<AccResult> {
     try {
       return await fn(captcha);
     } finally {

@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Color, Loadout } from '../core/chess.ts';
 import type { RankedRecord } from '../core/ranked.ts';
+import { accountErrorKey, type AccountErrorKey } from './accountError.ts';
 import { needsAccountCheck } from './route.ts';
 import { keysWithPrefix } from './storage.ts';
 
@@ -70,37 +71,37 @@ export async function refreshProfile(): Promise<void> {
 
 const redirect = () => location.origin + location.pathname;
 
-/** Fehlertext oder null bei Erfolg. */
-export async function signUp(email: string, password: string, name: string, captchaToken?: string): Promise<string | null> {
+/** Textschlüssel des Fehlers (accountErrorKey), 'confirm' (E-Mail bestätigen) oder null bei Erfolg. */
+export type AccResult = AccountErrorKey | 'confirm' | null;
+export async function signUp(email: string, password: string, name: string, captchaToken?: string): Promise<AccResult> {
   const { data, error } = await (await sb()).auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: redirect(), captchaToken } });
-  if (error) return error.message;
+  if (error) return accountErrorKey(error);
   return data.session ? null : 'confirm';
 }
 
-export async function signIn(email: string, password: string, captchaToken?: string): Promise<string | null> {
+export async function signIn(email: string, password: string, captchaToken?: string): Promise<AccResult> {
   const { error } = await (await sb()).auth.signInWithPassword({ email, password, options: { captchaToken } });
-  return error ? error.message : null;
+  return error ? accountErrorKey(error) : null;
 }
 
-export async function signInGoogle(): Promise<string | null> {
+export async function signInGoogle(): Promise<AccResult> {
   const { error } = await (await sb()).auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirect() } });
-  return error ? error.message : null;
+  return error ? accountErrorKey(error) : null;
 }
 
-export async function resetPassword(email: string, captchaToken?: string): Promise<string | null> {
+export async function resetPassword(email: string, captchaToken?: string): Promise<AccResult> {
   const { error } = await (await sb()).auth.resetPasswordForEmail(email, { redirectTo: redirect(), captchaToken });
-  return error ? error.message : null;
+  return error ? accountErrorKey(error) : null;
 }
 
 export async function signOut(): Promise<void> {
   await (await sb()).auth.signOut();
 }
 
-export async function rename(name: string): Promise<string | null> {
-  if (!account.userId) return 'auth';
+export async function rename(name: string): Promise<AccResult> {
+  if (!account.userId) return 'accErrGeneric';
   const { error } = await (await sb()).from('profiles').update({ name }).eq('id', account.userId);
-  // 23505: Name vergeben (eindeutiger Index), 23514: Sperrliste (supabase/schema.sql)
-  if (error) return error.code === '23505' ? 'name-taken' : error.code === '23514' ? 'name-blocked' : error.message;
+  if (error) return accountErrorKey(error);
   await refreshProfile();
   return null;
 }
