@@ -1,7 +1,8 @@
 <script lang="ts">
   // Lernen: Grundkurs, Tutorial, Kampagne und Rätsel in Pfadreihenfolge. Zählung nur über learnProgress, alles direkt anwählbar.
   import { prefs } from '../lib/prefs.svelte';
-  import { t } from '../lib/i18n';
+  import { champCopy, evoCopy, heroCopy, t } from '../lib/i18n';
+  import { sanitizeLoadout } from '../core/chess';
   import { learnProgress } from '../lib/progress';
   import { readBasicsSolved } from '../lib/basics';
   import { app, readSolved } from '../lib/session.svelte';
@@ -21,6 +22,15 @@
 
   const tr = $derived(t(prefs.lang));
   const lp = $derived(learnProgress(readSolved(), readBasicsSolved(), app.campaignDone));
+  // Karten der Standardauswahl samt vollem Regeltext (Texte aus chess.ts über i18n)
+  const lo = $derived(sanitizeLoadout(app.loadout));
+  const hand = $derived(
+    [
+      lo.evo && { k: 'evo', label: tr.slotEvo, ...evoCopy(lo.evo, prefs.lang)! },
+      lo.hero && { k: 'hero', label: tr.slotHero, ...heroCopy(lo.hero, prefs.lang)! },
+      lo.champ && { k: 'champ', label: tr.slotChamp, ...champCopy(lo.champ, prefs.lang) },
+    ].filter((c): c is { k: string; label: string; name: string; text: string; cost?: string } => !!c),
+  );
   const items = $derived(
     [
       { id: 'basics', href: '#puzzles/basics', title: tr.modeBasicsTitle, desc: tr.modeBasicsDesc, ...lp.basics },
@@ -56,6 +66,15 @@
       </button>
     </li>
   </ol>
+
+  {#if hand.length}
+    <h2>{tr.homeFanTitle}</h2>
+    <div class="fan">
+      {#each hand as c}
+        <article class="card {c.k}"><span class="kind">{c.label}</span><h3>{c.name}</h3><p>{c.text}</p>{#if c.cost}<p class="cost">{c.cost}</p>{/if}</article>
+      {/each}
+    </div>
+  {/if}
 
   <h2 id="achievements">{tr.achTitle} <span class="tnum cnt">{ACHIEVEMENTS.filter((id) => ach.earned[id] !== undefined).length} / {ACHIEVEMENTS.length}</span></h2>
   <p class="muted">{tr.achLead}</p>
@@ -96,4 +115,12 @@
   .ach small { grid-column: 1; font-size: 13px; line-height: 1.4; }
   .ach .st { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
   .ach li.got .st { color: var(--evo-hi); }
+  .fan { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .card { --c1: #f0c25a; --c2: #d9a23a; --fg: var(--on-evo); --fg2: #33230a; padding: 14px 16px; border-radius: var(--r-l); color: var(--fg); background: linear-gradient(170deg, var(--c1), var(--c2)); }
+  .card.hero { --c1: var(--hero); --c2: #1b43a0; --fg: #fff; --fg2: #eaf0ff; }
+  .card.champ { --c1: #c4304c; --c2: #7e1527; --fg: #fff; --fg2: #ffe9ed; }
+  .card .kind { font: 700 12px var(--ui); color: var(--fg2); }
+  .card h3 { margin: 8px 0 6px; font: 400 24px/1.05 var(--display); }
+  .card p { margin: 0; font-size: 13.5px; line-height: 1.42; }
+  .card .cost { margin-top: 6px; font-size: 12.5px; color: var(--fg2); opacity: .85; }
 </style>
