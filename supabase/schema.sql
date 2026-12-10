@@ -293,11 +293,38 @@ begin
   delete from auth.users where id = me;
 end $$;
 
+-- Eigene Daten als JSON (#23): Profil, eigene Partien, eigene Züge. Vom Gegner nur der Name; keine fremden Schlüssel.
+create or replace function public.export_my_data() returns jsonb
+language plpgsql security definer set search_path = public stable as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'nicht angemeldet'; end if;
+  return jsonb_build_object(
+    'exported_at', now(),
+    'email', (select email from auth.users where id = me),
+    'profile', (select to_jsonb(p) from public.profiles p where p.id = me),
+    'matches', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', m.id, 'created_at', m.created_at, 'finished_at', m.finished_at, 'status', m.status,
+        'tc', m.tc, 'format', m.format, 'result', m.result,
+        'color', case when m.white = me then 'w' else 'b' end,
+        'opponent_name', (select name from public.profiles o where o.id = case when m.white = me then m.black else m.white end),
+        'rating_before', case when m.white = me then m.rating_w else m.rating_b end,
+        'rating_change', case when m.white = me then m.delta_w else m.delta_b end,
+        'my_key', case when m.white = me then m.key_w else m.key_b end,
+        'my_moves', coalesce((
+          select jsonb_agg(jsonb_build_object('ply', r.ply, 'kind', r.kind, 'action', r.action, 'at', r.at) order by r.ply, r.kind)
+          from public.match_records r
+          where r.match_id = m.id and r.by = case when m.white = me then 'w' else 'b' end), '[]'::jsonb)
+      ) order by m.created_at)
+      from public.matches m where me in (m.white, m.black)), '[]'::jsonb));
+end $$;
+
 -- Funktionen sind in Postgres standardmäßig für PUBLIC ausführbar: erst entziehen, dann gezielt erlauben
 revoke execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.register_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account(), public.handle_new_user() from public, anon;
+  public.register_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data(), public.handle_new_user() from public, anon;
 grant execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.register_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account() to authenticated;
+  public.register_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data() to authenticated;
 
 -- ---------- Zeitgesteuert (pg_cron) ----------
 -- Aufräumen jede Minute, auch wenn gerade niemand sucht. cron.schedule mit gleichem Namen ersetzt den Job.

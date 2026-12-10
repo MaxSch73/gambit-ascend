@@ -7,6 +7,8 @@ import { accountErrorKey, type AccountErrorKey } from './accountError.ts';
 import { needsAccountCheck } from './route.ts';
 import { keysWithPrefix } from './storage.ts';
 
+const URL_ = globalThis.URL; // `URL` ist unten die Projektadresse
+
 // Öffentliche Projektdaten: Der anon-Key ist für den Browser gedacht, geschützt wird über RLS (supabase/schema.sql).
 const URL = (import.meta.env?.VITE_SUPABASE_URL as string | undefined) ?? '';
 const KEY = (import.meta.env?.VITE_SUPABASE_ANON_KEY as string | undefined) ?? '';
@@ -96,6 +98,19 @@ export async function resetPassword(email: string, captchaToken?: string): Promi
 
 export async function signOut(): Promise<void> {
   await (await sb()).auth.signOut();
+}
+
+/** Alle eigenen Daten (RPC export_my_data) als JSON-Datei herunterladen. */
+export async function downloadMyData(): Promise<AccResult> {
+  const { data, error } = await (await sb()).rpc('export_my_data');
+  if (error) return accountErrorKey(error);
+  const url = URL_.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'gambit-ascend-daten.json';
+  a.click();
+  URL_.revokeObjectURL(url);
+  return null;
 }
 
 /** Eigenes Konto löschen (RPC delete_account in supabase/schema.sql), danach lokal abmelden. */

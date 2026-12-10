@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { account, type AccResult, deleteAccount, rename, resetPassword, signIn, signInGoogle, signOut, signUp } from './lib/account.svelte';
+  import { account, type AccResult, deleteAccount, downloadMyData, rename, resetPassword, signIn, signInGoogle, signOut, signUp } from './lib/account.svelte';
   import { prefs } from './lib/prefs.svelte';
   import { t } from './lib/i18n';
   import { accountErrorKey } from './lib/accountError';
@@ -98,6 +98,7 @@
       <button type="submit" class="ghost" disabled={busy || newName.trim().length < 2}>{tr.accRename}</button>
     </form>
     <button type="button" class="ghost" onclick={() => void signOut()}>{tr.accSignOut}</button>
+    <button type="button" class="ghost" disabled={busy} onclick={() => void run(downloadMyData)}>{tr.accExport}</button>
     {#if confirmDelete}
       <p class="muted">{tr.accDeleteAsk}</p>
       <div class="row">
