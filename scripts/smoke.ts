@@ -97,6 +97,19 @@ try {
     await ctx.close();
   }
 
+  // Rangliste: scheitert die Abfrage, erscheinen Fehlertext und „Erneut versuchen“ (auch ohne VITE_SUPABASE_* im Build: dann scheitert schon der Client)
+  {
+    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
+    const page = watch(await ctx.newPage(), 'leaderboard');
+    await page.route('**/rest/v1/rpc/leaderboard*', (r) => r.abort());
+    await page.goto(base + '#leaderboard');
+    await page.getByRole('alert').filter({ hasText: 'konnte nicht geladen werden' }).waitFor({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Erneut versuchen' }).click();
+    await page.getByRole('alert').filter({ hasText: 'konnte nicht geladen werden' }).waitFor({ timeout: 10_000 });
+    console.log('ok Rangliste: Fehlerfall zeigt Hinweis und Erneut versuchen');
+    await ctx.close();
+  }
+
   assert.deepEqual(errors, [], 'Fehler in der Seite');
   console.log('\nSmoke-Test ok');
 } finally {

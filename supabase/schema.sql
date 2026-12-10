@@ -256,6 +256,9 @@ language sql security definer set search_path = public stable as $$
   where games > 0 order by rating desc, games desc limit least(greatest(p_limit, 1), 200);
 $$;
 
+-- Index für die Rangliste (where games > 0 order by rating desc)
+create index if not exists profiles_rating_idx on public.profiles (rating desc, games desc) where games > 0;
+
 -- Gewinnrate je Karte aus echten gewerteten Partien (für die Balance); Spiegel-Partien zählen nicht (beide Seiten gleiches Loadout)
 create or replace function public.card_winrates()
 returns table (slot text, kind text, games bigint, score numeric)

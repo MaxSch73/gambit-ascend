@@ -103,7 +103,8 @@ export async function enterRanked(id: string) {
 export async function openLeaderboard() {
   app.screen = 'leaderboard';
   app.board = null;
-  app.board = await leaderboard().catch(() => []);
+  app.boardError = false;
+  try { app.board = await leaderboard(); } catch { app.boardError = true; }
 }
 
 /** Effekte der gewerteten Partie. Einmal aus App.svelte aufrufen. */

@@ -2,6 +2,7 @@
   import { account } from '../lib/account.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { t } from '../lib/i18n';
+  import { openLeaderboard } from '../lib/ranked.svelte';
   import { app } from '../lib/session.svelte';
 
   const tr = $derived(t(prefs.lang));
@@ -9,7 +10,10 @@
 
 <section class="setup">
   <h1>{tr.leaderboardTitle}</h1>
-  {#if app.board === null}
+  {#if app.boardError}
+    <p class="muted" role="alert">{tr.leaderboardError}</p>
+    <div class="row"><button type="button" class="ghost" onclick={() => void openLeaderboard()}>{tr.retry}</button></div>
+  {:else if app.board === null}
     <p class="muted">{tr.loading}</p>
   {:else if app.board.length === 0}
     <p class="muted">{tr.leaderboardEmpty}</p>

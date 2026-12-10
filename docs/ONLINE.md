@@ -49,3 +49,6 @@ select status, result, delta_w, delta_b, equivocated from matches order by creat
 select ply, kind, by, at from match_records where match_id = (select id from matches order by created_at desc limit 1) order by ply;
 ```
 `status` muss `done` sein, ohne dass jemand ein Ergebnis gemeldet hat. Zweiter Test: der Verlierer schließt mitten in der Partie den Tab, der andere wartet. Nach spätestens 90 s plus einer Cron-Minute ist die Partie gewertet.
+
+## Supabase-Prüfschritte
+Nach jeder SQL-Änderung: [SUPABASE-CHECKLIST.md](SUPABASE-CHECKLIST.md).

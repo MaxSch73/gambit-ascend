@@ -172,6 +172,7 @@ export async function submitRanked(match: string, records: RankedRecord[]): Prom
 }
 
 export async function leaderboard(): Promise<Profile[]> {
-  const { data } = await (await sb()).rpc('leaderboard', { p_limit: 100 });
+  const { data, error } = await (await sb()).rpc('leaderboard', { p_limit: 100 });
+  if (error) throw error;
   return (data as Profile[] | null) ?? [];
 }

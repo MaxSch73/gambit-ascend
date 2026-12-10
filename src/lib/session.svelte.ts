@@ -128,6 +128,7 @@ class App {
   rankTc = $state<TimeControlId>('5+0');
   rankFormat = $state<GameFormat>('mirror');
   board = $state<Profile[] | null>(null);
+  boardError = $state(false);
   campaignDone = $state(readJson(CAMPAIGN_KEY, 0, sanitizeProgress));
   name = $state(readText('s27:name', t(prefs.lang).defaultPlayer));
   loadout = $state<Loadout>(readJson('s27:loadout', DEFAULT_LOADOUT, sanitizeLoadout));
