@@ -22,7 +22,7 @@ import { writeJson, writeText } from './storage';
 import { markStep } from './onboarding.svelte';
 import { type DraftSession, CAMPAIGN_KEY, BOT_ELO_KEY, LAST_BOT_KEY, app } from './session.svelte';
 import { hostStart, leave } from './online.svelte';
-import { rankedOn, signRec, addRecs } from './ranked.svelte';
+import { log, rankedOn } from './ranked.svelte';
 const DRAFT_SLOTS: readonly DraftSlot[] = ['evo', 'hero', 'champ'];
 const PIECE_KINDS: readonly Kind[] = ['p', 'n', 'b', 'r'];
 const CHAMP_KINDS: readonly Kind[] = ['k', 'q'];
@@ -106,14 +106,8 @@ export function offerDraw() {
   if (g.id) {
     if (!app.peerConnected || !app.seatShown || app.peerGone) return;
     app.drawOffer = 'outgoing';
-    if (rankedOn(g) && g.me) {
-      void signRec({ ply: g.s.ply, kind: 'draw', by: g.me }).then((rec) => {
-        addRecs([rec]);
-        app.net?.send('draw-offer', { match: g.id, sig: rec.sig });
-      });
-    } else {
-      app.net?.send('draw-offer', { match: g.id });
-    }
+    // Gewertet: Zustimmung signieren, damit der Server das Remis werten kann (ungewertet: keine Signatur)
+    void log(g).ownDraw(g.s).then((sig) => app.net?.send('draw-offer', sig ? { match: g.id, sig } : { match: g.id }));
   } else {
     // Lokal: Banner für den Gegner zur Bestätigung
     app.drawOffer = 'incoming';
@@ -124,14 +118,10 @@ export function replyDraw(accept: boolean) {
   const g = app.game;
   if (!g || g.s.result || app.drawOffer !== 'incoming') return;
   app.drawOffer = 'none';
-  if (accept && rankedOn(g) && g.me) {
-    // Gewertet: Zustimmung signieren, damit der Server das Remis werten kann
-    void signRec({ ply: g.s.ply, kind: 'draw', by: g.me }).then((rec) => {
-      addRecs([rec]);
-      if (app.peerConnected && app.seatShown) app.net?.send('draw-reply', { match: g.id, accept, sig: rec.sig });
+  if (g.id) {
+    void (accept ? log(g).ownDraw(g.s) : Promise.resolve('')).then((sig) => {
+      if (app.peerConnected && app.seatShown) app.net?.send('draw-reply', sig ? { match: g.id, accept, sig } : { match: g.id, accept });
     });
-  } else if (g.id && app.peerConnected && app.seatShown) {
-    app.net?.send('draw-reply', { match: g.id, accept });
   }
   if (accept) finishGame({ winner: null, reason: 'agreement' });
 }
@@ -437,14 +427,11 @@ export function onact(a: Action) {
   app.game = { ...g, s: n, actions: [...g.actions, a] };
   // Ohne bestätigten Gegner bleibt der Zug lokal; nach dem Wiederverbinden holt `catchup` ihn nach.
   const payload = sentMs !== undefined ? { ply, a, ms: sentMs } : { ply, a };
-  if (rankedOn(g)) {
+  if (g.id) {
     // Gewertet: erst signieren, dann senden (der Gegner nimmt nur signierte Züge an)
-    void signRec({ ply, kind: 'act', by: a.t === 'resign' ? a.c : g.s.turn, action: a }).then((rec) => {
-      addRecs([rec]);
-      if (app.game?.id === g.id && app.peerConnected && app.seatShown) app.net?.send('act', { ...payload, sig: rec.sig });
+    void log(g).own(g.s, a).then((sig) => {
+      if (app.game?.id === g.id && app.peerConnected && app.seatShown) app.net?.send('act', sig ? { ...payload, sig } : payload);
     });
-  } else if (g.id && app.peerConnected && app.seatShown) {
-    app.net?.send('act', payload);
   }
 }
 

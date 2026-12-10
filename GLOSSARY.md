@@ -50,6 +50,10 @@ _Avoid_: Lobby (ist nur der Bildschirm vor dem Start), Room
 Partie zwischen zwei angemeldeten Spielern, die die Online-Wertung ändert.
 _Avoid_: Ranked, Ranglistenpartie
 
+**Zugprotokoll**:
+Die signierten Züge und Remis-Zustimmungen einer gewerteten Partie, die beide Seiten beim Server einreichen. Im Code `rankedLog`.
+_Avoid_: Records
+
 **Übergabe-Link**:
 Link, mit dem ein Spieler seine laufende Partie ohne Konto auf einem anderen Gerät fortsetzt.
 _Avoid_: Fortsetzungslink, Resume-Link

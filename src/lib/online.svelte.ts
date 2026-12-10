@@ -1,8 +1,7 @@
 // Online-Ablauf: Lobby, Commit-Reveal-Handshake, Wiederaufnahme und alle Netz-Nachrichten.
 // Eingaben vom Netz sind fremd und kommen nur über play(), sanitizeLoadout() und die Prüfer aus protocol.ts in den Zustand.
-import type { RankedRecord } from '../core/ranked';
 import type { NetErrorKey } from './i18n';
-import { play, sanitizeLoadout, other, type Color } from '../core/chess';
+import { sanitizeLoadout, other, type Color } from '../core/chess';
 import { decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, checkTakeover, makeReplayGuard, makeTakeover } from './handover';
 import { applyCatchup, checkSeatProof, cleanName, commitLoadout, compatTag, isToken, makeNonce, matchStart, parseMatchRecord, seatProof, validateRemoteAct, verifyCommit, type MatchRecord } from './protocol';
 import { createDraft, draftBan, draftPick, draftProgress, type GameFormat } from './modes';
@@ -12,7 +11,7 @@ import { readJson, readSession, readText, writeJson, writeSession } from './stor
 import { connect, type Net } from '../net';
 import { type Sent, type PendingHost, type PendingGuest, type DraftSession, recKey, app } from './session.svelte';
 import { resetMatchExtras, cancelBot, finishGame, showReaction, finishDraftIfDone, applyStart, begin } from './play.svelte';
-import { rankedOn, checkRec, addRecs, sigFor, makeRTake, checkRTake, recordTrusted } from './ranked.svelte';
+import { log, rankedLog, rankedOn, makeRTake, checkRTake } from './ranked.svelte';
 const COMPAT = compatTag(__RULES_HASH__);
 const ADMIT_MS = 8000;
 
@@ -100,9 +99,8 @@ export function maybeCatchup(cur: Net) {
   if (!g?.id || !app.peerConnected || !app.seatShown || app.peerN === null || g.actions.length <= app.peerN) return;
   const from = app.peerN;
   const actions = g.actions.slice(from);
-  cur.send('catchup', rankedOn(g)
-    ? { match: g.id, from, actions, sigs: actions.map((a, i) => sigFor(from + i, a)) }
-    : { match: g.id, from, actions });
+  const sigs = log(g).sigs(from, actions);
+  cur.send('catchup', sigs.some(Boolean) ? { match: g.id, from, actions, sigs } : { match: g.id, from, actions });
   app.peerN = g.actions.length;
 }
 
@@ -309,7 +307,7 @@ export async function openRoom(code: string, host: boolean) {
     if (d.game !== g.id) {
       // Der Stand enthält den Partieschlüssel: nur an den Anfragenden, nicht an alle im Raum
       const rec = currentRecord();
-      if (rec) connNet.sendTo(peerId, 'rrec', { match: r.id, rec, sigs: rec.actions.map((a, i) => sigFor(i, a)) });
+      if (rec) connNet.sendTo(peerId, 'rrec', { match: r.id, rec, sigs: log(g).sigs(0, rec.actions) });
     } else claimSeat(connNet, peerId, mine);
   });
 
@@ -319,7 +317,7 @@ export async function openRoom(code: string, host: boolean) {
     const rec = parseMatchRecord(d.rec);
     if (!rec || rec.state.result || rec.start.hostColor === undefined) return;
     if ((app.isHost ? rec.start.hostColor : other(rec.start.hostColor)) !== r.color) return;
-    if (!(await recordTrusted(rec, d.sigs)) || gen !== roomGen || app.game || !app.ranked?.resuming) return;
+    if (!(await rankedLog()?.trusted(rec, d.sigs)) || gen !== roomGen || app.game || !app.ranked?.resuming) return;
     const { state: _state, ...plain } = rec;
     writeJson(recKey(app.room, app.isHost), plain);
     app.ranked = { ...app.ranked, resuming: false, gameId: rec.id };
@@ -342,20 +340,12 @@ export async function openRoom(code: string, host: boolean) {
     const g = app.game;
     if (gen !== roomGen || !app.peerConnected || !g?.id || !g.me || !d || d.match !== g.id || d.from !== g.actions.length) return;
     let raw: unknown = d.actions;
-    if (rankedOn(g) && Array.isArray(raw)) {
-      // Gewertet: nur der signierte Anfang zählt
+    if (Array.isArray(raw)) {
+      // Gewertet: nur der signierte Anfang zählt (ungewertet gilt alles)
       const all = applyCatchup(g.s, g.me, raw).actions;
-      const recs: RankedRecord[] = [];
-      let s = g.s;
-      for (const [i, a] of all.entries()) {
-        const rec: RankedRecord = { ply: s.ply, kind: 'act', by: a.t === 'resign' ? a.c : s.turn, action: a, sig: String(d.sigs?.[i] ?? '') };
-        if (!(await checkRec(rec))) break;
-        recs.push(rec);
-        s = play(s, a) ?? s;
-      }
+      const n = await log(g).catchup(g.s, all, d.sigs);
       if (app.game !== g) return;
-      addRecs(recs);
-      raw = all.slice(0, recs.length);
+      raw = all.slice(0, n);
     }
     const res = applyCatchup(g.s, g.me, raw);
     if (res.actions.length) {
@@ -535,14 +525,8 @@ export async function openRoom(code: string, host: boolean) {
     const g = app.game;
     if (gen !== roomGen || !app.peerConnected || !g?.id || !g.me) return;
     const res = validateRemoteAct(g.s, g.me, d?.a, d?.ply);
-    if (res.ok && rankedOn(g)) {
-      const rec: RankedRecord = {
-        ply: g.s.ply, kind: 'act', by: res.action.t === 'resign' ? res.action.c : g.s.turn, action: res.action,
-        sig: typeof d?.sig === 'string' ? d.sig : '',
-      };
-      if (!(await checkRec(rec)) || app.game !== g) return;
-      addRecs([rec]);
-    }
+    // Gewertet: nur mit gültiger Signatur (ungewertet nimmt das Protokoll alles an)
+    if (res.ok && (!(await log(g).foreign(g.s, res.action, d?.sig)) || app.game !== g)) return;
     if (res.ok) {
       app.drawOffer = 'none';
       const now = Date.now();
@@ -569,13 +553,9 @@ export async function openRoom(code: string, host: boolean) {
     }
   });
 
-  /** Gewertet: Remis-Signatur des Gegners für den aktuellen Halbzug prüfen und aufheben. */
+  /** Remis-Zustimmung des Gegners für den aktuellen Halbzug (gewertet: nur mit gültiger Signatur). */
   async function oppDrawOk(g: NonNullable<typeof app.game>, sig: unknown): Promise<boolean> {
-    if (!rankedOn(g) || !g.me) return true;
-    const rec: RankedRecord = { ply: g.s.ply, kind: 'draw', by: other(g.me), sig: typeof sig === 'string' ? sig : '' };
-    if (!(await checkRec(rec)) || app.game !== g) return false;
-    addRecs([rec]);
-    return true;
+    return (await log(g).foreignDraw(g.s, sig)) && app.game === g;
   }
 
   connNet.on('draw-offer', async (d) => {
