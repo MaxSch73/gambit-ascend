@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newGame, play, sanitizeLoadout, type Action, type Loadout } from '../src/core/chess.ts';
 import { connect, newRoomCode, parseRoom } from '../src/net.ts';
 import { base64UrlDecode, base64UrlEncode } from '../src/lib/replay.ts';
-import { checkTakeover, decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, HANDOVER_TTL_MS, makeTakeover } from '../src/lib/handover.ts';
+import { checkTakeover, decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, HANDOVER_TTL_MS, makeReplayGuard, makeTakeover, TAKEOVER_SKEW_MS } from '../src/lib/handover.ts';
 import {
   applyCatchup,
   checkSeatProof,
@@ -575,6 +575,27 @@ await test('Übernahme: nur wer den Sitz-Schlüssel kennt, beweist den Sitz (tak
   assert.equal(checkTakeover(key, id, { ...t, nonce: makeNonce() }), null);
   assert.equal(checkTakeover(key, id, null), null);
   assert.equal(checkTakeover(key, id, { ...t, proof: 5 }), null);
+  assert.equal(checkTakeover(key, id, { ...t, at: t.at + 1 }), null); // Zeitstempel ist Teil des Beweises
+});
+
+await test('Übernahme: Wiederholung und alte Nachrichten werden abgewiesen (Replay-Schutz)', () => {
+  const key = sha256Sync('hk');
+  const id = makeNonce();
+  const now = 1_000_000_000_000;
+  const t = makeTakeover(key, id, 'g', now);
+  const guard = makeReplayGuard();
+  assert.equal(guard(t.nonce, t.at, now + 1000), true);
+  assert.equal(guard(t.nonce, t.at, now + 2000), false); // schon verbraucht
+  const old = makeTakeover(key, id, 'g', now);
+  assert.equal(makeReplayGuard()(old.nonce, old.at, now + TAKEOVER_SKEW_MS + 1), false); // zu alt
+  const future = makeTakeover(key, id, 'g', now + TAKEOVER_SKEW_MS + 5);
+  assert.equal(makeReplayGuard()(future.nonce, future.at, now), false); // aus der Zukunft
+  assert.equal(makeReplayGuard()(t.nonce, 'x' as any, now), false);
+  // Speicher bleibt begrenzt: nach vielen Nachrichten wird der älteste Merker vergessen, die Frische schützt weiter
+  const g2 = makeReplayGuard(3);
+  const ns = [1, 2, 3, 4].map((i) => 'n' + i);
+  for (const n of ns) assert.equal(g2(n, now, now), true);
+  assert.equal(g2('n4', now, now), false);
 });
 
 await test('Netz: neues Gerät übernimmt den Sitz, der Gegner wechselt, das alte Gerät wird abgelöst', async () => {

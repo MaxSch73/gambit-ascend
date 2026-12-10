@@ -52,17 +52,36 @@ export function decodeHandover(hashOrToken: string, now: number): HandoverResult
   return { ok: true, room, host: seat === 'h', rec };
 }
 
-const takeoverChal = (nonce: string) => 'takeover:' + nonce;
+const takeoverChal = (nonce: string, at: number) => `takeover:${nonce}:${at}`;
 
-/** Nachricht `takeover`: das neue Gerät beweist den Sitz mit dem Schlüssel (ohne ihn zu verraten) und löst das alte ab. */
-export function makeTakeover(key: string, match: string, seat: Seat) {
-  const nonce = makeNonce();
-  return { match, seat, nonce, proof: seatProof(key, takeoverChal(nonce), seat) };
+/** Erlaubte Abweichung zwischen Zeitstempel einer Übernahme-Nachricht und der Uhr des Empfängers. */
+export const TAKEOVER_SKEW_MS = 5 * 60_000;
+
+/**
+ * Replay-Schutz für `takeover`/`rtake`: eine Nachricht gilt nur einmal und nur nahe an der Uhr des Empfängers.
+ * Ein Zuschauer, der sie mithört, kann sie so nicht später wiederholen, um den Sitz abzulösen.
+ * ponytail: Merker sind auf `max` begrenzt, danach schützt allein das Zeitfenster; dass der Gegner in Partien ohne Konto
+ * ein `takeover` für unseren Sitz fälschen kann (er kennt den Partieschlüssel), ist hinnehmbar, er kann die Verbindung ohnehin beenden.
+ */
+export function makeReplayGuard(max = 200) {
+  const seen = new Set<string>();
+  return (nonce: string, at: unknown, now: number): boolean => {
+    if (typeof at !== 'number' || !Number.isFinite(at) || Math.abs(now - at) > TAKEOVER_SKEW_MS || seen.has(nonce)) return false;
+    seen.add(nonce);
+    if (seen.size > max) seen.delete(seen.values().next().value as string);
+    return true;
+  };
 }
 
-/** Sitz des Absenders, wenn Partie und Beweis stimmen, sonst null. */
+/** Nachricht `takeover`: das neue Gerät beweist den Sitz mit dem Schlüssel (ohne ihn zu verraten) und löst das alte ab. */
+export function makeTakeover(key: string, match: string, seat: Seat, now = Date.now()) {
+  const nonce = makeNonce();
+  return { match, seat, nonce, at: now, proof: seatProof(key, takeoverChal(nonce, now), seat) };
+}
+
+/** Sitz des Absenders, wenn Partie und Beweis stimmen, sonst null (Frische prüft der Aufrufer mit `makeReplayGuard`). */
 export function checkTakeover(key: string, match: string, d: unknown): Seat | null {
-  const x = d as { match?: unknown; seat?: unknown; nonce?: unknown; proof?: unknown } | null;
-  if (!x || typeof x !== 'object' || x.match !== match || (x.seat !== 'h' && x.seat !== 'g') || !isToken(x.nonce, 32)) return null;
-  return checkSeatProof(key, takeoverChal(x.nonce), x.seat, x.proof) ? x.seat : null;
+  const x = d as { match?: unknown; seat?: unknown; nonce?: unknown; at?: unknown; proof?: unknown } | null;
+  if (!x || typeof x !== 'object' || x.match !== match || (x.seat !== 'h' && x.seat !== 'g') || !isToken(x.nonce, 32) || typeof x.at !== 'number') return null;
+  return checkSeatProof(key, takeoverChal(x.nonce, x.at), x.seat, x.proof) ? x.seat : null;
 }

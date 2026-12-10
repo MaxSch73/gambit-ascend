@@ -3,7 +3,7 @@
 import type { RankedRecord } from '../core/ranked';
 import type { NetErrorKey } from './i18n';
 import { play, sanitizeLoadout, other, type Color } from '../core/chess';
-import { decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, checkTakeover, makeTakeover } from './handover';
+import { decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, checkTakeover, makeReplayGuard, makeTakeover } from './handover';
 import { applyCatchup, checkSeatProof, cleanName, commitLoadout, compatTag, deriveMatchKey, isToken, makeNonce, parseMatchRecord, seatProof, validateRemoteAct, verifyCommit, type MatchRecord, type MatchStart, type PlayerSide } from './protocol';
 import { combineMirrorSeed, seed960, createDraft, draftBan, draftPick, draftProgress, rollMirrorLoadout, type GameFormat } from './modes';
 import { clockAdvanceMove, clockRemaining, clockStop, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timeoutResult, type TimeControlId } from './clock';
@@ -38,7 +38,9 @@ let myChal = '';
 let peerChal = '';
 let replied = false;
 // Auf diesem Gerät per Übergabe-Link geöffnet: beweist den Sitz per `takeover`, bis der Gegner uns übernommen hat.
-let takeover: ReturnType<typeof makeTakeover> | null = null;
+let takeover: { key: string; id: string; seat: 'h' | 'g' } | null = null;
+// Jede `takeover`/`rtake`-Nachricht gilt nur einmal und nur frisch (Wiederholung durch Mithörer)
+const freshClaim = makeReplayGuard();
 let takeoverUntil = 0;
 const TAKEOVER_MS = 30_000;
 // Gewertet, Gerätewechsel: bis dahin schickt das neue Gerät `rtake` (siehe ranked.svelte.ts)
@@ -176,7 +178,7 @@ export async function openRoom(code: string, host: boolean) {
 
   const sendTakeover = () => {
     if (gen !== roomGen || !takeover || Date.now() > takeoverUntil || app.peerConnected) return;
-    connNet.sendAll('takeover', takeover);
+    connNet.sendAll('takeover', makeTakeover(takeover.key, takeover.id, takeover.seat));
   };
   connNet.onPeer = sendTakeover;
   sendTakeover();
@@ -303,11 +305,12 @@ export async function openRoom(code: string, host: boolean) {
     if (!who || gen !== roomGen || app.game !== g || !app.ranked?.key) return;
     const mine = who.seat === r.color;
     if (mine && who.key === app.ranked.key.pub) return; // Echo unseres eigenen Schlüssels
+    if (!freshClaim(d.nonce, d.at, Date.now())) return;
     if (d.game !== g.id) {
+      // Der Stand enthält den Partieschlüssel: nur an den Anfragenden, nicht an alle im Raum
       const rec = currentRecord();
-      if (rec) connNet.sendAll('rrec', { match: r.id, rec, sigs: rec.actions.map((a, i) => sigFor(i, a)) });
-    } else if (mine) supersede(connNet);
-    else connNet.switchTo(peerId);
+      if (rec) connNet.sendTo(peerId, 'rrec', { match: r.id, rec, sigs: rec.actions.map((a, i) => sigFor(i, a)) });
+    } else claimSeat(connNet, peerId, mine);
   });
 
   connNet.onAny('rrec', async (d) => {
@@ -330,9 +333,8 @@ export async function openRoom(code: string, host: boolean) {
     const g = app.game;
     if (gen !== roomGen || !g?.id || !g.key || g.s.result || rankedOn(g)) return; // gewertet: nur `rtake` (Server-Schlüssel), nicht der Partieschlüssel des Gegners
     const seat = checkTakeover(g.key, g.id, d);
-    if (!seat) return;
-    if (seat === (app.isHost ? 'h' : 'g')) supersede(connNet);
-    else connNet.switchTo(peerId);
+    if (!seat || !freshClaim(d.nonce, d.at, Date.now())) return;
+    claimSeat(connNet, peerId, seat === (app.isHost ? 'h' : 'g'));
   });
 
   connNet.on('catchup', (d) => { actQueue = actQueue.then(() => onCatchup(d)); });
@@ -608,6 +610,12 @@ export async function openRoom(code: string, host: boolean) {
   });
 }
 
+/** Bewiesener Sitzanspruch eines Peers: eigener Sitz = wir sind das alte Gerät (stumm schalten), sonst wechselt der Gegner das Gerät. */
+function claimSeat(cur: Net, peerId: string, mine: boolean) {
+  if (mine) supersede(cur);
+  else cur.switchTo(peerId);
+}
+
 /** Dieses Gerät wurde abgelöst: Verbindung schließen, nichts mehr senden, Hinweis zeigen. */
 function supersede(cur: Net) {
   roomGen++;
@@ -659,7 +667,7 @@ export function acceptHandover(hash: string): boolean {
     writeJson(recKey(room, host), plain);
   }
   if (host) writeSession('s27:host:' + room, '1');
-  takeover = makeTakeover(rec.key, rec.id, host ? 'h' : 'g');
+  takeover = { key: rec.key, id: rec.id, seat: host ? 'h' : 'g' };
   takeoverUntil = Date.now() + TAKEOVER_MS;
   history.replaceState(null, '', location.pathname + location.search + '#room=' + room);
   joinRoom(room);

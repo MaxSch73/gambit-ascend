@@ -115,7 +115,7 @@ export async function enterRanked(id: string) {
 // Neues Gerät: neuen Schlüssel registrieren (gilt ab dem nächsten Halbzug), im Raum per `rtake` beweisen, dass man ihn
 // besitzt, und den Spielstand per `rrec` von Gegner oder altem Gerät holen. Das alte Gerät erkennt am Server-Schlüssel,
 // dass es abgelöst ist. Nachrichten und Handler: online.svelte.ts.
-const rtakeText = (match: string, nonce: string) => `take|${match}|${nonce}`;
+const rtakeText = (match: string, nonce: string, at: number) => `take|${match}|${nonce}|${at}`;
 
 /** Laufende gewertete Partie dieses Kontos suchen; null, wenn dieses Gerät sie gerade selbst spielt. */
 export async function refreshOngoing() {
@@ -144,17 +144,17 @@ export async function continueRanked() {
 export async function makeRTake() {
   const r = app.ranked;
   if (!r?.key) return null;
-  const nonce = makeNonce();
-  return { match: r.id, seat: r.color, nonce, sig: await signText(r.key.priv, rtakeText(r.id, nonce)), game: app.game?.id ?? null };
+  const nonce = makeNonce(), at = Date.now();
+  return { match: r.id, seat: r.color, nonce, at, sig: await signText(r.key.priv, rtakeText(r.id, nonce, at)), game: app.game?.id ?? null };
 }
 
 /** Sitz und Schlüssel des Absenders, wenn die Signatur zum aktuell gültigen Schlüssel dieser Seite beim Server passt. */
 export async function checkRTake(d: any): Promise<{ seat: Color; key: string } | null> {
   const r = app.ranked;
-  if (!r || !d || d.match !== r.id || (d.seat !== 'w' && d.seat !== 'b') || !isToken(d.nonce, 32) || typeof d.sig !== 'string' || d.sig.length > 200) return null;
+  if (!r || !d || d.match !== r.id || (d.seat !== 'w' && d.seat !== 'b') || !isToken(d.nonce, 32) || typeof d.at !== 'number' || typeof d.sig !== 'string' || d.sig.length > 200) return null;
   const keys = await seatKeys(true);
   const key = keys && keyForPly(keys[d.seat as Color], Infinity);
-  return key && (await verifyText(key, rtakeText(r.id, d.nonce), d.sig)) ? { seat: d.seat, key } : null;
+  return key && (await verifyText(key, rtakeText(r.id, d.nonce, d.at), d.sig)) ? { seat: d.seat, key } : null;
 }
 
 /** Spielstand für ein neues Gerät: nur annehmen, wenn er zu den signierten Zügen beim Server passt; Züge, die der Server

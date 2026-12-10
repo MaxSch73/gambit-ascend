@@ -14,6 +14,8 @@ export interface Net {
   readonly closed: boolean;
   /** Nachricht an alle Peers im Raum, nicht nur an den aktiven (Übernahme durch ein neues Gerät, siehe handover.ts). */
   sendAll(type: string, data: unknown): void;
+  /** Nachricht nur an einen Peer (Antwort an den Absender einer `onAny`-Nachricht, z. B. Spielstand mit Schlüssel). */
+  sendTo(peerId: string, type: string, data: unknown): void;
   /** Handler für Nachrichten von jedem Peer, auch von nicht aktiven; zweites Argument ist der Absender. Eingaben sind fremd. */
   onAny(type: string, fn: (data: any, peerId: string) => void): void;
   /** Wird aufgerufen, sobald irgendein Peer sichtbar wird (auch ohne aktiv zu werden). */
@@ -61,6 +63,7 @@ async function p2p(room: string): Promise<Net> {
       get peerCount() { return 0; },
       get closed() { return true; },
       sendAll: () => {},
+      sendTo: () => {},
       onAny: () => {},
       switchTo: () => {},
       skip: () => {},
@@ -111,6 +114,16 @@ async function p2p(room: string): Promise<Net> {
       if (closed) return;
       try {
         void ensureAction(type).send(plain(data)).catch((err) => {
+          if (!closed) n.onError?.(err);
+        });
+      } catch (err) {
+        if (!closed) n.onError?.(err);
+      }
+    },
+    sendTo(peerId, type, data) {
+      if (closed) return;
+      try {
+        void ensureAction(type).send(plain(data), { target: peerId }).catch((err) => {
           if (!closed) n.onError?.(err);
         });
       } catch (err) {
@@ -238,6 +251,10 @@ function local(room: string): Net {
     },
     sendAll(type, data) {
       post({ from: selfId, type, data: plain(data) });
+    },
+    sendTo(peerId, type, data) {
+      if (closed) return;
+      post({ from: selfId, to: peerId, type, data: plain(data) });
     },
     on(type, fn) {
       if (closed) return;
