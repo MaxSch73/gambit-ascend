@@ -63,9 +63,9 @@ export interface PositionSpec {
 
 // ---------- Karten ----------
 
-/** Evolution: passiv. Jede Figur dieser Art lädt sich durch Kampfladung auf (neues Feld in gegnerischer Hälfte, Schlagen oder Schach — max. +1 pro Zug). */
+/** Evolution: passiv. Jede Figur dieser Art lädt sich durch Ladung auf (neues Feld in gegnerischer Hälfte, Schlagen oder Schach — max. +1 pro Zug). */
 export const EVOS: Partial<Record<Kind, { name: string; need: number; text: string }>> = {
-  p: { name: 'Veteran', need: 1, text: 'Darf einmal pro Aufladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).' },
+  p: { name: 'Veteran', need: 1, text: 'Darf einmal pro Ladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).' },
   n: { name: 'Wilder Sprung', need: 4, text: 'Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).' },
   b: { name: 'Farbwechsler', need: 2, text: 'Darf zusätzlich 1 Feld gerade auf ein leeres Feld ziehen und so die Feldfarbe wechseln.' },
   r: { name: 'Rammbock', need: 3, text: 'Darf beim Ziehen über genau eine eigene Figur hinweg.' },
@@ -924,7 +924,7 @@ function perform(s: State, a: Action, light = false, shared = light): State {
         // Veteran: 1× Seitwärtsschritt verbraucht die Ladung und leert besuchte Felder
         b[a.to] = { id: p.id, c: p.c, k: p.k, charge: 0 };
       } else {
-        // Kampfladung: neues Feld in gegnerischer Hälfte, Schlagen oder Schach (max. +1 pro Zug)
+        // Ladung: neues Feld in gegnerischer Hälfte, Schlagen oder Schach (max. +1 pro Zug)
         const inEnemyRank = c === 'w' ? rankOf(a.to) >= 4 : rankOf(a.to) <= 3;
         const alreadyVisited = p.visited ? p.visited.includes(a.to) : false;
         const inEnemyHalf = inEnemyRank && !alreadyVisited;

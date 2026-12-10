@@ -46,7 +46,7 @@ export const BOTS: readonly BotPersona[] = [
   },
   {
     id: 'kasimir', name: 'Kasimir', level: 2, elo: 1300, glyph: '♗', colors: ['#6c8ebf', '#2b3a67'],
-    style: { de: 'Sammelt Kampfladung und spielt mit entwickelten Figuren.', en: 'Hunts battle charge and plays with evolved pieces.' },
+    style: { de: 'Sammelt Ladung und spielt mit entwickelten Figuren.', en: 'Hunts charge and plays with evolved pieces.' },
     search: { budgetMs: 350, maxDepth: 3, maxQDepth: 3, varietyCp: 0 },
     weights: { evo: 1.8, hero: 1, safety: 1, attack: 4 },
     lines: { start: 'gl', blunder: 'interesting', ouch: 'ouch', win: 'gg', lose: 'wp', draw: 'gg' },

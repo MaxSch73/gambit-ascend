@@ -89,7 +89,7 @@
     <h2>{p.name}</h2>
     <p class="muted">{account.email}</p>
     <div class="stats tnum">
-      <div><b>{p.rating}</b><small>Elo</small></div>
+      <div><b>{p.rating}</b><small>{tr.onlineScore}</small></div>
       <div><b>{p.games}</b><small>{tr.accGames}</small></div>
       <div><b>{p.wins} / {p.draws} / {p.losses}</b><small>{tr.accWdl}</small></div>
     </div>

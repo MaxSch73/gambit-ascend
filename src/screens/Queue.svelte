@@ -19,7 +19,7 @@
       <button type="button" class="primary" onclick={() => (app.showAccount = true)}>{tr.accSignIn}</button>
     </div>
   {:else}
-    <p class="muted">{tr.modeRankedDesc} <span class="tnum">Elo <b>{account.profile.rating}</b></span></p>
+    <p class="muted">{tr.modeRankedDesc} <span class="tnum">{tr.onlineScore} <b>{account.profile.rating}</b></span></p>
     <div class="cfg-panel">
       <div class="cfg-row">
         <span class="cfg-lbl">{tr.formatLabel}</span>

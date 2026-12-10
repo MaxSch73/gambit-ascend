@@ -1,11 +1,17 @@
 // Tests der Lokalisierung (DE / EN): node --no-warnings tests/i18n.test.ts
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   CHAMPS, CHAMP_FIRST_PLY, EVOS, HEROES, newGame, play, legalActions, RESULT_REASONS,
   type GameResult, type Kind, type Loadout, type State,
 } from '../src/core/chess.ts';
+import { PUZZLES } from '../src/lib/puzzles.ts';
+import { BASICS } from '../src/lib/basics.ts';
+import { CHAPTERS } from '../src/lib/campaign.ts';
+import { BOTS } from '../src/lib/bots.ts';
+import { ACHIEVEMENTS } from '../src/lib/achievements.ts';
 import {
-  DICT, botLevelName, champCopy, detectLang, draftRemainingPicksText, draftStepOfText,
+  achCopy, DICT, botLevelName, champCopy, detectLang, draftRemainingPicksText, draftStepOfText,
   evoCopy, forfeitCountdownText, formatDesc, formatName, formatNotation, formatResultReason,
   heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, piecesAria, presetName,
   puzzleProgressText, slotChampRuleText, themeAria, themeName, timeControlName,
@@ -324,6 +330,46 @@ test('v2-Helfer für Formate, Bot, Uhr, Draft, Analyse & Puzzles funktionieren i
   assert.equal(draftStepOfText(3, 8, 'en'), 'Step 3 of 8');
   assert.equal(puzzleProgressText(4, 10, 'de'), '4 von 10 gelöst');
   assert.equal(puzzleProgressText(4, 10, 'en'), '4 of 10 solved');
+});
+
+// Glossar: Die _Avoid_-Wörter aus GLOSSARY.md dürfen in keinem sichtbaren Text stehen (Wörterbuch, Karten-, Rätsel-,
+// Kurs-, Kampagnen-, Bot- und Erfolgstexte, beide Sprachen). Geprüft wird als ganzes Wort ohne Groß-/Kleinschreibung.
+// Ausnahme nur im Englischen: „Room“ und „Lobby“ sind dort die richtigen Wörter für Raum bzw. den Bildschirm vor dem Start.
+test('Sichtbare Texte enthalten keine _Avoid_-Wörter aus dem Glossar', () => {
+  const avoid = readFileSync(new URL('../GLOSSARY.md', import.meta.url), 'utf8')
+    .split('\n').filter((l) => l.startsWith('_Avoid_:'))
+    .flatMap((l) => l.slice(8).replace(/\([^)]*\)/g, '').split(','))
+    .map((w) => w.trim()).filter(Boolean);
+  assert.ok(avoid.includes('Elo') && avoid.includes('Kampfladung'), 'Glossar nicht gelesen');
+  const EN_OK = new Set(['Room', 'Lobby']);
+
+  const texts: Record<Lang, string[]> = { de: [], en: [] };
+  const localized = (x: unknown): void => {
+    if (!x || typeof x !== 'object') return;
+    const o = x as Record<string, unknown>;
+    if (typeof o.de === 'string' && typeof o.en === 'string') { texts.de.push(o.de); texts.en.push(o.en); return; }
+    Object.values(o).forEach(localized);
+  };
+  localized(PUZZLES); localized(BASICS); localized(CHAPTERS); localized(BOTS.map((b) => b.style));
+  for (const lang of ['de', 'en'] as Lang[]) {
+    texts[lang].push(...Object.values(DICT[lang]));
+    for (const k of ['p', 'n', 'b', 'r'] as Kind[]) texts[lang].push(...Object.values(evoCopy(k, lang)!), ...Object.values(heroCopy(k, lang)!));
+    for (const k of ['k', 'q'] as const) texts[lang].push(...Object.values(champCopy(k, lang)));
+    for (const id of ACHIEVEMENTS) texts[lang].push(...Object.values(achCopy(id, lang)));
+  }
+  // Kartentexte der Spiellogik (deutsch, Quelle der Karten im Spiel)
+  texts.de.push(...[...Object.values(EVOS), ...Object.values(HEROES), ...Object.values(CHAMPS)].flatMap((c) => [c!.name, c!.text, ...('cost' in c! ? [(c as { cost: string }).cost] : [])]));
+
+  const hits: string[] = [];
+  for (const lang of ['de', 'en'] as Lang[]) {
+    assert.ok(texts[lang].length > 500, 'zu wenige Texte gesammelt');
+    for (const word of avoid) {
+      if (lang === 'en' && EN_OK.has(word)) continue;
+      const re = new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[-\s]/g, '[-\\s]?')}(?![\\p{L}\\p{N}])`, 'iu');
+      for (const s of texts[lang]) if (re.test(s)) hits.push(`„${word}“ in ${lang}: ${s}`);
+    }
+  }
+  assert.deepEqual(hits, []);
 });
 
 console.log(count + ' i18n-Tests bestanden');

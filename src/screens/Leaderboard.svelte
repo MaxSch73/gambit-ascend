@@ -19,7 +19,7 @@
     <p class="muted">{tr.leaderboardEmpty}</p>
   {:else}
     <table class="lb tnum">
-      <thead><tr><th>#</th><th>{tr.yourName}</th><th>Elo</th><th>{tr.accGames}</th><th>{tr.accWdl}</th></tr></thead>
+      <thead><tr><th>#</th><th>{tr.yourName}</th><th>{tr.onlineScore}</th><th>{tr.accGames}</th><th>{tr.accWdl}</th></tr></thead>
       <tbody>
         {#each app.board as p, i}
           <tr class:me={p.id === account.userId}><td>{i + 1}</td><td>{p.name}</td><td><b>{p.rating}</b></td><td>{p.games}</td><td>{p.wins} / {p.draws} / {p.losses}</td></tr>
