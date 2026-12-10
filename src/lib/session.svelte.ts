@@ -16,7 +16,6 @@ import { sanitizeBotRating } from './botRating';
 import { BOTS, defaultBot, type BotId } from './bots';
 import { sanitizeProgress } from './campaign';
 import { readJson, readSession, readText } from './storage';
-import type { Net } from '../net';
 import type { PuzzleMode } from './route';
 import type { AchId } from './achievements';
 /** Online-Partien tragen `id` und `key` (geheimer Partieschlüssel für den Sitz-Nachweis). */
@@ -37,25 +36,6 @@ export type GameSession = {
   /** Nach Partieende: in dieser Partie neu erreichte Erfolge (gesetzt = schon ausgewertet). */
   ach?: AchId[];
 };
-/** Ein verschicktes Commitment samt dem, was es verbirgt. */
-export type Sent = { lo: Loadout; nonce: string; commit: string };
-export type PendingHost = {
-  id: string;
-  hostColor: Color;
-  name: string;
-  mine: Sent;
-  guestCommit: string;
-  format: 'free' | 'mirror';
-  tc: TimeControlId;
-  c960?: boolean;
-};
-export type PendingGuest = {
-  id: string;
-  start: MatchStart;
-  key: string;
-  format: 'free' | 'mirror';
-  tc: TimeControlId;
-};
 export type DraftSession =
   | { mode: 'local'; state: DraftState; tc: TimeControlId }
   | { mode: 'bot'; state: DraftState; tc: TimeControlId; botId: BotId; myColor: Color }
@@ -72,8 +52,7 @@ export type DraftSession =
       c960?: boolean;
     };
 
-export const MATCH_PREFIX = 's27:match:';
-export const recKey = (code: string, host: boolean) => MATCH_PREFIX + code + (host ? ':h' : ':g');
+export { MATCH_PREFIX, recKey } from './storage';
 export const CAMPAIGN_KEY = 's27:campaign';
 export const BOT_ELO_KEY = 's27:botElo';
 export const LAST_BOT_KEY = 's27:lastBot';
@@ -118,7 +97,7 @@ function readRanked(): RankedState | null {
   }
 }
 
-class App {
+export class App {
   screen = $state<Screen>('home');
   showAccount = $state(false);
   showRules = $state(false);
@@ -197,12 +176,7 @@ class App {
   linkEl = $state<HTMLInputElement>();
   canShare = typeof navigator !== 'undefined' && 'share' in navigator;
 
-  // Nicht reaktiv: Verbindung und Timer
-  net: Net | null = null;
-  seatShown = false; // Gegner weiß, dass wir in der aktuellen Partie sitzen
-  peerN: number | null = null; // Aktionsanzahl des Gegners laut `resume`
-  startTimer: ReturnType<typeof setTimeout> | undefined;
-  admitTimer: ReturnType<typeof setTimeout> | undefined;
+  // Nicht reaktiv: Timer (Verbindung und ihre Timer besitzt der Raum, room.ts)
   copyTimer: ReturnType<typeof setTimeout> | undefined;
   botDraftTimer: ReturnType<typeof setTimeout> | undefined;
   reactionTimers: Partial<Record<Color, ReturnType<typeof setTimeout>>> = {};

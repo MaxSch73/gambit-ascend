@@ -2,7 +2,7 @@
 import { untrack } from 'svelte';
 import { prefs } from './prefs.svelte';
 import { newGame, play, sanitizeLoadout, other, type Action, type Color, type GameResult, type Kind, type Loadout, type State } from '../core/chess';
-import { cleanName, makeNonce, matchStart, type MatchStart } from './protocol';
+import { cleanName, makeNonce, type MatchStart } from './protocol';
 import { canDraftBan, canDraftPick, createDraft, draftBan, draftLoadouts, draftPick, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type DraftState, type GameFormat } from './modes';
 import { clockAdvanceMove, clockCheckFlag, clockStop, createClock, isAbandoned, timeoutResult, type TimeControlId } from './clock';
 import { createBotClient } from './botClient';
@@ -21,7 +21,7 @@ import { dayNumber } from './puzzles';
 import { writeJson, writeText } from './storage';
 import { markStep } from './onboarding.svelte';
 import { type DraftSession, CAMPAIGN_KEY, BOT_ELO_KEY, LAST_BOT_KEY, app } from './session.svelte';
-import { canSend, hostStart, leave, send } from './online.svelte';
+import { canSend, finishOnlineDraft, hostStart, leave, send } from './online.svelte';
 import { log, rankedOn } from './ranked.svelte';
 const DRAFT_SLOTS: readonly DraftSlot[] = ['evo', 'hero', 'champ'];
 const PIECE_KINDS: readonly Kind[] = ['p', 'n', 'b', 'r'];
@@ -249,14 +249,7 @@ export function finishDraftIfDone(ds: DraftSession) {
     app.draftSession = null;
     startBotGame(los.w, los.b, ds.myColor, ds.botId, 'draft', ds.tc);
   } else {
-    if (!ds.hostNonce || !ds.guestNonce) return;
-    const { start, key } = matchStart({
-      matchId: ds.matchId, hostColor: ds.hostColor, mirror: false, c960: !!ds.c960,
-      host: { name: ds.hostName, loadout: ds.hostColor === 'w' ? los.w : los.b, nonce: ds.hostNonce },
-      guest: { name: ds.guestName, loadout: ds.hostColor === 'w' ? los.b : los.w, nonce: ds.guestNonce },
-    });
-    app.draftSession = null;
-    begin(start, ds.matchId, key, 'draft', ds.tc);
+    finishOnlineDraft(ds); // Partiebeginn aus beiden Nonces bildet der Raum (room.ts)
   }
 }
 
@@ -339,13 +332,6 @@ export function applyStart(
   app.game = { s: state, names, me, start, actions, id, key, format, tc };
   app.flipped = me === 'b';
   app.screen = 'game';
-}
-
-/** Neue Partie mit dem gerade verbundenen Gegner: er kennt unseren Sitz schon. */
-export function begin(start: MatchStart, id: string, key: string, format: GameFormat, tc: TimeControlId) {
-  applyStart(start, newGame(start.w.loadout, start.b.loadout, start.p960), [], id, key, format, tc);
-  app.seatShown = true;
-  app.peerN = 0;
 }
 
 /** Neue Partie mit denselben Einstellungen; `swap` = Revanche mit getauschten Farben. */

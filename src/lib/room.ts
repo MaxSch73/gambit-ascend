@@ -1,0 +1,698 @@
+// Ein Raum: die Verbindung zum Gegner (plus Zuschauer) für eine Online-Partie, mit allen Netz-Nachrichten.
+// Eingaben vom Netz sind fremd und kommen nur über play(), sanitizeLoadout() und die Prüfer aus protocol.ts in den Zustand.
+// Ohne Svelte: Was die Oberfläche zeigt, schreibt der Raum in `view` (in der App das Objekt `app`), Spielaktionen gehen über
+// den Port `game` (play.svelte.ts), gewertete Partien über `ranked`. Szenario-Tests mit zwei Räumen: tests/room.test.ts.
+//
+// Ablauf: `hello` (Commitment, Herausforderung, Partie-ID) -> beim Start `reveal-req`/`reveal-res`/`start`; beide Nonces
+// ergeben über `matchStart` (protocol.ts) Partiebeginn und Partieschlüssel. Nach dem Wiederverbinden beweisen beide mit
+// `resume` ihren Sitz und holen fehlende Züge per `catchup` nach. Wer in einer laufenden Partie seinen Sitz nicht beweist,
+// wird abgewiesen (`busy`) und übersprungen.
+import type { NetErrorKey } from './i18n.ts';
+import { newGame, sanitizeLoadout, other, type Color, type Loadout } from '../core/chess.ts';
+import { checkTakeover, makeReplayGuard, makeTakeover } from './handover.ts';
+import { applyCatchup, checkSeatProof, cleanName, commitLoadout, isToken, makeNonce, matchStart, parseMatchRecord, seatProof, validateRemoteAct, verifyCommit, type MatchRecord, type MatchStart, type Seat } from './protocol.ts';
+import { createDraft, draftBan, draftLoadouts, draftPick, draftProgress, isDraftComplete, type GameFormat } from './modes.ts';
+import { clockAdvanceMove, clockRemaining, clockStop, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timeoutResult, type TimeControlId } from './clock.ts';
+import { isValidEmoteId } from './emotes.ts';
+import { readJson, recKey, writeJson, writeSession } from './storage.ts';
+import { connect, type Net } from '../net.ts';
+import type { App, DraftSession } from './session.svelte.ts';
+import type * as Play from './play.svelte.ts';
+import type * as Ranked from './ranked.svelte.ts';
+
+/** Ein verschicktes Commitment samt dem, was es verbirgt. */
+export type Sent = { lo: Loadout; nonce: string; commit: string };
+export type PendingHost = {
+  id: string; hostColor: Color; name: string; mine: Sent; guestCommit: string;
+  format: 'free' | 'mirror'; tc: TimeControlId; c960?: boolean;
+};
+export type PendingGuest = { id: string; start: MatchStart; key: string; format: 'free' | 'mirror'; tc: TimeControlId };
+
+/** Was der Raum von der Oberfläche liest und schreibt. */
+export type RoomView = Pick<App,
+  | 'loadout' | 'name' | 'tr' | 'room' | 'isHost' | 'screen' | 'onlineFormat' | 'onlineTc' | 'c960'
+  | 'game' | 'clock' | 'drawOffer' | 'draftSession' | 'ranked' | 'emotesMuted' | 'watchers' | 'disconnectedAt'
+  | 'peerConnected' | 'peerGone' | 'peerName' | 'peerCommit' | 'starting' | 'netErrorKey' | 'netKind' | 'handedOver'>;
+export type GamePort = Pick<typeof Play, 'applyStart' | 'finishGame' | 'resetMatchExtras' | 'showReaction'>;
+export type RankedPort = Pick<typeof Ranked, 'log' | 'rankedLog' | 'rankedOn' | 'makeRTake' | 'checkRTake'>;
+/** Nachweis aus einem Übergabe-Link: gilt bis `until`, solange der Gegner uns noch nicht angenommen hat. */
+export type TakeoverClaim = { key: string; id: string; seat: Seat; until: number };
+
+export interface RoomOpts {
+  code: string; host: boolean;
+  /** Protokoll- und Regelversion; Gegner mit anderer gilt als inkompatibel. */
+  compat: string;
+  view: RoomView; game: GamePort; ranked: RankedPort;
+  /** Adresse auf #room=<code> setzen. */
+  setHash(code: string): void;
+  /** Gerätewechsel (gewertet): Stand ist gespeichert, Raum neu öffnen. */
+  reopen(o: { rtakeUntil: number }): void;
+  takeover?: TakeoverClaim | null;
+  /** Gegner hat unseren Sitz angenommen: Übergabe-Nachweis nicht mehr senden. */
+  takeoverDone?(): void;
+  rtakeUntil?: number;
+  admitMs?: number;
+  startMs?: number;
+}
+
+export type Room = ReturnType<typeof createRoom>;
+
+const TAKEOVER_MS = 30_000;
+/** Jede `takeover`/`rtake`-Nachricht gilt nur einmal und nur frisch (Wiederholung durch Mithörer), über alle Räume. */
+const freshClaim = makeReplayGuard();
+
+function isGameFormat(x: unknown): x is GameFormat {
+  return x === 'mirror' || x === 'draft' || x === 'free';
+}
+
+/** Stand der laufenden Online-Partie zum Speichern oder Übergeben. */
+export function currentRecord(v: Pick<RoomView, 'game' | 'clock' | 'room'>): MatchRecord | null {
+  const g = v.game;
+  if (!g?.id || !g.key || !g.start || !v.room) return null;
+  const c = v.clock;
+  return {
+    id: g.id, key: g.key, start: g.start, actions: g.actions, at: Date.now(), end: g.s.result, format: g.format, tc: g.tc,
+    ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running } } : {}),
+  };
+}
+
+/** Gegner aus der Anzeige nehmen (neue Verbindung oder Raum verlassen). */
+export function clearPeer(v: RoomView) {
+  v.peerConnected = false;
+  v.peerName = null;
+  v.peerCommit = null;
+}
+
+export function createRoom(o: RoomOpts) {
+  const { code, host, view: v, game, ranked } = o;
+  const ADMIT_MS = o.admitMs ?? 8000;
+  const START_MS = o.startMs ?? 5000;
+  let closed = false;
+  let net: Net | null = null;
+  let nonce = makeNonce();
+  let helloSeq = 0;
+  let sent: Sent[] = []; // die letzten zwei verschickten Commitments
+  let pendingHost: PendingHost | null = null;
+  let pendingGuest: PendingGuest | null = null;
+  let revealedUnstarted = false; // Gast hat aufgedeckt, aber die Partie begann nicht
+  let takeover = o.takeover ?? null;
+  const rtakeUntil = o.rtakeUntil ?? 0;
+  let startTimer: ReturnType<typeof setTimeout> | undefined;
+  // Pro Verbindung (neu bei jedem Beitritt eines Peers)
+  let connSeq = 0;
+  let myChal = '';
+  let peerChal = '';
+  let replied = false;
+  let seatShown = false; // Gegner weiß, dass wir in der aktuellen Partie sitzen
+  let peerN: number | null = null; // Aktionsanzahl des Gegners laut `resume`
+  let admitTimer: ReturnType<typeof setTimeout> | undefined;
+  // Nacheinander abarbeiten: Signaturprüfung ist asynchron, ein Zug darf den nächsten nicht überholen
+  let actQueue = Promise.resolve();
+
+  const canSend = () => v.peerConnected && seatShown;
+  const open = () => !closed && !!net && !net.closed;
+
+  async function sendHello() {
+    const cur = net;
+    if (closed || !cur || cur.closed) return;
+    const seq = ++helloSeq;
+    const lo = sanitizeLoadout(v.loadout);
+    const n = nonce;
+    const commit = await commitLoadout(lo, n);
+    if (closed || net !== cur || cur.closed || seq !== helloSeq) return;
+    if (sent.at(-1)?.commit !== commit) sent = [...sent.slice(-1), { lo, nonce: n, commit }];
+    cur.send('hello', { v: o.compat, name: cleanName(v.name, v.tr.defaultPlayer), commit, chal: myChal, match: v.game?.id ?? null });
+    if (v.isHost && v.screen === 'lobby') sendLobbyCfg(cur);
+  }
+
+  function sendLobbyCfg(cur: Net) {
+    cur.send('lobby-cfg', { format: v.onlineFormat, tc: v.onlineTc, c960: v.c960 });
+  }
+
+  function resetConn() {
+    connSeq++;
+    clearTimeout(admitTimer);
+    myChal = makeNonce();
+    peerChal = '';
+    replied = false;
+    seatShown = false;
+    peerN = null;
+    clearPeer(v);
+  }
+
+  function sendResume(cur: Net) {
+    const g = v.game;
+    if (!g?.id || !g.key || !peerChal || seatShown) return;
+    cur.send('resume', { match: g.id, n: g.actions.length, proof: seatProof(g.key, peerChal, v.isHost ? 'h' : 'g') });
+    seatShown = true;
+    maybeCatchup(cur);
+  }
+
+  /** Schickt dem Gegner die Aktionen, die ihm laut `resume` fehlen. */
+  function maybeCatchup(cur: Net) {
+    const g = v.game;
+    if (!g?.id || !v.peerConnected || !seatShown || peerN === null || g.actions.length <= peerN) return;
+    const from = peerN;
+    const actions = g.actions.slice(from);
+    const sigs = ranked.log(g).sigs(from, actions);
+    cur.send('catchup', sigs.some(Boolean) ? { match: g.id, from, actions, sigs } : { match: g.id, from, actions });
+    peerN = g.actions.length;
+  }
+
+  function rejectPeer(cur: Net) {
+    cur.send('busy', {});
+    resetConn();
+    v.peerGone = true;
+    if (v.game?.id && !v.game.s.result && v.disconnectedAt === null) v.disconnectedAt = Date.now();
+    if (v.netErrorKey !== 'versionMismatch') v.netErrorKey = 'intruder';
+    cur.skip();
+  }
+
+  /** Bewiesener Sitzanspruch eines Peers: eigener Sitz = wir sind das alte Gerät (stumm schalten), sonst wechselt der Gegner das Gerät. */
+  function claimSeat(cur: Net, peerId: string, mine: boolean) {
+    if (mine) supersede();
+    else cur.switchTo(peerId);
+  }
+
+  /** Dieses Gerät wurde abgelöst: Verbindung schließen, nichts mehr senden, Hinweis zeigen. */
+  function supersede() {
+    close(); // verlässt auch die Verbindung `cur`
+    v.handedOver = true;
+    v.netErrorKey = 'handedOver';
+    if (v.ranked) v.ranked = { ...v.ranked, key: undefined }; // gewertet: nichts mehr signieren oder einreichen
+    v.peerConnected = false;
+    v.drawOffer = 'none';
+    v.disconnectedAt = null;
+    if (v.clock) v.clock = clockStop(v.clock, Date.now());
+  }
+
+  /** Neue Partie mit dem gerade verbundenen Gegner: er kennt unseren Sitz schon. */
+  function begin(start: MatchStart, id: string, key: string, format: GameFormat, tc: TimeControlId) {
+    game.applyStart(start, newGame(start.w.loadout, start.b.loadout, start.p960), [], id, key, format, tc);
+    seatShown = true;
+    peerN = 0;
+  }
+
+  /** Abwechselnd wählen (online) fertig: beide Seiten bilden denselben Partiebeginn aus beiden Nonces. */
+  function finishDraft(ds: DraftSession) {
+    if (ds.mode !== 'online' || !isDraftComplete(ds.state) || !ds.hostNonce || !ds.guestNonce) return;
+    const los = draftLoadouts(ds.state);
+    const { start, key } = matchStart({
+      matchId: ds.matchId, hostColor: ds.hostColor, mirror: false, c960: !!ds.c960,
+      host: { name: ds.hostName, loadout: ds.hostColor === 'w' ? los.w : los.b, nonce: ds.hostNonce },
+      guest: { name: ds.guestName, loadout: ds.hostColor === 'w' ? los.b : los.w, nonce: ds.guestNonce },
+    });
+    v.draftSession = null;
+    begin(start, ds.matchId, key, 'draft', ds.tc);
+  }
+
+  function hostStart(hostColor: Color) {
+    if (!open() || !v.isHost || !v.peerConnected || v.peerGone || v.starting || v.ranked?.resuming) return;
+    if (v.game?.id && !v.game.s.result) return;
+    if (v.onlineFormat === 'draft') {
+      const matchId = makeNonce();
+      const hostNonce = makeNonce();
+      const myName = cleanName(v.name, v.tr.defaultPlayer);
+      v.draftSession = {
+        mode: 'online', state: createDraft(), tc: v.onlineTc, matchId, hostColor,
+        hostName: myName, guestName: v.peerName ?? v.tr.defaultOpponent, hostNonce, guestNonce: '', c960: v.c960,
+      };
+      v.netErrorKey = null;
+      net!.send('draft-start', { matchId, hostColor, tc: v.onlineTc, name: myName, nonce: hostNonce, c960: v.c960 });
+      v.screen = 'draft';
+      return;
+    }
+
+    const mine = sent.at(-1);
+    if (!v.peerCommit || !mine) return;
+    const matchId = makeNonce();
+    const myName = cleanName(v.name, v.tr.defaultPlayer);
+    const fmt: 'free' | 'mirror' = v.onlineFormat === 'mirror' ? 'mirror' : 'free';
+    // Commitment des Gasts jetzt einfrieren: Ein später geschicktes (Konter-Loadout) zählt nicht.
+    pendingHost = { id: matchId, hostColor, name: myName, mine, guestCommit: v.peerCommit, format: fmt, tc: v.onlineTc, c960: v.c960 };
+    v.starting = true;
+    v.netErrorKey = null;
+    clearTimeout(startTimer);
+    startTimer = setTimeout(() => {
+      // Knöpfe wieder freigeben; eine späte, gültige Antwort startet die Partie trotzdem.
+      if (pendingHost?.id === matchId) {
+        v.starting = false;
+        v.netErrorKey = 'startTimeout';
+      }
+    }, START_MS);
+    net!.send('reveal-req', {
+      matchId, hostColor, name: myName, loadout: mine.lo, nonce: mine.nonce, expect: v.peerCommit, format: fmt, tc: v.onlineTc, c960: v.c960,
+    });
+    nonce = makeNonce();
+    void sendHello();
+  }
+
+  function close() {
+    closed = true;
+    clearTimeout(admitTimer);
+    clearTimeout(startTimer);
+    net?.leave();
+  }
+
+  // ---------- Raum betreten ----------
+  v.room = code;
+  v.isHost = host;
+  resetConn();
+  v.peerGone = false;
+  v.starting = false;
+  v.netErrorKey = null;
+  v.netKind = null;
+  v.handedOver = false;
+  v.game = null;
+  v.draftSession = null;
+  game.resetMatchExtras('none');
+  if (host) writeSession('s27:host:' + code, '1');
+  o.setHash(code);
+  v.screen = 'lobby';
+
+  // Eigene gespeicherte Partie in diesem Raum fortsetzen (komplett über play() geprüft).
+  const rec = readJson(recKey(code, host), null, parseMatchRecord);
+  if (rec) {
+    game.applyStart(rec.start, rec.state, rec.actions, rec.id, rec.key, rec.format, rec.tc);
+    if (v.clock && rec.clock) {
+      v.clock = { ...v.clock, ...rec.clock, running: rec.state.result ? false : rec.clock.running, flagged: null, stopped: !!rec.state.result };
+    }
+    v.peerGone = true;
+    if (!rec.state.result) v.disconnectedAt = Date.now();
+  }
+
+  const ready = connect(code).then((connNet) => {
+    if (closed) return connNet.leave();
+    net = connNet;
+    v.netKind = connNet.kind;
+    listen(connNet);
+  });
+
+  function listen(connNet: Net) {
+    const sendTakeover = () => {
+      if (closed || !takeover || Date.now() > takeover.until || v.peerConnected) return;
+      connNet.sendAll('takeover', makeTakeover(takeover.key, takeover.id, takeover.seat));
+    };
+    connNet.onPeer = sendTakeover;
+    sendTakeover();
+
+    // Gewertete Partie auf neuem Gerät: Sitz mit dem neuen Server-Schlüssel beweisen, bis die Partie läuft und der Gegner uns hat
+    const rtakePump = async () => {
+      if (closed || !(v.ranked?.resuming || (Date.now() < rtakeUntil && !v.peerConnected))) return;
+      const m = await ranked.makeRTake();
+      if (m && !closed) connNet.sendAll('rtake', m);
+      setTimeout(rtakePump, 3000);
+    };
+    void rtakePump();
+
+    connNet.onError = () => {
+      if (closed) return;
+      v.netErrorKey = 'connProblem';
+    };
+
+    connNet.onJoin = () => {
+      if (closed) return;
+      resetConn();
+      v.netErrorKey = null;
+      if (v.game?.id) {
+        // Laufende oder beendete Partie: Neuer Peer muss sich rechtzeitig ausweisen.
+        const seq = connSeq;
+        admitTimer = setTimeout(() => {
+          if (!closed && seq === connSeq && net === connNet && !v.peerConnected) rejectPeer(connNet);
+        }, ADMIT_MS);
+      } else {
+        v.peerGone = false;
+      }
+      void sendHello();
+    };
+
+    connNet.onLeave = () => {
+      if (closed) return;
+      resetConn();
+      v.peerGone = true;
+      v.starting = false;
+      pendingHost = null;
+      clearTimeout(startTimer);
+      if (v.game?.id && !v.game.s.result && v.disconnectedAt === null) v.disconnectedAt = Date.now();
+      if (v.draftSession?.mode === 'online') {
+        v.draftSession = null;
+        v.screen = 'lobby';
+      }
+    };
+
+    connNet.on('hello', (d) => {
+      if (closed || !d || typeof d !== 'object') return;
+      if (!replied) {
+        replied = true;
+        void sendHello();
+      }
+      if (d.v !== o.compat) {
+        v.peerConnected = false;
+        v.netErrorKey = 'versionMismatch';
+        return;
+      }
+      if (!isToken(d.commit, 64) || !isToken(d.chal, 32) || (peerChal && d.chal !== peerChal)) return;
+      const first = !peerChal;
+      peerChal = d.chal;
+      v.peerName = cleanName(d.name, '') || null;
+      v.peerCommit = d.commit;
+      if (v.netErrorKey === 'versionMismatch') v.netErrorKey = null;
+
+      // Verbindung brach nach dem Aufdecken ab: Hat der Gastgeber die Partie begonnen, steigen wir ein.
+      if (first && pendingGuest) {
+        const pg = pendingGuest;
+        pendingGuest = null;
+        if (d.match === pg.id) {
+          revealedUnstarted = false;
+          begin(pg.start, pg.id, pg.key, pg.format, pg.tc);
+          seatShown = false;
+          peerN = null;
+        }
+      }
+
+      const g = v.game;
+      if (g?.id && d.match === g.id) sendResume(connNet);
+      // In einer Partie zählt nur der Sitz-Nachweis (`resume`). Laufende Partie ohne Nachweis: Zeitlimit aus onJoin.
+      if (v.peerConnected || (g?.id && (d.match === g.id || !g.s.result))) return;
+      v.peerConnected = true;
+      v.peerGone = false;
+      v.disconnectedAt = null;
+      if (v.isHost && v.screen === 'lobby') sendLobbyCfg(connNet);
+    });
+
+    connNet.on('watchers', (d) => {
+      if (closed || v.isHost || !d || typeof d !== 'object') return;
+      v.watchers = Number.isInteger(d.n) ? Math.max(0, Math.min(d.n, 999)) : 0;
+    });
+
+    connNet.on('lobby-cfg', (d) => {
+      if (closed || v.isHost || !d || typeof d !== 'object') return;
+      if (isGameFormat(d.format)) v.onlineFormat = d.format;
+      if (isTimeControlId(d.tc)) v.onlineTc = d.tc;
+      v.c960 = d.c960 === true;
+    });
+
+    connNet.on('resume', (d) => {
+      const g = v.game;
+      if (closed || v.peerConnected || !g?.id || !g.key || !d || d.match !== g.id) return;
+      if (!checkSeatProof(g.key, myChal, v.isHost ? 'g' : 'h', d.proof)) return rejectPeer(connNet);
+      clearTimeout(admitTimer);
+      takeover = null;
+      o.takeoverDone?.();
+      v.peerConnected = true;
+      v.peerGone = false;
+      v.disconnectedAt = null;
+      v.netErrorKey = null;
+      peerN = Number.isInteger(d.n) && d.n >= 0 ? d.n : g.actions.length;
+      sendResume(connNet);
+      maybeCatchup(connNet);
+    });
+
+    // Gewertete Partie, Gerätewechsel: Wer mit dem beim Server gültigen Schlüssel unseres Gegners (oder unseres Sitzes) signiert,
+    // ist dessen neues Gerät. Hat es die Partie noch nicht, bekommt es den Stand (`rrec`); hat es sie, löst es das alte ab.
+    connNet.onAny('rtake', async (d, peerId) => {
+      const g = v.game, r = v.ranked;
+      if (closed || !r?.key || !g?.id || g.s.result || !ranked.rankedOn(g)) return;
+      const who = await ranked.checkRTake(d);
+      if (!who || closed || v.game !== g || !v.ranked?.key) return;
+      const mine = who.seat === r.color;
+      if (mine && who.key === v.ranked.key.pub) return; // Echo unseres eigenen Schlüssels
+      if (!freshClaim(d.nonce, d.at, Date.now())) return;
+      if (d.game !== g.id) {
+        // Der Stand enthält den Partieschlüssel: nur an den Anfragenden, nicht an alle im Raum
+        const rec = currentRecord(v);
+        if (rec) connNet.sendTo(peerId, 'rrec', { match: r.id, rec, sigs: ranked.log(g).sigs(0, rec.actions) });
+      } else claimSeat(connNet, peerId, mine);
+    });
+
+    connNet.onAny('rrec', async (d) => {
+      const r = v.ranked;
+      if (closed || !r?.key || !r.resuming || v.game || !d || d.match !== r.id) return;
+      const rec = parseMatchRecord(d.rec);
+      if (!rec || rec.state.result || rec.start.hostColor === undefined) return;
+      if ((v.isHost ? rec.start.hostColor : other(rec.start.hostColor)) !== r.color) return;
+      if (!(await ranked.rankedLog()?.trusted(rec, d.sigs)) || closed || v.game || !v.ranked?.resuming) return;
+      const { state: _state, ...plain } = rec;
+      writeJson(recKey(v.room, v.isHost), plain);
+      v.ranked = { ...v.ranked, resuming: false, gameId: rec.id };
+      o.reopen({ rtakeUntil: Date.now() + TAKEOVER_MS }); // liest den Stand wie nach einem Neuladen
+    });
+
+    // Übergabe: Wer den Sitz-Schlüssel kennt, löst das Gerät desselben Sitzes ab. Gleicher Sitz = wir sind das alte Gerät
+    // (stumm schalten); anderer Sitz = der Gegner wechselt das Gerät (neuestes Gerät übernehmen).
+    connNet.onAny('takeover', (d, peerId) => {
+      const g = v.game;
+      if (closed || !g?.id || !g.key || g.s.result || ranked.rankedOn(g)) return; // gewertet: nur `rtake` (Server-Schlüssel), nicht der Partieschlüssel des Gegners
+      const seat = checkTakeover(g.key, g.id, d);
+      if (!seat || !freshClaim(d.nonce, d.at, Date.now())) return;
+      claimSeat(connNet, peerId, seat === (v.isHost ? 'h' : 'g'));
+    });
+
+    connNet.on('catchup', (d) => { actQueue = actQueue.then(() => onCatchup(d)); });
+    async function onCatchup(d: any) {
+      const g = v.game;
+      if (closed || !v.peerConnected || !g?.id || !g.me || !d || d.match !== g.id || d.from !== g.actions.length) return;
+      let raw: unknown = d.actions;
+      if (Array.isArray(raw)) {
+        // Gewertet: nur der signierte Anfang zählt (ungewertet gilt alles)
+        const all = applyCatchup(g.s, g.me, raw).actions;
+        const n = await ranked.log(g).catchup(g.s, all, d.sigs);
+        if (v.game !== g) return;
+        raw = all.slice(0, n);
+      }
+      const res = applyCatchup(g.s, g.me, raw);
+      if (res.actions.length) {
+        v.drawOffer = 'none';
+        v.game = { ...g, s: res.state, actions: [...g.actions, ...res.actions] };
+        if (v.clock && res.state.result) v.clock = clockStop(v.clock, Date.now());
+      }
+    }
+
+    connNet.on('busy', () => {
+      if (closed) return;
+      v.peerConnected = false;
+      if (v.netErrorKey !== 'versionMismatch') v.netErrorKey = 'roomBusy';
+    });
+
+    connNet.on('reveal-req', async (d) => {
+      if (closed || v.isHost || !d || !isToken(d.matchId, 32) || (d.hostColor !== 'w' && d.hostColor !== 'b')) return;
+      const refuse = (reason: string, key: NetErrorKey | null) => {
+        if (key && v.netErrorKey !== 'versionMismatch') v.netErrorKey = key;
+        connNet.send('reveal-err', { matchId: d.matchId, reason });
+      };
+      if (!v.peerConnected || !v.peerCommit) return refuse('missing-commit', 'missingHostCommit');
+      if (v.game?.id && !v.game.s.result) return refuse('in-game', null);
+      // Nach einem abgebrochenen Start nicht sofort wieder aufdecken: Der Gastgeber kennt das Loadout schon.
+      if (revealedUnstarted) {
+        revealedUnstarted = false;
+        return refuse('reveal-pending', 'revealedAborted');
+      }
+      // Genau das Commitment aufdecken, das der Gastgeber beim Klick eingefroren hat.
+      const mine = sent.find((c) => c.commit === d.expect);
+      if (!mine) return refuse('commit-mismatch', 'startAborted');
+      const hostCommit = v.peerCommit;
+      const hostLo = sanitizeLoadout(d.loadout);
+      const hostNonce = isToken(d.nonce, 32) ? d.nonce : '';
+      const ok = hostNonce !== '' && (await verifyCommit(hostLo, hostNonce, hostCommit));
+      if (closed || !v.peerConnected) return;
+      if (!ok) return refuse('commit-mismatch', 'hostCommitMismatch');
+      const fmt: 'free' | 'mirror' = d.format === 'mirror' ? 'mirror' : 'free';
+      const tc: TimeControlId = isTimeControlId(d.tc) ? d.tc : 'none';
+      const myName = cleanName(v.name, v.tr.defaultPlayer);
+      const { start, key } = matchStart({
+        matchId: d.matchId, hostColor: d.hostColor === 'w' ? 'w' : 'b', mirror: fmt === 'mirror', c960: d.c960 === true,
+        host: { name: cleanName(d.name, v.peerName ?? v.tr.defaultOpponent), loadout: hostLo, nonce: hostNonce },
+        guest: { name: myName, loadout: mine.lo, nonce: mine.nonce },
+      });
+      pendingGuest = { id: d.matchId, start, key, format: fmt, tc };
+      revealedUnstarted = true;
+      v.netErrorKey = null;
+      connNet.send('reveal-res', { matchId: d.matchId, name: myName, loadout: mine.lo, nonce: mine.nonce });
+      // Aufgedeckte Nonce nie wiederverwenden, sonst wäre ein neues Loadout durchprobierbar.
+      nonce = makeNonce();
+      void sendHello();
+    });
+
+    connNet.on('reveal-res', async (d) => {
+      const pm = pendingHost;
+      if (closed || !v.isHost || !pm || !d || d.matchId !== pm.id) return;
+      pendingHost = null;
+      v.starting = false;
+      clearTimeout(startTimer);
+      const guestLo = sanitizeLoadout(d.loadout);
+      const guestNonce = isToken(d.nonce, 32) ? d.nonce : '';
+      // Gegen das beim Klick eingefrorene Commitment prüfen, nicht gegen ein später geschicktes.
+      const ok = guestNonce !== '' && (await verifyCommit(guestLo, guestNonce, pm.guestCommit));
+      if (closed || !v.peerConnected) return;
+      if (!ok) {
+        v.netErrorKey = 'peerCommitMismatch';
+        connNet.send('reveal-err', { matchId: pm.id, reason: 'commit-mismatch' });
+        return;
+      }
+      const { start, key } = matchStart({
+        matchId: pm.id, hostColor: pm.hostColor, mirror: pm.format === 'mirror', c960: !!pm.c960,
+        host: { name: pm.name, loadout: pm.mine.lo, nonce: pm.mine.nonce },
+        guest: { name: cleanName(d.name, v.peerName ?? v.tr.defaultOpponent), loadout: guestLo, nonce: guestNonce },
+      });
+      connNet.send('start', { matchId: pm.id });
+      v.netErrorKey = null;
+      begin(start, pm.id, key, pm.format, pm.tc);
+    });
+
+    connNet.on('start', (d) => {
+      const pg = pendingGuest;
+      if (closed || v.isHost || !pg || !d || d.matchId !== pg.id) return;
+      pendingGuest = null;
+      revealedUnstarted = false;
+      v.netErrorKey = null;
+      begin(pg.start, pg.id, pg.key, pg.format, pg.tc);
+    });
+
+    connNet.on('reveal-err', (d) => {
+      if (closed || !d) return;
+      if (pendingHost && d.matchId === pendingHost.id) {
+        pendingHost = null;
+        v.starting = false;
+        clearTimeout(startTimer);
+        v.netErrorKey = 'startUnconfirmed';
+      }
+      if (pendingGuest && d.matchId === pendingGuest.id) {
+        pendingGuest = null;
+        v.netErrorKey = 'revealedAborted';
+      }
+    });
+
+    // Abwechselnd wählen (online)
+    connNet.on('draft-start', (d) => {
+      if (closed || v.isHost || !v.peerConnected || !d) return;
+      if (v.game?.id && !v.game.s.result) return;
+      if (!isToken(d.matchId, 32) || (d.hostColor !== 'w' && d.hostColor !== 'b') || !isToken(d.nonce, 32)) return;
+      const tc: TimeControlId = isTimeControlId(d.tc) ? d.tc : 'none';
+      const myName = cleanName(v.name, v.tr.defaultPlayer);
+      const hostName = cleanName(d.name, v.peerName ?? v.tr.defaultOpponent);
+      const guestNonce = makeNonce();
+      v.onlineFormat = 'draft';
+      v.onlineTc = tc;
+      v.draftSession = {
+        mode: 'online', state: createDraft(), tc, matchId: d.matchId, hostColor: d.hostColor,
+        hostName, guestName: myName, hostNonce: d.nonce, guestNonce, c960: d.c960 === true,
+      };
+      v.netErrorKey = null;
+      connNet.send('draft-ready', { matchId: d.matchId, name: myName, nonce: guestNonce });
+      v.screen = 'draft';
+    });
+
+    connNet.on('draft-ready', (d) => {
+      const ds = v.draftSession;
+      if (closed || !v.isHost || !ds || ds.mode !== 'online' || !d || d.matchId !== ds.matchId) return;
+      if (!isToken(d.nonce, 32)) return;
+      const updated: DraftSession = { ...ds, guestName: cleanName(d.name, ds.guestName), guestNonce: d.nonce };
+      v.draftSession = updated;
+      finishDraft(updated);
+    });
+
+    const onDraftStep = (phase: 'ban' | 'pick') => (d: any) => {
+      const ds = v.draftSession;
+      if (closed || !v.peerConnected || !ds || ds.mode !== 'online' || !d || d.matchId !== ds.matchId) return;
+      if (d.step !== ds.state.step) return;
+      const prog = draftProgress(ds.state);
+      const oppColor = v.isHost ? other(ds.hostColor) : ds.hostColor;
+      if (prog.phase !== phase || prog.actor !== oppColor) return;
+      const next = phase === 'ban' ? draftBan(ds.state, d.slot, d.kind) : draftPick(ds.state, d.slot, d.kind ?? null);
+      if (!next) return;
+      const updated = { ...ds, state: next };
+      v.draftSession = updated;
+      finishDraft(updated);
+    };
+    connNet.on('draft-ban', onDraftStep('ban'));
+    connNet.on('draft-pick', onDraftStep('pick'));
+
+    connNet.on('act', (d) => { actQueue = actQueue.then(() => onRemoteAct(d)); });
+    async function onRemoteAct(d: any) {
+      const g = v.game;
+      if (closed || !v.peerConnected || !g?.id || !g.me) return;
+      const res = validateRemoteAct(g.s, g.me, d?.a, d?.ply);
+      // Gewertet: nur mit gültiger Signatur (ungewertet nimmt das Protokoll alles an)
+      if (res.ok && (!(await ranked.log(g).foreign(g.s, res.action, d?.sig)) || v.game !== g)) return;
+      if (res.ok) {
+        v.drawOffer = 'none';
+        const now = Date.now();
+        if (v.clock && v.clock.tc !== 'none') {
+          const adv =
+            res.action.t === 'resign'
+              ? clockStop(v.clock, now)
+              : clockAdvanceMove(v.clock, other(g.me), now, typeof d?.ms === 'number' ? d.ms : undefined);
+          v.clock = res.next.result ? clockStop(adv, now) : adv;
+        }
+        v.game = { ...g, s: res.next, actions: [...g.actions, res.action] };
+      }
+    }
+
+    connNet.on('flag', (d) => {
+      const g = v.game;
+      if (closed || !v.peerConnected || !g?.id || g.s.result || !v.clock || v.clock.tc === 'none') return;
+      if (!d || d.match !== g.id || (d.c !== 'w' && d.c !== 'b')) return;
+      const now = Date.now();
+      // Nur akzeptieren, wenn die Uhr auch lokal innerhalb der P2P-Toleranz abgelaufen ist.
+      if (clockRemaining(v.clock, d.c, now) <= P2P_CLOCK_TOLERANCE_MS) {
+        v.clock = clockStop({ ...v.clock, flagged: d.c, ms: { ...v.clock.ms, [d.c]: 0 } }, now);
+        game.finishGame(timeoutResult(g.s, d.c));
+      }
+    });
+
+    /** Remis-Zustimmung des Gegners für den aktuellen Halbzug (gewertet: nur mit gültiger Signatur). */
+    async function oppDrawOk(g: NonNullable<RoomView['game']>, sig: unknown): Promise<boolean> {
+      return (await ranked.log(g).foreignDraw(g.s, sig)) && v.game === g;
+    }
+
+    connNet.on('draw-offer', async (d) => {
+      const g = v.game;
+      if (closed || !v.peerConnected || !g?.id || g.s.result || !d || d.match !== g.id) return;
+      if (!(await oppDrawOk(g, d.sig))) return;
+      if (v.drawOffer === 'none') v.drawOffer = 'incoming';
+    });
+
+    connNet.on('draw-reply', async (d) => {
+      const g = v.game;
+      if (closed || !v.peerConnected || !g?.id || g.s.result || !d || d.match !== g.id) return;
+      if (v.drawOffer !== 'outgoing') return;
+      if (d.accept === true && !(await oppDrawOk(g, d.sig))) return;
+      v.drawOffer = 'none';
+      if (d.accept === true) game.finishGame({ winner: null, reason: 'agreement' });
+    });
+
+    connNet.on('emote', (d) => {
+      const g = v.game;
+      if (closed || !v.peerConnected || v.emotesMuted || !g?.id || !g.me || !d || d.match !== g.id) return;
+      if (!isValidEmoteId(d.id)) return;
+      game.showReaction(other(g.me), d.id);
+    });
+  }
+
+  return {
+    ready,
+    get closed() { return closed; },
+    close,
+    canSend,
+    hostStart,
+    begin,
+    finishDraft,
+    hello: sendHello,
+    /** Karten in der Lobby geändert: neue Nonce, damit das alte Commitment nicht wiederverwendbar ist. */
+    renewNonce() { nonce = makeNonce(); },
+    lobbyCfg() { if (open() && v.isHost && v.peerConnected && v.screen === 'lobby') sendLobbyCfg(net!); },
+    /** Alles, was Partie, Draft und Zuschauer an den Gegner senden. Wann gesendet werden darf, steht nur hier. */
+    send: {
+      /** Eigener Zug; nur, solange diese Partie noch läuft (das Signieren davor ist asynchron). */
+      act(gameId: string, payload: object) { if (v.game?.id === gameId && canSend()) net?.send('act', payload); },
+      flag(match: string, c: Color) { if (canSend()) net?.send('flag', { match, c }); },
+      emote(match: string, id: string) { if (canSend()) net?.send('emote', { match, id }); },
+      /** offerDraw prüft Verbindung und Sitz schon vor dem Signieren. */
+      drawOffer(payload: object) { net?.send('draw-offer', payload); },
+      drawReply(payload: object) { if (canSend()) net?.send('draw-reply', payload); },
+      draftBan(payload: object) { net?.send('draft-ban', payload); },
+      draftPick(payload: object) { net?.send('draft-pick', payload); },
+      watchers(n: number) { if (open() && v.isHost && v.peerConnected) net!.send('watchers', { n }); },
+    },
+  };
+}

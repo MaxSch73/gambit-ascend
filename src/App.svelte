@@ -74,8 +74,7 @@
 
   $effect(() => {
     return () => {
-      clearTimeout(app.startTimer);
-      clearTimeout(app.admitTimer);
+      closeNet();
       clearTimeout(app.copyTimer);
       clearTimeout(app.botDraftTimer);
       clearTimeout(app.reactionTimers.w);

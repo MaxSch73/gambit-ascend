@@ -1,5 +1,9 @@
 // Sichere Wrapper für localStorage/sessionStorage (z. B. Safari-Privatmodus oder defekte Einträge).
 
+/** Gespeicherte Online-Partie je Raum und Sitz. */
+export const MATCH_PREFIX = 's27:match:';
+export const recKey = (code: string, host: boolean) => MATCH_PREFIX + code + (host ? ':h' : ':g');
+
 export function readText(key: string, fallback: string): string {
   try {
     const v = globalThis.localStorage.getItem(key);
