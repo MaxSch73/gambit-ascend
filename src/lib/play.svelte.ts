@@ -412,7 +412,7 @@ export function leaveDraft() {
 
 export function onact(a: Action) {
   const g = app.game;
-  if (!g || g.s.result) return;
+  if (!g || g.s.result || app.handedOver) return;
   const now = Date.now();
   const ply = g.s.ply;
   let nextClock = app.clock;

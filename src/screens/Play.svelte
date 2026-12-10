@@ -11,8 +11,20 @@
   import { app } from '../lib/session.svelte';
   import { botClient, sendEmote, offerDraw, replyDraw, restart, toMenu, onact, leaveReplay } from '../lib/play.svelte';
   import { rankedOn } from '../lib/ranked.svelte';
+  import { createHandoverLink } from '../lib/online.svelte';
 
   const tr = $derived(t(prefs.lang));
+  let handoverEl = $state<HTMLInputElement>();
+  let handoverCopied = $state(false);
+  async function copyHandover() {
+    try {
+      await navigator.clipboard.writeText(app.handoverLink ?? '');
+      handoverCopied = true;
+      setTimeout(() => (handoverCopied = false), 1800);
+    } catch {
+      handoverEl?.focus();
+    }
+  }
     const clockView = $derived.by<ClockView | null>(() => {
       if (!app.clock || app.clock.tc === 'none') return null;
       return {
@@ -85,6 +97,7 @@
   {forfeitSecs}
   bots={gameBots}
   analyze={(states) => botClient.analyzeGame(states, 3)}
+  onhandover={app.screen === 'game' && app.game.start && app.room && !app.handedOver && !rankedOn(app.game) ? () => (app.handoverLink = createHandoverLink()) : undefined}
   onflip={app.screen === 'replay' || !app.game.me ? () => (app.flipped = !app.flipped) : undefined}
   onleave={app.screen === 'replay' ? leaveReplay : toMenu}
   leaveLabel={app.game.start ? tr.leaveRoom : tr.menu}
@@ -92,6 +105,17 @@
   onshowresult={app.screen === 'game' && app.hideResult ? () => (app.hideResult = false) : undefined}
   bind:this={app.gameView}
 />
+{#if app.handoverLink}
+  <div class="result handover" role="dialog" aria-label={tr.handoverBtn}>
+    <h2>{tr.handoverBtn}</h2>
+    <p class="warn" role="alert">{tr.handoverWarn}</p>
+    <input bind:this={handoverEl} readonly value={app.handoverLink} aria-label={tr.handoverCopy} onfocus={(e) => e.currentTarget.select()} />
+    <div class="row">
+      <button type="button" class="primary" onclick={copyHandover}>{handoverCopied ? tr.copied : tr.handoverCopy}</button>
+      <button type="button" class="ghost" onclick={() => (app.handoverLink = null)}>{tr.handoverClose}</button>
+    </div>
+  </div>
+{/if}
 {#if app.screen === 'game' && app.game.s.result && !app.hideResult}
   {@const canRestart = !app.game.start || app.isHost}
   {@const busy = !!app.game.start && (app.peerGone || app.starting)}
@@ -171,6 +195,9 @@
   .result h2 { margin: 0; font-size: 26px; padding: 0 22px; }
   .result p { margin: 4px 0 0; color: var(--muted); }
   .result .row { justify-content: center; margin-top: 10px; gap: 8px; }
+  .handover { width: min(480px, calc(100vw - 32px)); z-index: 6; }
+  .handover .warn { color: var(--ink); }
+  .handover input { width: 100%; margin-top: 10px; min-height: 44px; box-sizing: border-box; }
   .elo-line { color: var(--ink) !important; }
   .elo-line .up { color: var(--ok); }
   .elo-line .down { color: var(--danger-ink); }

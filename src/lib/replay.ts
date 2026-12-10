@@ -56,7 +56,7 @@ const B64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
 const B64_LOOKUP = new Int16Array(128).fill(-1);
 for (let i = 0; i < B64_ALPHABET.length; i++) B64_LOOKUP[B64_ALPHABET.charCodeAt(i)] = i;
 
-function base64UrlEncode(bytes: Uint8Array): string {
+export function base64UrlEncode(bytes: Uint8Array): string {
   let out = '';
   for (let i = 0; i < bytes.length; i += 3) {
     const b0 = bytes[i];
@@ -73,7 +73,7 @@ function base64UrlEncode(bytes: Uint8Array): string {
   return out;
 }
 
-function base64UrlDecode(token: string): Uint8Array | null {
+export function base64UrlDecode(token: string): Uint8Array | null {
   const len = token.length;
   if (len === 0 || len % 4 === 1) return null;
   const outLen = Math.floor((len * 3) / 4);

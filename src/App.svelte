@@ -9,7 +9,7 @@
   import { keysWithPrefix, readJson, removeKey, writeJson, writeText } from './lib/storage';
   import { BUSY_SCREENS, MATCH_PREFIX, readPuzzleCount, app } from './lib/session.svelte';
   import { botClient, cancelBot, openReplay, initPlayEffects } from './lib/play.svelte';
-  import { joinRoom, leave, initOnlineEffects } from './lib/online.svelte';
+  import { acceptHandover, joinRoom, leave, initOnlineEffects } from './lib/online.svelte';
   import { initWatchEffects, leaveWatch, watch, watchRoom } from './lib/watch.svelte';
   import { cancelQueue, initRankedEffects, openLeaderboard } from './lib/ranked.svelte';
   import { formatHash, parseHash, type Route } from './lib/route';
@@ -150,6 +150,9 @@
       if (!rep) return;
       if (app.net && !app.net.closed) app.net.leave();
       openReplay(rep);
+    } else if (r.kind === 'handover') {
+      if (app.net && !app.net.closed) app.net.leave();
+      if (!acceptHandover(r.hash)) app.screen = 'home';
     } else if (r.kind === 'room') {
       if (r.code !== app.room) joinRoom(r.code);
     } else if (r.kind === 'watch') {
@@ -193,7 +196,7 @@
   // Beim Start: erst #replay= prüfen, dann #room=, dann Menüseite
   {
     const r = parseHash(location.hash);
-    if (r.kind === 'replay') showRoute(r);
+    if (r.kind === 'replay' || r.kind === 'handover') showRoute(r);
     else if (r.kind === 'room') joinRoom(r.code);
     else if (r.kind === 'watch') void watchRoom(r.code);
     else if (r.kind === 'menu') showRoute(r);
@@ -215,6 +218,9 @@
 <Header />
 
 <main class:play={app.screen === 'game' || app.screen === 'replay'} class:tabs={!BUSY_SCREENS.includes(app.screen)}>
+  {#if app.handoverError}
+    <p class="lazy-err" role="alert">{tr[app.handoverError]} <button type="button" onclick={() => (app.handoverError = null)}>{tr.handoverClose}</button></p>
+  {/if}
   {#if app.screen === 'home'}
     <Home />
   {:else if app.screen === 'localSetup'}

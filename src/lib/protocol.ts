@@ -170,7 +170,7 @@ export function isToken(x: unknown, len: number): x is string {
  * Version des Nachrichtenformats. Zusammen mit dem Hash der Spiellogik ergibt sie das
  * Kompatibilitätskennzeichen in `hello`: nur gleiche Kennzeichen spielen miteinander.
  */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 export const compatTag = (rulesHash: string): string => `p${PROTOCOL_VERSION}:${rulesHash}`;
 
 /** Sitz in einer Partie: Gastgeber oder Gast. */

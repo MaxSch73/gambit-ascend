@@ -12,6 +12,14 @@ export interface Net {
   onError?: (err: unknown) => void;
   readonly peerCount: number;
   readonly closed: boolean;
+  /** Nachricht an alle Peers im Raum, nicht nur an den aktiven (Übernahme durch ein neues Gerät, siehe handover.ts). */
+  sendAll(type: string, data: unknown): void;
+  /** Handler für Nachrichten von jedem Peer, auch von nicht aktiven; zweites Argument ist der Absender. Eingaben sind fremd. */
+  onAny(type: string, fn: (data: any, peerId: string) => void): void;
+  /** Wird aufgerufen, sobald irgendein Peer sichtbar wird (auch ohne aktiv zu werden). */
+  onPeer?: () => void;
+  /** Aktiven Peer wechseln: der bisherige wird gesperrt, `onJoin` läuft für den neuen. */
+  switchTo(peerId: string): void;
   /** Aktuellen Peer abweisen (bis zum Verlassen ignorieren) und zum nächsten wartenden wechseln. */
   skip(): void;
   leave(): void;
@@ -52,6 +60,9 @@ async function p2p(room: string): Promise<Net> {
       onLeave: () => {},
       get peerCount() { return 0; },
       get closed() { return true; },
+      sendAll: () => {},
+      onAny: () => {},
+      switchTo: () => {},
       skip: () => {},
       leave: () => {},
     };
@@ -66,6 +77,7 @@ async function p2p(room: string): Promise<Net> {
   const blocked = new Set<string>();
   const actions = new Map<string, MessageAction<any>>();
   const handlers = new Map<string, (d: any) => void>();
+  const anyHandlers = new Map<string, (d: any, peerId: string) => void>();
   const unsubs: (() => void)[] = [];
 
   const ensureAction = (type: string): MessageAction<any> => {
@@ -74,8 +86,9 @@ async function p2p(room: string): Promise<Net> {
       a = r.makeAction<any>(type);
       actions.set(type, a);
       const unsub = a.onMessage((d, ctx) => {
-        if (closed || !activePeer || ctx.peerId !== activePeer) return;
-        handlers.get(type)?.(d);
+        if (closed) return;
+        anyHandlers.get(type)?.(d, ctx.peerId);
+        if (activePeer && ctx.peerId === activePeer) handlers.get(type)?.(d);
       });
       unsubs.push(unsub);
     }
@@ -94,10 +107,31 @@ async function p2p(room: string): Promise<Net> {
         if (!closed) n.onError?.(err);
       }
     },
+    sendAll(type, data) {
+      if (closed) return;
+      try {
+        void ensureAction(type).send(plain(data)).catch((err) => {
+          if (!closed) n.onError?.(err);
+        });
+      } catch (err) {
+        if (!closed) n.onError?.(err);
+      }
+    },
     on(type, fn) {
       if (closed) return;
       handlers.set(type, fn);
       ensureAction(type);
+    },
+    onAny(type, fn) {
+      if (closed) return;
+      anyHandlers.set(type, fn);
+      ensureAction(type);
+    },
+    switchTo(id) {
+      if (closed || id === activePeer || !peers.has(id)) return;
+      if (activePeer) blocked.add(activePeer);
+      activePeer = id;
+      n.onJoin();
     },
     onJoin: () => {},
     onLeave: () => {},
@@ -114,6 +148,7 @@ async function p2p(room: string): Promise<Net> {
       closed = true;
       activePeer = null;
       handlers.clear();
+      anyHandlers.clear();
       actions.clear();
       for (const unsub of unsubs) {
         try { unsub(); } catch { /* ignore */ }
@@ -137,6 +172,7 @@ async function p2p(room: string): Promise<Net> {
     r.onPeerJoin(({ peerId }) => {
       if (closed) return;
       peers.add(peerId);
+      n.onPeer?.();
       promote();
     }),
     r.onPeerLeave(({ peerId }) => {
@@ -164,6 +200,7 @@ function local(room: string): Net {
   const ch = new BroadcastChannel(APP_ID + ':' + room);
   const selfId = randomId();
   const handlers = new Map<string, (d: any) => void>();
+  const anyHandlers = new Map<string, (d: any, peerId: string) => void>();
   let closed = false;
   let activePeer: string | null = null;
   const peers = new Set<string>();
@@ -199,9 +236,21 @@ function local(room: string): Net {
       if (closed) return;
       post({ from: selfId, to: activePeer ?? undefined, type, data: plain(data) });
     },
+    sendAll(type, data) {
+      post({ from: selfId, type, data: plain(data) });
+    },
     on(type, fn) {
       if (closed) return;
       handlers.set(type, fn);
+    },
+    onAny(type, fn) {
+      if (closed) return;
+      anyHandlers.set(type, fn);
+    },
+    switchTo(id) {
+      if (closed || id === activePeer || !peers.has(id)) return;
+      if (activePeer) blocked.add(activePeer);
+      pair(id);
     },
     onJoin: () => {},
     onLeave: () => {},
@@ -218,6 +267,7 @@ function local(room: string): Net {
       closed = true;
       activePeer = null;
       handlers.clear();
+      anyHandlers.clear();
       if (typeof removeEventListener === 'function') removeEventListener('pagehide', onPageHide);
       ch.onmessage = null;
       try { ch.postMessage({ from: selfId, type: '_leave' }); } catch { /* ignore */ }
@@ -233,6 +283,7 @@ function local(room: string): Net {
 
     if (m.type === '_join') {
       peers.add(from);
+      n.onPeer?.();
       if (activePeer === null && !blocked.has(from)) pair(from);
       else if (activePeer === from) post({ from: selfId, to: from, type: '_here' });
       return;
@@ -255,9 +306,9 @@ function local(room: string): Net {
       }
       return;
     }
-    if (activePeer === from && typeof m.type === 'string') {
-      handlers.get(m.type)?.(m.data);
-    }
+    if (typeof m.type !== 'string') return;
+    anyHandlers.get(m.type)?.(m.data, from);
+    if (activePeer === from) handlers.get(m.type)?.(m.data);
   };
 
   if (typeof addEventListener === 'function') addEventListener('pagehide', onPageHide);

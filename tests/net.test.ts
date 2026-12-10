@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { newGame, play, sanitizeLoadout, type Action, type Loadout } from '../src/core/chess.ts';
 import { connect, newRoomCode, parseRoom } from '../src/net.ts';
+import { base64UrlDecode, base64UrlEncode } from '../src/lib/replay.ts';
+import { checkTakeover, decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, HANDOVER_TTL_MS, makeTakeover } from '../src/lib/handover.ts';
 import {
   applyCatchup,
   checkSeatProof,
@@ -494,6 +496,152 @@ await test('local()-Transport: Idempotentes leave, pagehide-Aufräumen, Stale-Gu
     (globalThis as any).location = origLoc;
     (globalThis as any).addEventListener = origAdd;
     (globalThis as any).removeEventListener = origRem;
+  }
+});
+
+// ---------- Übergabe-Link (handover.ts) ----------
+
+const hoStart = { w: { name: 'A', loadout: NONE }, b: { name: 'B', loadout: NONE }, hostColor: 'w' as const };
+const hoActions: Action[] = [{ t: 'move', from: sq('e2'), to: sq('e4') }, { t: 'move', from: sq('e7'), to: sq('e5') }];
+const hoRec = () => {
+  const r = parseMatchRecord(JSON.parse(JSON.stringify({ id: makeNonce(), key: sha256Sync('hk'), start: hoStart, actions: hoActions, format: 'free', tc: '5+3', clock: { ms: { w: 1000, b: 2000 }, active: 'w', lastTick: 5, running: true } })));
+  assert.ok(r);
+  return r;
+};
+const NOW = 1_700_000_000_000;
+
+await test('Übergabe-Link: Kodieren und Dekodieren gibt Raum, Sitz und geprüften Spielstand zurück', () => {
+  const rec = hoRec();
+  const token = encodeHandover(rec, 'ab23cd', false, NOW);
+  assert.match(token, /^[A-Za-z0-9_-]+$/);
+  for (const input of [token, HANDOVER_HASH_PREFIX + token, 'https://x.test/?net=local' + HANDOVER_HASH_PREFIX + token + '&z=1']) {
+    const r = decodeHandover(input, NOW + 60_000);
+    assert.ok(r.ok);
+    assert.equal(r.room, 'ab23cd');
+    assert.equal(r.host, false);
+    assert.equal(r.rec.id, rec.id);
+    assert.equal(r.rec.key, rec.key);
+    assert.deepEqual(r.rec.actions, hoActions);
+    assert.equal(r.rec.state.ply, 2);
+    assert.equal(r.rec.tc, '5+3');
+    assert.deepEqual(r.rec.clock, rec.clock);
+  }
+  const h = decodeHandover(encodeHandover(rec, 'ab23cd', true, NOW), NOW);
+  assert.ok(h.ok && h.host);
+});
+
+await test('Übergabe-Link: manipulierte, abgeschnittene und regelwidrige Links werden abgewiesen', () => {
+  const rec = hoRec();
+  const token = encodeHandover(rec, 'ab23cd', false, NOW);
+  const err = (s: string) => { const r = decodeHandover(s, NOW); return r.ok ? 'ok' : r.error; };
+  assert.equal(err(''), 'invalid');
+  assert.equal(err('!!!'), 'invalid');
+  assert.equal(err(token.slice(0, -5)), 'invalid');
+  assert.equal(err(token.slice(0, 40) + (token[40] === 'A' ? 'B' : 'A') + token.slice(41)), 'invalid');
+  // Prüfsumme passt nicht mehr zum geänderten Inhalt (Raum ausgetauscht)
+  const json = new TextDecoder().decode(base64UrlDecode(token)!);
+  const swapped = base64UrlEncode(new TextEncoder().encode(json.replace('"ab23cd"', '"zz99zz"')));
+  assert.equal(err(swapped), 'invalid');
+  // Regelwidriger Zug mit passender Prüfsumme: play() lehnt ab
+  const illegal = { ...rec, actions: [{ t: 'move', from: sq('e2'), to: sq('e5') }] } as unknown as typeof rec;
+  assert.equal(err(encodeHandover(illegal, 'ab23cd', false, NOW)), 'invalid');
+  // Ungültiger Raumcode
+  assert.equal(err(encodeHandover(rec, 'AB/..', false, NOW)), 'invalid');
+});
+
+await test('Übergabe-Link: fremde Protokollversion, veraltete und beendete Partien', () => {
+  const rec = hoRec();
+  const token = encodeHandover(rec, 'ab23cd', false, NOW);
+  const err = (s: string, now = NOW) => { const r = decodeHandover(s, now); return r.ok ? 'ok' : r.error; };
+  assert.equal(err(token, NOW + HANDOVER_TTL_MS + 1), 'stale');
+  assert.equal(err(token, NOW + HANDOVER_TTL_MS - 1), 'ok');
+  // Link einer anderen Protokollversion (Prüfsumme dafür neu gebildet)
+  const parts = [PROTOCOL_VERSION + 1, 'ab23cd', 'g', NOW, { id: rec.id, key: rec.key, start: rec.start, actions: rec.actions, at: NOW }];
+  const foreign = base64UrlEncode(new TextEncoder().encode(JSON.stringify({ p: parts, c: sha256Sync('s27-handover|' + JSON.stringify(parts)).slice(0, 16) })));
+  assert.equal(err(foreign), 'version');
+  // Beendete Partie lässt sich nicht fortsetzen
+  const over = { ...rec, end: { winner: 'w', reason: 'resign' } } as unknown as typeof rec;
+  assert.equal(err(encodeHandover(over, 'ab23cd', false, NOW)), 'ended');
+});
+
+await test('Übernahme: nur wer den Sitz-Schlüssel kennt, beweist den Sitz (takeover)', () => {
+  const key = sha256Sync('hk');
+  const id = makeNonce();
+  const t = makeTakeover(key, id, 'g');
+  assert.equal(checkTakeover(key, id, t), 'g');
+  assert.equal(checkTakeover(sha256Sync('other'), id, t), null);
+  assert.equal(checkTakeover(key, makeNonce(), t), null);
+  assert.equal(checkTakeover(key, id, { ...t, seat: 'h' }), null);
+  assert.equal(checkTakeover(key, id, { ...t, nonce: makeNonce() }), null);
+  assert.equal(checkTakeover(key, id, null), null);
+  assert.equal(checkTakeover(key, id, { ...t, proof: 5 }), null);
+});
+
+await test('Netz: neues Gerät übernimmt den Sitz, der Gegner wechselt, das alte Gerät wird abgelöst', async () => {
+  const channels = new Map<string, Set<any>>();
+  class MockBC {
+    closed = false;
+    onmessage: ((ev: { data: any }) => void) | null = null;
+    name: string;
+    constructor(name: string) { this.name = name; (channels.get(name) ?? channels.set(name, new Set()).get(name)!).add(this); }
+    postMessage(data: any) {
+      const snap = JSON.parse(JSON.stringify(data));
+      for (const p of [...(channels.get(this.name) ?? [])]) if (p !== this) setTimeout(() => !p.closed && p.onmessage?.({ data: snap }), 0);
+    }
+    close() { this.closed = true; channels.get(this.name)?.delete(this); }
+  }
+  const orig = { bc: (globalThis as any).BroadcastChannel, loc: (globalThis as any).location };
+  (globalThis as any).BroadcastChannel = MockBC;
+  (globalThis as any).location = { search: '?net=local' };
+  const flush = () => new Promise<void>((r) => setTimeout(r, 30));
+  try {
+    const key = sha256Sync('hk');
+    const match = makeNonce();
+    const gotB: string[] = [];
+    const a = await connect('room9'); // altes Gerät (Gast)
+    const b = await connect('room9'); // Gegner (Gastgeber)
+    b.on('act', (d) => gotB.push('act:' + d.from));
+    await flush();
+    assert.equal(a.peerCount, 1);
+    a.send('act', { from: 'A' });
+    await flush();
+    assert.deepEqual(gotB, ['act:A']);
+
+    // Gegner übernimmt takeover nur mit gültigem Beweis und wechselt dann den aktiven Peer
+    let aSilenced = false;
+    a.onAny('takeover', (d) => { if (checkTakeover(key, match, d) === 'g') { aSilenced = true; a.leave(); } });
+    let bJoins = 0;
+    b.onJoin = () => bJoins++;
+    b.onAny('takeover', (d, peerId) => { if (checkTakeover(key, match, d) === 'g') b.switchTo(peerId); });
+
+    const c = await connect('room9'); // neues Gerät mit demselben Sitz
+    let cJoins = 0;
+    c.onJoin = () => cJoins++;
+    const gotC: string[] = [];
+    c.on('hello', (d) => gotC.push('hello:' + d.n));
+    await flush();
+    const forged = { match, seat: 'g', nonce: makeNonce(), proof: sha256Sync('x') };
+    c.sendAll('takeover', forged);
+    await flush();
+    assert.equal(aSilenced, false);
+    assert.equal(bJoins, 0);
+
+    c.sendAll('takeover', makeTakeover(key, match, 'g'));
+    await flush();
+    assert.equal(aSilenced, true);
+    assert.equal(a.closed, true);
+    assert.equal(bJoins, 1);
+    assert.equal(cJoins, 1);
+    c.send('act', { from: 'C' });
+    b.send('hello', { n: 7 });
+    await flush();
+    assert.deepEqual(gotB, ['act:A', 'act:C']);
+    assert.deepEqual(gotC, ['hello:7']);
+    c.leave();
+    b.leave();
+  } finally {
+    (globalThis as any).BroadcastChannel = orig.bc;
+    (globalThis as any).location = orig.loc;
   }
 });
 

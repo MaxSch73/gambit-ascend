@@ -42,6 +42,7 @@
     flipped,
     onact,
     onflip,
+    onhandover,
     onleave,
     leaveLabel,
     peerGone = false,
@@ -66,6 +67,8 @@
     flipped: boolean;
     onact: (a: Action) => void;
     onflip?: () => void;
+    /** Online ohne Konto: Übergabe-Link für ein anderes Gerät erzeugen. */
+    onhandover?: () => void;
     onleave: () => void;
     leaveLabel: string;
     peerGone?: boolean;
@@ -532,6 +535,7 @@
           <span class="bic"><Icon name="flip" /></span><span>{tr.flip}</span>
         </button>
       {/if}
+      {#if onhandover && !s.result && !replay}<button type="button" class="btn" onclick={onhandover}>{tr.handoverBtn}</button>{/if}
       <button type="button" class="btn" class:danger={confirmLeave && !s.result && !replay} onclick={leaveClick}>
         {confirmLeave && !s.result && !replay ? tr.confirmLeave : leaveLabel}
       </button>

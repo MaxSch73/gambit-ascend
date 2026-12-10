@@ -19,6 +19,11 @@ check('Replay-Link #replay= bleibt gültig', () => {
   assert.deepEqual(parseHash(h), { kind: 'replay', hash: h });
   assert.equal(formatHash(parseHash(h)), h);
 });
+check('Übergabe-Link #handover= wird erkannt und unverändert zurückgegeben', () => {
+  const h = '#handover=abc_-123';
+  assert.deepEqual(parseHash(h), { kind: 'handover', hash: h });
+  assert.equal(formatHash(parseHash(h)), h);
+});
 check('Menüseiten und Rätselmodus', () => {
   assert.deepEqual(parseHash('#bot'), { kind: 'menu', page: 'botSetup', mode: 'all' });
   assert.deepEqual(parseHash('#puzzles/daily'), { kind: 'menu', page: 'puzzles', mode: 'daily' });

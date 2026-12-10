@@ -19,7 +19,8 @@ export type NetErrorKey =
   | 'revealedAborted'
   | 'versionMismatch'
   | 'intruder'
-  | 'roomBusy';
+  | 'roomBusy'
+  | 'handedOver';
 
 /** Erkennt die Startsprache: Deutsch für de-Locales oder leer, Englisch für alle anderen. */
 export function detectLang(navLang?: string): Lang {
@@ -576,6 +577,15 @@ const DE = {
   errVersionMismatch: 'Ihr nutzt unterschiedliche Versionen des Spiels. Ladet beide die Seite neu.',
   errIntruder: 'Jemand, der nicht zu dieser Partie gehört, wollte beitreten und wurde abgewiesen.',
   errRoomBusy: 'In diesem Raum läuft schon eine Partie ohne dich. Erstelle einen neuen Raum.',
+  errHandedOver: 'Partie auf anderem Gerät fortgesetzt. Dieses Gerät sendet nichts mehr.',
+  handoverBtn: 'Auf anderem Gerät fortsetzen',
+  handoverWarn: 'Achtung: Der Übergabe-Link enthält deinen Sitz in dieser Partie. Jeder, der ihn öffnet, kann für dich ziehen, aufgeben und dieses Gerät ablösen. Schicke ihn nur dir selbst und öffne ihn nur auf deinem Gerät.',
+  handoverCopy: 'Übergabe-Link kopieren',
+  handoverClose: 'Schließen',
+  handoverInvalid: 'Dieser Übergabe-Link ist ungültig, unvollständig oder verändert. Die Partie wurde nicht geöffnet.',
+  handoverVersion: 'Dieser Übergabe-Link stammt aus einer anderen Version des Spiels. Erstelle auf dem alten Gerät einen neuen, nachdem beide Geräte die Seite neu geladen haben.',
+  handoverStale: 'Dieser Übergabe-Link ist abgelaufen (älter als ein Tag). Erstelle auf dem alten Gerät einen neuen.',
+  handoverEnded: 'Diese Partie ist schon beendet und lässt sich nicht fortsetzen.',
 
   // Ergebnisdialog & Spiel-Kopf
   resultAria: 'Partieergebnis',
@@ -1069,6 +1079,15 @@ const EN: Dict = {
   errVersionMismatch: 'You’re on different versions of the game. Both of you, please reload the page.',
   errIntruder: 'Someone who is not part of this match tried to join and was turned away.',
   errRoomBusy: 'A game without you is already running in this room. Create a new room.',
+  errHandedOver: 'Game continued on another device. This device no longer sends anything.',
+  handoverBtn: 'Continue on another device',
+  handoverWarn: 'Warning: the handover link contains your seat in this game. Anyone who opens it can move and resign for you, and takes over from this device. Send it only to yourself and open it only on your own device.',
+  handoverCopy: 'Copy handover link',
+  handoverClose: 'Close',
+  handoverInvalid: 'This handover link is invalid, incomplete or has been altered. The game was not opened.',
+  handoverVersion: 'This handover link comes from a different version of the game. Create a new one on the old device after both devices have reloaded the page.',
+  handoverStale: 'This handover link has expired (older than one day). Create a new one on the old device.',
+  handoverEnded: 'This game is already over and cannot be continued.',
 
   // Result dialog & game chrome
   resultAria: 'Game result',
@@ -1221,6 +1240,7 @@ export function netErrorText(key: NetErrorKey, lang: Lang): string {
     case 'versionMismatch': return d.errVersionMismatch;
     case 'intruder': return d.errIntruder;
     case 'roomBusy': return d.errRoomBusy;
+    case 'handedOver': return d.errHandedOver;
   }
 }
 

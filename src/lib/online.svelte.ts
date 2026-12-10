@@ -3,6 +3,7 @@
 import type { RankedRecord } from '../core/ranked';
 import type { NetErrorKey } from './i18n';
 import { play, sanitizeLoadout, other, type Color } from '../core/chess';
+import { decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, checkTakeover, makeTakeover } from './handover';
 import { applyCatchup, checkSeatProof, cleanName, commitLoadout, compatTag, deriveMatchKey, isToken, makeNonce, parseMatchRecord, seatProof, validateRemoteAct, verifyCommit, type MatchRecord, type MatchStart, type PlayerSide } from './protocol';
 import { combineMirrorSeed, seed960, createDraft, draftBan, draftPick, draftProgress, rollMirrorLoadout, type GameFormat } from './modes';
 import { clockAdvanceMove, clockRemaining, clockStop, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timeoutResult, type TimeControlId } from './clock';
@@ -36,6 +37,10 @@ let connSeq = 0;
 let myChal = '';
 let peerChal = '';
 let replied = false;
+// Auf diesem Gerät per Übergabe-Link geöffnet: beweist den Sitz per `takeover`, bis der Gegner uns übernommen hat.
+let takeover: ReturnType<typeof makeTakeover> | null = null;
+let takeoverUntil = 0;
+const TAKEOVER_MS = 30_000;
 
 // ---------- Online (online-hardening 100% bewahrt) ----------
 // Ablauf: `hello` (Commitment, Herausforderung, Partie-ID) -> beim Start `reveal-req`/`reveal-res`/`start`.
@@ -134,6 +139,7 @@ export async function openRoom(code: string, host: boolean) {
   app.starting = false;
   app.netErrorKey = null;
   app.netKind = null;
+  app.handedOver = false;
   app.game = null;
   resetMatchExtras('none');
 
@@ -165,6 +171,13 @@ export async function openRoom(code: string, host: boolean) {
   }
   app.net = connNet;
   app.netKind = connNet.kind;
+
+  const sendTakeover = () => {
+    if (gen !== roomGen || !takeover || Date.now() > takeoverUntil || app.peerConnected) return;
+    connNet.sendAll('takeover', takeover);
+  };
+  connNet.onPeer = sendTakeover;
+  sendTakeover();
 
   connNet.onError = () => {
     if (gen !== roomGen) return;
@@ -260,6 +273,7 @@ export async function openRoom(code: string, host: boolean) {
     if (gen !== roomGen || app.peerConnected || !g?.id || !g.key || !d || d.match !== g.id) return;
     if (!checkSeatProof(g.key, myChal, app.isHost ? 'g' : 'h', d.proof)) return rejectPeer(connNet);
     clearTimeout(app.admitTimer);
+    takeover = null;
     app.peerConnected = true;
     app.peerGone = false;
     app.disconnectedAt = null;
@@ -267,6 +281,17 @@ export async function openRoom(code: string, host: boolean) {
     app.peerN = Number.isInteger(d.n) && d.n >= 0 ? d.n : g.actions.length;
     sendResume(connNet);
     maybeCatchup(connNet);
+  });
+
+  // Übergabe: Wer den Sitz-Schlüssel kennt, löst das Gerät desselben Sitzes ab. Gleicher Sitz = wir sind das alte Gerät
+  // (stumm schalten); anderer Sitz = der Gegner wechselt das Gerät (neuestes Gerät übernehmen).
+  connNet.onAny('takeover', (d, peerId) => {
+    const g = app.game;
+    if (gen !== roomGen || !g?.id || !g.key || g.s.result) return;
+    const seat = checkTakeover(g.key, g.id, d);
+    if (!seat) return;
+    if (seat === (app.isHost ? 'h' : 'g')) supersede(connNet);
+    else connNet.switchTo(peerId);
   });
 
   connNet.on('catchup', (d) => { actQueue = actQueue.then(() => onCatchup(d)); });
@@ -542,6 +567,63 @@ export async function openRoom(code: string, host: boolean) {
   });
 }
 
+/** Dieses Gerät wurde abgelöst: Verbindung schließen, nichts mehr senden, Hinweis zeigen. */
+function supersede(cur: Net) {
+  roomGen++;
+  clearTimeout(app.admitTimer);
+  clearTimeout(app.startTimer);
+  cur.leave();
+  app.net = null;
+  app.handedOver = true;
+  app.netErrorKey = 'handedOver';
+  app.peerConnected = false;
+  app.drawOffer = 'none';
+  app.disconnectedAt = null;
+  if (app.clock) app.clock = clockStop(app.clock, Date.now());
+}
+
+const currentRecord = (): MatchRecord | null => {
+  const g = app.game;
+  if (!g?.id || !g.key || !g.start || !app.room) return null;
+  const c = app.clock;
+  return {
+    id: g.id, key: g.key, start: g.start, actions: g.actions, at: Date.now(), end: g.s.result, format: g.format, tc: g.tc,
+    ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running } } : {}),
+  };
+};
+
+/** Übergabe-Link der laufenden Online-Partie; nur ohne Konto (nicht gewertet) und solange die Partie läuft. */
+export function createHandoverLink(): string | null {
+  const g = app.game;
+  const rec = currentRecord();
+  if (!rec || !g || g.s.result || rankedOn(g) || app.handedOver) return null;
+  return location.origin + location.pathname + location.search + HANDOVER_HASH_PREFIX + encodeHandover(rec, app.room, app.isHost, Date.now());
+}
+
+/** Übergabe-Link öffnen: Stand komplett über play() prüfen, lokal speichern, dann mit dem Sitznachweis dem Raum beitreten. */
+export function acceptHandover(hash: string): boolean {
+  const res = decodeHandover(hash, Date.now());
+  if (!res.ok) {
+    app.handoverError = ({ invalid: 'handoverInvalid', version: 'handoverVersion', stale: 'handoverStale', ended: 'handoverEnded' } as const)[res.error];
+    history.replaceState(null, '', location.pathname + location.search);
+    return false;
+  }
+  app.handoverError = null;
+  const { room, host, rec } = res;
+  // Ein längerer eigener Stand auf diesem Gerät geht vor (Link geöffnet, obwohl hier schon weitergespielt wurde)
+  const own = readJson(recKey(room, host), null, parseMatchRecord);
+  if (!(own && own.id === rec.id && own.actions.length >= rec.actions.length)) {
+    const { state: _state, ...plain } = rec;
+    writeJson(recKey(room, host), plain);
+  }
+  if (host) writeSession('s27:host:' + room, '1');
+  takeover = makeTakeover(rec.key, rec.id, host ? 'h' : 'g');
+  takeoverUntil = Date.now() + TAKEOVER_MS;
+  history.replaceState(null, '', location.pathname + location.search + '#room=' + room);
+  joinRoom(room);
+  return true;
+}
+
 export function hostStart(hostColor: Color) {
   if (!app.isHost || !app.peerConnected || app.peerGone || app.starting || !app.net) return;
   if (app.game?.id && !app.game.s.result) return;
@@ -601,6 +683,8 @@ export function hostStart(hostColor: Color) {
 
 export function leave() {
   roomGen++;
+  takeover = null;
+  app.handedOver = false;
   cancelBot();
   clearTimeout(app.startTimer);
   clearTimeout(app.botDraftTimer);
@@ -646,13 +730,9 @@ export function share() {
 export function initOnlineEffects() {
   // Online-Partie nach jeder Aktion speichern, damit Neuladen oder Tab-Schließen sie nicht beendet.
   $effect(() => {
-    const g = app.game;
-    if (!g?.id || !g.key || !g.start || !app.room) return;
-    const c = app.clock;
-    const rec: MatchRecord = {
-      id: g.id, key: g.key, start: g.start, actions: g.actions, at: Date.now(), end: g.s.result, format: g.format, tc: g.tc,
-      ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running } } : {}),
-    };
+    const rec = currentRecord();
+    // Abgelöst: der Stand gehört jetzt dem anderen Gerät
+    if (!rec || app.handedOver) return;
     writeJson(recKey(app.room, app.isHost), rec);
   });
 
