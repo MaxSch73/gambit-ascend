@@ -20,8 +20,12 @@ import {
   actionMatches,
   buildPuzzleState,
   getPuzzle,
+  judgeStep,
   parseSq,
+  solve,
+  TUTORIAL_PUZZLES,
 } from '../src/lib/puzzles.ts';
+import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { POOL, dailyPuzzle, nextStreak, rushOrder } from '../src/lib/rushPuzzles.ts';
 
 let count = 0;
@@ -436,6 +440,25 @@ test('Pool: generierte Rätsel sind legal, Tagesrätsel stabil, Serie zählt ric
   assert.equal(nextStreak({ day: 8, streak: 4 }, 11).streak, 1);
   assert.equal(nextStreak(null, 11).streak, 1);
   assert.equal(new Set(rushOrder(POOL).map((p) => p.id)).size, POOL.length);
+});
+
+test('Jedes Rätsel (Liste, Tutorial, Grundkurs, Rush-Pool) ist über judgeStep lösbar, wie in der Oberfläche', () => {
+  for (const p of [...POOL, ...TUTORIAL_PUZZLES, ...BASICS_TASKS]) {
+    assert.ok(solve(p), `${p.id}: Musterlösung endet nicht mit „gelöst“`);
+  }
+});
+
+test('judgeStep: falsche Aktion bleibt ohne Folgen, Antwort vor dem nächsten Schritt, letzter Schritt löst', () => {
+  const multi = PUZZLES.find((p) => p.steps.length > 1 && p.steps[0].reply)!;
+  const s0 = buildPuzzleState(multi.setup);
+  const wrong = legalActions(s0).find((a) => !multi.steps[0].accept.some((ok) => actionMatches(ok, a)))!;
+  assert.deepEqual(judgeStep(multi, 0, s0, wrong), { kind: 'wrong' });
+  const r = judgeStep(multi, 0, s0, multi.steps[0].accept[0]);
+  assert.equal(r.kind, 'reply');
+  assert.ok(r.kind === 'reply' && actionMatches(r.reply, multi.steps[0].reply!));
+  assert.deepEqual(judgeStep(multi, multi.steps.length, s0, wrong), { kind: 'wrong' }, 'Schritt außerhalb der Aufgabe');
+  const one = PUZZLES.find((p) => p.steps.length === 1)!;
+  assert.equal(judgeStep(one, 0, buildPuzzleState(one.setup), one.steps[0].accept[0]).kind, 'solved');
 });
 
 console.log(`ALLE ${count} Puzzle-Tests bestanden.`);

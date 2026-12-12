@@ -1,6 +1,7 @@
 // Handgefertigte Taktik-Puzzles: zuerst eines pro Karte, danach weitere Motive und Kartenkombinationen.
 // Abgestimmt auf die ausbalancierten Gambit-Ascend-Regeln (ohne DOM, rein und deterministisch).
 import {
+  play,
   sanitizeLoadout,
   type Action,
   type Color,
@@ -946,6 +947,45 @@ export function actionMatches(a: Action, b: Action): boolean {
   if (a.t === 'hero' && b.t === 'hero') return a.from === b.from && (a.target ?? null) === (b.target ?? null);
   if (a.t === 'champ' && b.t === 'champ') return a.from === b.from && a.to === b.to;
   return false;
+}
+
+/** Ergebnis eines Lösungsversuchs, siehe `judgeStep`. */
+export type StepResult =
+  /** Nicht die gesuchte Aktion (oder die Aufgabe ist schon fertig): Stellung bleibt. */
+  | { kind: 'wrong' }
+  /** Richtig, der Gegner antwortet noch: nach `reply` geht es mit dem nächsten Schritt weiter. */
+  | { kind: 'reply'; after: State; reply: Action }
+  /** Richtig, gleich der nächste eigene Schritt (ohne Gegnerantwort). */
+  | { kind: 'next'; after: State }
+  /** Richtig, und es war der letzte Schritt. */
+  | { kind: 'solved'; after: State };
+
+/**
+ * Bewertet Aktion `a` im Schritt `stepIdx` eines Rätsels in Stellung `s`. Rein: spielt die Aktion über `play()`,
+ * die Gegnerantwort spielt der Aufrufer (verzögert) selbst. Eine Antwort hat Vorrang vor „gelöst“.
+ */
+export function judgeStep(p: Puzzle, stepIdx: number, s: State, a: Action): StepResult {
+  const step = p.steps[stepIdx];
+  if (!step || !step.accept.some((ok) => actionMatches(ok, a))) return { kind: 'wrong' };
+  const after = play(s, a);
+  if (!after) return { kind: 'wrong' };
+  if (step.reply) return { kind: 'reply', after, reply: step.reply };
+  return stepIdx + 1 < p.steps.length ? { kind: 'next', after } : { kind: 'solved', after };
+}
+
+/** Spielt die Musterlösung (je erste akzeptierte Aktion samt Antworten) durch `judgeStep`: Endstellung oder null. */
+export function solve(p: Puzzle): State | null {
+  let s = buildPuzzleState(p.setup);
+  for (let i = 0; i < p.steps.length; i++) {
+    const r = judgeStep(p, i, s, p.steps[i].accept[0]);
+    if (r.kind === 'wrong') return null;
+    if (r.kind === 'solved') return i === p.steps.length - 1 ? r.after : null;
+    if (r.kind === 'next') { s = r.after; continue; }
+    const after = play(r.after, r.reply);
+    if (!after) return null;
+    s = after;
+  }
+  return null;
 }
 
 /** Baut einen vollständigen, deterministischen Spielzustand aus einem Puzzle-Setup. */

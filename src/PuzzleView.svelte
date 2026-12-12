@@ -4,7 +4,7 @@
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { CHAMPS, EVOS, HEROES, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
   import { BASICS_KEY, BASICS_TASKS, lessonStartingWith } from './lib/basics';
-  import { PUZZLES, TUTORIAL_PUZZLES, actionMatches, buildPuzzleState, type CardSlot, type Puzzle } from './lib/puzzles';
+  import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, type CardSlot, type Puzzle } from './lib/puzzles';
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, nextStreak, rushOrder } from './lib/rushPuzzles';
   import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
@@ -228,11 +228,8 @@
 
   function handleAct(a: Action) {
     if (!canAct) return;
-    const step = puzzle.steps[stepIdx];
-    if (!step) return;
-
-    const accepted = step.accept.some((ok) => actionMatches(ok, a));
-    if (!accepted) {
+    const r = judgeStep(puzzle, stepIdx, s, a);
+    if (r.kind === 'wrong') {
       sel = null;
       abil = null;
       hoverAbil = null;
@@ -248,16 +245,15 @@
       return;
     }
 
-    const next = play(s, a);
-    if (!next) return;
+    const next = r.after;
     gameEvents(s, next).forEach((e, i) => sfx(e, i * 0.08));
     s = next;
     sel = null;
     abil = null;
     hoverAbil = null;
 
-    if (step.reply) {
-      const replyAct = step.reply;
+    if (r.kind === 'reply') {
+      const replyAct = r.reply;
       const targetPuzzleId = puzzle.id;
       feedback = 'replying';
       clearTimeout(replyTimer);
@@ -274,7 +270,7 @@
       return;
     }
 
-    if (stepIdx + 1 < puzzle.steps.length) {
+    if (r.kind === 'next') {
       stepIdx += 1;
       feedback = 'idle';
     } else {
