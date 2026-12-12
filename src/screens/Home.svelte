@@ -1,11 +1,16 @@
 <script lang="ts">
-  // Startseite: Gegner, Bedenkzeit, Start. Darunter Einführung (Neue) bzw. Nochmal (Wiederkehrende). Karten und Name unter den Optionen, Kartenfächer unter Lernen.
+  // Startseite: Gegner, Karten, Bedenkzeit, Start, andere Spielarten. Daneben bzw. darunter Einführung (Neue) bzw. Weiterspielen (Wiederkehrende).
+  // Die Karten stehen sichtbar über dem Startknopf; Antippen öffnet die Wahl als Blatt am angetippten Platz.
   import Picker from '../Picker.svelte';
+  import BottomSheet from '../lib/BottomSheet.svelte';
+  import CardDiagram from '../lib/CardDiagram.svelte';
+  import Icon, { type IconName } from '../lib/Icon.svelte';
   import BotPortrait from '../lib/BotPortrait.svelte';
   import OnboardingHub from './OnboardingHub.svelte';
   import { onlineEnabled } from '../lib/account.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { t, timeControlName } from '../lib/i18n';
+  import { champCopy, evoCopy, heroCopy, t, timeControlName } from '../lib/i18n';
+  import type { Kind } from '../core/chess';
   import { BOTS, botById } from '../lib/bots';
   import { CHAPTERS } from '../lib/campaign';
   import { TIME_CONTROLS } from '../lib/clock';
@@ -34,6 +39,17 @@
   );
   const rematch = $derived(returning && app.lastBot ? botById(app.lastBot) : null);
   const hasAfter = $derived(!onb.skipped || again.length > 0 || !!rematch);
+
+  type Slot = 'evo' | 'hero' | 'champ';
+  const cardName = (slot: Slot, k: Kind) =>
+    slot === 'evo' ? evoCopy(k, prefs.lang)?.name : slot === 'hero' ? heroCopy(k, prefs.lang)?.name : champCopy(k as 'k' | 'q', prefs.lang).name;
+  const slots = $derived(
+    ([['evo', tr.slotEvo, 'chevron'], ['hero', tr.slotHero, 'diamond'], ['champ', tr.slotChamp, 'crown']] as [Slot, string, IconName][]).map(([id, title, icon]) => {
+      const k = app.loadout[id];
+      return { id, title, icon, k, name: k ? cardName(id, k) ?? '' : null };
+    }),
+  );
+  let sheet = $state<Slot | null>(null);
 </script>
 
 <section class="home" class:two={hasAfter}>
@@ -59,6 +75,22 @@
     </div>
     <p class="style">{botById(app.botId).style[prefs.lang]}</p>
 
+    <div class="loadout" role="group" aria-labelledby="home-cards">
+      <div class="lhead">
+        <span class="lbl" id="home-cards">{tr.homeCards}</span>
+        <button type="button" class="edit" onclick={() => (sheet = 'evo')}>{tr.homeCardsEdit}</button>
+      </div>
+      <div class="slots">
+        {#each slots as s (s.id)}
+          <button type="button" class="slot {s.id}" class:empty={!s.k} aria-label="{s.title}: {s.name ?? tr.emptySlot}" onclick={() => (sheet = s.id)}>
+            {#if s.k}<span class="dg" aria-hidden="true"><CardDiagram slot={s.id} kind={s.k} size={32} /></span>{/if}
+            <span class="st"><span class="ic"><Icon name={s.icon} /></span>{s.title}</span>
+            <b>{s.name ?? tr.emptySlot}</b>
+          </button>
+        {/each}
+      </div>
+    </div>
+
     <div class="startrow">
       <div class="time" role="radiogroup" aria-label={tr.timeControlLabel}>
         <span aria-hidden="true">{tr.timeControlLabel}</span>
@@ -69,6 +101,16 @@
         </div>
       </div>
       <button type="button" id="start-bot" class="btn" onclick={quickStartBot}>{tr.startMatch}</button>
+    </div>
+
+    <div class="alt">
+      <h2 class="lbl">{tr.homeOther}</h2>
+      <div class="list">
+        <a class="li" href="#online"><b>{tr.modeOnlineTitle}</b><small>{tr.modeOnlineDesc}</small></a>
+        <a class="li" href="#local"><b>{tr.modeLocalTitle}</b><small>{tr.modeLocalDesc}</small></a>
+        {#if onlineEnabled}<a class="li" href="#ranked"><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>{/if}
+      </div>
+      <p class="opts"><a href="#bot">{tr.homeMoreOptions}</a></p>
     </div>
   </div>
 
@@ -94,24 +136,12 @@
     </div>
   {/if}
 
-  <div class="opt">
-    <details class="picks">
-      <summary>{tr.homeCardsName}</summary>
+  {#if sheet}
+    <BottomSheet title={tr.homeCardsName} onclose={() => (sheet = null)}>
       <label class="nameb">{tr.yourName} <input bind:value={app.name} maxlength="20" /></label>
-      <p class="cardsl">{tr.homeCards}</p>
-      <Picker bind:loadout={app.loadout} color="w" />
-    </details>
-    <p class="opts"><a href="#bot">{tr.homeMoreOptions}</a></p>
-  </div>
-
-  <div class="more">
-    <h2 class="h2">{tr.homeOther}</h2>
-    <div class="list">
-      <a class="li" href="#local"><b>{tr.modeLocalTitle}</b><small>{tr.modeLocalDesc}</small></a>
-      <a class="li" href="#online"><b>{tr.modeOnlineTitle}</b><small>{tr.modeOnlineDesc}</small></a>
-      {#if onlineEnabled}<a class="li" href="#ranked"><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>{/if}
-    </div>
-  </div>
+      <Picker bind:loadout={app.loadout} color="w" start={sheet} />
+    </BottomSheet>
+  {/if}
 
   <p class="legal">
     {tr.p2pNote}
@@ -123,7 +153,7 @@
   .home { max-width: 1000px; margin: 0 auto; text-align: center; }
   /* Breit: Start links, Einführung bzw. Nochmal rechts. Ohne zweiten Block bleibt eine Spalte. */
   .home.two { max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 48px; }
-  .home.two > :is(h1, .opt, .more, .legal) { grid-column: 1 / -1; }
+  .home.two > :is(h1, .opt, .legal) { grid-column: 1 / -1; }
   .after { text-align: left; }
   .after :global(.hub) { margin: 0 auto 18px; max-width: none; }
   .after :global(.steps) { grid-template-columns: 1fr; }
@@ -144,10 +174,42 @@
   .bot em { position: absolute; top: -9px; font: 700 12px var(--ui); font-style: normal; padding: 2px 9px; border-radius: var(--r-pill); background: var(--evo); color: var(--on-evo); white-space: nowrap; }
   .nm { font-weight: 700; }
   .elo { font: 500 12px var(--mono); color: var(--muted); }
-  .style { color: var(--muted); font-size: 14px; margin: 0 0 20px; min-height: 1.4em; }
+  .style { color: var(--muted); font-size: 14px; margin: 0 0 18px; min-height: 1.4em; }
+  /* Deine Karten: drei Plätze in den Mechanik-Farben, direkt über dem Start */
+  .lbl { font: 600 13px var(--ui); color: var(--muted); margin: 0; }
+  .loadout { max-width: 520px; margin: 0 auto 18px; text-align: left; }
+  .lhead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+  .edit { all: unset; cursor: pointer; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; padding: 10px 2px; margin: -10px -2px; }
+  .edit:hover { color: var(--ink); }
+  .edit:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; border-radius: var(--r-s); }
+  .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .loadout { container-type: inline-size; }
+  .slot {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; column-gap: 8px; row-gap: 1px;
+    min-height: 60px; padding: 8px 10px 8px 8px; text-align: left; cursor: pointer; color: var(--ink);
+    border-radius: var(--r-m); border: 1px solid var(--line); background: var(--panel);
+    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
+  }
+  .slot:hover { background: var(--panel-2); }
+  .slot .dg { grid-row: 1 / 3; display: grid; }
+  .slot.empty { border-style: dashed; padding-left: 12px; grid-template-columns: minmax(0, 1fr); }
+  .slot .st { display: flex; align-items: center; gap: 5px; font: 700 12px var(--ui); }
+  .slot .ic { width: 11px; height: 11px; flex: none; }
+  .slot.evo .st { color: var(--evo-hi); }
+  .slot.hero .st { color: var(--hero-hi); }
+  .slot.champ .st { color: var(--champ-hi); }
+  .slot.hero .ic, .slot.champ .ic { --icon-rim: currentColor; }
+  .slot b { font-weight: 600; font-size: 14px; line-height: 1.25; hyphens: auto; overflow-wrap: break-word; }
+  /* Zu schmal für Diagramm und Namen nebeneinander: nur Platz und Name */
+  @container (max-width: 439px) {
+    .slot { grid-template-columns: minmax(0, 1fr); padding: 8px 10px; }
+    .slot .dg { display: none; }
+    .slot b { font-size: 13px; }
+  }
+  .slot.empty b { font-weight: 500; color: var(--muted); }
   .startrow { display: flex; gap: 16px; justify-content: center; align-items: center; flex-wrap: wrap; }
   .nameb { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); margin: 4px 0 10px; }
-  input { padding: 11px 14px; border-radius: var(--r-pill); border: 2px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; width: 160px; }
+  input { padding: 11px 14px; border-radius: var(--r-pill); border: 2px solid var(--line); background: var(--panel-2); color: var(--ink); font: inherit; font-size: 16px; width: 180px; }
   .time { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
   .time div { display: flex; gap: 6px; }
   .time button { cursor: pointer; }
@@ -160,10 +222,8 @@
   .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--evo-edge); }
   .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--evo-edge); }
   .opt { max-width: 760px; margin: 10px auto 0; text-align: left; }
-  .picks summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-size: 14px; color: var(--ink); text-decoration: underline; }
-  .cardsl { margin: 4px 0 8px; font-size: 14px; color: var(--muted); }
-  .opts { margin: 0 0 18px; font-size: 14px; }
-  .opts a { color: var(--muted); }
+  .opts { margin: 4px 0 0; font-size: 14px; }
+  .opts a { color: var(--muted); display: inline-flex; align-items: center; min-height: 44px; }
   .again { margin: 0 0 18px; text-align: left; }
   .rowc { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
   .mini {
@@ -177,12 +237,13 @@
   .mini small { color: var(--muted); font-size: 13px; }
   .mini span { font: 700 12px var(--ui); color: var(--evo-hi); }
   /* Auftritt der Startseite: Blöcke steigen nacheinander auf, Bots einzeln */
-  .home :is(h1, .h2, .style, .startrow, .opt, .again, .more) { animation: rise .6s var(--ease) backwards; }
+  .home :is(h1, .h2, .style, .loadout, .startrow, .alt, .opt, .again) { animation: rise .6s var(--ease) backwards; }
   .home .h2 { animation-delay: .08s; }
   .home .style { animation-delay: .22s; }
-  .home .startrow { animation-delay: .26s; }
-  .home .opt { animation-delay: .32s; }
-  .home :is(.again, .more) { animation-delay: .36s; }
+  .home .loadout { animation-delay: .24s; }
+  .home .startrow { animation-delay: .28s; }
+  .home :is(.alt, .opt) { animation-delay: .32s; }
+  .home .again { animation-delay: .36s; }
   .bot { animation: rise .5s var(--ease) backwards; animation-delay: calc(.1s + var(--i, 0) * 45ms); }
   .bot:hover { transform: translateY(-3px); }
   .bot :global(svg), .bot :global(img) { transition: transform var(--dur-m) var(--ease); }
@@ -191,24 +252,26 @@
   h1 .evo { animation-delay: .15s; }
   h1 .hero { animation-delay: .27s; }
   h1 .champ { animation-delay: .39s; }
-  .btn { animation: rise .6s var(--ease) .26s backwards, glow 2.4s var(--ease) 1.2s 2; }
+  .btn { animation: rise .6s var(--ease) .28s backwards, glow 2.4s var(--ease) 1.2s 2; }
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
   @keyframes pop { from { opacity: 0; transform: translateY(.35em) scale(.85); } }
   @keyframes glow { 50% { transform: scale(1.04); } }
   :global(.no-motion) :is(.home *, .bot, h1 em, .btn) { animation: none; }
   @media (prefers-reduced-motion: reduce) { :is(.home *, .bot, h1 em, .btn) { animation: none; } .btn, .bot, .bot :global(*) { transition: none; } }
-  .more { text-align: left; max-width: 760px; margin: 26px auto 0; }
+  /* Andere Spielarten: auf allen Breiten direkt unter dem Start, ruhiger als der Startblock */
+  .alt { text-align: left; max-width: 520px; margin: 30px auto 0; }
+  .alt .lbl { margin-bottom: 6px; }
   .list { display: grid; border-top: 1px solid var(--line); }
-  .li { display: grid; gap: 2px; align-items: center; padding: 14px 8px; min-height: 72px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+  .li { display: grid; gap: 2px; align-items: center; padding: 12px 8px; min-height: 60px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); }
   .li { transition: background-color var(--dur-m) var(--ease); }
   .li:hover { background: var(--panel-2); }
-  .li b { font-weight: 600; font-size: 17px; }
+  .li b { font-weight: 600; font-size: 16px; }
   .li small { color: var(--muted); font-size: 14px; line-height: 1.35; }
   .legal { margin: 30px 0 0; font-size: 13px; color: var(--muted); text-align: center; }
   .legal a { color: inherit; display: inline-block; padding: 6px 4px; margin-left: 2px; }
   .opts a { display: inline-block; padding: 8px 0; }
-  .more { display: none; }
-  @media (max-width: 899px) { .more { display: block; } }
+  /* Einspaltig: Einführung bzw. Weiterspielen mit Luft unter den Spielarten */
+  @media (max-width: 899px) { .after { margin-top: 36px; } }
   @media (min-width: 900px) {
     .home.two { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
     .home.two > .start { grid-column: 1; }
@@ -224,5 +287,9 @@
     .time div { gap: 4px; justify-content: space-between; }
     .time button { padding: 0 9px; flex: 1; }
     .startrow .btn { width: 100%; max-width: 340px; padding: 13px 40px; }
+    .loadout, .alt { max-width: 340px; }
+    .loadout { margin-bottom: 14px; }
+    .slots { gap: 6px; }
+    .slot { min-height: 56px; }
   }
 </style>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { EVOS, HEROES, CHAMPS, CHAMP_FIRST_PLY, type Loadout, type Kind, type Color } from './core/chess';
+  import { untrack } from 'svelte';
   import { prefs } from './lib/prefs.svelte';
   import {
     champCopy, champMetaText, evoCopy, evoMetaText, heroCopy, heroMetaText,
@@ -8,7 +9,7 @@
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
 
-  let { loadout = $bindable(), color = 'w', readonly = false }: { loadout: Loadout; color?: Color; readonly?: boolean } = $props();
+  let { loadout = $bindable(), color = 'w', readonly = false, start = 'evo' }: { loadout: Loadout; color?: Color; readonly?: boolean; start?: 'evo' | 'hero' | 'champ' } = $props();
 
   type Slot = 'evo' | 'hero' | 'champ';
   type Opt = { k: Kind; name: string; meta: string; text: string; cost?: string };
@@ -64,7 +65,8 @@
   const presets = $derived(PRESET_DEFS.map((p) => ({ name: presetName(p.id, prefs.lang), l: p.l })));
   const same = (a: Loadout, b: Loadout) => a.evo === b.evo && a.hero === b.hero && a.champ === b.champ;
 
-  let tab = $state<Slot>('evo');
+  // Schmale Ansicht: mit diesem Reiter öffnen (Startseite öffnet am angetippten Kartenplatz)
+  let tab = $state<Slot>(untrack(() => start));
   function pick(slot: Slot, k: Kind | null) {
     if (readonly) return;
     loadout = { ...loadout, [slot]: k } as Loadout;
