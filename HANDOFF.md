@@ -1,10 +1,15 @@
-# Übergabe an die nächste Session (10. Dezember 2026)
+# Übergabe an die nächste Session (12. Dezember 2026)
 
 Die Aufgaben aus [docs/PROMPT-NAECHSTE-SESSION.md](docs/PROMPT-NAECHSTE-SESSION.md) sind abgearbeitet (Abschnitt „Zuletzt erledigt“). Die Entscheidungen des Nutzers darin gelten weiter.
 
 Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) und [STAND.md](STAND.md) lesen. Agenten arbeiten direkt auf `main`, jeder Push geht live. Was wann gebaut wurde, steht in `git log`.
 
 ## Zuletzt erledigt
+- **Balance-Messungen #36 (12. Dezember 2026)**: Bericht 4 unter [docs/balance/2026-12-12-bericht-4.md](docs/balance/2026-12-12-bericht-4.md), Laufausgaben daneben.
+  - `--mixed=draft` tauscht jetzt die Farben je Paar (gleiche Eröffnung und Draft) und trennt Weiß-Punkte und Punkte des ersten Draft-Platzes (`splitDraft` in `scripts/sim-lib.ts`, Test in `tests/sim.test.ts`).
+  - Ergebnis: Weiß 1 bis 3 Punkte vorn, erster Draft-Platz ohne eigenen Vorteil (mit zufälligen Picks), Champion ab Halbzug 14/16/18 ohne Wirkung. Keine Karten- oder Regeländerung.
+  - Offen für den Maintainer: Kaiserin bei Bot weak 61 bis 62 % (Monarch 44 %), in allen drei Läufen. Entscheidung nach echten Partien (#7).
+  - Ungeprüft: Lauf mit anderem Seed (die drei Läufe teilen Eröffnungen und Drafts).
 - **Retro zu Spec #17 und Architektur-Review (10. Dezember 2026)**: alle Retro-Punkte und die fünf Kandidaten des Architektur-Reviews erledigt, Überblick in `STAND.md` unter „Architektur-Umbau“.
   - Retro: Schema-Check vor dem Deploy, statischer Schema-Test, PGlite-Test, `CODING_STANDARDS.md`, Git-Regel für Skills mit Branches, `.gitattributes` (LF).
   - Kandidaten 1–4: Zugprotokoll (`rankedLog.ts`), Raum (`room.ts`), `matchStart`, `mergeRecords`; Kandidat 5 ohne Umbau geschlossen (ADR 0002). Edge Function `ranked` danach vom Nutzer neu deployt.
