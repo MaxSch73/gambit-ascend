@@ -47,12 +47,11 @@
 {:else}
   <section class="wait">
     <p>{tr.watchWaiting}</p>
-    <button type="button" class="ghost" onclick={() => leaveWatch()}>{tr.watchLeave}</button>
+    <button type="button" class="btn-ghost" onclick={() => leaveWatch()}>{tr.watchLeave}</button>
   </section>
 {/if}
 
 <style>
   .wait { max-width: 520px; margin: 60px auto; text-align: center; color: var(--muted); display: grid; gap: 16px; justify-items: center; }
-  .ghost { min-height: 44px; padding: 0 18px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; font: 600 15px var(--ui); }
   .res { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; padding: 10px 18px; border-radius: var(--r-pill); background: var(--panel-2); border: 1px solid var(--line); font-size: 15px; z-index: 20; }
 </style>

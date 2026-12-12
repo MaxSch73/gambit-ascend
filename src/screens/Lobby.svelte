@@ -34,12 +34,12 @@
     <div class="share">
       <input class="linkin" readonly value={app.link} bind:this={app.linkEl} onfocus={(e) => e.currentTarget.select()} aria-label={tr.inviteLinkAria} />
       <div class="row tight">
-        <button type="button" class="ghost ib" onclick={copy}>
+        <button type="button" class="btn-ghost btn-sm ib" onclick={copy}>
           <span class="ico"><Icon name={app.copyFeedback ? 'check' : 'link'} /></span>
           {app.copyFeedback || tr.copyLink}
         </button>
         {#if app.canShare}
-          <button type="button" class="ghost ib" onclick={share}>
+          <button type="button" class="btn-ghost btn-sm ib" onclick={share}>
             <span class="ico"><Icon name="share" /></span>{tr.share}
           </button>
         {/if}
@@ -47,7 +47,7 @@
       <label class="watchl"><span class="muted">{tr.watchLinkLabel}</span>
         <span class="wrow">
           <input class="linkin" readonly value={watchLink(app.room)} onfocus={(e) => e.currentTarget.select()} />
-          <button type="button" class="ghost ib" onclick={copyWatch}><span class="ico"><Icon name={watchCopied ? 'check' : 'link'} /></span>{watchCopied ? tr.linkCopied : tr.watchCopy}</button>
+          <button type="button" class="btn-ghost btn-sm ib" onclick={copyWatch}><span class="ico"><Icon name={watchCopied ? 'check' : 'link'} /></span>{watchCopied ? tr.linkCopied : tr.watchCopy}</button>
         </span>
       </label>
     </div>
@@ -127,13 +127,13 @@
     </div>
   {/if}
 
-  <div class="row actions lobby-actions">
-    <button type="button" class="ghost" onclick={leave}>{tr.leave}</button>
+  <div class="page-actions lobby-actions">
+    <button type="button" class="btn-ghost" onclick={leave}>{tr.leave}</button>
     {#if app.isHost}
       <div class="start-pair">
         <button
           type="button"
-          class="primary"
+          class="btn-primary"
           disabled={!app.peerConnected || (app.onlineFormat !== 'draft' && !app.peerCommit) || app.peerGone || app.starting}
           onclick={() => hostStart('w')}
         >
@@ -141,7 +141,7 @@
         </button>
         <button
           type="button"
-          class="primary"
+          class="btn-primary"
           disabled={!app.peerConnected || (app.onlineFormat !== 'draft' && !app.peerCommit) || app.peerGone || app.starting}
           onclick={() => hostStart('b')}
         >
@@ -155,15 +155,6 @@
 <style>
   h1 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
   input { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px 12px; font-size: 16px; color: var(--ink); }
-  button.primary:not(.big), button.ghost {
-    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
-    border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
-    transition: background-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
-  }
-  button.primary:not(.big):hover:not(:disabled) { opacity: .92; }
-  button.ghost { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 500; }
-  button.ghost:hover:not(:disabled) { background: var(--panel); }
-  button:disabled { opacity: .4; cursor: not-allowed; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
   .pick { max-width: 980px; margin: 0 auto; }
   .pick > h1:first-child { margin-top: 0; }
@@ -202,7 +193,7 @@
   .share { display: grid; gap: 8px; flex: 1; min-width: 240px; max-width: 460px; }
   .linkin { width: 100%; font-size: 13px; color: var(--muted); padding: 7px 10px; }
   .row.tight { margin-top: 0; gap: 8px; }
-  .ib { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; }
+  .ib { display: inline-flex; align-items: center; gap: 8px; }
   .ico { display: inline-block; width: 16px; height: 16px; flex: none; }
   .lobbystate { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 14px 0 4px; font-size: 14px; }
   .neterr {
@@ -211,18 +202,13 @@
   }
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
-  .actions {
-    position: sticky; bottom: 0; margin-top: 20px; padding: 12px 0;
-    background: var(--table); border-top: 1px solid var(--line); z-index: 4;
-  }
   .lobby-actions { justify-content: space-between; }
   .start-pair { display: flex; gap: 8px; flex-wrap: wrap; }
   @media (max-width: 640px) {
-    .actions { padding: 8px 0; gap: 8px; }
     .lobby-actions { flex-wrap: nowrap; align-items: center; gap: 6px; }
-    .lobby-actions > .ghost { padding: 8px 10px; font-size: 13px; white-space: nowrap; flex: none; }
+    .lobby-actions > .btn-ghost { padding: 0 14px; font-size: 14px; white-space: nowrap; flex: none; }
     .start-pair { flex: 1; flex-wrap: nowrap; gap: 6px; min-width: 0; }
-    .start-pair button.primary:not(.big) { flex: 1; padding: 8px 6px; font-size: 13px; white-space: nowrap; text-align: center; }
+    .start-pair .btn-primary { flex: 1; padding: 0 8px; font-size: 14px; white-space: nowrap; text-align: center; }
   }
   .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: 13px; }
   .wrow { display: flex; gap: 8px; flex-wrap: wrap; }

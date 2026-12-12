@@ -167,7 +167,7 @@ Radien in vier Stufen: `--r-s` 6px (Felder, Listen, Kartenkästen), `--r-m` 12px
 - **Primary:** Kartengold, Pille, harter Schatten, Hover hebt um 2px in `--dur-m`.
 - **Ghost / Sekundär:** `--panel` mit Rahmen `--line`, Hover `--panel-2` in `--dur-s`.
 - **Focus:** 2px Umriss in `--evo-hi`, Abstand 2px (`:focus-visible`).
-- **Klassen:** `.btn-primary` und `.btn-ghost` in `src/app.css`, dazu das Seitengerüst `.page` (Titel in Display-Größe) und die klebende Aktionsleiste `.page-actions`. Menü- und Einrichtungsseiten nutzen diese Klassen statt eigener Kopien.
+- **Klassen:** `.btn-primary` und `.btn-ghost` in `src/app.css`, dazu das Seitengerüst `.page` (Titel in Display-Größe) und die klebende Aktionsleiste `.page-actions`. Menü- und Einrichtungsseiten nutzen diese Klassen statt eigener Kopien. Für kleine Aktionen im Inhalt (Link kopieren, neu würfeln) gibt es `.btn-ghost.btn-sm` (36px, auf dem Handy 44px).
 
 ### Chips
 - **Kartenchips:** Grund in der Mechanik-Farbe, Schrift `--on-evo` bzw. `--on-mech`, Pille, 12px fett.

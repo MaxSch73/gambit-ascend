@@ -15,7 +15,7 @@
       <h2>{tr.mirrorLoadoutTitle}</h2>
       <p class="muted">{tr.formatMirrorDesc}</p>
     </div>
-    <button type="button" class="ghost sm-btn" onclick={rerollMirror}>{tr.rerollMirror}</button>
+    <button type="button" class="btn-ghost btn-sm" onclick={rerollMirror}>{tr.rerollMirror}</button>
   </div>
   <div class="mirror-grid">
     {#if lo.evo}
@@ -56,15 +56,6 @@
 
 <style>
   h2 { font: 400 18px/1.2 var(--display); margin: 0; }
-  button.ghost {
-    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
-    border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
-    transition: background-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
-  }
-  button.ghost { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 500; }
-  button.ghost:hover:not(:disabled) { background: var(--panel); }
-  button.ghost.sm-btn { padding: 7px 12px; font-size: 13.5px; }
-  button:disabled { opacity: .4; cursor: not-allowed; }
   .muted { color: var(--muted); }
   /* Spiegel-Loadout Vorschau */
   /* Ohne eigenen Rahmen: die Karten sind die Kästen, die Überschrift gruppiert */

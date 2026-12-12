@@ -30,7 +30,7 @@
     });
 </script>
 
-<section class="pick">
+<section class="page wide">
   <h1 class="sr">Gambit Ascend</h1>
   {#if app.draftSession}
   <DraftBoard
@@ -41,27 +41,10 @@
     onpick={handleDraftPick}
   />
   {/if}
-  <div class="row actions">
-    <button type="button" class="ghost" onclick={leaveDraft}>{tr.back}</button>
+  <div class="page-actions">
+    <button type="button" class="btn-ghost" onclick={leaveDraft}>{tr.back}</button>
   </div>
 </section>
 
 <style>
-  button.ghost {
-    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
-    border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
-    transition: background-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
-  }
-  button.ghost { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 500; }
-  button.ghost:hover:not(:disabled) { background: var(--panel); }
-  button:disabled { opacity: .4; cursor: not-allowed; }
-  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
-  .pick { max-width: 980px; margin: 0 auto; }
-  .actions {
-    position: sticky; bottom: 0; margin-top: 20px; padding: 12px 0;
-    background: var(--table); border-top: 1px solid var(--line); z-index: 4;
-  }
-  @media (max-width: 640px) {
-    .actions { padding: 8px 0; gap: 8px; }
-  }
 </style>

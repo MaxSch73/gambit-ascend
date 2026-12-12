@@ -117,8 +117,8 @@
     <p class="warn" role="alert">{tr.handoverWarn}</p>
     <input bind:this={handoverEl} readonly value={app.handoverLink} aria-label={tr.handoverCopy} onfocus={(e) => e.currentTarget.select()} />
     <div class="row">
-      <button type="button" class="primary" onclick={copyHandover}>{handoverCopied ? tr.copied : tr.handoverCopy}</button>
-      <button type="button" class="ghost" onclick={() => (app.handoverLink = null)}>{tr.handoverClose}</button>
+      <button type="button" class="btn-primary" onclick={copyHandover}>{handoverCopied ? tr.copied : tr.handoverCopy}</button>
+      <button type="button" class="btn-ghost" onclick={() => (app.handoverLink = null)}>{tr.handoverClose}</button>
     </div>
   </div>
 {/if}
@@ -151,7 +151,7 @@
     {/if}
     {#if app.netError}<p class="neterr small" role="alert">{app.netError}</p>{/if}
     {#if canRestart}
-      <button type="button" class="primary result-main" disabled={busy} onclick={() => restart(false)}>
+      <button type="button" class="btn-primary result-main" disabled={busy} onclick={() => restart(false)}>
         <b>{app.starting ? tr.starting : app.game.campaign !== undefined ? (app.game.s.result.winner === app.game.me && app.game.campaign + 1 < CHAPTERS.length ? tr.campaignNext : tr.campaignRetry) : tr.newGame}</b>
         <small>{[formatName(app.game.format, prefs.lang), timeControlName(app.game.tc, prefs.lang), app.game.bot ? (app.game.bot.id ? `${botById(app.game.bot.id).name} (${botById(app.game.bot.id).elo})` : `Bot ${botLevelName(app.game.bot.level, prefs.lang)}`) : null].filter(Boolean).join(' · ')}</small>
       </button>
@@ -160,10 +160,10 @@
     {/if}
     <div class="row">
       {#if canRestart && app.game.campaign === undefined}
-        <button type="button" class="ghost" disabled={busy} onclick={() => restart(true)}>{tr.rematchSwap}</button>
+        <button type="button" class="btn-ghost" disabled={busy} onclick={() => restart(true)}>{tr.rematchSwap}</button>
       {/if}
-      <button type="button" class="ghost" onclick={() => { app.hideResult = true; app.gameView?.review(); }}>{tr.reviewGame}</button>
-      <button type="button" class="ghost" onclick={toMenu}>{app.game.start ? tr.leaveRoom : tr.mainMenu}</button>
+      <button type="button" class="btn-ghost" onclick={() => { app.hideResult = true; app.gameView?.review(); }}>{tr.reviewGame}</button>
+      <button type="button" class="btn-ghost" onclick={toMenu}>{app.game.start ? tr.leaveRoom : tr.mainMenu}</button>
       <FeedbackLink variant="ghost" />
     </div>
   </div>
@@ -172,15 +172,6 @@
 
 <style>
   h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
-  button.primary:not(.big), button.ghost {
-    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
-    border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
-    transition: background-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
-  }
-  button.primary:not(.big):hover:not(:disabled) { opacity: .92; }
-  button.ghost { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 500; }
-  button.ghost:hover:not(:disabled) { background: var(--panel); }
-  button:disabled { opacity: .4; cursor: not-allowed; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
   .muted { color: var(--muted); }
   .neterr {

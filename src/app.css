@@ -50,7 +50,7 @@ html[data-board='tournament'] { --table: #13201a; --panel: #1a2b22; --panel-2: #
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Touch-Ziele: auf schmalen Schirmen mindestens 44 px (Partie ausgenommen, dort ist die Höhe knapp bemessen) */
 @media (max-width: 720px) {
-  main:not(.play) :where(.pill, .preset, .opt, .btn, .ghost, .back-btn, .sm-btn, .seg-card) { min-height: 44px; }
+  main:not(.play) :where(.pill, .preset, .opt, .btn, .ghost, .btn-sm, .back-btn, .sm-btn, .seg-card) { min-height: 44px; }
 }
 html, body { margin: 0; background: var(--table) radial-gradient(ellipse 60% 50% at 50% 0%, #4a2a4f66, transparent 70%) no-repeat; color: var(--ink); font: 16px/1.5 var(--ui); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 h1, h2, h3 { font-family: var(--display); font-weight: 400; text-wrap: balance; }
@@ -94,6 +94,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 :is(.btn-primary, .btn-ghost):disabled { opacity: .4; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .btn-primary:is(:hover, :active) { transform: none; } }
 html.no-motion .btn-primary:is(:hover, :active) { transform: none; }
+/* Kleiner Sekundärknopf für Aktionen im Inhalt (Link kopieren, neu würfeln), nicht für die Aktionsleiste */
+.btn-ghost.btn-sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
+@media (max-width: 720px) { main:not(.play) .btn-ghost.btn-sm { min-height: 44px; } }
 @media (max-width: 640px) { .page-actions { padding: 8px 0; gap: 8px; } }
 /* Mit Tab-Leiste (TabBar.svelte: 60px + 1px Rand + sichere Zone) klebt die Aktionsleiste darüber statt darunter */
 @media (max-width: 720px) { main.tabs .page-actions { bottom: calc(61px + env(safe-area-inset-bottom)); } }

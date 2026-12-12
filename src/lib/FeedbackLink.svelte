@@ -11,15 +11,12 @@
   const info = $derived({ version: compatTag(__RULES_HASH__), lang: prefs.lang, screen: app.screen });
 </script>
 
-<a href={feedbackIssueUrl(info)} target="_blank" rel="noopener noreferrer" class:fb-ghost={variant === 'ghost'}>{#if variant === 'menu'}<b>{tr.feedback}</b>{:else}{tr.feedback}{/if}</a>
+<a href={feedbackIssueUrl(info)} target="_blank" rel="noopener noreferrer" class:btn-ghost={variant === 'ghost'} class:fb-ghost={variant === 'ghost'}>{#if variant === 'menu'}<b>{tr.feedback}</b>{:else}{tr.feedback}{/if}</a>
 {#if FEEDBACK_EMAIL}
-  <a href={feedbackMailUrl(FEEDBACK_EMAIL, info)} class:fb-ghost={variant === 'ghost'}>{#if variant === 'menu'}<small>{tr.feedbackMail}</small>{:else}{tr.feedbackMail}{/if}</a>
+  <a href={feedbackMailUrl(FEEDBACK_EMAIL, info)} class:btn-ghost={variant === 'ghost'} class:fb-ghost={variant === 'ghost'}>{#if variant === 'menu'}<small>{tr.feedbackMail}</small>{:else}{tr.feedbackMail}{/if}</a>
 {/if}
 
 <style>
-  .fb-ghost {
-    display: inline-block; border-radius: var(--r-s); padding: 10px 16px; font-weight: 500; font-size: 15px; text-decoration: none;
-    border: 1px solid var(--line); color: var(--ink);
-  }
-  .fb-ghost:hover { background: var(--panel-2); }
+  /* Aussehen aus .btn-ghost (app.css); ein Link braucht nur Ausrichtung und keine Unterstreichung */
+  .fb-ghost { display: inline-flex; align-items: center; text-decoration: none; }
 </style>
