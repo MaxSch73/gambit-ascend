@@ -10,13 +10,13 @@
   const tr = $derived(t(prefs.lang));
 </script>
 
-<section class="setup">
+<section class="page">
   <h1>{tr.modeRankedTitle}</h1>
   {#if !account.profile}
     <p class="muted">{tr.rankedNeedLogin}</p>
-    <div class="row actions">
-      <button type="button" class="ghost" onclick={() => (app.screen = 'home')}>{tr.back}</button>
-      <button type="button" class="primary" onclick={() => (app.showAccount = true)}>{tr.accSignIn}</button>
+    <div class="page-actions">
+      <button type="button" class="btn-ghost" onclick={() => (app.screen = 'home')}>{tr.back}</button>
+      <button type="button" class="btn-primary" onclick={() => (app.showAccount = true)}>{tr.accSignIn}</button>
     </div>
   {:else}
     <p class="muted">{tr.modeRankedDesc} <span class="tnum">{tr.onlineScore} <b>{account.profile.rating}</b></span></p>
@@ -52,12 +52,12 @@
       </div>
     {/if}
     {#if app.queueErr}<p class="neterr" role="alert">{app.queueErr}</p>{/if}
-    <div class="row actions">
-      <button type="button" class="ghost" onclick={() => { void cancelQueue(); app.screen = 'home'; }}>{tr.back}</button>
+    <div class="page-actions">
+      <button type="button" class="btn-ghost" onclick={() => { void cancelQueue(); app.screen = 'home'; }}>{tr.back}</button>
       {#if app.queueSince === null}
-        <button type="button" class="primary" onclick={startQueue}>{tr.rankedSearch}</button>
+        <button type="button" class="btn-primary" onclick={startQueue}>{tr.rankedSearch}</button>
       {:else}
-        <button type="button" class="primary searching" onclick={cancelQueue}>
+        <button type="button" class="btn-primary searching" onclick={cancelQueue}>
           {tr.rankedSearching} <span class="tnum">{Math.max(0, Math.floor((app.queueNow - app.queueSince) / 1000))} s</span> · {tr.cancel}
         </button>
       {/if}
@@ -66,25 +66,10 @@
 </section>
 
 <style>
-  h1 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
   h2 { font: 400 18px/1.2 var(--display); margin: 0; }
   .searching { animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .7; } }
-  button.primary:not(.big), button.ghost {
-    border-radius: var(--r-s); padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer;
-    border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
-    transition: background-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
-  }
-  button.primary:not(.big):hover:not(:disabled) { opacity: .92; }
-  button.ghost { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 500; }
-  button.ghost:hover:not(:disabled) { background: var(--panel); }
-  button:disabled { opacity: .4; cursor: not-allowed; }
-  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
   .muted { color: var(--muted); }
-  /* Setup-Ansichten (Lokal & Bot) */
-  .setup { max-width: 780px; margin: 0 auto; display: grid; gap: 14px; }
-  .setup > h1 { margin: 0; }
-  .setup > p.muted { margin: -8px 0 0; }
   .cfg-panel {
     display: grid; gap: 14px; padding: 16px; border-radius: var(--r-s);
     background: var(--panel); border: 1px solid var(--line);
@@ -114,14 +99,7 @@
     margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: 14px; line-height: 1.4;
     background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: var(--danger-ink);
   }
-  .actions {
-    position: sticky; bottom: 0; margin-top: 20px; padding: 12px 0;
-    background: var(--table); border-top: 1px solid var(--line); z-index: 4;
-  }
   @media (max-width: 760px) {
     .seg-grid { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 640px) {
-    .actions { padding: 8px 0; gap: 8px; }
   }
 </style>

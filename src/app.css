@@ -66,6 +66,38 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 .tnum { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
+/* Gemeinsame Bausteine der Menü- und Einrichtungsseiten (DESIGN.md › Components). Bildschirme nutzen diese Klassen
+   statt eigener Kopien, damit Hauptknopf, Sekundärknopf und Seitengerüst überall gleich aussehen. */
+.page { max-width: 780px; margin: 0 auto; display: grid; gap: 14px; }
+.page.wide { max-width: 980px; }
+.page > h1 { font: 400 clamp(28px, 3vw, 40px)/1.1 var(--display); margin: 8px 0 0; }
+.page > h1 + p.muted { margin: -4px 0 0; }
+/* Aktionsleiste unten: klebt beim Scrollen über langen Einstellungen */
+.page-actions {
+  position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin-top: 20px; padding: 12px 0; background: var(--table); border-top: 1px solid var(--line);
+}
+/* Hauptknopf: die eine Hauptaktion einer Seite, Kartengold mit hartem Schatten (Knopf-Regel) */
+.btn-primary {
+  min-height: 48px; padding: 0 28px; border: 0; border-radius: var(--r-pill); cursor: pointer;
+  background: var(--evo); color: var(--on-evo); font-weight: 700; font-size: 16px; box-shadow: 0 4px 0 var(--evo-edge);
+  transition: transform var(--dur-m) var(--ease), box-shadow var(--dur-m) var(--ease), opacity var(--dur-s) var(--ease);
+}
+.btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 0 var(--evo-edge); }
+.btn-primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--evo-edge); }
+/* Sekundärknopf: alle übrigen Aktionen */
+.btn-ghost {
+  min-height: 48px; padding: 0 20px; border: 1px solid var(--line); border-radius: var(--r-pill); cursor: pointer;
+  background: var(--panel); color: var(--ink); font-weight: 600; font-size: 16px;
+}
+.btn-ghost:hover:not(:disabled) { background: var(--panel-2); }
+:is(.btn-primary, .btn-ghost):disabled { opacity: .4; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .btn-primary:is(:hover, :active) { transform: none; } }
+html.no-motion .btn-primary:is(:hover, :active) { transform: none; }
+@media (max-width: 640px) { .page-actions { padding: 8px 0; gap: 8px; } }
+/* Mit Tab-Leiste (TabBar.svelte: 60px + 1px Rand + sichere Zone) klebt die Aktionsleiste darüber statt darunter */
+@media (max-width: 720px) { main.tabs .page-actions { bottom: calc(61px + env(safe-area-inset-bottom)); } }
+
 /* Fokus-Modus (prefs.focus, nur in der Partie): ohne Kopfzeile, die Partie bekommt die volle Höhe */
 html.focus header.top { display: none; }
 html.focus { --bar: 0px; }
