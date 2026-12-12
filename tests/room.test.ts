@@ -370,4 +370,22 @@ await test('Abwechselnd wählen online: Sperren und Wählen der Reihe nach, am E
   A.room.close(); B.room.close();
 });
 
+await test('Zwei Gäste im selben Raum (Link ohne Gastgeber): genau einer wird Gastgeber und kann starten', async () => {
+  const code = newCode();
+  const A = await side(code, false, 'Anna', L1);
+  const B = await side(code, false, 'Ben', L2);
+  await until(() => A.v.peerConnected && B.v.peerConnected && A.v.peerCommit && B.v.peerCommit, 'Lobby verbunden');
+  await until(() => A.v.isHost !== B.v.isHost, 'genau ein Gastgeber');
+  const [H, G] = A.v.isHost ? [A, B] : [B, A];
+  H.v.onlineFormat = 'mirror';
+  H.room.lobbyCfg();
+  await until(() => G.v.onlineFormat === 'mirror', 'Einstellungen beim Gast');
+  H.room.hostStart('w');
+  await until(() => A.v.game && B.v.game, 'Partie begonnen');
+  assert.deepEqual(A.v.game!.start, B.v.game!.start);
+  assert.equal(H.v.game!.me, 'w');
+  assert.equal(G.v.game!.me, 'b');
+  A.room.close(); B.room.close();
+});
+
 console.log(`\n${count} Raum-Szenarien bestanden`);

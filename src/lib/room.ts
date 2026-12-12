@@ -121,7 +121,7 @@ export function createRoom(o: RoomOpts) {
     const commit = await commitLoadout(lo, n);
     if (closed || net !== cur || cur.closed || seq !== helloSeq) return;
     if (sent.at(-1)?.commit !== commit) sent = [...sent.slice(-1), { lo, nonce: n, commit }];
-    cur.send('hello', { v: o.compat, name: cleanName(v.name, v.tr.defaultPlayer), commit, chal: myChal, match: v.game?.id ?? null });
+    cur.send('hello', { v: o.compat, name: cleanName(v.name, v.tr.defaultPlayer), commit, chal: myChal, match: v.game?.id ?? null, host: v.isHost });
     if (v.isHost && v.screen === 'lobby') sendLobbyCfg(cur);
   }
 
@@ -353,6 +353,14 @@ export function createRoom(o: RoomOpts) {
       }
       if (!isToken(d.commit, 64) || !isToken(d.chal, 32) || (peerChal && d.chal !== peerChal)) return;
       const first = !peerChal;
+      // Beide kamen als Gast über einen Link, den niemand erstellt hat (z. B. Gastgeber-Tab geschlossen): ohne Partie
+      // wird der mit der kleineren Herausforderung Gastgeber, sonst warten beide ewig. Einen vorhandenen Gastgeber
+      // verdrängt das nie, weil nur Gäste wechseln.
+      if (!v.isHost && d.host === false && !v.game && !v.draftSession && !v.ranked && myChal < d.chal) {
+        v.isHost = true;
+        writeSession('s27:host:' + code, '1');
+        void sendHello();
+      }
       peerChal = d.chal;
       v.peerName = cleanName(d.name, '') || null;
       v.peerCommit = d.commit;
