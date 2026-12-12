@@ -115,7 +115,7 @@
 
   <p class="legal">
     {tr.p2pNote}
-    <a href="datenschutz.html">{tr.privacy}</a> · <a href="impressum.html">{tr.imprint}</a>
+    <a href={tr.privacyUrl}>{tr.privacy}</a> · <a href={tr.imprintUrl}>{tr.imprint}</a>
   </p>
 </section>
 

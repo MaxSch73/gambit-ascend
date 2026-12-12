@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy · Gambit Ascend</title>
+  <meta name="theme-color" content="#170f1c" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="alternate" hreflang="de" href="datenschutz.html" />
+  <link rel="stylesheet" href="/src/legal.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="./">Gambit <em>Ascend</em></a>
+    <a class="back" href="./">Back to the game</a>
+  </header>
+  <main class="legal">
+    <h1>Privacy</h1>
+    <p class="lead">This page explains which data goes where when you play, and how long it stays. The person named in the <a href="imprint.html">imprint</a> is responsible, reachable at <a href="mailto:maxschuller04@gmail.com">maxschuller04@gmail.com</a>. The German version is authoritative.</p>
+
+    <h2>Visiting the site</h2>
+    <p>The site is hosted on GitHub Pages (GitHub, Inc.). When you load it, GitHub processes technically necessary data such as your IP address, see <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>. There are no ads, no analytics tools and no cookies.</p>
+
+    <h2>Storage in your browser</h2>
+    <p>Settings and progress (language, campaign, puzzles, bot rating, achievements, introduction progress, last chosen opponent, unfinished games) are kept in your browser's local storage and never leave it. They only make the game work and remember where you are. You can delete them at any time in your browser settings.</p>
+
+    <h2>Anonymous counters</h2>
+    <p>So that I can see whether the game is used and where it breaks, the site counts a few events: game started, finished or abandoned (with mode and format, such as "against the bot, free choice") and errors in the browser (only the rough type of error, without addresses, names or numbers). For each day and event only a number is stored, for example "12 December, game started, online, 8". There is no identifier, no cookie and nothing written to browser storage; individual visits cannot be told apart.</p>
+    <p>The counters run on Supabase (see below). When sending, Supabase technically sees the IP address; it is not stored in the counter table. The legal basis is the legitimate interest in a working game (Art. 6(1)(f) GDPR). The daily numbers are not personal data and are kept without a time limit.</p>
+    <p>Measuring whether someone returns is currently switched off.</p>
+
+    <h2>Online games without an account</h2>
+    <p>Online games connect both browsers directly (WebRTC). Your opponent technically sees your IP address, just as you see theirs; the same applies to spectators. To set up the connection, the browsers exchange encrypted messages through public Nostr relays and ask a Cloudflare STUN server for their own public address. No server stores the game. The link "Continue on another device" contains your seat in the game; it is not stored anywhere and only passed on by you.</p>
+
+    <h2>Account and rated games (optional)</h2>
+    <p>If you create an account, the service Supabase stores your data: email address, password (only as a hash), display name, online rating, game statistics, your games with result and rating change, and the signed moves of rated games. Display name and rating are visible to everyone in the leaderboard. At sign-up and sign-in, Cloudflare Turnstile checks that you are not a bot. The legal basis is providing the account you ask for (Art. 6(1)(b) GDPR).</p>
+
+    <h2>How long data stays</h2>
+    <ul>
+      <li>Signed moves of finished rated games: 30 days after the game ends, then deleted automatically.</li>
+      <li>Abandoned or disputed games: 30 days after they end, then deleted with their moves.</li>
+      <li>Result, rating and rating change of finished games, and your profile: as long as your account exists.</li>
+      <li>After you delete your account, finished games stay for your opponent's rating, but without any link to you.</li>
+      <li>Anonymous daily numbers: no time limit (not personal data).</li>
+    </ul>
+
+    <h2>Feedback</h2>
+    <p>"Give feedback" opens a prefilled issue on GitHub. It is public and needs a GitHub account; it only contains what you write, plus version, language and screen. Alternatively, send an email to <a href="mailto:maxschuller04@gmail.com">maxschuller04@gmail.com</a> (mailbox hosted by Google); the message is kept until the matter is resolved.</p>
+
+    <h2>Your rights</h2>
+    <p>In the account area you can download your data yourself ("Download my data") and delete your account with all profile data ("Delete account"). For anything else, such as correction, restriction or objection, an email is enough. You can lodge a complaint with the Austrian <a href="https://www.dsb.gv.at/">data protection authority</a> (Datenschutzbehörde).</p>
+  </main>
+  <p class="foot"><a href="./">Gambit Ascend</a> · <a href="imprint.html">Imprint</a> · <a href="datenschutz.html" hreflang="de" lang="de">Deutsch</a></p>
+</body>
+</html>

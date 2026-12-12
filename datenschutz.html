@@ -6,6 +6,7 @@
   <title>Datenschutz · Gambit Ascend</title>
   <meta name="theme-color" content="#170f1c" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="alternate" hreflang="en" href="privacy.html" />
   <link rel="stylesheet" href="/src/legal.css" />
 </head>
 <body>
@@ -15,23 +16,40 @@
   </header>
   <main class="legal">
     <h1>Datenschutz</h1>
-    <p class="lead">Hier steht, welche Daten beim Spielen wohin gehen. Verantwortlich ist die im <a href="impressum.html">Impressum</a> genannte Person.</p>
+    <p class="lead">Hier steht, welche Daten beim Spielen wohin gehen und wie lange sie bleiben. Verantwortlich ist die im <a href="impressum.html">Impressum</a> genannte Person, erreichbar unter <a href="mailto:maxschuller04@gmail.com">maxschuller04@gmail.com</a>.</p>
 
     <h2>Aufruf der Seite</h2>
-    <p>Die Seite liegt bei GitHub Pages (GitHub, Inc.). Beim Abruf verarbeitet GitHub technisch nötige Daten wie die IP-Adresse, siehe die <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>. Es gibt keine Werbung, keine Analyse-Werkzeuge und keine Tracking-Cookies.</p>
+    <p>Die Seite liegt bei GitHub Pages (GitHub, Inc.). Beim Abruf verarbeitet GitHub technisch nötige Daten wie die IP-Adresse, siehe die <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>. Es gibt keine Werbung, keine Analyse-Werkzeuge und keine Cookies.</p>
 
     <h2>Speicher im Browser</h2>
-    <p>Einstellungen und Fortschritt (Sprache, Kampagne, Rätsel, Bot-Wertung, Stand der Einführung, zuletzt gewählter Gegner, begonnene Partien) liegen im lokalen Speicher deines Browsers und verlassen ihn nicht. Du kannst sie jederzeit über die Browser-Einstellungen löschen.</p>
+    <p>Einstellungen und Fortschritt (Sprache, Kampagne, Rätsel, Bot-Wertung, Erfolge, Stand der Einführung, zuletzt gewählter Gegner, begonnene Partien) liegen im lokalen Speicher deines Browsers und verlassen ihn nicht. Sie dienen nur dazu, dass das Spiel funktioniert und sich an deinen Stand erinnert. Du kannst sie jederzeit über die Browser-Einstellungen löschen.</p>
+
+    <h2>Anonyme Zähler</h2>
+    <p>Damit ich sehe, ob das Spiel genutzt wird und wo es Fehler gibt, zählt die Seite einige Ereignisse: Partie begonnen, beendet oder abgebrochen (mit Spielart und Format, etwa „gegen den Bot, freie Wahl“) und Fehler im Browser (nur die grobe Fehlerart, ohne Adressen, Namen oder Zahlen). Gespeichert wird je Tag und Ereignis nur eine Anzahl, zum Beispiel „12. Dezember, Partie begonnen, Online, 8“. Es gibt dabei keine Kennung, kein Cookie und keinen Eintrag im Browser-Speicher; einzelne Besuche lassen sich nicht unterscheiden.</p>
+    <p>Die Zähler laufen über Supabase (siehe unten). Beim Senden sieht Supabase technisch die IP-Adresse, gespeichert wird sie in der Zählertabelle nicht. Rechtsgrundlage ist das berechtigte Interesse an einem funktionierenden Spiel (Art. 6 Abs. 1 lit. f DSGVO). Die Tageszahlen haben keinen Personenbezug und bleiben ohne Frist.</p>
+    <p>Eine Messung, ob jemand wiederkommt, ist derzeit ausgeschaltet.</p>
 
     <h2>Online-Partien ohne Konto</h2>
-    <p>Online-Partien verbinden die beiden Browser direkt (WebRTC). Dabei sieht dein Gegner technisch deine IP-Adresse, so wie du seine. Für den Verbindungsaufbau tauschen die Browser verschlüsselte Nachrichten über öffentliche Nostr-Relays aus und fragen einen STUN-Server von Cloudflare nach der eigenen öffentlichen Adresse. Partiedaten speichert dabei kein Server.</p>
+    <p>Online-Partien verbinden die beiden Browser direkt (WebRTC). Dabei sieht dein Gegner technisch deine IP-Adresse, so wie du seine; das gilt auch für Zuschauer. Für den Verbindungsaufbau tauschen die Browser verschlüsselte Nachrichten über öffentliche Nostr-Relays aus und fragen einen STUN-Server von Cloudflare nach der eigenen öffentlichen Adresse. Partiedaten speichert dabei kein Server. Der Link „Auf anderem Gerät fortsetzen“ enthält deinen Platz in der Partie; er wird nirgends gespeichert, sondern nur von dir weitergegeben.</p>
 
     <h2>Konto und gewertete Partien (freiwillig)</h2>
-    <p>Wer ein Konto anlegt, dessen Daten speichert der Dienst Supabase: E-Mail-Adresse, Passwort (nur als Hash), Anzeigename, Online-Wertung, Partiestatistik und die Züge gewerteter Partien. Anzeigename und Wertung sind in der Rangliste für alle sichtbar. Bei der Anmeldung mit Google übermittelt Google die E-Mail-Adresse an Supabase. Bei Anmeldung und Registrierung prüft Cloudflare Turnstile, dass kein Bot am Werk ist.</p>
+    <p>Wer ein Konto anlegt, dessen Daten speichert der Dienst Supabase: E-Mail-Adresse, Passwort (nur als Hash), Anzeigename, Online-Wertung, Partiestatistik, die Partien mit Ergebnis und Wertungsänderung sowie die signierten Züge gewerteter Partien. Anzeigename und Wertung sind in der Rangliste für alle sichtbar. Bei Anmeldung und Registrierung prüft Cloudflare Turnstile, dass kein Bot am Werk ist. Rechtsgrundlage ist die Bereitstellung des Kontos, das du anforderst (Art. 6 Abs. 1 lit. b DSGVO).</p>
 
-    <h2>Auskunft und Löschung</h2>
-    <p>Auskunft über gespeicherte Kontodaten oder deren Löschung bitte über den Kontakt im <a href="impressum.html">Impressum</a> anfragen.</p>
+    <h2>Wie lange Daten bleiben</h2>
+    <ul>
+      <li>Signierte Züge beendeter gewerteter Partien: 30 Tage nach Partieende, dann automatisch gelöscht.</li>
+      <li>Abgebrochene oder strittige Partien: 30 Tage nach dem Ende, dann samt Zügen gelöscht.</li>
+      <li>Ergebnis, Wertung und Wertungsänderung abgeschlossener Partien sowie dein Profil: solange dein Konto besteht.</li>
+      <li>Nach dem Löschen des Kontos bleiben abgeschlossene Partien für die Wertung des Gegners erhalten, aber ohne Verbindung zu dir.</li>
+      <li>Anonyme Tageszahlen: ohne Frist (kein Personenbezug).</li>
+    </ul>
+
+    <h2>Feedback</h2>
+    <p>„Feedback geben“ öffnet ein vorausgefülltes Issue auf GitHub. Es ist öffentlich und braucht ein GitHub-Konto; es enthält nur, was du schreibst, dazu Version, Sprache und Bildschirm. Alternativ schreibst du eine E-Mail an <a href="mailto:maxschuller04@gmail.com">maxschuller04@gmail.com</a> (Postfach bei Google); die Nachricht bleibt, bis das Anliegen erledigt ist.</p>
+
+    <h2>Deine Rechte</h2>
+    <p>Im Konto-Bereich kannst du deine Daten selbst herunterladen („Meine Daten herunterladen“) und dein Konto mit allen Profildaten löschen („Konto löschen“). Für alles andere, etwa Berichtigung, Einschränkung oder Widerspruch, genügt eine E-Mail. Beschwerden kannst du bei der österreichischen <a href="https://www.dsb.gv.at/">Datenschutzbehörde</a> einbringen.</p>
   </main>
-  <p class="foot"><a href="./">Gambit Ascend</a> · <a href="impressum.html">Impressum</a></p>
+  <p class="foot"><a href="./">Gambit Ascend</a> · <a href="impressum.html">Impressum</a> · <a href="privacy.html" hreflang="en" lang="en">English</a></p>
 </body>
 </html>

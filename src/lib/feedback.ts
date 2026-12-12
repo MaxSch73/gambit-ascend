@@ -1,5 +1,5 @@
 // Links für „Feedback geben“: GitHub-Issue mit Vorlage oder E-Mail, beides nur mit Version, Sprache, Bildschirm.
-export const FEEDBACK_EMAIL = ''; // Adresse aus dem Impressum eintragen; leer = keine E-Mail-Alternative
+export const FEEDBACK_EMAIL = 'maxschuller04@gmail.com'; // leer = keine E-Mail-Alternative
 
 export type FeedbackInfo = { version: string; lang: string; screen: string };
 

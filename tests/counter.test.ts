@@ -1,6 +1,6 @@
 // Tests des anonymen Zähler-Clients: node --no-warnings tests/counter.test.ts
 import assert from 'node:assert/strict';
-import { cleanError, createCounter, isoWeek, trackGame, visitsThisWeek, type Snap } from '../src/lib/counter.ts';
+import { cleanError, countingAllowed, createCounter, isoWeek, trackGame, visitsThisWeek, type Snap } from '../src/lib/counter.ts';
 
 let count = 0;
 const check = async (name: string, fn: () => void | Promise<void>) => { await fn(); count++; console.log('ok ' + name); };
@@ -153,6 +153,13 @@ await check('Wiederaufgenommene Partie zählt keinen zweiten Start, aber ihr End
   assert.deepEqual(r.events, []);
   r = trackGame(r.live, snap({ ply: 8, over: true }));
   assert.deepEqual(r.events, [['game_end', 'bot/free']]);
+});
+
+await check('Zählen nur auf der echten Seite, nicht lokal, im Smoke-Test oder mit ?net=local', () => {
+  assert.equal(countingAllowed('maxsch73.github.io', ''), true);
+  assert.equal(countingAllowed('maxsch73.github.io', '?lang=en'), true);
+  assert.equal(countingAllowed('maxsch73.github.io', '?net=local'), false);
+  for (const h of ['localhost', '127.0.0.1', '[::1]', '0.0.0.0', 'app.localhost']) assert.equal(countingAllowed(h, ''), false, h);
 });
 
 console.log(count + ' Tests bestanden');

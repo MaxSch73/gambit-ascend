@@ -80,7 +80,7 @@ Was gut ist: RLS auf allen Tabellen, Schreiben nur über `SECURITY DEFINER`-Funk
 | S3 | mittel | `finalize_stale()` läuft nur, wenn jemand `join_queue` aufruft. Bei wenig Betrieb hängen Partien tagelang. | `pg_cron` jede Minute. |
 | S4 | mittel | `card_winrates()` rechnet mit Loadouts, die der Client meldet. Wer will, vergiftet die Balance-Statistik. | Loadout in SQL auf erlaubte Schlüssel und Buchstaben prüfen, besser: aus dem serverseitigen Zugprotokoll ableiten (S1). |
 | S5 | mittel | Elo-Farming mit zwei eigenen Konten ist trivial (beide melden dasselbe). | Folgt aus S1 teilweise. Zusätzlich: gleiche Paarung höchstens n-mal pro Tag werten. |
-| S6 | mittel | `.env` ist eingecheckt. Heute stehen dort nur öffentliche `VITE_`-Werte, aber das Muster lädt ein, irgendwann einen Service-Key dazuzuschreiben. | Werte als GitHub-Actions-Variablen, `.env*` in `.gitignore`, `.env.example` einchecken. |
+| S6 | mittel | **Erledigt (Dezember 2026):** `.env` nicht mehr im Repo, Werte als GitHub-Actions-Variablen. Früher: `.env` ist eingecheckt. Heute stehen dort nur öffentliche `VITE_`-Werte, aber das Muster lädt ein, irgendwann einen Service-Key dazuzuschreiben. | Werte als GitHub-Actions-Variablen, `.env*` in `.gitignore`, `.env.example` einchecken. |
 | S7 | niedrig | Keine Content-Security-Policy. GitHub Pages kann keine Header setzen, ein `<meta http-equiv>` geht trotzdem. | CSP mit `connect-src` für Supabase und die Nostr-Relays von trystero. |
 | S8 | niedrig | Spielernamen ohne Filter und ohne Eindeutigkeit auf der Rangliste. | Eindeutiger Index (case-insensitive), kurze Sperrliste. |
 | S9 | niedrig | Kein Captcha bei der Registrierung. | Supabase unterstützt Turnstile/hCaptcha direkt. |

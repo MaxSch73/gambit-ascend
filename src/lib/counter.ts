@@ -1,7 +1,11 @@
 // Anonyme Zähler (Spec #17): ein Ereignis mit grobem Schlüssel, ohne Kennung, ohne Bibliothek, ohne Cookies.
 // Rein und mit eingespeistem fetch/Datum/Speicher testbar (tests/counter.test.ts). Gegenstück: RPC count_event in supabase/schema.sql.
 
-/** Wiederkehr-Meldung: aus, bis der Datenschutztext (#28) entschieden ist; dann auf true setzen (Entscheidung des Maintainers). */
+/**
+ * Wiederkehr-Meldung: bleibt aus (#28, 12. Dezember 2026). Sie legt die Besuchswoche im Browser-Speicher ab; das ist für das Spiel
+ * nicht nötig und bräuchte nach § 165 Abs. 3 TKG 2021 eine Einwilligung (Banner). Einschalten nur zusammen mit Einwilligung und
+ * angepasstem Datenschutztext (datenschutz.html, privacy.html: Abschnitt „Anonyme Zähler“).
+ */
 export const REPORT_RETURN = false;
 
 export const EVENTS = ['game_start', 'game_end', 'game_abort', 'error', 'return_visit'] as const;
@@ -63,6 +67,15 @@ const webStore = (which: 'localStorage' | 'sessionStorage') => ({
   get: (k: string) => { try { return globalThis[which].getItem(k); } catch { return null; } },
   set: (k: string, v: string) => { try { globalThis[which].setItem(k, v); } catch { /* ohne Speicher keine Wiederkehr */ } },
 });
+
+/**
+ * Zählen nur auf der echten Seite: nicht auf dem eigenen Rechner (Entwicklung, `vite preview`, Smoke-Test im Deploy) und nicht
+ * mit `?net=local` (Online-Test in zwei Tabs). Sonst zählt jeder Deploy seine Testpartien mit.
+ */
+export function countingAllowed(hostname: string, search: string): boolean {
+  if (/^(localhost|127(\.\d+){3}|\[::1\]|::1|0\.0\.0\.0)$/.test(hostname) || hostname.endsWith('.localhost')) return false;
+  return new URLSearchParams(search).get('net') !== 'local';
+}
 
 export function createCounter(cfg: CounterConfig) {
   const f = cfg.fetch ?? globalThis.fetch?.bind(globalThis);

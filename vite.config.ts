@@ -53,6 +53,6 @@ export default defineConfig({
     },
   ],
   // Impressum und Datenschutz als eigene Seiten, damit sie Schriften und Tokens der App nutzen
-  build: { rollupOptions: { input: { main: 'index.html', impressum: 'impressum.html', datenschutz: 'datenschutz.html' } } },
+  build: { rollupOptions: { input: { main: 'index.html', impressum: 'impressum.html', datenschutz: 'datenschutz.html', imprint: 'imprint.html', privacy: 'privacy.html' } } },
   define: { __RULES_HASH__: JSON.stringify(rulesHash) },
 });

@@ -239,6 +239,95 @@ await test('Übergabe-Link: neues Gerät mit Partieschlüssel löst das alte ab,
   A2.room.close(); B.room.close();
 });
 
+// Gewertete Partie: Server-Schlüssel und Signaturen sind nachgebaut. Ein `rtake` gilt, wenn seine Signatur "ok:<Schlüssel>" lautet;
+// die Signaturprüfung selbst testen tests/ranked.test.ts und tests/rankedLog.test.ts.
+const MATCH = 'ranked-match';
+function rankedPort(v: RoomView, trusted = true): RankedPort {
+  return {
+    log: () => NO_LOG,
+    rankedLog: () => ({ ...NO_LOG, trusted: async () => trusted }),
+    rankedOn: () => true,
+    makeRTake: async () => v.ranked?.key
+      ? { match: MATCH, seat: v.ranked.color, nonce: makeNonce(), at: Date.now(), sig: 'ok:' + v.ranked.key.pub, game: v.game?.id ?? null }
+      : null,
+    checkRTake: async (d: any) => (typeof d?.sig === 'string' && d.sig.startsWith('ok:') ? { seat: d.seat, key: d.sig.slice(3) } : null),
+  } as unknown as RankedPort;
+}
+async function rankedSide(code: string, host: boolean, name: string, color: Color, pub: string,
+  o: { resuming?: boolean; trusted?: boolean; rtakeUntil?: number; reopen?: () => void } = {}) {
+  const v = makeView(name, host ? L1 : L2);
+  v.ranked = { id: MATCH, color, key: { pub, priv: null }, resuming: !!o.resuming, gameId: o.resuming ? undefined : null } as unknown as RoomView['ranked'];
+  const room = createRoom({
+    code, host, compat: 'test', view: v, game: gamePort(v), ranked: rankedPort(v, o.trusted ?? true), setHash() {},
+    reopen: o.reopen ?? (() => {}), rtakeUntil: o.rtakeUntil, admitMs: 400, startMs: 400,
+  });
+  await room.ready;
+  if (!o.resuming && v.game) v.ranked = { ...v.ranked!, gameId: v.game.id };
+  return { v, room };
+}
+/** Laufende gewertete Partie: Anna (Weiß, Gastgeberin) und Ben, beide mit einem gespeicherten Stand nach 1. e4 e5. */
+async function rankedStarted() {
+  const { code, A, B } = await started();
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  move(B, mv('e7e5'));
+  await until(() => A.v.game!.actions.length === 2, 'Antwort beim Gastgeber');
+  writeJson(recKey(code, true), currentRecord(A.v));
+  writeJson(recKey(code, false), currentRecord(B.v));
+  A.room.close(); B.room.close();
+  const RA = await rankedSide(code, true, 'Anna', 'w', 'anna-alt');
+  const RB = await rankedSide(code, false, 'Ben', 'b', 'ben');
+  await until(() => RA.v.peerConnected && RB.v.peerConnected, 'gewertete Partie wieder verbunden');
+  return { code, A: RA, B: RB };
+}
+
+await test('Gerätewechsel gewertet: neues Gerät holt den Stand per rrec, löst das alte ab und spielt weiter', async () => {
+  const { code, A, B } = await rankedStarted();
+  // Neues Gerät ohne gespeicherte Partie (anderer Browser): nur der beim Server registrierte neue Schlüssel
+  localStorage.removeItem(recKey(code, true));
+  let reopened = false;
+  const N = await rankedSide(code, true, 'Anna', 'w', 'anna-neu', { resuming: true, reopen: () => { reopened = true; } });
+  assert.equal(N.v.game, null);
+  await until(() => reopened, 'rrec angenommen, Raum soll neu öffnen', 4000);
+  assert.equal(N.v.ranked!.resuming, false);
+  assert.equal(N.v.ranked!.gameId, A.v.game!.id);
+  N.room.close();
+  // Wie online.svelte.ts nach reopen: Raum mit dem gespeicherten Stand neu öffnen und den Sitz beweisen
+  const N2 = await rankedSide(code, true, 'Anna', 'w', 'anna-neu', { rtakeUntil: Date.now() + 30_000 });
+  assert.equal(N2.v.game!.actions.length, 2, 'Stand aus rrec');
+  assert.deepEqual(N2.v.game!.s, B.v.game!.s);
+  await until(() => A.v.handedOver, 'altes Gerät abgelöst', 4000);
+  assert.equal(A.v.netErrorKey, 'handedOver');
+  assert.equal(A.v.ranked!.key, undefined, 'altes Gerät signiert nichts mehr');
+  await until(() => N2.v.peerConnected && B.v.peerConnected, 'Gegner mit neuem Gerät verbunden', 4000);
+  move(N2, mv('g1f3'));
+  await until(() => B.v.game!.actions.length === 3, 'Zug vom neuen Gerät kommt an');
+  move(B, mv('b8c6'));
+  await until(() => N2.v.game!.actions.length === 4, 'Antwort kommt beim neuen Gerät an');
+  assert.equal(A.v.game!.actions.length, 2, 'altes Gerät bekommt nichts mehr');
+  N2.room.close(); B.room.close();
+});
+
+await test('Gerätewechsel gewertet: rtake mit falscher Signatur bekommt keinen Stand, rrec ohne gültige Signaturen zählt nicht', async () => {
+  const { code, A, B } = await rankedStarted();
+  const X: Net = await connect(code);
+  const recs: any[] = [];
+  X.onAny('rrec', (d) => recs.push(d));
+  X.sendAll('rtake', { match: MATCH, seat: 'w', nonce: makeNonce(), at: Date.now(), sig: 'gefälscht', game: null });
+  await pause(150);
+  assert.equal(recs.length, 0, 'kein Partiestand für fremde Signatur');
+  assert.equal(A.v.handedOver, false);
+  // Gültiger Sitznachweis, aber der Stand kommt ohne gültige Zugsignaturen an: nicht übernehmen
+  localStorage.removeItem(recKey(code, true));
+  let reopened = false;
+  const N = await rankedSide(code, true, 'Anna', 'w', 'anna-neu', { resuming: true, trusted: false, reopen: () => { reopened = true; } });
+  await pause(300);
+  assert.equal(reopened, false);
+  assert.equal(N.v.ranked!.resuming, true);
+  assert.equal(localStorage.getItem(recKey(code, true)), null, 'nichts gespeichert');
+  X.leave(); N.room.close(); A.room.close(); B.room.close();
+});
+
 await test('Abwechselnd wählen online: Sperren und Wählen der Reihe nach, am Ende beginnen beide dieselbe Partie', async () => {
   const { A, B } = await lobby();
   A.v.onlineFormat = 'draft';

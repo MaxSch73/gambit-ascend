@@ -31,8 +31,8 @@
     <button type="button" class="m" onclick={() => (app.showRules = true)}>{tr.rules}</button>
     {#if onlineEnabled}<button type="button" class="m" onclick={() => (app.showAccount = true)}>{tr.accSignIn}</button>{/if}
     <FeedbackLink />
-    <a href="datenschutz.html"><small>{tr.privacy}</small></a>
-    <a href="impressum.html"><small>{tr.imprint}</small></a>
+    <a href={tr.privacyUrl}><small>{tr.privacy}</small></a>
+    <a href={tr.imprintUrl}><small>{tr.imprint}</small></a>
   </NavMenu>
 </nav>
 
