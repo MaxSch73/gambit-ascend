@@ -21,7 +21,7 @@
   --danger: #d8432f;
 
   /* Marker auf dem Brett */
-  --mk-last: rgb(201 211 90 / .45); --mk-sel: rgb(201 211 90 / .7); --mk-move: rgb(28 24 20 / .3);
+  --mk-last: rgb(201 211 90 / .45); --mk-sel: rgb(201 211 90 / .7); --mk-move: rgb(28 24 20 / .55); --mk-move-ring: rgb(255 248 235 / .7);
   --mk-last-hero: rgb(47 107 216 / .32); --mk-last-champ: rgb(178 42 64 / .32);
 
   --ui: 'Schibsted Grotesk Variable', 'Schibsted Grotesk Fallback', system-ui, sans-serif;

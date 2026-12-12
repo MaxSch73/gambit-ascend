@@ -100,6 +100,7 @@
     {/if}
     {#if !mobile || busy}
       <NavMenu label={tr.navMore} align="right" plain>
+        {#snippet trigger()}<span class="ico"><Icon name="more" /></span><span class="lbl">{tr.navMore}</span>{/snippet}
         <FeedbackLink />
       </NavMenu>
     {/if}
@@ -140,6 +141,10 @@
   .tools :global(.nm-btn) { font-size: 14px; }
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; margin-right: 6px; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  /* Punktfarbe trägt den Zustand, der Text daneben (bzw. title/aria auf dem Handy) sagt ihn in Worten */
+  .conn.ready i { background: var(--ok); }
+  .conn.waiting i, .conn.connecting i { background: var(--evo); }
+  .conn.lost i { background: var(--danger); }
   /* Menüeinträge (Inhalt der Aufklappmenüs, daher :global) */
   :global(.menu a) { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 10px 12px; border-radius: var(--r-m); text-decoration: none; align-items: center; color: var(--ink); }
   :global(.menu a:hover), :global(.menu a:focus-visible) { background: var(--panel-2); outline: none; }
@@ -156,5 +161,11 @@
     .tool { padding: 0 8px; min-width: 44px; }
     /* In Partie, Draft und Lobby fehlt die Tab-Leiste, dafür steht das Einstellungs-Symbol oben: Anmelden ist dort entbehrlich. */
     .ingame .acct { display: none; }
+  }
+  /* Schmale Handys (375 px) mit Verbindungspunkt: Logo und Abstände etwas enger, damit „Regeln“ ganz sichtbar bleibt */
+  @media (max-width: 420px) {
+    .top { padding: 0 6px 0 12px; }
+    .logo { font-size: 17px; margin-right: 2px; }
+    .tool, .tools :global(.nm-btn) { padding: 0 6px; }
   }
 </style>

@@ -67,7 +67,9 @@
 
 <style>
   h2 { font: 400 18px/1.2 var(--display); margin: 0; }
-  .searching { animation: pulse 1.6s ease-in-out infinite; }
+  .searching { animation: pulse calc(var(--dur-l) * 4) var(--ease) infinite; }
+  @media (prefers-reduced-motion: reduce) { .searching { animation: none; } }
+  :global(html.no-motion) .searching { animation: none; }
   @keyframes pulse { 50% { opacity: .7; } }
   .muted { color: var(--muted); }
   .cfg-panel {

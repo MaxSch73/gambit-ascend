@@ -532,7 +532,7 @@
   @keyframes check-pulse { 0% { transform: scale(.2); } 55% { transform: scale(1.4); } 100% { transform: scale(1); } }
   .sq:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink-dark), inset 0 0 0 4px var(--ink); }
 
-  .sq.move::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--mk-move); }
+  .sq.move::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--mk-move); box-shadow: 0 0 0 2px var(--mk-move-ring); }
   .sq.move.evo::after {
     inset: 31%; background: var(--evo);
     box-shadow: inset 0 0 0 max(1.5px, .32cqw) var(--evo-hi), 0 0 0 max(1.5px, .32cqw) rgb(27 23 20 / .65);

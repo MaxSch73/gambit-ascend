@@ -175,7 +175,7 @@
   .tile { position: relative; flex: none; width: 52px; height: 52px; background: var(--sq-dark); border-radius: 2px; overflow: hidden; }
   .tile.light { background: var(--sq-light); }
   .mk.dot { background: var(--sq-light); }
-  .mk.dot::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--mk-move); }
+  .mk.dot::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--mk-move); box-shadow: 0 0 0 2px var(--mk-move-ring); }
   .mk.cap { background: var(--sq-light); }
   .mk.cap::after {
     content: ''; position: absolute; inset: 0;

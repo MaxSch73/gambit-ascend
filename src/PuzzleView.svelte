@@ -486,10 +486,12 @@
       {#if mode === 'daily' && dailyDone && feedback !== 'solved'}
         <p class="fb ok" role="status">{tr.dailyDone}</p>
       {/if}
+      <!-- Dauerhafte Live-Region: frisch eingefügte role=status-Knoten sagen viele Screenreader nicht an -->
+      <div class="fb-live" aria-live="polite">
       {#if feedback === 'wrong'}
-        <p class="fb wrong" role="status">{tr.puzzleWrong}</p>
+        <p class="fb wrong">{tr.puzzleWrong}</p>
       {:else if feedback === 'solved'}
-        <div class="fb ok" role="status">
+        <div class="fb ok">
           <div class="ok-head">
             <span class="ok-ic"><Icon name="check" /></span>
             <b>{tr.puzzleCompleted}</b>
@@ -508,6 +510,7 @@
           {/if}
         </div>
       {/if}
+      </div>
 
       <div aria-live="polite">
         {#if showHint && feedback !== 'solved'}

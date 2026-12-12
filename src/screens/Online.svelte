@@ -34,7 +34,7 @@
         <input bind:value={app.joinInput} placeholder={tr.joinPlaceholder} autocomplete="off" aria-invalid={tried && !code} aria-describedby="join-err" oninput={() => (tried = false)} />
       </label>
       <p id="join-err" class="err" role="alert">{tried && !code ? tr.onlineJoinInvalid : ''}</p>
-      <button type="submit" class="btn-primary">{tr.joinBtn}</button>
+      <button type="submit" class="btn-ghost">{tr.joinBtn}</button>
     </form>
   </div>
   <button type="button" class="btn-ghost back" onclick={() => (app.screen = 'home')}>{tr.back}</button>
@@ -47,13 +47,14 @@
   p { margin: 0; }
   .muted { color: var(--muted); }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; }
-  .card { display: grid; gap: 10px; align-content: start; padding: 20px; border-radius: var(--r-l); background: var(--panel); border: 1px solid var(--line); }
+  .card { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: var(--r-l); background: var(--panel); border: 1px solid var(--line); }
   .card label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-  input { min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); border: 2px solid var(--line); background: var(--table); color: var(--ink); font-size: 16px; width: 100%; }
+  input { min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); border: 2px solid var(--muted); background: var(--table); color: var(--ink); font-size: 16px; width: 100%; }
   input[aria-invalid='true'] { border-color: var(--champ-hi); }
   .err { min-height: 1.5em; font-size: 14px; color: var(--champ-hi); }
-  .card > .btn-primary { justify-self: start; }
-  .card > .btn-primary:last-child { margin-top: auto; }
+  /* Beide Karten: Knopf unten bündig, nur „Raum erstellen“ ist die Hauptaktion der Seite */
+  .card > :is(.btn-primary, .btn-ghost) { align-self: flex-start; }
+  .card > :is(.btn-primary, .btn-ghost):last-child { margin-top: auto; }
   .back { justify-self: start; }
   .legal { font-size: 13px; color: var(--muted); }
   @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } }

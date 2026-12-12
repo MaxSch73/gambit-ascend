@@ -331,6 +331,9 @@
     }
   }
 
+  /** Zweitklick-Bestätigung (Aufgeben, Verlassen): lang genug für Tastatur, Screenreader und zittrige Finger (WCAG 2.2.1) */
+  const CONFIRM_MS = 8000;
+
   function resign() {
     if (s.result || replay) return;
     if (!confirmResign) {
@@ -338,7 +341,7 @@
       clearTimeout(leaveTimer);
       confirmResign = true;
       clearTimeout(resignTimer);
-      resignTimer = setTimeout(() => (confirmResign = false), 3000);
+      resignTimer = setTimeout(() => (confirmResign = false), CONFIRM_MS);
       return;
     }
     confirmResign = false;
@@ -359,7 +362,7 @@
       clearTimeout(resignTimer);
       confirmLeave = true;
       clearTimeout(leaveTimer);
-      leaveTimer = setTimeout(() => (confirmLeave = false), 3000);
+      leaveTimer = setTimeout(() => (confirmLeave = false), CONFIRM_MS);
       return;
     }
     confirmLeave = false;
@@ -674,7 +677,10 @@
     .game.mirror { --oppH: 50px; }
     .a-opp, .a-me, .a-moves, .a-actions, .a-cards { padding: 0; }
     .a-side { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
-    .a-moves { flex: 1 1 0; min-height: 48px; overflow: auto; }
+    /* Eröffnungszeile und Zugliste teilen sich die Höhe: die Liste nimmt den Rest, damit die Zugnavigation unten sichtbar bleibt */
+    .a-moves { flex: 1 1 0; min-height: 48px; display: flex; flex-direction: column; overflow: hidden; }
+    .a-moves .opening { flex: none; }
+    .a-moves :global(.movelist) { flex: 1 1 0; height: auto; }
     .a-actions, .a-cards { flex: none; }
     .a-cards { display: block; max-height: 62%; overflow: auto; }
     .own-full { display: block; }

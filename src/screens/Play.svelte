@@ -14,6 +14,12 @@
   import { rankedOn, watchRatingChange } from '../lib/ranked.svelte';
   import { canSend, createHandoverLink } from '../lib/online.svelte';
 
+  /** Ergebnis bekommt den Fokus, damit Screenreader es ansagen und Tastaturnutzer nicht das Brett durchlaufen. Nach Matt erst nach dem kippenden König (siehe .after-mate). */
+  function focusResult(el: HTMLElement) {
+    const id = setTimeout(() => el.focus({ preventScroll: true }), app.game?.s.result?.reason === 'mate' ? 800 : 50);
+    return () => clearTimeout(id);
+  }
+
   const tr = $derived(t(prefs.lang));
   // Gewertete Partie zu Ende: Wertungsänderung holen, sobald der Server sie verbucht hat
   $effect(() => {
@@ -125,9 +131,9 @@
 {#if app.screen === 'game' && app.game.s.result && !app.hideResult}
   {@const canRestart = !app.game.start || app.isHost}
   {@const busy = !!app.game.start && (app.peerGone || app.starting)}
-  <div class="result" class:after-mate={app.game.s.result.reason === 'mate'} role="dialog" aria-label={tr.resultAria}>
+  <div class="result" class:after-mate={app.game.s.result.reason === 'mate'} role="dialog" aria-label={tr.resultAria} aria-describedby="result-h">
     <button type="button" class="result-x" aria-label={tr.close} title={tr.close} onclick={() => (app.hideResult = true)}>×</button>
-    <h2>{app.game.s.result.winner ? winsText(app.game.s.result.winner === 'w' ? app.gameNames.w : app.gameNames.b, prefs.lang) : tr.draw}</h2>
+    <h2 id="result-h" tabindex="-1" {@attach focusResult}>{app.game.s.result.winner ? winsText(app.game.s.result.winner === 'w' ? app.gameNames.w : app.gameNames.b, prefs.lang) : tr.draw}</h2>
     <p>{formatResultReason(app.game.s.result, prefs.lang)}</p>
     {#if app.game.bot?.delta !== undefined}
       <p class="elo-line tnum">{tr.botElo} <b>{ratingText(app.botRating)}</b> <span class:up={app.game.bot.delta > 0} class:down={app.game.bot.delta < 0}>({app.game.bot.delta > 0 ? '+' : ''}{app.game.bot.delta})</span></p>
@@ -194,6 +200,7 @@
     .result { animation: none; }
   }
   .result h2 { margin: 0; font-size: 26px; padding: 0 22px; }
+  .result h2:focus { outline: none; }
   .result p { margin: 4px 0 0; color: var(--muted); }
   .result .row { justify-content: center; margin-top: 10px; gap: 8px; }
   .handover { width: min(480px, calc(100vw - 32px)); z-index: 6; }

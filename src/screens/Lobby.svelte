@@ -17,6 +17,7 @@
 </script>
 
 <section class="pick">
+  <h1 class="sr">{tr.room} {app.room}</h1>
   {#if app.ranked}
   <div class="roombox ranked-box">
     <div class="rc">
@@ -117,7 +118,7 @@
   </div>
 
   {#if app.onlineFormat === 'free'}
-    <h1>{tr.yourLoadout}</h1>
+    <h2 class="loadout-h">{tr.yourLoadout}</h2>
     <p class="muted">{tr.sealedHint}</p>
     <Picker bind:loadout={app.loadout} />
   {:else}
@@ -153,11 +154,10 @@
 </section>
 
 <style>
-  h1 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
+  .loadout-h { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
   input { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px 12px; font-size: 16px; color: var(--ink); }
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
   .pick { max-width: 980px; margin: 0 auto; }
-  .pick > h1:first-child { margin-top: 0; }
   .pick > p.muted { margin: 0 0 14px; }
   .muted { color: var(--muted); }
   .cfg-row { display: grid; gap: 7px; }
@@ -202,13 +202,17 @@
   }
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .conn.ready i { background: var(--ok); }
+  .conn.waiting i, .conn.connecting i { background: var(--evo); }
+  .conn.lost i { background: var(--danger); }
   .lobby-actions { justify-content: space-between; }
   .start-pair { display: flex; gap: 8px; flex-wrap: wrap; }
   @media (max-width: 640px) {
-    .lobby-actions { flex-wrap: nowrap; align-items: center; gap: 6px; }
-    .lobby-actions > .btn-ghost { padding: 0 14px; font-size: 14px; white-space: nowrap; flex: none; }
-    .start-pair { flex: 1; flex-wrap: nowrap; gap: 6px; min-width: 0; }
-    .start-pair .btn-primary { flex: 1; padding: 0 8px; font-size: 14px; white-space: nowrap; text-align: center; }
+    /* Startpaar in voller Breite über „Verlassen“: drei Knöpfe passen bei 375 px nicht in eine Zeile */
+    .lobby-actions { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+    .lobby-actions > .btn-ghost { align-self: flex-start; }
+    .start-pair { flex-wrap: nowrap; gap: 8px; min-width: 0; }
+    .start-pair .btn-primary { flex: 1 1 0; min-width: 0; padding: 0 8px; font-size: 15px; white-space: nowrap; }
   }
   .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: 13px; }
   .wrow { display: flex; gap: 8px; flex-wrap: wrap; }
