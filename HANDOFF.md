@@ -19,7 +19,7 @@ Vor dem Start: `git pull`, dann [CLAUDE.md](CLAUDE.md) (Regeln, Prüfbefehle) un
 - **Retro zu Spec #17 und Architektur-Review (10. Dezember 2026)**: alle Retro-Punkte und die fünf Kandidaten des Architektur-Reviews erledigt, Überblick in `STAND.md` unter „Architektur-Umbau“.
   - Retro: Schema-Check vor dem Deploy, statischer Schema-Test, PGlite-Test, `CODING_STANDARDS.md`, Git-Regel für Skills mit Branches, `.gitattributes` (LF).
   - Kandidaten 1–4: Zugprotokoll (`rankedLog.ts`), Raum (`room.ts`), `matchStart`, `mergeRecords`; Kandidat 5 ohne Umbau geschlossen (ADR 0002). Edge Function `ranked` danach vom Nutzer neu deployt.
-  - Ungeprüft: gewertete Partie mit zwei echten Konten im Browser, vor allem der Gerätewechsel (Szenario-Test seit 12. Dezember in `tests/room.test.ts`, mit nachgebauten Signaturen); Edge Function nur mit tsc und Deno-Stub typgeprüft, kein `deno check` (Deno ist lokal nicht installiert).
+  - Ungeprüft: gewertete Partie mit zwei echten Konten im Browser, vor allem der Gerätewechsel (Szenario-Test seit 12. Dezember in `tests/room.test.ts`, mit nachgebauten Signaturen); Edge Function am 12. Dezember 2026 mit `deno check` (Deno 2.9) fehlerfrei geprüft, wiederholbar mit `npm run fn:check` (lädt Deno über npx).
 - **Impeccable-Audit und Fixes (3. Dezember 2026)**: `PRODUCT.md` und `DESIGN.md` (mit `.impeccable/design.json`) beschreiben Zielgruppe, Grenzen und das Designsystem; Berichte unter `.impeccable/audit/` (nicht committet).
   - Züge werden Screenreadern angesagt (`moveAnnouncement` in `src/lib/ui.ts`, aria-live in `Game.svelte`).
   - Übergänge nur noch mit den Motion-Tokens; Grundübergang für alles Anklickbare in `src/app.css`.
