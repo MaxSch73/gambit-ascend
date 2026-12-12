@@ -187,6 +187,24 @@ export function randomDraft(rnd: () => number): Record<Color, Loadout> {
   return draftLoadouts(d);
 }
 
+/**
+ * Draft-Partien getrennt nach Anzugsvorteil und Wahlreihenfolge. Je Partie: Punkte für Weiß und ob der erste Draft-Platz Weiß spielte.
+ * white = Punkte von Weiß, first = Punkte des ersten Draft-Platzes, firstAsWhite/firstAsBlack = Punkte des ersten Platzes je Farbe.
+ * Sind beide Farben gleich oft vertreten, gilt white ≈ (firstAsWhite + (1 − firstAsBlack)) / 2 und first ≈ (firstAsWhite + firstAsBlack) / 2.
+ */
+export function splitDraft(games: readonly { scoreW: number; firstWhite: boolean }[]) {
+  const acc = () => ({ pts: 0, n: 0 });
+  const out = { white: acc(), first: acc(), firstAsWhite: acc(), firstAsBlack: acc() };
+  for (const g of games) {
+    const firstPts = g.firstWhite ? g.scoreW : 1 - g.scoreW;
+    out.white.pts += g.scoreW; out.white.n++;
+    out.first.pts += firstPts; out.first.n++;
+    const cell = g.firstWhite ? out.firstAsWhite : out.firstAsBlack;
+    cell.pts += firstPts; cell.n++;
+  }
+  return out;
+}
+
 /** Materialwert (Centipawn) der Figuren einer Seite minus der anderen, aus Sicht von Weiß. */
 export function material(s: State): number {
   const V: Record<Kind, number> = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };

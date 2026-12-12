@@ -32,7 +32,9 @@
 // vorne oder hinten liegt) und erklären nur das Muster, sie messen keine Wirkung.
 // Kennzahlen je Karte („Warum“): Zeitpunkt des ersten Einsatzes, Änderung der Bot-Bewertung und des Materials in den
 // WINDOW Halbzügen nach dem Einsatz, Ergebnis bei früh (≤ EARLY_PLY) / spät / nie, Partielänge, Endgründe.
-// Grenzen: Im Draft-Modus ist Weiß immer der erste Draft-Platz (Anzugsvorteil, Pickreihenfolge und Zufall nicht trennbar).
+// Draft-Modus: beide Partien eines Paars teilen Eröffnung und Draft, der erste Draft-Platz spielt einmal Weiß und einmal Schwarz;
+// der Bericht trennt so Weiß-Punkte (Anzugsvorteil) und Punkte des ersten Draft-Platzes (Wahlreihenfolge).
+// Grenze: Bans und Picks sind zufällig, die Wahlreihenfolge wirkt also nur über die Verfügbarkeit, nicht über kluge Wahl.
 // Alle Optionen erreichen die Worker über workerData (process.argv sehen Worker nicht).
 
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -46,7 +48,7 @@ import { evaluate, pickBotMove, NEUTRAL_WEIGHTS, type BotLevel } from '../src/li
 import { BOTS, botById, botOptions } from '../src/lib/bots.ts';
 import {
   type Card, type Slot, mulberry32, mixSeed, fmtW, mark, buildBook, baseLines,
-  fillOthers, randomLoadout, randomDraft, material,
+  fillOthers, randomLoadout, randomDraft, material, splitDraft,
 } from './sim-lib.ts';
 
 type Mode = 'mixed' | 'draft';
@@ -106,11 +108,11 @@ function runJob(job: Job, o: Opts, book: string[][]): Result {
   const aWhite = (job.g & 1) === 0;
   let la: Loadout, lb: Loadout;
   if (job.slot === 'mixed') [la, lb] = [randomLoadout(mulberry32(pairSeed)), randomLoadout(mulberry32(pairSeed ^ 0x5bd1e995))];
-  else if (job.slot === 'draft') { const d = randomDraft(mulberry32(mixSeed(pairSeed, job.g))); [la, lb] = [d.w, d.b]; }
+  else if (job.slot === 'draft') { const d = randomDraft(mulberry32(pairSeed)); [la, lb] = [d.w, d.b]; } // a = erster Draft-Platz
   else [la, lb] = fillOthers(job.slot, job.a, job.b, mulberry32(pairSeed));
-  // Karten-Läufe und mixed: Farben wechseln je Partie. Draft: Weiß hat immer den Draft-Platz w (Pickreihenfolge).
-  const white = job.slot === 'draft' || aWhite ? la : lb;
-  const black = job.slot === 'draft' || aWhite ? lb : la;
+  // Farben wechseln je Partie, auch im Draft: dort spielt der erste Draft-Platz einmal Weiß und einmal Schwarz (Anzugsvorteil und Wahlreihenfolge getrennt).
+  const white = aWhite ? la : lb;
+  const black = aWhite ? lb : la;
   let s: State = newGame(white, black);
   if (o.champPly !== null) s.champReady = { w: o.champPly, b: o.champPly };
   s = applyLineOn(s, book[(pair + offset) % book.length]);
@@ -384,6 +386,13 @@ function reportSlots(results: Result[], o: Opts, P: (s?: string) => void): void 
   }
 }
 
+/** Draft: Weiß-Punkte und Punkte des ersten Draft-Platzes getrennt, dazu die vier Zellen Platz × Farbe. */
+function reportDraftSplit(rs: Result[], P: (s?: string) => void): void {
+  const d = splitDraft(rs.map((r) => ({ scoreW: r.scoreW, firstWhite: r.aWhite })));
+  const f = (x: { pts: number; n: number }) => fmtW(x.pts, x.n) + mark(x.pts, x.n);
+  P(`Getrennt: Weiß ${f(d.white)}, erster Draft-Platz ${f(d.first)} Punkte. Je Zelle aus Sicht des ersten Draft-Platzes: als Weiß ${f(d.firstAsWhite)}, als Schwarz ${f(d.firstAsBlack)}.\n`);
+}
+
 /** Gemischter Modus: Anzugsvorteil, Karten gegen zufällige Gegner, Wechselwirkungen. */
 function reportMixed(results: Result[], o: Opts, mode: Mode, P: (s?: string) => void): void {
   const title = mode === 'mixed' ? 'Gemischter Modus (zufällige Loadouts)' : 'Draft-Näherung (Draft-Regeln, zufällige Bans und Picks)';
@@ -393,8 +402,9 @@ function reportMixed(results: Result[], o: Opts, mode: Mode, P: (s?: string) => 
     const wPts = sum(rs.map(sw)), wins = rs.filter((r) => r.scoreW === 1).length, losses = rs.filter((r) => r.scoreW === 0).length;
     P(`## ${title} · Bot ${st} · ${rs.length} Partien · Ø ${num(mean(rs.map((r) => r.plies)), 0)} Halbzüge\n`);
     P(`Anzugsvorteil: Weiß ${fmtW(wPts, rs.length)}${mark(wPts, rs.length)} Punkte (Siege ${wins}, Niederlagen ${losses}, Remis ${rs.length - wins - losses}). Enden: ${reasonText(rs, 5)}.\n`);
+    if (mode === 'draft') reportDraftSplit(rs, P);
     // Je Partie zwei Sichten (Weiß, Schwarz): eigenes Loadout, gegnerisches Loadout, Punkte
-    P('Lesehilfe: Selbstduelle (gleiche Karte auf beiden Seiten) sind ausgeschlossen, die Diagonale bleibt leer. ' + (mode === 'mixed' ? 'Die Seiten eines Paars (gleiche Eröffnung und Loadouts, Farben getauscht) sind korreliert, die Intervalle daher eher zu eng. ' : 'Im Draft wird je Partie neu gezogen und Weiß ist immer Draft-Platz w: keine Paare, keine Farbtausch-Korrelation. ') + 'Bei sehr vielen Zellen sind einzelne ▲/▼ allein durch Zufall zu erwarten; nur Zellen mit großem n und deutlichem Abstand zu 50 % ernst nehmen.\n');
+    P('Lesehilfe: Selbstduelle (gleiche Karte auf beiden Seiten) sind ausgeschlossen, die Diagonale bleibt leer. ' + 'Die Seiten eines Paars (gleiche Eröffnung und Loadouts, Farben getauscht) sind korreliert, die Intervalle daher eher zu eng. ' + 'Bei sehr vielen Zellen sind einzelne ▲/▼ allein durch Zufall zu erwarten; nur Zellen mit großem n und deutlichem Abstand zu 50 % ernst nehmen.\n');
     const sides = rs.flatMap((r) => (['w', 'b'] as const).map((c) => ({ me: r.lo[c], opp: r.lo[other(c)], score: c === 'w' ? r.scoreW : 1 - r.scoreW })));
     for (const slot of ['evo', 'hero', 'champ'] as const) {
       const cards = OPTIONS[slot].filter((c) => c !== null);

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { sanitizeLoadout, newGame } from '../src/core/chess.ts';
 import { evaluate, NEUTRAL_WEIGHTS } from '../src/lib/bot.ts';
-import { wilson, fmtW, mark, buildBook, baseLines, applyLine, randomLoadout, randomDraft, mulberry32 } from '../scripts/sim-lib.ts';
+import { wilson, fmtW, mark, buildBook, baseLines, applyLine, randomLoadout, randomDraft, mulberry32, splitDraft } from '../scripts/sim-lib.ts';
 
 let count = 0;
 const check = (name: string, fn: () => void) => { fn(); count++; console.log('ok ' + name); };
@@ -65,5 +65,23 @@ check('Loadouts: zufällig und Draft sind gültig', () => {
       assert.notEqual(d[c].evo, d[c].hero);
     }
   }
+});
+check('Draft getrennt: Anzugsvorteil und erster Draft-Platz', () => {
+  // Erster Platz gewinnt als Weiß beide, verliert als Schwarz eine und spielt eine Remis: reiner Anzugsvorteil plus Platzvorteil getrennt
+  const d = splitDraft([
+    { scoreW: 1, firstWhite: true }, { scoreW: 1, firstWhite: true },
+    { scoreW: 1, firstWhite: false }, { scoreW: 0.5, firstWhite: false },
+  ]);
+  assert.deepEqual(d.white, { pts: 3.5, n: 4 });
+  assert.deepEqual(d.first, { pts: 2.5, n: 4 });
+  assert.deepEqual(d.firstAsWhite, { pts: 2, n: 2 });
+  assert.deepEqual(d.firstAsBlack, { pts: 0.5, n: 2 });
+  // Nur Anzugsvorteil: Weiß gewinnt immer, der erste Platz liegt bei 50
+  const w = splitDraft([{ scoreW: 1, firstWhite: true }, { scoreW: 1, firstWhite: false }]);
+  assert.equal(w.white.pts / w.white.n, 1);
+  assert.equal(w.first.pts / w.first.n, 0.5);
+});
+check('Draft: gleicher Seed, gleicher Draft (Paar teilt die Loadouts)', () => {
+  assert.deepEqual(randomDraft(mulberry32(42)), randomDraft(mulberry32(42)));
 });
 console.log(`${count} Prüfungen bestanden`);
