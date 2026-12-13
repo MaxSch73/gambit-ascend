@@ -2,7 +2,7 @@
 // node --no-warnings tests/analysis.test.ts
 import assert from 'node:assert/strict';
 import { createPosition, newGame, play, type Action, type Kind, type Loadout, type State } from '../src/core/chess.ts';
-import { displaySan, pgnMovetext, sanList } from '../src/lib/san.ts';
+import { displaySan, pgnMovetext, pgnToken, sanList } from '../src/lib/san.ts';
 import { detectOpening } from '../src/lib/openings.ts';
 import { classify, reviewGame, winChance } from '../src/lib/review.ts';
 import { formatS27Pgn } from '../src/lib/replay.ts';
@@ -149,6 +149,27 @@ test('Analyse: Bewertung je Stellung, Patzer markiert, beste Alternative', () =>
   assert.ok(m5, '...Sf6 ist ein Schlüsselmoment');
   assert.equal(m5.scoreAfter, r.evals[6]);
   assert.equal(r.best[st.length - 1], null, 'nach Partieende kein Zug');
+});
+
+test('SAN: Veteran-Seitenschritt eindeutig und nie als Schlag (Fuzz-Befund)', () => {
+  const VET: Loadout = { evo: 'p', hero: null, champ: null };
+  const kings = [{ sq: sq('h1'), c: 'w' as const, k: 'k' as const }, { sq: sq('h8'), c: 'b' as const, k: 'k' as const }];
+  const san = (st: State, m: string) => { const a = mv(m); const n = play(st, a); assert.ok(n, 'Zug muss erlaubt sein: ' + m); return [displaySan(st, a, n!, 'en', 'en'), pgnToken(st, a, n!)]; };
+  // Zwei Veteranen und ein normaler Bauernzug erreichen c5
+  const s1 = createPosition({
+    pieces: [...kings, { sq: sq('b5'), c: 'w', k: 'p', charge: 1 }, { sq: sq('d5'), c: 'w', k: 'p', charge: 1 }, { sq: sq('c4'), c: 'w', k: 'p' }],
+    loadout: { w: VET, b: NONE },
+  });
+  const all = ['b5c5', 'd5c5', 'c4c5'].map((m) => san(s1, m));
+  for (const i of [0, 1]) assert.equal(new Set(all.map((x) => x[i])).size, 3, 'drei verschiedene Züge, drei Notationen: ' + all.map((x) => x[i]).join(' '));
+  assert.deepEqual(all[0], ['b5-c5', 'b5-c5']);
+  assert.deepEqual(all[2].map((x) => x.split(' ')[0]), ['c5', 'c5'], 'normaler Bauernzug bleibt Standard-SAN');
+  // Seitenschritt auf das En-passant-Feld ist kein Schlag
+  const s2 = createPosition({
+    pieces: [...kings, { sq: sq('d6'), c: 'w', k: 'p', charge: 1 }, { sq: sq('e5'), c: 'b', k: 'p' }],
+    loadout: { w: VET, b: NONE }, ep: sq('e6'),
+  });
+  assert.deepEqual(san(s2, 'd6e6'), ['d6-e6', 'd6-e6']);
 });
 
 console.log(`\n${count} Tests ok`);

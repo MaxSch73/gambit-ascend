@@ -23,6 +23,7 @@ Alle Token sind gültige PGN-Symbole (Buchstaben, Ziffern, `:`, `-`, `+`, `#`).
 | Held ohne Ziel (Schildträger, Bollwerk) | `H:` Feld der Figur | `H:a1` |
 | Held mit Ziel (Kundschafter, Seher) | `H:` Feld `-` Zielfeld | `H:b1-d2` |
 | Champion (Monarch, Kaiserin) | `C:` Startfeld `-` Zielfeld, `x` beim Schlagen | `C:d1-e3`, `C:d1xe3` |
+| Veteran-Seitenschritt (Evolution) | Startfeld `-` Zielfeld, auch in der Anzeige | `b5-c5` |
 | Evolution freigeschaltet | Kommentar nach dem Zug | `exd6 {[%evo]}` |
 
 - Welche Karte gemeint ist, ergibt sich aus dem Loadout in den Kopfzeilen und der Figur auf dem Startfeld.

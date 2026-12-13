@@ -24,6 +24,9 @@ function tail(after: State): { suffix: string; evo: boolean } {
 function moveSan(before: State, a: Move, style: Notation): string {
   const p = before.board[a.from]!;
   if (castleOf(before, a)) return a.to > a.from ? 'O-O' : 'O-O-O';
+  // Veteran-Seitenschritt (Evolution): gleiche Reihe, andere Linie. Standard-SAN kennt ihn nicht; „c5“ wäre mehrdeutig
+  // mit einem Bauernzug von c4 oder einem zweiten Veteranen, darum immer mit Startfeld (docs/PGN.md). Nie ein Schlag.
+  if (p.k === 'p' && rankOf(a.from) === rankOf(a.to)) return sqName(a.from) + '-' + sqName(a.to);
   const ep = p.k === 'p' && a.to === before.ep && (a.from & 7) !== (a.to & 7);
   const took = !!before.board[a.to] || ep;
   const to = sqName(a.to);
