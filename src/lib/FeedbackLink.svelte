@@ -11,12 +11,19 @@
   const info = $derived({ version: compatTag(__RULES_HASH__), lang: prefs.lang, screen: app.screen });
 </script>
 
-<a href={feedbackIssueUrl(info)} target="_blank" rel="noopener noreferrer" class:btn-ghost={variant === 'ghost'} class:fb-ghost={variant === 'ghost'}>{#if variant === 'menu'}<b>{tr.feedback}</b>{:else}{tr.feedback}{/if}</a>
-{#if FEEDBACK_EMAIL}
-  <a href={feedbackMailUrl(FEEDBACK_EMAIL, info)} class:btn-ghost={variant === 'ghost'} class:fb-ghost={variant === 'ghost'}>{#if variant === 'menu'}<small>{tr.feedbackMail}</small>{:else}{tr.feedbackMail}{/if}</a>
+{#if variant === 'menu'}
+  <a href={feedbackIssueUrl(info)} target="_blank" rel="noopener noreferrer"><b>{tr.feedback}</b></a>
+  {#if FEEDBACK_EMAIL}<a href={feedbackMailUrl(FEEDBACK_EMAIL, info)}><small>{tr.feedbackMail}</small></a>{/if}
+{:else}
+  <!-- Im Dialog eine ruhige Textzeile statt zwei Knöpfen neben den eigentlichen Aktionen -->
+  <p class="fb-line">
+    <a href={feedbackIssueUrl(info)} target="_blank" rel="noopener noreferrer">{tr.feedback}</a>{#if FEEDBACK_EMAIL}<span aria-hidden="true"> · </span><a href={feedbackMailUrl(FEEDBACK_EMAIL, info)}>{tr.feedbackMailShort}</a>{/if}
+  </p>
 {/if}
 
 <style>
-  /* Aussehen aus .btn-ghost (app.css); ein Link braucht nur Ausrichtung und keine Unterstreichung */
-  .fb-ghost { display: inline-flex; align-items: center; text-decoration: none; }
+  .fb-line { flex-basis: 100%; margin: 4px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+  .fb-line a { color: inherit; text-underline-offset: 3px; display: inline-block; padding: 6px 2px; }
+  .fb-line a:hover { color: var(--ink); }
+  @media (pointer: coarse) { .fb-line a { padding: 12px 4px; } }
 </style>

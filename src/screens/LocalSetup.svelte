@@ -68,31 +68,4 @@
 
 <style>
   .muted { color: var(--muted); }
-  .cfg-panel {
-    display: grid; gap: 14px; padding: 16px; border-radius: var(--r-s);
-    background: var(--panel); border: 1px solid var(--line);
-  }
-  .cfg-row { display: grid; gap: 7px; }
-  .cfg-lbl { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-  .seg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .seg-card {
-    text-align: left; padding: 10px 12px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--table); color: var(--ink); cursor: pointer; display: grid; gap: 3px; align-content: start;
-    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
-  }
-  .seg-card:hover { background: var(--panel-2); border-color: var(--muted); }
-  .seg-card.on { background: var(--panel-2); border-color: var(--ink); }
-  .seg-card b { font-size: 14.5px; font-weight: 600; }
-  .seg-card small { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
-  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
-  .pill {
-    height: 34px; padding: 0 12px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--table); color: var(--ink); cursor: pointer; font-size: 14px; white-space: nowrap;
-    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
-  }
-  .pill:hover { background: var(--panel-2); border-color: var(--muted); }
-  .pill.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
-  @media (max-width: 760px) {
-    .seg-grid { grid-template-columns: 1fr; }
-  }
 </style>

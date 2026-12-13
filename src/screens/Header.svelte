@@ -115,7 +115,7 @@
 
 <style>
   .top { position: relative; z-index: 30; min-height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 20px; border-bottom: 1px solid var(--line); }
-  .logo { all: unset; cursor: pointer; padding: 11px 0; font: 400 22px/1 var(--display); white-space: nowrap; margin-right: 14px; }
+  .logo { all: unset; cursor: pointer; display: inline-block; padding: 11px 0; font: 400 22px/22px var(--display); white-space: nowrap; margin-right: 14px; }
   .logo.static { cursor: default; }
   .logo:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 3px; border-radius: 3px; }
   .logo em { font-style: normal; color: var(--evo-hi); }

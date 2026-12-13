@@ -98,6 +98,34 @@ html.no-motion .btn-primary:is(:hover, :active) { transform: none; }
 .btn-ghost.btn-sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
 @media (max-width: 720px) { main:not(.play) .btn-ghost.btn-sm { min-height: 44px; } }
 @media (max-width: 640px) { .page-actions { padding: 8px 0; gap: 8px; } }
+/* Einstellungsfelder der Einrichtungsseiten (Bot, Zu zweit, Lobby, Ranked, Startstellung): Panel, Zeile mit Label,
+   Formatkarten (.seg-card) und Pillen (.pills > .pill; die Rätselleiste hat eigene .pill). Tastatur der Radiogruppen: src/lib/roving.ts */
+.cfg-panel { display: grid; gap: 14px; padding: 16px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--line); }
+.cfg-row { display: grid; gap: 7px; }
+.cfg-lbl { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.seg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.seg-card {
+  text-align: left; padding: 10px 12px; border-radius: var(--r-s); border: 1px solid var(--line);
+  background: var(--table); color: var(--ink); cursor: pointer; display: grid; gap: 3px; align-content: start;
+  transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
+}
+.seg-card:hover { background: var(--panel-2); border-color: var(--muted); }
+.seg-card.on { background: var(--panel-2); border-color: var(--ink); }
+.seg-card b { font-size: 14.5px; font-weight: 600; }
+.seg-card small { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pills > .pill {
+  height: 34px; padding: 0 12px; border-radius: var(--r-s); border: 1px solid var(--line);
+  background: var(--table); color: var(--ink); cursor: pointer; font-size: 14px; white-space: nowrap;
+  transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
+}
+.pills > .pill:hover { background: var(--panel-2); border-color: var(--muted); }
+.pills > .pill.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
+:is(.seg-card, .pills > .pill):disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 760px) { .seg-grid { grid-template-columns: 1fr; } }
+@media (pointer: coarse) { .pills > .pill { height: 44px; padding: 0 14px; } }
+/* Nur „Zurück“: nicht klebend, sonst doppelt zur Tab-Leiste und Kopf und kostet auf dem Handy eine Zeile */
+.page-actions:has(> :only-child) { position: static; }
 /* Mit Tab-Leiste (TabBar.svelte: 60px + 1px Rand + sichere Zone) klebt die Aktionsleiste darüber statt darunter */
 @media (max-width: 720px) { main.tabs .page-actions { bottom: calc(61px + env(safe-area-inset-bottom)); } }
 

@@ -7,6 +7,7 @@ import { isToken, makeNonce } from './protocol';
 import type { GameFormat } from './modes';
 import type { TimeControlId } from './clock';
 import { writeSession } from './storage';
+import { accountErrorKey } from './accountError';
 import { app } from './session.svelte';
 import { openRoom, hostStart } from './online.svelte';
 // ---------- Gewertete Partie: Zugprotokoll (src/lib/rankedLog.ts) ----------
@@ -63,7 +64,7 @@ export async function startQueue() {
     if (id) await enterRanked(id);
   } catch (e) {
     app.queueSince = null;
-    app.queueErr = e instanceof Error ? e.message : String(e);
+    app.queueErr = accountErrorKey(e);
   }
 }
 

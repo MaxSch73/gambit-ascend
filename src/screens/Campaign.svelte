@@ -38,7 +38,9 @@
   .chapters li > div { display: grid; gap: 3px; }
   .chapters li small { color: var(--muted); font-size: 13.5px; }
   .chapters li.done { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
-  .chapters li.locked { opacity: .55; }
+  /* Gesperrt: gedämpft über Farbe statt Deckkraft, damit der Text lesbar bleibt (WCAG 1.4.3) */
+  .chapters li.locked { background: transparent; }
+  .chapters li.locked > div { color: var(--muted); }
   .chapters .ch-meta { font-size: 12px; }
   .muted { color: var(--muted); }
 </style>

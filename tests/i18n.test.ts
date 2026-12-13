@@ -11,7 +11,7 @@ import { CHAPTERS } from '../src/lib/campaign.ts';
 import { BOTS } from '../src/lib/bots.ts';
 import { ACHIEVEMENTS } from '../src/lib/achievements.ts';
 import {
-  achCopy, DICT, botLevelName, champCopy, detectLang, draftRemainingPicksText, draftStepOfText,
+  achCopy, DICT, botLevelName, evoMetaText, evoProgressText, champCopy, detectLang, draftRemainingPicksText, draftStepOfText,
   evoCopy, forfeitCountdownText, formatDesc, formatName, formatNotation, formatResultReason,
   heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, piecesAria, presetName,
   puzzleProgressText, slotChampRuleText, themeAria, themeName, timeControlName,
@@ -370,6 +370,14 @@ test('Sichtbare Texte enthalten keine _Avoid_-Wörter aus dem Glossar', () => {
     }
   }
   assert.deepEqual(hits, []);
+});
+
+test('Ladung im Singular bei 1 (Befund K9: „1 Ladungen“)', () => {
+  assert.equal(evoMetaText('Bauer', 1, 'de'), 'Bauer · 1 Ladung');
+  assert.equal(evoMetaText('Springer', 4, 'de'), 'Springer · 4 Ladungen');
+  assert.equal(evoMetaText('Pawn', 1, 'en'), 'Pawn · 1 charge');
+  assert.equal(evoProgressText(0, 2, 1, 'de'), '0 von 2 entwickelt · 1 Ladung');
+  assert.equal(evoProgressText(0, 2, 3, 'en'), '0 of 2 evolved · 3 charges');
 });
 
 console.log(count + ' i18n-Tests bestanden');

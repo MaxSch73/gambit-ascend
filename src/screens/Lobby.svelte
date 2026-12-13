@@ -129,7 +129,7 @@
   {/if}
 
   <div class="page-actions lobby-actions">
-    <button type="button" class="btn-ghost" onclick={leave}>{tr.leave}</button>
+    <button type="button" class="btn-ghost leave-bar" class:host={app.isHost} onclick={leave}>{tr.leave}</button>
     {#if app.isHost}
       <div class="start-pair">
         <button
@@ -151,6 +151,8 @@
       </div>
     {/if}
   </div>
+  <!-- Handy, Gastgeber: „Verlassen“ unter der klebenden Leiste, damit sie nur eine Zeile hoch ist (sonst verdeckt sie die Einstellungen) -->
+  {#if app.isHost}<button type="button" class="btn-ghost leave-below" onclick={leave}>{tr.leave}</button>{/if}
 </section>
 
 <style>
@@ -160,17 +162,7 @@
   .pick { max-width: 980px; margin: 0 auto; }
   .pick > p.muted { margin: 0 0 14px; }
   .muted { color: var(--muted); }
-  .cfg-row { display: grid; gap: 7px; }
-  .cfg-lbl { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
   .cfg-val { font-size: 15px; font-weight: 600; color: var(--ink); }
-  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
-  .pill {
-    height: 34px; padding: 0 12px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--table); color: var(--ink); cursor: pointer; font-size: 14px; white-space: nowrap;
-    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
-  }
-  .pill:hover { background: var(--panel-2); border-color: var(--muted); }
-  .pill.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
   /* Online-Lobby Konfiguration */
   .lobby-cfg {
     display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-start;
@@ -192,6 +184,7 @@
   .code { font: 600 30px/1.1 var(--ui); letter-spacing: .14em; font-variant-numeric: tabular-nums; }
   .share { display: grid; gap: 8px; flex: 1; min-width: 240px; max-width: 460px; }
   .linkin { width: 100%; font-size: 13px; color: var(--muted); padding: 7px 10px; }
+  @media (pointer: coarse) { .linkin { min-height: 44px; } }
   .row.tight { margin-top: 0; gap: 8px; }
   .ib { display: inline-flex; align-items: center; gap: 8px; }
   .ico { display: inline-block; width: 16px; height: 16px; flex: none; }
@@ -207,11 +200,13 @@
   .conn.lost i { background: var(--danger); }
   .lobby-actions { justify-content: space-between; }
   .start-pair { display: flex; gap: 8px; flex-wrap: wrap; }
+  .leave-below { display: none; }
   @media (max-width: 640px) {
-    /* Startpaar in voller Breite über „Verlassen“: drei Knöpfe passen bei 375 px nicht in eine Zeile */
-    .lobby-actions { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
-    .lobby-actions > .btn-ghost { align-self: flex-start; }
-    .start-pair { flex-wrap: nowrap; gap: 8px; min-width: 0; }
+    /* Drei Knöpfe passen bei 375 px nicht in eine Zeile: in der Leiste nur das Startpaar, „Verlassen“ darunter */
+    .leave-bar.host { display: none; }
+    .leave-below { display: block; margin-top: 12px; }
+    .lobby-actions { align-items: stretch; }
+    .start-pair { flex: 1; flex-wrap: nowrap; gap: 8px; min-width: 0; }
     .start-pair .btn-primary { flex: 1 1 0; min-width: 0; padding: 0 8px; font-size: 15px; white-space: nowrap; }
   }
   .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: 13px; }

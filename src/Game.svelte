@@ -624,9 +624,10 @@
   .tx b { font-weight: 600; font-size: 15px; line-height: 1.25; }
   .tx small { color: var(--muted); font-size: 13px; line-height: 1.35; }
 
+  /* Gleiche Familie wie .btn-ghost.btn-sm und .btn-primary (app.css), nur flacher für die enge Seitenspalte; auf Touch 44 px */
   .btn {
-    height: 36px; padding: 0 11px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--panel); cursor: pointer; font-size: 14px; white-space: nowrap;
+    height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); cursor: pointer; font-size: 14px; font-weight: 600; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }
   .btn:hover:not(:disabled) { background: var(--panel-2); }
@@ -652,8 +653,8 @@
     font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap;
   }
   .replay-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--evo-hi); flex: none; }
-  .btn.primary { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
-  .btn.primary:hover { opacity: .92; background: var(--ink); }
+  .btn.primary { background: var(--evo); color: var(--on-evo); border-color: var(--evo); font-weight: 700; box-shadow: 0 3px 0 var(--evo-edge); }
+  .btn.primary:hover:not(:disabled) { background: var(--evo); }
   .btn.danger { border-color: var(--danger); color: var(--danger-ink); }
   .bic { width: 14px; height: 14px; display: block; flex: none; }
 
@@ -722,4 +723,5 @@
   }
   .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; color: var(--ink); }
   .focus-exit kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }
+  @media (pointer: coarse) and (min-height: 520px) { .btn, .btn.sm { height: 44px; } }
 </style>

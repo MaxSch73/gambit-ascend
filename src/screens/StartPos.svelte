@@ -25,16 +25,6 @@
 </div>
 
 <style>
-  .cfg-row { display: grid; gap: 7px; }
-  .cfg-lbl { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
   .cfg-val { font-size: 14px; }
   .hint { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
-  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
-  .pill {
-    height: 34px; padding: 0 12px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--table); color: var(--ink); cursor: pointer; font-size: 14px; white-space: nowrap;
-    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
-  }
-  .pill:hover { background: var(--panel-2); border-color: var(--muted); }
-  .pill.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
 </style>

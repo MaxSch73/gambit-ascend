@@ -547,7 +547,7 @@
   .rush-bar { display: flex; align-items: center; gap: 18px; font-size: 15px; }
   .rush-time { font: 400 26px/1 var(--display); min-width: 3.2em; }
   .rush-time.low { color: var(--danger-ink); }
-  .rush-score b { font-size: 20px; }
+  .rush-score b { font-size: 18px; }
   .rush-lives { display: inline-flex; gap: 6px; }
   .rush-lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--evo); }
   .rush-lives i.lost { background: var(--line); }
@@ -683,16 +683,17 @@
   .ctl { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
   .ctl .btn { flex: 1; }
 
+  /* Gleiche Familie wie .btn-ghost.btn-sm und .btn-primary (app.css), nur flacher für die enge Seitenspalte; auf Touch 44 px */
   .btn {
-    height: 36px; padding: 0 11px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--panel); cursor: pointer; font-size: 14px; white-space: nowrap;
+    height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); cursor: pointer; font-size: 14px; font-weight: 600; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }
   .btn:hover:not(:disabled) { background: var(--panel-2); }
   .btn:disabled { opacity: .45; cursor: default; }
   .btn.on { border-color: var(--ink); background: var(--panel-2); }
-  .btn.primary { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
-  .btn.primary:hover:not(:disabled) { opacity: .92; background: var(--ink); }
+  .btn.primary { background: var(--evo); color: var(--on-evo); border-color: var(--evo); font-weight: 700; box-shadow: 0 3px 0 var(--evo-edge); }
+  .btn.primary:hover:not(:disabled) { background: var(--evo); }
   .bic { width: 14px; height: 14px; display: block; flex: none; }
 
   @media (min-width: 780px) {
@@ -711,4 +712,5 @@
     .workspace { --bs: 100%; }
     .aim kbd { display: none; }
   }
+  @media (pointer: coarse) and (min-height: 520px) { .btn, .btn.sm { height: 44px; } }
 </style>

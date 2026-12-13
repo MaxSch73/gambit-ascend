@@ -13,6 +13,7 @@
   import { initWatchEffects, leaveWatch, watch, watchRoom } from './lib/watch.svelte';
   import { cancelQueue, initRankedEffects, openLeaderboard } from './lib/ranked.svelte';
   import { formatHash, parseHash, type Route } from './lib/route';
+  import { installRoving } from './lib/roving';
   import Header from './screens/Header.svelte';
   import TabBar from './screens/TabBar.svelte';
   import Settings from './screens/Settings.svelte';
@@ -46,6 +47,8 @@
   initWatchEffects();
   initRankedEffects();
   void initAccount();
+  // Pfeiltasten und ein Tab-Stopp für alle Radiogruppen und Tablisten (src/lib/roving.ts)
+  $effect(() => installRoving());
 
   // Angemeldet: Profilname ist der Spielername
   $effect(() => {

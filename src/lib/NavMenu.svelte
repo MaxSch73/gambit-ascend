@@ -34,6 +34,8 @@
   }
 </script>
 
+<!-- Tastatur (Esc, Pfeile) und Klick sind an den Container delegiert, die Bedienelemente darin sind echte Knöpfe und Links -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="nm" class:cur class:plain bind:this={root} style:--g={color}
   onkeydown={onkey}
@@ -43,7 +45,7 @@
     {#if trigger}{@render trigger()}{:else}{label}<span class="chev" aria-hidden="true"><Icon name="chevron" /></span>{/if}
   </button>
   {#if open}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="menu" {id} tabindex="-1" class:right={align === 'right'} onclick={(e) => { if ((e.target as HTMLElement).closest('a, button')) close(false); }}>
       {@render children()}
     </div>

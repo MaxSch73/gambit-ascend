@@ -177,8 +177,7 @@
         <div class="turn-line">
           {#if progress.actor}
             <span class="disc" class:w={progress.actor === 'w'} class:b={progress.actor === 'b'} aria-hidden="true"></span>
-            <b class="actor">{names[progress.actor]}</b>
-            <span class="sep" aria-hidden="true">·</span>
+            <b class="actor">{names[progress.actor]}:</b>
           {/if}
           <span class="prompt">{promptText}</span>
         </div>
@@ -361,7 +360,6 @@
 
   .turn-line { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 15px; line-height: 1.35; }
   .actor { font-weight: 600; }
-  .sep { color: var(--muted); }
   .prompt { color: var(--ink-2); }
 
   .disc {

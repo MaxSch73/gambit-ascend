@@ -2,6 +2,7 @@
 // Logik steht in play.svelte.ts (lokal, Bot, Draft), online.svelte.ts mit room.ts (Raum, Commit-Reveal, Wiederaufnahme) und
 // ranked.svelte.ts (Warteschlange, Gerätewechsel) mit rankedLog.ts (Zugprotokoll: signierte Züge); Bildschirme in src/screens/.
 
+import type { AccountErrorKey } from './accountError';
 import type { Profile, RankedMatch } from './account.svelte';
 import type { RankedRecord, SeatKeys } from '../core/ranked';
 import { prefs } from './prefs.svelte';
@@ -107,7 +108,8 @@ export class App {
   /** Eigene Wertungsänderung der letzten gewerteten Partie (`match`), sobald der Server sie verbucht hat. */
   ratingChange = $state<{ match: string; delta: number; rating: number } | null>(null);
   queueSince = $state<number | null>(null);
-  queueErr = $state<string | null>(null);
+  /** Fehler der Warteschlange als Textschlüssel (nie die Rohmeldung), Anzeige in Queue.svelte */
+  queueErr = $state<AccountErrorKey | null>(null);
   queueNow = $state(Date.now());
   rankTc = $state<TimeControlId>('5+0');
   rankFormat = $state<GameFormat>('mirror');

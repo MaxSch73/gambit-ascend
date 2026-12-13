@@ -292,7 +292,7 @@ const DE = {
   homeCards: 'Deine Karten',
   homeCardsName: 'Karten und Name',
   homeCardsEdit: 'Ändern',
-  homeMoreOptions: 'Weitere Optionen: Farbe, Format, Bedenkzeit',
+  homeMoreOptions: 'Weitere Optionen: Farbe, Format, Startstellung',
   homeFanTitle: 'Evolution, Held, Champion',
   homeOther: 'Anders spielen',
   homeAgain: 'Weiterspielen',
@@ -305,7 +305,6 @@ const DE = {
   hubTitle: 'Neu hier? In vier Schritten startklar',
   hubTitleResume: 'Einführung: weiter bei Schritt',
   hubOf: 'von',
-  hubGo: "Los geht's",
   hubContinue: 'Weiter',
   hubSkip: 'Überspringen',
   hubDone: 'Fertig. Rätsel und Online-Partien findest du im Menü.',
@@ -350,6 +349,7 @@ const DE = {
   privacyUrl: 'datenschutz.html',
   feedback: 'Feedback geben',
   feedbackMail: 'Feedback per E-Mail',
+  feedbackMailShort: 'per E-Mail',
 
   // Bot-Modus
   modeBotTitle: 'Gegen den Computer',
@@ -461,6 +461,7 @@ const DE = {
   rushBest: 'Rekord:',
   rushNewBest: 'Neuer Rekord!',
   botElo: 'Deine Bot-Wertung:',
+  ratingProvisional: 'vorläufig, nach wenigen Partien',
   rankedChange: 'Deine Online-Wertung:',
   cardUnused: 'nicht genutzt',
   cardMove: 'Zug',
@@ -802,7 +803,7 @@ const EN: Dict = {
   homeCards: 'Your cards',
   homeCardsName: 'Cards and name',
   homeCardsEdit: 'Change',
-  homeMoreOptions: 'More options: color, format, time control',
+  homeMoreOptions: 'More options: color, format, starting position',
   homeFanTitle: 'Evolution, Hero, Champion',
   homeOther: 'Play differently',
   homeAgain: 'Continue',
@@ -815,7 +816,6 @@ const EN: Dict = {
   hubTitle: 'New here? Ready in four steps',
   hubTitleResume: 'Introduction: continue at step',
   hubOf: 'of',
-  hubGo: "Let's go",
   hubContinue: 'Continue',
   hubSkip: 'Skip',
   hubDone: 'Done. Puzzles and online play are in the menu.',
@@ -860,6 +860,7 @@ const EN: Dict = {
   privacyUrl: 'privacy.html',
   feedback: 'Give feedback',
   feedbackMail: 'Feedback by email',
+  feedbackMailShort: 'by email',
 
   // Bot mode
   modeBotTitle: 'Play the computer',
@@ -971,6 +972,7 @@ const EN: Dict = {
   rushBest: 'Best:',
   rushNewBest: 'New best!',
   botElo: 'Your bot score:',
+  ratingProvisional: 'provisional, after few games',
   rankedChange: 'Your online score:',
   cardUnused: 'unused',
   cardMove: 'move',
@@ -1354,7 +1356,7 @@ export const rulesChampDescText = (firstMove: number, lang: Lang) =>
     : `King or Queen. Uses its ability instead of a move, first on move ${firstMove}, then after a cooldown. Each has a drawback.`;
 
 export const evoMetaText = (piece: string, need: number, lang: Lang) =>
-  lang === 'de' ? `${piece} · ${need} Ladungen` : `${piece} · ${need} charges`;
+  lang === 'de' ? `${piece} · ${need} ${need === 1 ? 'Ladung' : 'Ladungen'}` : `${piece} · ${need} ${need === 1 ? 'charge' : 'charges'}`;
 
 export const heroMetaText = (piece: string) => `${piece} · 1×`;
 
@@ -1366,8 +1368,8 @@ export const matAdvAriaText = (adv: number, lang: Lang) =>
 
 export const evoProgressText = (evCount: number, total: number, need: number, lang: Lang) =>
   lang === 'de'
-    ? `${evCount} von ${total} entwickelt · ${need} Ladungen`
-    : `${evCount} of ${total} evolved · ${need} charges`;
+    ? `${evCount} von ${total} entwickelt · ${need} ${need === 1 ? 'Ladung' : 'Ladungen'}`
+    : `${evCount} of ${total} evolved · ${need} ${need === 1 ? 'charge' : 'charges'}`;
 
 export const evoChargingText = (cur: number, need: number, lang: Lang) =>
   lang === 'de'

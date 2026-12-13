@@ -1,0 +1,49 @@
+# Befundregister Oberfläche (Audit und Kritik)
+
+Stand 13.12.2026. Geprüft: alle Bildschirme aus `src/screens/` samt Partie (`src/Game.svelte`), Rätsel (`src/PuzzleView.svelte`), Draft, Auswahl, Ergebnisdialog, Lobby und Zuschauen, je bei 375×812 (Touch) und 1440×900. Werkzeuge: `impeccable detect` (Quelltext und URL), ein Playwright-Scan (Überlauf, Zielgrößen, Namen im Accessibility-Baum, Textkontrast, Überschriften) und Sichtprüfung der Screenshots. Nicht geprüft: `Stats.svelte` (nur für Admins sichtbar, braucht ein Admin-Konto) und die Warteschlange mit Konto (nur Code gelesen).
+
+Ältere Berichte liegen in `.impeccable/audit/` und `.impeccable/critique/` (nicht im Repo). Was dort noch offen war, steht unten mit der alten Nummer (z. B. „Home F12“).
+
+Status: **behoben** (mit Ort der Änderung) oder **abgelehnt** (mit Begründung). Offen ist nichts; ein neuer Befund kommt mit Nummer hierher.
+
+## Technisches Audit
+
+| # | P | Befund | Status |
+|---|---|---|---|
+| A1 | P2 | Kampagne: Texte gesperrter Kapitel haben 3,3:1 Kontrast (WCAG 1.4.3). | **behoben**: gedämpft über `--muted` statt Deckkraft (`Campaign.svelte`), jetzt über 7:1. |
+| A2 | P2 | Partie und Rätsel nutzen eine eigene eckige Knopffamilie mit 30–36 px Höhe; auf dem Handy unter 44 px (Kritik F4/F10, Architektur-Kandidat 4). | **behoben**: `.btn` in `Game.svelte`/`PuzzleView.svelte` als Pille wie `.btn-ghost`, Hauptaktion in Kartengold wie `.btn-primary`, 44 px auf Touch (außer sehr flachem Querformat). |
+| A3 | P2 | Radiogruppen (`role="radio"`) ohne Pfeiltasten und mit einem Tab-Stopp je Knopf: Startseite, Lobby, Ranked, Bot, Zu zweit, Startstellung, Kartenwahl (Home F6, Architektur-Kandidat 3). | **behoben**: `src/lib/roving.ts`, einmal in `App.svelte` installiert, gilt für jede `radiogroup`/`tablist` (auch Kartenwahl und Draft-Reiter). Test `tests/roving.test.ts`. |
+| A4 | P2 | Ranked: Suchstatus wird nicht angesagt, der Suchknopf ist Status und Abbruch zugleich und ändert jede Sekunde seinen Namen. | **behoben**: eigene Statuszeile mit `role="status"` (Sekunden nicht angesagt), getrennter Knopf „Abbrechen“ (`Queue.svelte`). |
+| A5 | P2 | Ranked: Fehler der Warteschlange erscheinen als rohe technische Meldung (`e.message`). | **behoben**: `app.queueErr` ist ein Textschlüssel aus `accountErrorKey` (`ranked.svelte.ts`), nie die Rohmeldung. |
+| A6 | P3 | „Online-Wertung 1500“ bzw. „Deine Bot-Wertung“ stehen ganz in Mono und brechen mitten im Label um. | **behoben**: Wertung in eigener Zeile, Mono nur um die Zahl (`BotSetup.svelte`, `Queue.svelte`). |
+| A7 | P3 | Kleine Ziele auf Touch: „Ändern“ 40 px, Rechtslinks 32 px, Logo 39 px, Kopf-Symbolknöpfe 30 px breit, Linkfelder der Lobby 36 px. | **behoben** für „Ändern“, Rechtslinks, Logo, Linkfelder der Lobby, Einstellungs-Pillen (44 px auf Touch). **Abgelehnt** für die Kopf-Symbolknöpfe unter 420 px (30×44): sie erfüllen WCAG 2.5.8 über den Abstand, breiter schneidet „Regeln“ bei 375 px wieder ab (früherer P1). Checkboxen der Einstellungen: die ganze Zeile ist das Label und damit das Ziel. |
+| A8 | P3 | Schriftgrößen neben der Skala aus DESIGN.md (14, 14,5, 15, 17, 20, 22, 26 px; Detektor: 120 Hinweise). | **teils behoben**: 14 px als Stufe „Small“ in DESIGN.md (war mit 49 Stellen faktisch die Nebentext-Stufe), Überschriften auf die Skala (Ergebnis, Lernen, Rush, Rechtsseiten). **Abgelehnt** für 13,5/14,5/15 px in dichten Kartentexten und Brett-Chips sowie die Schließen-Zeichen (×) mit 22/26 px und das Logo: Angleichen verschiebt Umbrüche in vielen Bildschirmen ohne Nutzen für Lesbarkeit; das ×-Zeichen ist ein Symbol, kein Text. H1 mobil bleibt 22 px, damit Bot, Zeit und Start ohne Scrollen sichtbar sind (Smoke-Test). |
+| A9 | P3 | Radien 2–4 px an Brett-Abzeichen, Badges und Tastenkappen neben der Radius-Skala. | **abgelehnt**: 2–4 px an Abzeichen von 10–16 px Größe und Tastenkappen; `--r-s` (6 px) würde sie zu Kreisen machen. |
+| A10 | – | Detektor-Warnungen `design-system-font` (Ersatzschriften mit Maßanpassung in `app.css`) und `dark-glow` (Fokusringe). | **abgelehnt (Fehlalarm)**: Die Ersatzschriften sind die maßgleichen Fallbacks der drei DESIGN.md-Schriften; `dark-glow` kommt von Fokusringen. |
+
+## Kritik (UX)
+
+| # | P | Befund | Status |
+|---|---|---|---|
+| K1 | P2 | Startseite: zweite Zeile der H1 beginnt mit Komma („, Helden“), Desktop und Handy (Home F3). | **behoben**: Satzzeichen mit dem Wort in `nowrap` (`Home.svelte`). |
+| K2 | P2 | Startseite: zwei goldene Hauptknöpfe, „Partie starten“ und „Los geht's“ der Einführung (Home F2). | **behoben**: Einführung nutzt `.btn-ghost`. |
+| K3 | P2 | Einführung: „Los geht's“ setzt bei Schritt 1 nur den Fokus auf die Auswahl darunter (Home F16). | **behoben**: „Weiter“ erscheint erst ab Schritt 2; bei Schritt 1 stehen die Antworten direkt da. |
+| K4 | P2 | Gegen den Computer: Untertitel endet ohne Punkt und klebt an „Deine Bot-Wertung: 1200?“; das Fragezeichen (vorläufig) ist nicht erklärt. | **behoben**: Satz und Wertung getrennt, vorläufige Wertung mit Klartext „(vorläufig, nach wenigen Partien)“. |
+| K5 | P2 | Draft: Trennpunkt nach dem Namen bleibt am Zeilenende stehen („Weiß ·“), wenn die Aufforderung umbricht. | **behoben**: Doppelpunkt am Namen statt freistehendem Trennpunkt (`DraftBoard.svelte`). |
+| K6 | P2 | Lobby mobil: klebende Aktionsleiste mit drei Knöpfen ist rund 150 px hoch und verdeckt die Einstellungen. | **behoben**: mobil enthält die Leiste nur das Startpaar, „Verlassen“ steht darunter (`Lobby.svelte`). |
+| K7 | P2 | Ergebnisdialog: zwei Feedback-Knöpfe („Feedback geben“, „Feedback per E-Mail“) neben vier Aktionen. | **behoben**: Feedback als eine ruhige Textzeile mit zwei Links (`FeedbackLink.svelte`). |
+| K8 | P3 | Ergebnisdialog mobil: Kartentabelle bricht „Bollwerk: nicht genutzt“ auf drei Zeilen um. | **behoben**: Tabelle ohne Mono-Schrift, nur Ziffern tabellarisch; „Bollwerk: nicht genutzt“ passt in zwei Zeilen. |
+| K9 | P3 | „1 Ladungen“ in Kartenwahl und Draft (Home F23). | **behoben**: Singular in `evoMetaText`/`evoProgressText`, Test in `tests/i18n.test.ts`. |
+| K10 | P3 | Startknopf pulsiert nach dem Auftritt zweimal (Home F21). | **behoben**: Puls entfernt. |
+| K11 | P3 | „Weitere Optionen: Farbe, Format, Bedenkzeit“ nennt die Bedenkzeit, die direkt darüber schon wählbar ist (Home F12). | **behoben**: „Farbe, Format, Startstellung“. |
+| K12 | P3 | Bot-Wahl der Startseite zeigt die Zahl ohne „Elo“ (Home F9). | **behoben**: „390 Elo“. |
+| K13 | P3 | Rechtszeile mobil: „· Impressum“ steht allein in der Zeile (Home F20). | **behoben**: beide Links in einem `nowrap`. |
+| K14 | P3 | Seiten mit Tab-Leiste, deren klebende Aktionsleiste nur „Zurück“ enthält (Kampagne, Online, Rangliste, Ranked ohne Konto): doppelte Navigation, kostet auf dem Handy 60 px. | **behoben**: Aktionsleiste mit nur einem Knopf klebt nicht mehr (`app.css`, `.page-actions:has(> :only-child)`). |
+| K15 | P3 | Draft: Spielerzeilen nennen die Farbe zweimal („Weiß … Weiß“). | **abgelehnt**: Links steht der Spielername, rechts die Farbe. Lokal heißen die Spieler nach ihrer Farbe, online stehen dort echte Namen; eine Sonderregel für den lokalen Fall lohnt nicht. |
+| K16 | P2 | Revanche-Kachel startet dasselbe wie „Partie starten“, wenn der letzte Bot schon gewählt ist (Home F5). | **abgelehnt**: Die Kachel setzt den zuletzt gespielten Bot und startet; sie ist eine Abkürzung für Wiederkehrende, die inzwischen einen anderen Bot gewählt haben. Doppelt ist sie nur im Sonderfall „gleicher Bot schon gewählt“. |
+| K17 | P2 | Fokusring und Auswahl beide in Gold (Home F7). | **abgelehnt**: Fokus ist ein Ring mit Abstand in `--evo-hi`, Auswahl ein Rand in `--evo`; verschiedene Form. Mit der Roving-Tastatur fallen Fokus und Auswahl in Radiogruppen ohnehin zusammen (wie bei nativen Radios). |
+| K18 | P3 | Einführungsschritte mobil nicht antippbar (Home F17). | **abgelehnt**: Die Schritte zeigen Fortschritt, „Weiter“ führt immer zum nächsten offenen Schritt; alle Ziele sind zusätzlich unter Lernen verlinkt. |
+| K19 | P2 | Einführung dominiert das Erstbild, Niveauwahl setzt den Bot (Home F18/F24). | **abgelehnt**: Produktentscheidung. Die Einführung erscheint nur bis zum Überspringen bzw. Abschluss, auf dem Handy unter dem Start; die Niveauwahl ist eine sichtbare Vorauswahl des Bots (Kommentar in `OnboardingHub.svelte`). |
+| K20 | P3 | Weiterspielen-Kacheln nennen Status statt Aktion (Home F19). | **abgelehnt**: „Tagesrätsel – Heute noch offen“ und „Revanche – Gegen Kasimir“ sind als Kachel eindeutig antippbar; längere Aktionstexte sprengen die Kacheln auf dem Handy. |
+| K21 | P3 | H1 für Wiederkehrende unverändert (Home F22). | **abgelehnt**: Die H1 ist die Markenaussage und erklärt die Variante auch Wiederkehrenden in einer Zeile. |
+| K22 | P3 | Lobby im Testmodus: „· Testmodus im selben Browser“ hängt am Hinweis. | **abgelehnt**: erscheint nur mit `?net=local` (Entwicklung und Smoke-Test), nie auf der echten Seite. |

@@ -44,6 +44,11 @@ typography:
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
+  small:
+    fontFamily: "Schibsted Grotesk Variable, Arial, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.35
   label:
     fontFamily: "Schibsted Grotesk Variable, Arial, sans-serif"
     fontSize: "12px"
@@ -144,6 +149,7 @@ Dunkelviolette Flächen in drei Stufen, Elfenbein als Schrift, drei Mechanik-Far
 - **Headline** (400, 24px, 1.2): Abschnitte und Kartennamen.
 - **Title** (400, 18px, 1.2): Unterabschnitte, Kartennamen in Listen.
 - **Body** (400, 16px, 1.5): Fließtext; Kartentexte 13–14px.
+- **Small** (400, 14px, 1.35): Nebentext, Beschreibungen unter Optionen, kleine Knöpfe (`.btn-ghost.btn-sm`), Kartentexte.
 - **Label** (600, 12px): Kartenart und Badges. Nie kleiner als 12px; einzige Ausnahme sind Brettkoordinaten (mindestens 10px).
 
 ## Layout

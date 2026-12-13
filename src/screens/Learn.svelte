@@ -100,7 +100,7 @@
   a:hover, .row:hover { background: var(--panel-2); }
   a:focus-visible, .row:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: -2px; }
   .n { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 700 16px var(--mono); background: var(--panel-2); color: var(--muted); grid-row: 1 / 3; }
-  b { font-weight: 600; font-size: 17px; }
+  b { font-weight: 600; font-size: 18px; }
   small { grid-column: 2; color: var(--muted); font-size: 14px; line-height: 1.35; }
   .stat { grid-row: 1 / 3; grid-column: 3; font: 500 13px var(--mono); color: var(--muted); text-align: right; }
   a.next { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--evo) 60%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--evo) 12%, transparent), transparent 60%); }

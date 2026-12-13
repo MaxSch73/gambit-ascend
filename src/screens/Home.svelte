@@ -53,7 +53,8 @@
 </script>
 
 <section class="home" class:two={hasAfter}>
-  <h1>{tr.homeH1Before}<em class="evo">{tr.homeEvoPlural}</em>{tr.homeH1Mid}<em class="hero">{tr.homeHeroPlural}</em>{tr.homeH1And}<em class="champ">{tr.homeChampPlural}</em>{tr.homeH1After}</h1>
+  <!-- Satzzeichen mit dem Wort zusammen (nowrap), sonst beginnt eine Zeile mit dem Komma -->
+  <h1>{tr.homeH1Before}<span class="nw"><em class="evo">{tr.homeEvoPlural}</em>{tr.homeH1Mid.trimEnd()}</span>{tr.homeH1Mid.slice(tr.homeH1Mid.trimEnd().length)}<em class="hero">{tr.homeHeroPlural}</em>{tr.homeH1And}<span class="nw"><em class="champ">{tr.homeChampPlural}</em>{tr.homeH1After}</span></h1>
 
   {#if app.ongoing}
     <div class="opt">
@@ -69,7 +70,7 @@
           {#if recommended === b.id}<em>{tr.homeRecommended}</em>{/if}
           <BotPortrait bot={b} size={44} />
           <span class="nm">{b.name}</span>
-          <span class="elo">{b.elo}</span>
+          <span class="elo">{b.elo} Elo</span>
         </button>
       {/each}
     </div>
@@ -145,7 +146,7 @@
 
   <p class="legal">
     {tr.p2pNote}
-    <a href={tr.privacyUrl}>{tr.privacy}</a> · <a href={tr.imprintUrl}>{tr.imprint}</a>
+    <span class="nw"><a href={tr.privacyUrl}>{tr.privacy}</a> · <a href={tr.imprintUrl}>{tr.imprint}</a></span>
   </p>
 </section>
 
@@ -159,6 +160,7 @@
   .after :global(.steps) { grid-template-columns: 1fr; }
   h1 { font: 400 clamp(28px, 3vw, 40px)/1.1 var(--display); margin: 18px auto 22px; max-width: 22em; letter-spacing: -.01em; }
   h1 em { font-style: normal; }
+  .nw { white-space: nowrap; }
   h1 .evo { color: var(--evo-hi); }
   h1 .hero { color: var(--hero-hi); }
   h1 .champ { color: var(--champ-hi); }
@@ -181,6 +183,7 @@
   .lhead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
   .edit { all: unset; cursor: pointer; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; padding: 10px 2px; margin: -10px -2px; }
   .edit:hover { color: var(--ink); }
+  @media (pointer: coarse) { .edit { padding: 12px 6px; margin: -12px -6px; } }
   .edit:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; border-radius: var(--r-s); }
   .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .loadout { container-type: inline-size; }
@@ -252,10 +255,9 @@
   h1 .evo { animation-delay: .15s; }
   h1 .hero { animation-delay: .27s; }
   h1 .champ { animation-delay: .39s; }
-  .btn { animation: rise .6s var(--ease) .28s backwards, glow 2.4s var(--ease) 1.2s 2; }
+  .btn { animation: rise .6s var(--ease) .28s backwards; }
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
   @keyframes pop { from { opacity: 0; transform: translateY(.35em) scale(.85); } }
-  @keyframes glow { 50% { transform: scale(1.04); } }
   :global(.no-motion) :is(.home *, .bot, h1 em, .btn) { animation: none; }
   @media (prefers-reduced-motion: reduce) { :is(.home *, .bot, h1 em, .btn) { animation: none; } .btn, .bot, .bot :global(*) { transition: none; } }
   /* Andere Spielarten: auf allen Breiten direkt unter dem Start, ruhiger als der Startblock */
@@ -269,6 +271,7 @@
   .li small { color: var(--muted); font-size: 14px; line-height: 1.35; }
   .legal { margin: 30px 0 0; font-size: 13px; color: var(--muted); text-align: center; }
   .legal a { color: inherit; display: inline-block; padding: 6px 4px; margin-left: 2px; }
+  @media (pointer: coarse) { .legal a { padding: 12px 4px; } }
   .opts a { display: inline-block; padding: 8px 0; }
   /* Einspaltig: Einführung bzw. Weiterspielen mit Luft unter den Spielarten */
   @media (max-width: 899px) { .after { margin-top: 36px; } }

@@ -35,7 +35,7 @@
       const b = document.getElementById('start-bot');
       b?.focus();
       b?.scrollIntoView({ block: 'center' });
-    } else document.querySelector<HTMLElement>('.hub .lv button')?.focus();
+    }
   }
 </script>
 
@@ -50,7 +50,8 @@
         <p class="st tnum">{count} {tr.hubOf} {rows.length}</p>
       </div>
       <div class="act">
-        <button type="button" class="btn" onclick={go}>{count > 0 ? tr.hubContinue : tr.hubGo}</button>
+        <!-- Sekundär: die Hauptaktion der Startseite ist „Partie starten“. Bei Schritt 1 stehen die Antworten direkt darunter. -->
+        {#if next > 0}<button type="button" class="btn-ghost" onclick={go}>{tr.hubContinue}</button>{/if}
         <button type="button" class="skip" onclick={skipOnboarding}>{tr.hubSkip}</button>
       </div>
       <div class="prog" aria-hidden="true">{#each rows as r}<i class:d={r.done}></i>{/each}</div>
@@ -89,8 +90,6 @@
   .st { margin: 2px 0 0; color: var(--muted); font: 500 14px var(--mono); }
   .act { display: flex; gap: 10px; align-items: center; }
   .fin { margin: 0; font-size: 16px; }
-  .btn { font: 700 15px var(--ui); padding: 10px 22px; min-height: 44px; border-radius: var(--r-pill); border: 0; background: var(--evo); color: var(--on-evo); cursor: pointer; box-shadow: 0 3px 0 var(--evo-edge); }
-  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--evo-edge); }
   .skip { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 10px; font-size: 14px; min-height: 44px; cursor: pointer; }
   .skip:hover { color: var(--ink); }
   .prog { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -114,7 +113,7 @@
   @media (max-width: 640px) {
     .hub { grid-template-columns: 1fr; padding: 14px 16px; }
     .act { margin-top: 2px; }
-    .act .btn { flex: 1; }
+    .act .btn-ghost { flex: 1; }
     .steps { grid-template-columns: 1fr; gap: 6px; }
     .steps li { padding: 8px 12px; }
     /* kompakt: Beschreibung und Link entfallen, "Weiter" führt zum nächsten Schritt */

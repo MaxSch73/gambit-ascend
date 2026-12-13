@@ -143,7 +143,7 @@
     {/if}
     {#if resultCards}
       {@const { lo, st } = resultCards}
-      <table class="card-stats tnum">
+      <table class="card-stats">
         <thead><tr><th></th><th>{app.gameNames.w}</th><th>{app.gameNames.b}</th></tr></thead>
         <tbody>
           <tr><th>{tr.slotEvo}</th>{#each ['w', 'b'] as const as c}<td>{lo[c].evo ? `${evoCopy(lo[c].evo!, prefs.lang)!.name}: ${st[c].evoMoves}×` : '–'}</td>{/each}</tr>
@@ -199,7 +199,7 @@
   @media (prefers-reduced-motion: reduce) {
     .result { animation: none; }
   }
-  .result h2 { margin: 0; font-size: 26px; padding: 0 22px; }
+  .result h2 { margin: 0; font-size: 24px; padding: 0 22px; }
   .result h2:focus { outline: none; }
   .result p { margin: 4px 0 0; color: var(--muted); }
   .result .row { justify-content: center; margin-top: 10px; gap: 8px; }
@@ -209,12 +209,12 @@
   .elo-line { color: var(--ink) !important; }
   .elo-line .up { color: var(--ok); }
   .elo-line .down { color: var(--danger-ink); }
-  .card-stats { margin: 12px auto 0; border-collapse: collapse; font-size: 13px; text-align: left; }
+  .card-stats { margin: 12px auto 0; border-collapse: collapse; font-size: 13px; text-align: left; font-variant-numeric: tabular-nums; }
   .card-stats th, .card-stats td { padding: 3px 8px; border-bottom: 1px solid var(--line); }
   .card-stats thead th { color: var(--muted); font-weight: 600; }
   .card-stats tbody th { color: var(--muted); font-weight: 500; }
   .result-main { display: grid; gap: 2px; width: 100%; margin-top: 14px; padding: 10px 16px; }
-  .result-main b { font-size: 17px; }
+  .result-main b { font-size: 18px; }
   .result-main small { font-size: 12.5px; font-weight: 500; opacity: .75; }
   .result-x {
     position: absolute; top: 6px; right: 8px; width: 30px; height: 30px; border: 0; background: none;

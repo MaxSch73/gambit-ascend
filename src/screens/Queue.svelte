@@ -19,7 +19,8 @@
       <button type="button" class="btn-primary" onclick={() => (app.showAccount = true)}>{tr.accSignIn}</button>
     </div>
   {:else}
-    <p class="muted">{tr.modeRankedDesc} <span class="tnum">{tr.onlineScore} <b>{account.profile.rating}</b></span></p>
+    <p class="muted">{tr.modeRankedDesc}</p>
+    <p class="muted rating">{tr.onlineScore} <b class="tnum">{account.profile.rating}</b></p>
     <div class="cfg-panel">
       <div class="cfg-row">
         <span class="cfg-lbl">{tr.formatLabel}</span>
@@ -51,15 +52,17 @@
         <Picker bind:loadout={app.loadout} color="w" />
       </div>
     {/if}
-    {#if app.queueErr}<p class="neterr" role="alert">{app.queueErr}</p>{/if}
+    {#if app.queueErr}<p class="neterr" role="alert">{tr[app.queueErr]}</p>{/if}
+    <!-- Statuszeile immer im DOM, damit Beginn und Ende der Suche angesagt werden; die Sekunden nicht (sonst jede Sekunde eine Ansage) -->
+    <p class="qstatus" role="status">
+      {#if app.queueSince !== null}<i class="dot" aria-hidden="true"></i>{tr.rankedSearching} <span class="tnum" aria-hidden="true">{Math.max(0, Math.floor((app.queueNow - app.queueSince) / 1000))} s</span>{/if}
+    </p>
     <div class="page-actions">
       <button type="button" class="btn-ghost" onclick={() => { void cancelQueue(); app.screen = 'home'; }}>{tr.back}</button>
       {#if app.queueSince === null}
         <button type="button" class="btn-primary" onclick={startQueue}>{tr.rankedSearch}</button>
       {:else}
-        <button type="button" class="btn-primary searching" onclick={cancelQueue}>
-          {tr.rankedSearching} <span class="tnum">{Math.max(0, Math.floor((app.queueNow - app.queueSince) / 1000))} s</span> · {tr.cancel}
-        </button>
+        <button type="button" class="btn-ghost" onclick={cancelQueue}>{tr.cancel}</button>
       {/if}
     </div>
   {/if}
@@ -67,41 +70,17 @@
 
 <style>
   h2 { font: 400 18px/1.2 var(--display); margin: 0; }
-  .searching { animation: pulse calc(var(--dur-l) * 4) var(--ease) infinite; }
-  @media (prefers-reduced-motion: reduce) { .searching { animation: none; } }
-  :global(html.no-motion) .searching { animation: none; }
-  @keyframes pulse { 50% { opacity: .7; } }
+  .qstatus { margin: 0; min-height: 1.4em; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .qstatus:not(:has(.dot)) { display: none; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--evo); animation: pulse calc(var(--dur-l) * 4) var(--ease) infinite; }
+  @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+  :global(html.no-motion) .dot { animation: none; }
+  @keyframes pulse { 50% { opacity: .3; } }
   .muted { color: var(--muted); }
-  .cfg-panel {
-    display: grid; gap: 14px; padding: 16px; border-radius: var(--r-s);
-    background: var(--panel); border: 1px solid var(--line);
-  }
-  .cfg-row { display: grid; gap: 7px; }
-  .cfg-lbl { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-  .seg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .seg-card {
-    text-align: left; padding: 10px 12px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--table); color: var(--ink); cursor: pointer; display: grid; gap: 3px; align-content: start;
-    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
-  }
-  .seg-card:hover { background: var(--panel-2); border-color: var(--muted); }
-  .seg-card.on { background: var(--panel-2); border-color: var(--ink); }
-  .seg-card b { font-size: 14.5px; font-weight: 600; }
-  .seg-card small { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
-  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
-  .pill {
-    height: 34px; padding: 0 12px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--table); color: var(--ink); cursor: pointer; font-size: 14px; white-space: nowrap;
-    transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
-  }
-  .pill:hover { background: var(--panel-2); border-color: var(--muted); }
-  .pill.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
+  .rating { margin: -8px 0 0; }
   .subpick { display: grid; gap: 10px; }
   .neterr {
     margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: 14px; line-height: 1.4;
     background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: var(--danger-ink);
-  }
-  @media (max-width: 760px) {
-    .seg-grid { grid-template-columns: 1fr; }
   }
 </style>
