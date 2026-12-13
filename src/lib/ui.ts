@@ -365,3 +365,15 @@ export function moveAnnouncement(sans: readonly string[], turn: Color, over: boo
   if (!last) return over ? tr.gameOver : '';
   return `${turn === 'w' ? tr.black : tr.white}: ${last}${over ? '. ' + tr.gameOver : ''}`;
 }
+
+type MoveAction = Extract<Action, { t: 'move' }>;
+
+/** Züge, die `me` vormerken kann, während der Gegner zieht: Figurenzüge der aktuellen Stellung, ohne En passant und ohne Fähigkeiten. */
+export function premoveTargets(s: State, me: Color): MoveAction[] {
+  return legalActions({ ...s, turn: me, ep: -1 }).filter((a): a is MoveAction => a.t === 'move');
+}
+
+/** Vorgemerkten Zug nach der Antwort des Gegners einlösen: der passende legale Zug (Umwandlung ohne Angabe = Dame), sonst null. */
+export function resolvePremove(legal: readonly Action[], p: MoveAction): Action | null {
+  return legal.find((x) => x.t === 'move' && x.from === p.from && x.to === p.to && (x.promo ?? 'q') === (p.promo ?? 'q')) ?? null;
+}

@@ -23,7 +23,7 @@
   import EmoteBar from './EmoteBar.svelte';
   import Icon from './lib/Icon.svelte';
   import { legalActions, inCheck, type State, type Action, type Color } from './core/chess';
-  import { abilityClick, abilityHint, gameEvents, lastActionKind, moveAnnouncement, replayStates, sameLoadout, selection } from './lib/ui';
+  import { abilityClick, abilityHint, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, replayStates, resolvePremove, sameLoadout, selection } from './lib/ui';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
   import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t } from './lib/i18n';
   import { play as sfx } from './lib/sound';
@@ -134,14 +134,14 @@
   let premove = $state<Extract<Action, { t: 'move' }> | null>(null);
   const canPremove = $derived(!replay && !s.result && me !== null && me !== s.turn && !viewingHistory);
   const premoveLegal = $derived(
-    canPremove ? legalActions({ ...s, turn: me!, ep: -1 }).filter((a): a is Extract<Action, { t: 'move' }> => a.t === 'move') : [],
+    canPremove ? premoveTargets(s, me!) : [],
   );
   $effect(() => {
     if (s.result) premove = null;
     if (!premove || !canAct) return;
     const p = premove;
     premove = null;
-    const a = legal.find((x) => x.t === 'move' && x.from === p.from && x.to === p.to && (x.promo ?? 'q') === (p.promo ?? 'q'));
+    const a = resolvePremove(legal, p);
     if (a) onact(a);
   });
   // Auswahl, Evolutionsfelder, Vorschau und Zieltext: gemeinsam mit dem Rätsel (selection in src/lib/ui.ts). Im Rückblick keine Auswahl.

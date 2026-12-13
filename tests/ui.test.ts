@@ -8,7 +8,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, replayStates, lastActionKind,
-  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, selection, abilityClick, type Drawing,
+  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, selection, abilityClick, premoveTargets, resolvePremove, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -516,6 +516,28 @@ test('abilityClick: Held ohne Ziel wirkt sofort, sonst Zielwahl umschalten', () 
   assert.deepEqual(abilityClick(aimed, 'hero', null), { abil: 'hero' });
   assert.deepEqual(abilityClick(aimed, 'hero', 'hero'), { abil: null });
   assert.deepEqual(abilityClick(aimed, 'champ', 'hero'), { abil: 'champ' });
+});
+
+test('Vorzug: nur Figurenzüge vormerken, nach der Antwort einlösen oder verwerfen', () => {
+  const s1 = mv(newGame(NONE, NONE), 'e2', 'e4'); // Schwarz am Zug, Weiß merkt vor
+  const t = premoveTargets(s1, 'w');
+  assert.ok(t.every((a) => a.t === 'move'));
+  assert.ok(t.some((a) => a.from === sq('d2') && a.to === sq('d4')));
+  // Eingelöst, wenn der Zug nach der Antwort noch legal ist
+  const s2 = mv(s1, 'e7', 'e5');
+  const d4 = resolvePremove(legalActions(s2), { t: 'move', from: sq('d2'), to: sq('d4') });
+  assert.deepEqual(d4, { t: 'move', from: sq('d2'), to: sq('d4') });
+  // Verworfen, wenn die Antwort ihn verbaut: e4-e5 ist nach ...e5 blockiert
+  assert.equal(resolvePremove(legalActions(s2), { t: 'move', from: sq('e4'), to: sq('e5') }), null);
+  // Kein En passant vormerken: Stellung mit möglichem En passant für Weiß
+  const ep = mv(mv(mv(s1, 'a7', 'a6'), 'e4', 'e5'), 'd7', 'd5'); // Weiß am Zug, exd6 e.p. möglich
+  const epOpp = { ...ep, turn: 'b' as const }; // so tun, als ob Schwarz am Zug wäre
+  assert.ok(!premoveTargets(epOpp, 'w').some((a) => a.from === sq('e5') && a.to === sq('d6')), 'kein En passant');
+  // Umwandlung ohne Angabe wird zur Dame, mit Angabe genau die gewählte Figur
+  const pr = createPosition({ pieces: [{ sq: sq('a1'), c: 'w', k: 'k' }, { sq: sq('h1'), c: 'b', k: 'k' }, { sq: sq('b7'), c: 'w', k: 'p' }], turn: 'w' } as any);
+  const L = legalActions(pr);
+  assert.equal((resolvePremove(L, { t: 'move', from: sq('b7'), to: sq('b8') }) as any)?.promo, 'q');
+  assert.equal((resolvePremove(L, { t: 'move', from: sq('b7'), to: sq('b8'), promo: 'n' }) as any)?.promo, 'n');
 });
 
 console.log(count + ' UI-Tests bestanden');

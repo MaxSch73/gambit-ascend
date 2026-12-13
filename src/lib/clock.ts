@@ -1,6 +1,6 @@
 // Reine Schachuhr-Logik mit Inkrement, Zeitüberschreitung, P2P-Toleranz und 60s-Abbruchtimer.
 // Vollständig deterministisch über explizite `now`-Zeitstempel (kein DOM, kein Date.now()).
-import { other, type Color, type GameResult, type State } from '../core/chess.ts';
+import { other, type Action, type Color, type GameResult, type State } from '../core/chess.ts';
 
 export type TimeControlId =
   | 'none'
@@ -216,4 +216,31 @@ export function abandonRemaining(disconnectedAt: number | null, now: number): nu
 /** Prüft, ob die 60-Sekunden-Abbruchfrist abgelaufen ist. */
 export function isAbandoned(disconnectedAt: number | null, now: number): boolean {
   return disconnectedAt !== null && abandonRemaining(disconnectedAt, now) <= 0;
+}
+
+/** Ergebnis von `timedAction`: neuer Stand, neue Uhr, gefallene Seite (dann zählt die Aktion nicht) und die Restzeit, die der Ziehende mitschickt. */
+export interface TimedAction {
+  state: State;
+  clock: ClockState | null;
+  flagged: Color | null;
+  ms?: number;
+}
+
+/**
+ * Eine schon geprüfte Aktion `a` (`next` = play(s, a)) mit der Uhr zum Zeitpunkt `now` abwickeln, für eigene und fremde Züge gleich.
+ * Aufgabe hält die Uhr an. Ein Zug schaltet sie weiter (mit `remoteMs` des Gegners, auf die P2P-Toleranz geklemmt);
+ * war die Zeit des Ziehenden schon um, endet die Partie auf Zeit und der Zug zählt nicht. Partieende hält die Uhr an.
+ */
+export function timedAction(s: State, next: State, a: Action, clock: ClockState | null, now: number, remoteMs?: number): TimedAction {
+  if (a.t === 'resign') return { state: next, clock: clock && clockStop(clock, now), flagged: null };
+  if (!clock || clock.tc === 'none') return { state: next, clock, flagged: null };
+  const mover = s.turn;
+  const adv = clockAdvanceMove(clock, mover, now, remoteMs);
+  if (adv.flagged) return { state: { ...s, result: timeoutResult(s, adv.flagged) }, clock: clockStop(adv, now), flagged: adv.flagged };
+  return { state: next, clock: next.result ? clockStop(adv, now) : adv, flagged: null, ms: adv.ms[mover] };
+}
+
+/** Seite `c` fällt durch die Zeit: Uhr steht mit 0 für `c`, dazu das Ergebnis nach FIDE (`timeoutResult`). */
+export function flagSide(clock: ClockState, s: State, c: Color, now: number): { clock: ClockState; result: GameResult } {
+  return { clock: clockStop({ ...clock, flagged: c, ms: { ...clock.ms, [c]: 0 } }, now), result: timeoutResult(s, c) };
 }

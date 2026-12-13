@@ -2,10 +2,11 @@
 // Oberfläche als einfaches Objekt, Spielaktionen mit echter chess.ts. node --no-warnings tests/room.test.ts
 import assert from 'node:assert/strict';
 import { newGame, other, play, type Action, type Color, type Loadout } from '../src/core/chess.ts';
-import { canDraftBan, canDraftPick, draftBan, draftPick, draftProgress, type DraftSlot } from '../src/lib/modes.ts';
+import { applyDraftMove, draftOptions, draftProgress } from '../src/lib/modes.ts';
 import { commitLoadout, makeNonce } from '../src/lib/protocol.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
+import { createClock } from '../src/lib/clock.ts';
 import { connect, type Net } from '../src/net.ts';
 import { createRoom, currentRecord, type GamePort, type RankedPort, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
 
@@ -188,6 +189,21 @@ await test('Züge: Zug des Gastgebers kommt an, Zug außer der Reihe wird verwor
   A.room.close(); B.room.close();
 });
 
+await test('Uhr: Zug des Gegners nach Ablauf seiner Zeit beendet die Partie auf Zeit statt sie mit stehender Uhr hängen zu lassen (Regression)', async () => {
+  const { A, B } = await started();
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  // Beim Gastgeber läuft die Uhr von Schwarz, und die Zeit ist schon vorbei
+  const now = Date.now();
+  A.v.clock = { ...createClock('3+0', now - 200_000), running: true, active: 'b', lastTick: now - 200_000 };
+  move(B, mv('e7e5'));
+  await until(() => A.v.game!.s.result, 'Partie beim Gastgeber entschieden');
+  assert.deepEqual(A.v.game!.s.result, { winner: 'w', reason: 'timeout' });
+  assert.equal(A.v.game!.actions.length, 1, 'Zug nach Ablauf zählt nicht');
+  assert.equal(A.v.clock!.flagged, 'b');
+  A.room.close(); B.room.close();
+});
+
 await test('Wiederaufnahme: Gast verbindet sich mit gespeicherter Partie neu und holt fehlende Züge nach', async () => {
   const { code, A, B } = await started();
   move(A, mv('e2e4'));
@@ -328,12 +344,26 @@ await test('Gerätewechsel gewertet: rtake mit falscher Signatur bekommt keinen 
   X.leave(); N.room.close(); A.room.close(); B.room.close();
 });
 
+await test('Abwechselnd wählen online: Sperre mit fremdem Slot vom Gegner bleibt wirkungslos (Regression)', async () => {
+  const { A, B } = await lobby();
+  A.v.onlineFormat = 'draft';
+  A.room.hostStart('b'); // Gast ist Weiß und sperrt zuerst
+  await until(() => B.v.draftSession?.mode === 'online' && A.v.draftSession?.mode === 'online' && A.v.draftSession.guestNonce, 'Draft begonnen');
+  const ds = B.v.draftSession!;
+  if (ds.mode !== 'online') throw new Error('kein Online-Draft');
+  B.room.send.draftBan({ matchId: ds.matchId, step: 0, slot: 'x', kind: 'p' });
+  await pause();
+  assert.equal(A.v.draftSession!.state.step, 0, 'fremder Slot nicht übernommen');
+  B.room.send.draftBan({ matchId: ds.matchId, step: 0, slot: 'evo', kind: 'p' });
+  await until(() => A.v.draftSession!.state.step === 1, 'gültige Sperre kommt an');
+  A.room.close(); B.room.close();
+});
+
 await test('Abwechselnd wählen online: Sperren und Wählen der Reihe nach, am Ende beginnen beide dieselbe Partie', async () => {
   const { A, B } = await lobby();
   A.v.onlineFormat = 'draft';
   A.room.hostStart('w');
   await until(() => B.v.draftSession && A.v.draftSession?.mode === 'online' && A.v.draftSession.guestNonce, 'Draft begonnen');
-  const KINDS: Record<DraftSlot, string[]> = { evo: ['p', 'n', 'b', 'r'], hero: ['p', 'n', 'b', 'r'], champ: ['k', 'q'] };
   for (let i = 0; i < 40 && !(A.v.game && B.v.game); i++) {
     const ds = A.v.draftSession ?? B.v.draftSession;
     if (!ds || ds.mode !== 'online') { await pause(10); continue; }
@@ -342,23 +372,13 @@ await test('Abwechselnd wählen online: Sperren und Wählen der Reihe nach, am E
     const actor = prog.actor === ds.hostColor ? A : B;
     const mine = actor.v.draftSession!;
     if (mine.mode !== 'online' || mine.state.step !== ds.state.step) { await pause(10); continue; }
-    let done = false;
-    for (const slot of ['evo', 'hero', 'champ'] as DraftSlot[]) {
-      for (const kind of KINDS[slot] as any[]) {
-        const ok = prog.phase === 'ban' ? canDraftBan(mine.state, slot, kind) : canDraftPick(mine.state, slot, kind);
-        if (!ok) continue;
-        const next = prog.phase === 'ban' ? draftBan(mine.state, slot, kind) : draftPick(mine.state, slot, kind);
-        const upd = { ...mine, state: next! };
-        actor.v.draftSession = upd;
-        const payload = { matchId: mine.matchId, step: mine.state.step, slot, kind };
-        if (prog.phase === 'ban') actor.room.send.draftBan(payload); else actor.room.send.draftPick(payload);
-        actor.room.finishDraft(upd);
-        done = true;
-        break;
-      }
-      if (done) break;
-    }
-    assert.ok(done, 'kein erlaubter Schritt gefunden');
+    const m = draftOptions(mine.state)[0];
+    assert.ok(m, 'kein erlaubter Schritt gefunden');
+    const upd = { ...mine, state: applyDraftMove(mine.state, prog.actor, m)! };
+    actor.v.draftSession = upd;
+    const payload = { matchId: mine.matchId, step: mine.state.step, slot: m.slot, kind: m.kind };
+    if (m.phase === 'ban') actor.room.send.draftBan(payload); else actor.room.send.draftPick(payload);
+    actor.room.finishDraft(upd);
     const other = actor === A ? B : A;
     await until(() => other.v.game || (other.v.draftSession?.mode === 'online' && other.v.draftSession.state.step === mine.state.step + 1), 'Schritt beim Gegner');
   }

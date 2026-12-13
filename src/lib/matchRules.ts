@@ -1,0 +1,42 @@
+// Regeln einer laufenden Partie, die Anzeige (Play.svelte) und Durchsetzung (play.svelte.ts, online.svelte.ts) gleich beantworten müssen.
+// Rein und ohne Svelte; den Ausschnitt `MatchView` baut `matchView()` in play.svelte.ts aus `app`.
+
+export interface MatchView {
+  /** Partie entschieden */
+  over: boolean;
+  /** Online über einen Raum (gewertet oder nicht) */
+  online: boolean;
+  bot: boolean;
+  /** Gewertete Partie mit gültigem Schlüssel */
+  ranked: boolean;
+  /** Eigener Sitz ist am Zug */
+  myTurn: boolean;
+  /** Gegner hat die Verbindung verloren */
+  peerGone: boolean;
+  /** Seit wann (ms) der Gegner fehlt, sonst null */
+  disconnectedAt: number | null;
+  /** Raum darf gerade senden */
+  canSend: boolean;
+  /** Partie wurde schon auf ein anderes Gerät übergeben */
+  handedOver: boolean;
+  /** Ein Remis-Angebot ist offen (eigenes oder fremdes) */
+  drawPending: boolean;
+}
+
+/**
+ * Läuft die Frist, nach der die Partie durch den Abgang des Gegners gewonnen ist?
+ * Gewertet und selbst am Zug: kein Sieg durch Warten, sondern weiterziehen; dann läuft beim Server die Uhr des Gegners.
+ */
+export function forfeitPending(m: MatchView): boolean {
+  return m.online && !m.over && m.peerGone && m.disconnectedAt !== null && !(m.ranked && m.myTurn);
+}
+
+/** Übergabe-Link nur ohne Konto (nicht gewertet), einmal, und solange die Partie läuft. */
+export function mayHandover(m: MatchView): boolean {
+  return m.online && !m.over && !m.ranked && !m.handedOver;
+}
+
+/** Remis anbieten: nicht gegen den Bot, nicht bei offenem Angebot; online nur mit Verbindung zum Gegner. */
+export function mayOfferDraw(m: MatchView): boolean {
+  return !m.over && !m.bot && !m.drawPending && (!m.online || (m.canSend && !m.peerGone));
+}

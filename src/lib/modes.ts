@@ -12,6 +12,7 @@ const CHAMP_SLOTS: readonly ('k' | 'q')[] = ['k', 'q'];
 function isValidSlotKind(slot: DraftSlot, kind: unknown): kind is Kind {
   if (typeof kind !== 'string') return false;
   if (slot === 'champ') return kind === 'k' || kind === 'q';
+  if (slot !== 'evo' && slot !== 'hero') return false;
   return kind === 'p' || kind === 'n' || kind === 'b' || kind === 'r';
 }
 
@@ -260,6 +261,49 @@ export function draftPick(d: DraftState, slot: DraftSlot, kind: Kind | null): Dr
       b: actor === 'b' ? { ...d.picked.b, [slot]: true } : { ...d.picked.b },
     },
   };
+}
+
+/** Ein Schritt beim Abwechselnd-Wählen: Sperren oder Wählen einer Karte (beim Wählen auch `null` = Feld leer lassen). */
+export interface DraftMove {
+  readonly phase: 'ban' | 'pick';
+  readonly slot: DraftSlot;
+  readonly kind: Kind | null;
+}
+
+/**
+ * Wendet den Schritt des Sitzes `by` an, wenn er am Zug ist und die Phase stimmt; sonst null.
+ * Einziger Weg für Oberfläche, Bot und Netz (`room.ts`): Felder vom Netz dürfen fremd sein.
+ */
+export function applyDraftMove(d: DraftState, by: Color, m: { phase: unknown; slot: unknown; kind?: unknown }): DraftState | null {
+  const prog = draftProgress(d);
+  if (prog.phase === 'done' || prog.actor !== by || m.phase !== prog.phase) return null;
+  const slot = m.slot as DraftSlot;
+  if (prog.phase === 'ban') return isValidSlotKind(slot, m.kind) ? draftBan(d, slot, m.kind) : null;
+  const kind = m.kind ?? null;
+  if (kind !== null && !isValidSlotKind(slot, kind)) return null;
+  return draftPick(d, slot, kind);
+}
+
+/** Alle erlaubten Schritte des Spielers am Zug; das leere Feld beim Wählen nur, wenn keine Karte mehr passt. */
+export function draftOptions(d: DraftState): DraftMove[] {
+  const prog = draftProgress(d);
+  if (prog.phase === 'done') return [];
+  const out: DraftMove[] = [];
+  for (const slot of ['evo', 'hero', 'champ'] as const) {
+    for (const kind of slot === 'champ' ? CHAMP_SLOTS : PIECE_SLOTS) {
+      if (prog.phase === 'ban' ? canDraftBan(d, slot, kind) : canDraftPick(d, slot, kind)) out.push({ phase: prog.phase, slot, kind });
+    }
+  }
+  if (!out.length && prog.phase === 'pick') {
+    for (const slot of ['evo', 'hero', 'champ'] as const) if (canDraftPick(d, slot, null)) out.push({ phase: 'pick', slot, kind: null });
+  }
+  return out;
+}
+
+/** Schritt des Bots: einer der erlaubten, gewählt mit `rnd` aus [0, 1) (Zufall kommt vom Aufrufer). */
+export function botDraftMove(d: DraftState, rnd: number): DraftMove | null {
+  const opts = draftOptions(d);
+  return opts.length ? opts[Math.min(opts.length - 1, Math.floor(rnd * opts.length))] : null;
 }
 
 /** Gibt bereinigte Kopien beider gedrafteten Loadouts zurück. */

@@ -10,9 +10,10 @@
   import { CHAPTERS } from '../lib/campaign';
   import { cardStats, replayStates } from '../lib/ui';
   import { app } from '../lib/session.svelte';
-  import { botClient, sendEmote, offerDraw, replyDraw, restart, toMenu, onact, leaveReplay } from '../lib/play.svelte';
-  import { rankedOn, watchRatingChange } from '../lib/ranked.svelte';
-  import { canSend, createHandoverLink } from '../lib/online.svelte';
+  import { botClient, sendEmote, offerDraw, replyDraw, restart, toMenu, onact, leaveReplay, matchView } from '../lib/play.svelte';
+  import { forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
+  import { watchRatingChange } from '../lib/ranked.svelte';
+  import { createHandoverLink } from '../lib/online.svelte';
 
   /** Ergebnis bekommt den Fokus, damit Screenreader es ansagen und Tastaturnutzer nicht das Brett durchlaufen. Nach Matt erst nach dem kippenden König (siehe .after-mate). */
   function focusResult(el: HTMLElement) {
@@ -59,14 +60,13 @@
       return { lo, st: cardStats(replayStates(lo.w, lo.b, g.actions, g.s.c960?.n), g.actions) };
     });
     const forfeitSecs = $derived.by<number | null>(() => {
-      if (!app.game?.start || app.game.s.result || !app.peerGone || app.disconnectedAt === null) return null;
-      if (rankedOn(app.game) && app.game.s.turn === app.game.me) return null;
+      if (!app.game || !forfeitPending(matchView(app.game))) return null;
       return Math.ceil(abandonRemaining(app.disconnectedAt, app.clockNow) / 1000);
     });
     const drawControl = $derived.by<DrawControl | null>(() => {
       const g = app.game;
       if (!g || g.bot || app.screen === 'replay') return null;
-      const canOffer = !g.s.result && (!g.start || (canSend() && !app.peerGone));
+      const canOffer = mayOfferDraw({ ...matchView(g), drawPending: false }); // offenes Angebot zeigt Game.svelte selbst
       return {
         incoming: app.drawOffer === 'incoming',
         outgoing: app.drawOffer === 'outgoing',
@@ -109,7 +109,7 @@
   {forfeitSecs}
   bots={gameBots}
   analyze={(states) => botClient.analyzeGame(states, 3)}
-  onhandover={app.screen === 'game' && app.game.start && app.room && !app.handedOver && !rankedOn(app.game) ? () => (app.handoverLink = createHandoverLink()) : undefined}
+  onhandover={app.screen === 'game' && app.room && mayHandover(matchView(app.game)) ? () => (app.handoverLink = createHandoverLink()) : undefined}
   onflip={app.screen === 'replay' || !app.game.me ? () => (app.flipped = !app.flipped) : undefined}
   onleave={app.screen === 'replay' ? leaveReplay : toMenu}
   leaveLabel={app.game.start ? tr.leaveRoom : tr.menu}

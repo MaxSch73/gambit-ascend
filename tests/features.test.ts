@@ -21,9 +21,13 @@ import {
   isDraftComplete,
   canDraftBan,
   canDraftPick,
+  applyDraftMove,
+  draftOptions,
+  botDraftMove,
   rollMirrorLoadout,
   restartPlan,
   type GameFormat,
+  type DraftSlot,
 } from '../src/lib/modes.ts';
 import {
   ABANDON_TIMEOUT_MS,
@@ -40,6 +44,8 @@ import {
   isAbandoned,
   isTimeControlId,
   timeoutResult,
+  timedAction,
+  flagSide,
 } from '../src/lib/clock.ts';
 import {
   REPLAY_HASH_PREFIX,
@@ -718,6 +724,108 @@ await test('modes: restartPlan startet mit denselben Einstellungen neu, Revanche
   // Draft beginnt neu
   assert.deepEqual(restartPlan({ format: 'draft', me: 'b', loadout: lo }, true, 'x'), { kind: 'draft', me: 'w' });
   assert.deepEqual(restartPlan({ format: 'draft', me: null, loadout: lo }, true, 'x'), { kind: 'draft', me: null });
+});
+
+await test('modes: Sperre mit fremdem Slot vom Netz wird abgelehnt (Regression)', () => {
+  const d0 = createDraft();
+  for (const slot of ['x', '', 'champions', null, undefined, 7] as unknown as DraftSlot[]) {
+    assert.equal(canDraftBan(d0, slot, 'p'), false, String(slot));
+    assert.equal(draftBan(d0, slot, 'p'), null, String(slot));
+  }
+});
+
+await test('modes: applyDraftMove nur für den Sitz am Zug, in der richtigen Phase, mit gültiger Karte', () => {
+  const d0 = createDraft();
+  assert.equal(applyDraftMove(d0, 'b', { phase: 'ban', slot: 'evo', kind: 'p' }), null, 'Schwarz ist nicht am Zug');
+  assert.equal(applyDraftMove(d0, 'w', { phase: 'pick', slot: 'evo', kind: 'p' }), null, 'falsche Phase');
+  assert.equal(applyDraftMove(d0, 'w', { phase: 'ban', slot: 'evo', kind: null }), null, 'Sperren braucht eine Karte');
+  assert.equal(applyDraftMove(d0, 'w', { phase: 'ban', slot: 'evo', kind: 'k' }), null, 'König ist keine Evolution');
+  assert.equal(applyDraftMove(d0, 'w', { phase: 'ban', slot: 'x', kind: 'p' }), null, 'fremder Slot');
+  const d1 = applyDraftMove(d0, 'w', { phase: 'ban', slot: 'evo', kind: 'p' });
+  assert.deepEqual(d1, draftBan(d0, 'evo', 'p'));
+  const d2 = applyDraftMove(d1!, 'b', { phase: 'ban', slot: 'hero', kind: 'n' })!;
+  // Wählen: fehlende Karte vom Netz heißt „leer lassen“
+  const d3 = applyDraftMove(d2, 'w', { phase: 'pick', slot: 'champ' });
+  assert.deepEqual(d3, draftPick(d2, 'champ', null));
+  assert.equal(applyDraftMove(d2, 'w', { phase: 'pick', slot: 'hero', kind: 'z' }), null);
+});
+
+await test('modes: draftOptions und botDraftMove führen jeden Draft zu Ende', () => {
+  assert.deepEqual(draftOptions(createDraft()).length, 10, '4 Evolutionen + 4 Helden + 2 Champions sperrbar');
+  for (let seed = 0; seed < 200; seed++) {
+    let d = createDraft();
+    let r = seed + 1;
+    for (let i = 0; i < 20 && !isDraftComplete(d); i++) {
+      r = (r * 16807) % 2147483647;
+      const m = botDraftMove(d, r / 2147483647)!;
+      assert.ok(m, 'Bot findet immer einen Schritt');
+      for (const o of draftOptions(d)) assert.ok(applyDraftMove(d, draftProgress(d).actor!, o), 'jede Option ist anwendbar');
+      d = applyDraftMove(d, draftProgress(d).actor!, m)!;
+    }
+    assert.ok(isDraftComplete(d));
+    for (const c of ['w', 'b'] as const) {
+      const l = d.loadouts[c];
+      assert.ok(!(l.evo && l.evo === l.hero));
+    }
+  }
+  assert.equal(botDraftMove(createDraft(), 0.9999999)!.kind, 'q');
+});
+
+await test('clock: timedAction wickelt Zug, Aufgabe, Partieende und Zeitablauf für beide Seiten gleich ab', () => {
+  const lo: Loadout = { evo: null, hero: null, champ: null };
+  const s0 = newGame(lo, lo);
+  const e4 = { t: 'move', from: sq('e2'), to: sq('e4') } as const;
+  const s1 = play(s0, e4)!;
+  // Ohne Uhr: nur der Stand
+  assert.deepEqual(timedAction(s0, s1, e4, null, 5), { state: s1, clock: null, flagged: null });
+  // Erster Zug startet die Uhr, Restzeit des Ziehenden geht mit
+  const c0 = createClock('3+2', 0);
+  const r1 = timedAction(s0, s1, e4, c0, 10_000);
+  assert.equal(r1.flagged, null);
+  assert.equal(r1.clock!.running, true);
+  assert.equal(r1.clock!.active, 'b');
+  assert.equal(r1.ms, 180_000);
+  // Zeit des Ziehenden vorbei: Partie auf Zeit, Zug zählt nicht
+  const e5 = { t: 'move', from: sq('e7'), to: sq('e5') } as const;
+  const s2 = play(s1, e5)!;
+  const late = timedAction(s1, s2, e5, r1.clock, 10_000 + 181_000);
+  assert.equal(late.flagged, 'b');
+  assert.equal(late.state.ply, s1.ply, 'Zug zählt nicht');
+  assert.deepEqual(late.state.result, { winner: 'w', reason: 'timeout' });
+  assert.equal(late.clock!.running, false);
+  assert.equal(late.ms, undefined);
+  // Restzeit des Gegners wird auf die Toleranz geklemmt
+  const remote = timedAction(s1, s2, e5, r1.clock, 20_000, 999_999);
+  assert.equal(remote.ms, 170_000 + 2_000 + P2P_CLOCK_TOLERANCE_MS);
+  // Aufgabe hält die Uhr an
+  const res = { t: 'resign', c: 'b' } as const;
+  const r3 = timedAction(s1, play(s1, res)!, res, r1.clock, 15_000);
+  assert.equal(r3.clock!.running, false);
+  assert.equal(r3.clock!.ms.b, 175_000);
+  assert.equal(r3.flagged, null);
+  // Matt hält die Uhr an
+  let m = s0;
+  let c = createClock('5+0', 0);
+  for (const u of ['f2f3', 'e7e5', 'g2g4']) {
+    const a = { t: 'move', from: sq(u.slice(0, 2)), to: sq(u.slice(2)) } as const;
+    const r = timedAction(m, play(m, a)!, a, c, 1000);
+    m = r.state; c = r.clock!;
+  }
+  const qh4 = { t: 'move', from: sq('d8'), to: sq('h4') } as const;
+  const mate = timedAction(m, play(m, qh4)!, qh4, c, 2000);
+  assert.equal(mate.state.result?.reason, 'mate');
+  assert.equal(mate.clock!.running, false);
+});
+
+await test('clock: flagSide setzt die Seite auf 0, hält die Uhr an und wertet nach Material', () => {
+  const lo: Loadout = { evo: null, hero: null, champ: null };
+  const s0 = newGame(lo, lo);
+  const c = { ...createClock('3+0', 0), running: true, lastTick: 0 };
+  const f = flagSide(c, s0, 'w', 5000);
+  assert.equal(f.clock.ms.w, 0);
+  assert.equal(f.clock.flagged, 'w');
+  assert.equal(f.clock.running, false);
+  assert.deepEqual(f.result, { winner: 'b', reason: 'timeout' });
 });
 
 console.log(`\nAlle ${count} Feature-Tests bestanden.`);

@@ -55,6 +55,8 @@ Keine offenen Fehler in Issues oder Übergabe-Notizen. Gesucht wurde mit Fuzz-Sc
 | # | Fehler | Ursache | Regressionstest |
 |---|---|---|---|
 | F1 | Seitenschritt des Veteranen hatte dieselbe Notation wie ein anderer Bauernzug auf dasselbe Feld („c5“ für b5-c5, d5-c5 und c4-c5), auf das En-passant-Feld wurde er als Schlag („dxe6“) notiert. Betraf Zugliste und PGN-Export. | `moveSan` in `src/lib/san.ts` kannte den Seitenschritt nicht und prüfte für En passant nur den Linienwechsel. Jetzt `b5-c5` (docs/PGN.md). | `tests/analysis.test.ts`, „SAN: Veteran-Seitenschritt …“ |
+| F2 | Eine Sperre beim Abwechselnd-Wählen mit fremdem Slot (z. B. `"x"`) vom Gegner wurde angenommen und verbrauchte den Schritt. | `isValidSlotKind` in `src/lib/modes.ts` prüfte den Slot nicht, alles außer `champ` galt als Figuren-Slot; `room.ts` reichte den Slot vom Netz durch. | `tests/features.test.ts` „Sperre mit fremdem Slot …“, `tests/room.test.ts` „Sperre mit fremdem Slot vom Gegner …“ |
+| F3 | Kam der Zug des Gegners erst nach Ablauf seiner Zeit an, übernahm der Empfänger den Zug, hielt die Uhr an und beendete die Partie nicht: Sie hing mit stehender Uhr. | `onRemoteAct` in `room.ts` behandelte `flagged` aus `clockAdvanceMove` nicht (anders als `onact`); der Takt prüft eine stehende Uhr nicht mehr. Jetzt gemeinsam über `timedAction`: Partie auf Zeit, Flagge an den Gegner. | `tests/room.test.ts` „Uhr: Zug des Gegners nach Ablauf seiner Zeit …“, `tests/features.test.ts` „timedAction …“ |
 
 ### Zweite Runde (13.12.2026)
 
@@ -66,6 +68,6 @@ Fuzz-Schleifen über die übrigen Module, jede vorher mit einem absichtlich eing
 - Raum (`room.ts`): echte Partie zweier Räume, der Gast schickt 60 verfälschte Nachrichten aller Typen. Keine Ausnahme, der Stand des Gastgebers ist immer aus Start und Zügen nachspielbar, kein Remis ohne eigenes Angebot, keine fremde Aufgabe. Rot bei entfernter Prüfung „eigenes Remisangebot offen“.
 - Analyse und Gespeichertes: Gewinnchance monoton, Fehlerstufen symmetrisch für beide Farben, Analyse kurzer Zufallspartien (beste Züge legal, Matt = ±10000), ISO-Woche 1999–2040, Besuchszähler, `cleanError` ohne Adressen oder Pfade, Erfolge und Bot-Wertung aus kaputtem Speicher, jedes Rätsel lösbar.
 
-Ergebnis: kein neuer Fehler, darum kein neuer Regressionstest.
+Ergebnis: kein neuer Fehler aus den Fuzz-Schleifen. F2 und F3 kamen danach beim Architektur-Umbau heraus (docs/ARCHITEKTUR-KANDIDATEN.md, Kandidaten 6 und 7): F2 deckt die Fuzz-Schleife nicht ab, weil sie nur gültige Slots würfelte; F3 braucht eine Uhr im Raum, die der Raum-Fuzz nicht hatte.
 
 Bewusst kein Fehler: `flag` nimmt eine Zeitüberschreitung auch für die Seite an, deren Uhr gerade ruht, solange ihr weniger als die P2P-Toleranz (4 s) bleibt. Das hält beide Geräte im Wettlauf zwischen letztem Zug und Flagge einig; ohne die Toleranz sähe eine Seite Zeitverlust, die andere eine laufende Partie.

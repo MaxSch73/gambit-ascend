@@ -11,8 +11,8 @@ import type { NetErrorKey } from './i18n.ts';
 import { newGame, sanitizeLoadout, other, type Color, type Loadout } from '../core/chess.ts';
 import { checkTakeover, makeReplayGuard, makeTakeover } from './handover.ts';
 import { applyCatchup, checkSeatProof, cleanName, commitLoadout, isToken, makeNonce, matchStart, parseMatchRecord, seatProof, validateRemoteAct, verifyCommit, type MatchRecord, type MatchStart, type Seat } from './protocol.ts';
-import { createDraft, draftBan, draftLoadouts, draftPick, draftProgress, isDraftComplete, type GameFormat } from './modes.ts';
-import { clockAdvanceMove, clockRemaining, clockStop, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timeoutResult, type TimeControlId } from './clock.ts';
+import { applyDraftMove, createDraft, draftLoadouts, isDraftComplete, type GameFormat } from './modes.ts';
+import { clockRemaining, clockStop, flagSide, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, type TimeControlId } from './clock.ts';
 import { isValidEmoteId } from './emotes.ts';
 import { readJson, recKey, writeJson, writeSession } from './storage.ts';
 import { connect, type Net } from '../net.ts';
@@ -603,10 +603,7 @@ export function createRoom(o: RoomOpts) {
       const ds = v.draftSession;
       if (closed || !v.peerConnected || !ds || ds.mode !== 'online' || !d || d.matchId !== ds.matchId) return;
       if (d.step !== ds.state.step) return;
-      const prog = draftProgress(ds.state);
-      const oppColor = v.isHost ? other(ds.hostColor) : ds.hostColor;
-      if (prog.phase !== phase || prog.actor !== oppColor) return;
-      const next = phase === 'ban' ? draftBan(ds.state, d.slot, d.kind) : draftPick(ds.state, d.slot, d.kind ?? null);
+      const next = applyDraftMove(ds.state, v.isHost ? other(ds.hostColor) : ds.hostColor, { phase, slot: d.slot, kind: d.kind });
       if (!next) return;
       const updated = { ...ds, state: next };
       v.draftSession = updated;
@@ -623,16 +620,16 @@ export function createRoom(o: RoomOpts) {
       // Gewertet: nur mit gültiger Signatur (ungewertet nimmt das Protokoll alles an)
       if (res.ok && (!(await ranked.log(g).foreign(g.s, res.action, d?.sig)) || v.game !== g)) return;
       if (res.ok) {
-        v.drawOffer = 'none';
-        const now = Date.now();
-        if (v.clock && v.clock.tc !== 'none') {
-          const adv =
-            res.action.t === 'resign'
-              ? clockStop(v.clock, now)
-              : clockAdvanceMove(v.clock, other(g.me), now, typeof d?.ms === 'number' ? d.ms : undefined);
-          v.clock = res.next.result ? clockStop(adv, now) : adv;
+        const r = timedAction(g.s, res.next, res.action, v.clock, Date.now(), typeof d?.ms === 'number' ? d.ms : undefined);
+        v.clock = r.clock;
+        if (r.flagged) {
+          // Zeit des Gegners war bei uns schon um: Partie auf Zeit, Flagge an ihn (er nimmt sie innerhalb der P2P-Toleranz an)
+          game.finishGame(r.state.result!);
+          if (canSend()) connNet.send('flag', { match: g.id, c: r.flagged });
+          return;
         }
-        v.game = { ...g, s: res.next, actions: [...g.actions, res.action] };
+        v.drawOffer = 'none';
+        v.game = { ...g, s: r.state, actions: [...g.actions, res.action] };
       }
     }
 
@@ -643,8 +640,9 @@ export function createRoom(o: RoomOpts) {
       const now = Date.now();
       // Nur akzeptieren, wenn die Uhr auch lokal innerhalb der P2P-Toleranz abgelaufen ist.
       if (clockRemaining(v.clock, d.c, now) <= P2P_CLOCK_TOLERANCE_MS) {
-        v.clock = clockStop({ ...v.clock, flagged: d.c, ms: { ...v.clock.ms, [d.c]: 0 } }, now);
-        game.finishGame(timeoutResult(g.s, d.c));
+        const f = flagSide(v.clock, g.s, d.c, now);
+        v.clock = f.clock;
+        game.finishGame(f.result);
       }
     });
 

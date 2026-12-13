@@ -3,8 +3,8 @@ import { untrack } from 'svelte';
 import { prefs } from './prefs.svelte';
 import { newGame, play, sanitizeLoadout, other, type Action, type Color, type GameResult, type Kind, type Loadout, type State } from '../core/chess';
 import { cleanName, makeNonce, type MatchStart } from './protocol';
-import { canDraftBan, canDraftPick, createDraft, draftBan, draftLoadouts, draftPick, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type DraftState, type GameFormat } from './modes';
-import { clockAdvanceMove, clockCheckFlag, clockStop, createClock, isAbandoned, timeoutResult, type TimeControlId } from './clock';
+import { applyDraftMove, botDraftMove, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
+import { clockCheckFlag, clockStop, createClock, flagSide, isAbandoned, timedAction, type TimeControlId } from './clock';
 import { createBotClient } from './botClient';
 import { counter } from './telemetry';
 import { trackGame, type GameMode, type Live } from './counter';
@@ -23,9 +23,16 @@ import { markStep } from './onboarding.svelte';
 import { type DraftSession, CAMPAIGN_KEY, BOT_ELO_KEY, LAST_BOT_KEY, app } from './session.svelte';
 import { canSend, finishOnlineDraft, hostStart, leave, send } from './online.svelte';
 import { log, rankedOn } from './ranked.svelte';
-const DRAFT_SLOTS: readonly DraftSlot[] = ['evo', 'hero', 'champ'];
-const PIECE_KINDS: readonly Kind[] = ['p', 'n', 'b', 'r'];
-const CHAMP_KINDS: readonly Kind[] = ['k', 'q'];
+import { forfeitPending, mayOfferDraw, type MatchView } from './matchRules';
+
+/** Ausschnitt der Partie für die Regeln in matchRules.ts; derselbe für Anzeige und Durchsetzung. */
+export function matchView(g: NonNullable<typeof app.game>): MatchView {
+  return {
+    over: !!g.s.result, online: !!g.start, bot: !!g.bot, ranked: rankedOn(g), myTurn: g.s.turn === g.me,
+    peerGone: app.peerGone, disconnectedAt: app.disconnectedAt, canSend: canSend(), handedOver: app.handedOver,
+    drawPending: app.drawOffer !== 'none',
+  };
+}
 
 // Web Worker Bot und Analyse
 export const botClient = createBotClient();
@@ -102,9 +109,8 @@ export function sendEmote(id: EmoteId) {
 
 export function offerDraw() {
   const g = app.game;
-  if (!g || g.s.result || g.bot || app.drawOffer !== 'none') return;
+  if (!g || !mayOfferDraw(matchView(g))) return;
   if (g.id) {
-    if (!canSend() || app.peerGone) return;
     app.drawOffer = 'outgoing';
     // Gewertet: Zustimmung signieren, damit der Server das Remis werten kann (ungewertet: keine Signatur)
     void log(g).ownDraw(g.s).then((sig) => send.drawOffer(sig ? { match: g.id, sig } : { match: g.id }));
@@ -207,38 +213,6 @@ export function quickStartBot() {
 }
 
 // ---------- Offener Draft ----------
-export function botDraftStep(d: DraftState): DraftState | null {
-  const prog = draftProgress(d);
-  if (prog.phase === 'done') return null;
-  if (prog.phase === 'ban') {
-    const cands: { slot: DraftSlot; kind: Kind }[] = [];
-    for (const slot of DRAFT_SLOTS) {
-      const kinds = slot === 'champ' ? CHAMP_KINDS : PIECE_KINDS;
-      for (const kind of kinds) {
-        if (canDraftBan(d, slot, kind)) cands.push({ slot, kind });
-      }
-    }
-    if (!cands.length) return null;
-    const pick = cands[Math.floor(Math.random() * cands.length)];
-    return draftBan(d, pick.slot, pick.kind);
-  }
-  const cands: { slot: DraftSlot; kind: Kind | null }[] = [];
-  for (const slot of DRAFT_SLOTS) {
-    const kinds = slot === 'champ' ? CHAMP_KINDS : PIECE_KINDS;
-    for (const kind of kinds) {
-      if (canDraftPick(d, slot, kind)) cands.push({ slot, kind });
-    }
-  }
-  if (!cands.length) {
-    for (const slot of DRAFT_SLOTS) {
-      if (canDraftPick(d, slot, null)) cands.push({ slot, kind: null });
-    }
-  }
-  if (!cands.length) return null;
-  const pick = cands[Math.floor(Math.random() * cands.length)];
-  return draftPick(d, pick.slot, pick.kind);
-}
-
 export function finishDraftIfDone(ds: DraftSession) {
   if (!isDraftComplete(ds.state)) return;
   const los = draftLoadouts(ds.state);
@@ -253,43 +227,26 @@ export function finishDraftIfDone(ds: DraftSession) {
   }
 }
 
-export function handleDraftBan(slot: DraftSlot, kind: Kind) {
+/** Eigener Schritt beim Abwechselnd-Wählen; wer am Zug ist, prüft `applyDraftMove`. */
+function handleDraftMove(phase: 'ban' | 'pick', slot: DraftSlot, kind: Kind | null) {
   const ds = app.draftSession;
   if (!ds) return;
-  const prog = draftProgress(ds.state);
-  if (prog.phase !== 'ban' || !prog.actor) return;
-  if (ds.mode === 'bot' && prog.actor !== ds.myColor) return;
-  if (ds.mode === 'online') {
-    const myCol = app.isHost ? ds.hostColor : other(ds.hostColor);
-    if (prog.actor !== myCol || !app.peerConnected || app.peerGone) return;
-  }
+  if (ds.mode === 'online' && (!app.peerConnected || app.peerGone)) return;
+  const by = ds.mode === 'local' ? draftProgress(ds.state).actor : ds.mode === 'bot' ? ds.myColor : app.isHost ? ds.hostColor : other(ds.hostColor);
+  if (!by) return;
   const prevStep = ds.state.step;
-  const next = draftBan(ds.state, slot, kind);
+  const next = applyDraftMove(ds.state, by, { phase, slot, kind });
   if (!next) return;
   const updated = { ...ds, state: next };
   app.draftSession = updated;
-  if (ds.mode === 'online') send.draftBan({ matchId: ds.matchId, step: prevStep, slot, kind });
-  finishDraftIfDone(updated);
-}
-
-export function handleDraftPick(slot: DraftSlot, kind: Kind | null) {
-  const ds = app.draftSession;
-  if (!ds) return;
-  const prog = draftProgress(ds.state);
-  if (prog.phase !== 'pick' || !prog.actor) return;
-  if (ds.mode === 'bot' && prog.actor !== ds.myColor) return;
   if (ds.mode === 'online') {
-    const myCol = app.isHost ? ds.hostColor : other(ds.hostColor);
-    if (prog.actor !== myCol || !app.peerConnected || app.peerGone) return;
+    const payload = { matchId: ds.matchId, step: prevStep, slot, kind };
+    if (phase === 'ban') send.draftBan(payload); else send.draftPick(payload);
   }
-  const prevStep = ds.state.step;
-  const next = draftPick(ds.state, slot, kind);
-  if (!next) return;
-  const updated = { ...ds, state: next };
-  app.draftSession = updated;
-  if (ds.mode === 'online') send.draftPick({ matchId: ds.matchId, step: prevStep, slot, kind });
   finishDraftIfDone(updated);
 }
+export const handleDraftBan = (slot: DraftSlot, kind: Kind) => handleDraftMove('ban', slot, kind);
+export const handleDraftPick = (slot: DraftSlot, kind: Kind | null) => handleDraftMove('pick', slot, kind);
 
 // ---------- Replay ----------
 export function openReplay(rep: ReplayData) {
@@ -388,29 +345,19 @@ export function onact(a: Action) {
   if (!g || g.s.result || app.handedOver) return;
   const now = Date.now();
   const ply = g.s.ply;
-  let nextClock = app.clock;
-  let sentMs: number | undefined;
-
-  if (a.t === 'resign') {
-    cancelBot();
-    if (nextClock) nextClock = clockStop(nextClock, now);
-  } else if (nextClock && nextClock.tc !== 'none') {
-    const adv = clockAdvanceMove(nextClock, g.s.turn, now);
-    if (adv.flagged) {
-      app.clock = clockStop(adv, now);
-      finishGame(timeoutResult(g.s, adv.flagged));
-      if (g.id) send.flag(g.id, adv.flagged);
-      return;
-    }
-    nextClock = adv;
-    sentMs = adv.ms[g.s.turn];
-  }
-
   const n = play(g.s, a);
   if (!n) return;
+  if (a.t === 'resign') cancelBot();
+  const r = timedAction(g.s, n, a, app.clock, now);
+  app.clock = r.clock;
+  if (r.flagged) {
+    finishGame(r.state.result!);
+    if (g.id) send.flag(g.id, r.flagged);
+    return;
+  }
   app.drawOffer = 'none';
-  app.clock = nextClock && n.result ? clockStop(nextClock, now) : nextClock;
-  app.game = { ...g, s: n, actions: [...g.actions, a] };
+  app.game = { ...g, s: r.state, actions: [...g.actions, a] };
+  const sentMs = r.ms;
   // Ohne bestätigten Gegner bleibt der Zug lokal; nach dem Wiederverbinden holt `catchup` ihn nach.
   const payload = sentMs !== undefined ? { ply, a, ms: sentMs } : { ply, a };
   if (g.id) {
@@ -483,7 +430,9 @@ export function initPlayEffects() {
     app.botDraftTimer = setTimeout(() => {
       const cur = app.draftSession;
       if (!cur || cur.mode !== 'bot' || cur.state.step !== ds.state.step) return;
-      const next = botDraftStep(cur.state);
+      const actor = draftProgress(cur.state).actor;
+      const m = botDraftMove(cur.state, Math.random());
+      const next = actor && m ? applyDraftMove(cur.state, actor, m) : null;
       if (!next) return;
       const updated = { ...cur, state: next };
       app.draftSession = updated;
@@ -541,14 +490,15 @@ export function initPlayEffects() {
       if (app.clock && app.clock.running) {
         const flagged = clockCheckFlag(app.clock, now);
         if (flagged) {
-          app.clock = clockStop({ ...app.clock, flagged, ms: { ...app.clock.ms, [flagged]: 0 } }, now);
-          finishGame(timeoutResult(cur.s, flagged));
+          const f = flagSide(app.clock, cur.s, flagged, now);
+          app.clock = f.clock;
+          finishGame(f.result);
           if (cur.id) send.flag(cur.id, flagged);
           return;
         }
       }
-      // Gewertet und selbst am Zug: kein Sieg durch Warten, sondern weiterziehen. Dann läuft beim Server seine Uhr.
-      if (cur.start && app.peerGone && app.disconnectedAt !== null && isAbandoned(app.disconnectedAt, now) && !(rankedOn(cur) && cur.s.turn === cur.me)) {
+      // Sieg durch Abgang des Gegners; Ausnahme gewertet und selbst am Zug (forfeitPending)
+      if (forfeitPending(matchView(cur)) && isAbandoned(app.disconnectedAt, now)) {
         app.disconnectedAt = null;
         finishGame({ winner: cur.me, reason: 'disconnect' });
       }

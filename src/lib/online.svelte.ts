@@ -5,7 +5,8 @@ import { decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX } from './handover
 import { compatTag, parseMatchRecord } from './protocol';
 import { readJson, readSession, readText, recKey, writeJson, writeSession } from './storage';
 import { app, type DraftSession } from './session.svelte';
-import { applyStart, cancelBot, finishGame, resetMatchExtras, showReaction } from './play.svelte';
+import { applyStart, cancelBot, finishGame, matchView, resetMatchExtras, showReaction } from './play.svelte';
+import { mayHandover } from './matchRules';
 import { log, rankedLog, rankedOn, makeRTake, checkRTake } from './ranked.svelte';
 import { clearPeer, createRoom, currentRecord, type Room, type TakeoverClaim } from './room';
 
@@ -72,7 +73,7 @@ export async function openRoom(code: string, host: boolean, o: { rtakeUntil?: nu
 export function createHandoverLink(): string | null {
   const g = app.game;
   const rec = currentRecord(app);
-  if (!rec || !g || g.s.result || rankedOn(g) || app.handedOver) return null;
+  if (!rec || !g || !mayHandover(matchView(g))) return null;
   return location.origin + location.pathname + location.search + HANDOVER_HASH_PREFIX + encodeHandover(rec, app.room, app.isHost, Date.now());
 }
 

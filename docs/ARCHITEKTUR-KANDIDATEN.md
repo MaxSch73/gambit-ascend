@@ -1,6 +1,6 @@
 # Architektur-Kandidaten (Stand 13.12.2026)
 
-Suche nach Modulen, die tiefer werden könnten (Begriffe wie in `codebase-design`: Modul, Interface, Seam, Tiefe). Umgesetzt sind die Kandidaten 1 bis 4. Kandidat 5 ist bewusst zurückgestellt (Bedingung unten). Offene sichere Kandidaten gibt es keine.
+Suche nach Modulen, die tiefer werden könnten (Begriffe wie in `codebase-design`: Modul, Interface, Seam, Tiefe). Umgesetzt sind die Kandidaten 1 bis 4 und 6 bis 9. Kandidaten 5 und 10 sind bewusst zurückgestellt (Bedingung jeweils unten). Offene sichere Kandidaten gibt es keine.
 
 ## 1. Rätsel-Schritte bewerten (umgesetzt)
 
@@ -21,6 +21,35 @@ Suche nach Modulen, die tiefer werden könnten (Begriffe wie in `codebase-design
 ## 5. Rätsel-Sitzung (Rush, Tagesrätsel, Fortschritt) ohne Svelte (zurückgestellt)
 
 Nach Kandidat 1 bleiben in `PuzzleView.svelte` Rush-Zähler, Tagesserie, „nächstes ungelöstes Rätsel“ und das Speichern. Davon ist nur `nextPuzzle` echte Regel; der Rest ist Speichern und Timer. Lohnt erst, wenn Rush oder Tagesrätsel neue Regeln bekommen; bis dahin wäre es eine Verschiebung ohne neue Tiefe (besteht den Deletion-Test nicht). Wieder aufnehmen, sobald eine solche Regel ansteht.
+
+## Zweite Runde (13.12.2026, improve-codebase-architecture)
+
+Hot Spots nach den Commits seit Oktober: `Game.svelte`, `play.svelte.ts`, `room.ts`, `Play.svelte`. Gemeinsame Ursache: Regeln steckten in Modulen mit Svelte-Runen oder in Komponenten, die kein Test erreicht, und wurden darum in `room.ts` und den Tests nachgebaut.
+
+### 6. Ein Schritt beim Abwechselnd-Wählen (umgesetzt)
+
+`applyDraftMove(d, by, {phase, slot, kind})`, `draftOptions(d)` und `botDraftMove(d, rnd)` in `src/lib/modes.ts`. Vorher stand „wer darf jetzt sperren oder wählen“ viermal da: `handleDraftBan`/`handleDraftPick` (Zeile für Zeile gleich), Bot-Schritt in `play.svelte.ts`, `onDraftStep` in `room.ts` und eine eigene Kartenliste in `tests/room.test.ts`. Dabei gefunden: Fehler F2 in `docs/BEFUNDE.md`.
+
+### 7. Zug mit Uhr und Zeitablauf (umgesetzt)
+
+`timedAction(s, next, a, clock, now, remoteMs?)` und `flagSide(clock, s, c, now)` in `src/lib/clock.ts`. Eigener Zug (`onact`), Zug des Gegners (`room.ts`), Takt und Flaggen-Nachricht nutzen dieselben zwei Funktionen statt eigener Reihenfolgen. Dabei gefunden: Fehler F3.
+
+### 8. Partie-Regeln für Anzeige und Durchsetzung (umgesetzt)
+
+`forfeitPending`, `mayHandover`, `mayOfferDraw` in `src/lib/matchRules.ts` über den Ausschnitt `matchView(g)` aus `play.svelte.ts`. Vorher standen die drei Bedingungen je einmal in `Play.svelte` und einmal in `play.svelte.ts`/`online.svelte.ts`. Tests: `tests/matchRules.test.ts`.
+
+### 9. Vorzug (umgesetzt)
+
+`premoveTargets(s, me)` und `resolvePremove(legal, p)` in `src/lib/ui.ts`, vorher als `$derived` und `$effect` in `Game.svelte`. Test in `tests/ui.test.ts`.
+
+### 10. Abrechnung nach Partieende (zurückgestellt)
+
+Bot-Elo, Erfolge und Kampagne sind drei Effekte in `play.svelte.ts` mit je eigenem „nur einmal“-Merker. Die Bausteine (`rateVsBot`, `updateAch`) sind schon rein und getestet; übrig ist Verdrahtung mit Speichern. Ein Zusammenlegen wäre fast nur eine Verschiebung (Deletion-Test knapp). Wieder aufnehmen, sobald eine neue Abrechnungsregel ansteht.
+
+### Geprüft und verworfen
+
+- Kopieren in die Zwischenablage an vier Stellen: ein gemeinsamer Helfer wäre flach.
+- Zweimal klicken zum Aufgeben oder Verlassen in `Game.svelte`: lokal und harmlos.
 
 ## Verworfen
 
