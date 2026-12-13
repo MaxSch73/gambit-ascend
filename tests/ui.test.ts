@@ -8,7 +8,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, replayStates, lastActionKind,
-  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, type Drawing,
+  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, selection, abilityClick, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -491,6 +491,31 @@ test('moveAnnouncement: nennt die Seite, die gezogen hat, und das Partieende', (
   assert.equal(moveAnnouncement(['e4'], 'b', false, 'de'), 'Weiß: e4');
   assert.equal(moveAnnouncement(['e4', 'e5'], 'w', false, 'en'), 'Black: e5');
   assert.equal(moveAnnouncement(['f3', 'e5', 'g4', 'Dh4#'], 'w', true, 'de'), 'Schwarz: Dh4#. Partie beendet');
+});
+
+test('selection: Auswahl, Evolutionsfelder, Vorschau und Zieltext (Partie und Rätsel)', () => {
+  const s0 = newGame({ evo: 'n', hero: 'n', champ: 'q' }, NONE);
+  const legal = legalActions(s0);
+  const none = selection(s0, legal, null, null, null);
+  assert.deepEqual([none.fromSel, none.heroHere, none.champHere, none.evoMoves, none.preview, none.aim], [[], [], [], undefined, null, null]);
+  const g1 = selection(s0, legal, sq('g1'), null, null);
+  assert.equal(g1.selKind, 'n');
+  assert.ok(g1.fromSel.length >= 2 && g1.fromSel.every((a) => a.t !== 'resign' && a.from === sq('g1')));
+  assert.equal(g1.heroHere.length > 0, legal.some((a) => a.t === 'hero' && a.from === sq('g1')));
+  const hover = selection(s0, legal, sq('g1'), null, 'hero');
+  assert.deepEqual(hover.preview?.squares ?? [], abilityPreview(s0, sq('g1'), 'hero', legal));
+  assert.equal(selection(s0, legal, sq('g1'), 'hero', 'hero').preview, null, 'bei laufender Zielwahl keine Vorschau');
+  assert.equal(selection(s0, legal, sq('g1'), 'hero', null).aim, 'aimHeroN');
+  assert.equal(selection(s0, legal, sq('a1'), 'hero', null).aim, 'aimDefault');
+});
+
+test('abilityClick: Held ohne Ziel wirkt sofort, sonst Zielwahl umschalten', () => {
+  const now = { t: 'hero', from: 0 } as const;
+  assert.deepEqual(abilityClick([now], 'hero', null), { act: now });
+  const aimed = [{ t: 'hero', from: 1, target: 18 } as const];
+  assert.deepEqual(abilityClick(aimed, 'hero', null), { abil: 'hero' });
+  assert.deepEqual(abilityClick(aimed, 'hero', 'hero'), { abil: null });
+  assert.deepEqual(abilityClick(aimed, 'champ', 'hero'), { abil: 'champ' });
 });
 
 console.log(count + ' UI-Tests bestanden');

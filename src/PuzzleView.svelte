@@ -6,7 +6,7 @@
   import { BASICS_KEY, BASICS_TASKS, lessonStartingWith } from './lib/basics';
   import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, type CardSlot, type Puzzle } from './lib/puzzles';
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, nextStreak, rushOrder } from './lib/rushPuzzles';
-  import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind } from './lib/ui';
+  import { abilityClick, abilityHint, gameEvents, lastActionKind, selection } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
   import {
     champCopy,
@@ -87,39 +87,15 @@
 
   const legal = $derived(legalActions(s));
   const canAct = $derived(feedback !== 'replying' && feedback !== 'solved' && !intro && !rushOver && !(mode === 'rush' && (rushEnd === 0 || feedback === 'wrong')));
-  const fromSel = $derived(sel === null ? [] : legal.filter((a) => a.t !== 'resign' && a.from === sel));
-  const heroHere = $derived(fromSel.filter((a) => a.t === 'hero'));
-  const champHere = $derived(fromSel.filter((a) => a.t === 'champ'));
-  const selKind = $derived(sel !== null ? s.board[sel]?.k : undefined);
+  // Auswahl, Evolutionsfelder, Vorschau und Zieltext: gemeinsam mit der Partie (selection in src/lib/ui.ts)
+  const pick = $derived(selection(s, legal, sel, abil, hoverAbil));
+  const { heroHere, champHere, selKind, evoMoves, preview } = $derived(pick);
   const check = $derived(!s.result && inCheck(s, s.turn));
   const lastKind = $derived(lastActionKind(s));
 
-  const evoMoves = $derived.by(() => {
-    if (sel === null) return undefined;
-    const set = new Set<number>();
-    for (const a of fromSel) {
-      if (a.t === 'move' && isEvoMove(s, a)) set.add(a.to);
-    }
-    return set.size ? set : undefined;
-  });
-
-  const preview = $derived.by(() => {
-    if (abil || sel === null || !hoverAbil) return null;
-    const squares = abilityPreview(s, sel, hoverAbil, legal);
-    return squares.length ? { kind: hoverAbil, squares } : null;
-  });
-
   const hintMsg = $derived(canAct && sel !== null && !abil ? abilityHint(s, sel, legal, prefs.lang) : null);
 
-  const aimText = $derived.by(() => {
-    if (!abil || !selKind) return '';
-    const key = `${abil}-${selKind}`;
-    if (key === 'hero-n') return tr.aimHeroN;
-    if (key === 'hero-b') return tr.aimHeroB;
-    if (key === 'champ-k') return tr.aimChampK;
-    if (key === 'champ-q') return tr.aimChampQ;
-    return tr.aimDefault;
-  });
+  const aimText = $derived(pick.aim ? tr[pick.aim] : '');
 
   const slotIcon = (slot: CardSlot): IconName =>
     slot === 'evo' ? 'chevron' : slot === 'hero' ? 'diamond' : 'crown';
@@ -282,12 +258,8 @@
 
   function useAbility(list: Action[], kind: 'hero' | 'champ') {
     hoverAbil = null;
-    if (list.length === 1 && list[0].t === 'hero' && list[0].target === undefined) {
-      sel = null;
-      handleAct(list[0]);
-    } else {
-      abil = abil === kind ? null : kind;
-    }
+    const r = abilityClick(list, kind, abil);
+    if ('act' in r) { sel = null; handleAct(r.act); } else abil = r.abil;
   }
 
   function onWindowKey(e: KeyboardEvent) {

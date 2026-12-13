@@ -47,3 +47,11 @@ Status: **behoben** (mit Ort der Änderung) oder **abgelehnt** (mit Begründung)
 | K20 | P3 | Weiterspielen-Kacheln nennen Status statt Aktion (Home F19). | **abgelehnt**: „Tagesrätsel – Heute noch offen“ und „Revanche – Gegen Kasimir“ sind als Kachel eindeutig antippbar; längere Aktionstexte sprengen die Kacheln auf dem Handy. |
 | K21 | P3 | H1 für Wiederkehrende unverändert (Home F22). | **abgelehnt**: Die H1 ist die Markenaussage und erklärt die Variante auch Wiederkehrenden in einer Zeile. |
 | K22 | P3 | Lobby im Testmodus: „· Testmodus im selben Browser“ hängt am Hinweis. | **abgelehnt**: erscheint nur mit `?net=local` (Entwicklung und Smoke-Test), nie auf der echten Seite. |
+
+## Fehlersuche (diagnosing-bugs)
+
+Keine offenen Fehler in Issues oder Übergabe-Notizen. Gesucht wurde mit Fuzz-Schleifen über die reinen Module: 400 Zufallspartien mit Zufalls-Loadouts und Chess960 (jede legale Aktion spielbar, auch nach JSON-Rundlauf; Notation je Stellung eindeutig; Replay-Link und `replayStates` ergeben dieselbe Partie), Router-Rundlauf mit 3000 Zufallsadressen, 3000 verfälschte Replay-Links (nie eine Ausnahme), `sanitizeLoadout` mit fremden Werten. Dazu Konsole aller Bildschirme im Scan oben (keine Fehler).
+
+| # | Fehler | Ursache | Regressionstest |
+|---|---|---|---|
+| F1 | Seitenschritt des Veteranen hatte dieselbe Notation wie ein anderer Bauernzug auf dasselbe Feld („c5“ für b5-c5, d5-c5 und c4-c5), auf das En-passant-Feld wurde er als Schlag („dxe6“) notiert. Betraf Zugliste und PGN-Export. | `moveSan` in `src/lib/san.ts` kannte den Seitenschritt nicht und prüfte für En passant nur den Linienwechsel. Jetzt `b5-c5` (docs/PGN.md). | `tests/analysis.test.ts`, „SAN: Veteran-Seitenschritt …“ |

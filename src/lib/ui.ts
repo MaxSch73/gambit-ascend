@@ -3,7 +3,7 @@ import {
   EVOS, evolved, fileOf, inCheck, isFrozen, legalActions, newGame, other, play, rankOf,
   type Action, type Color, type Kind, type Loadout, type Piece, type State,
 } from '../core/chess.ts';
-import { champCopy, hintChampWaitText, hintKingOnlyText, t, type Lang } from './i18n.ts';
+import { champCopy, hintChampWaitText, hintKingOnlyText, t, type DictKey, type Lang } from './i18n.ts';
 
 /** Anzahl eigener Züge von c, die ab Halbzug `ply` noch vor Halbzug `until` liegen. */
 export function ownTurnsUntil(ply: number, until: number, c: Color): number {
@@ -88,6 +88,45 @@ export function isEvoMove(s: State, a: Action): boolean {
     }
   }
   return false;
+}
+
+export type AbilKind = 'hero' | 'champ';
+/** Was Partie und Rätsel aus Stellung und Auswahl auf dem Brett ableiten. */
+export interface Selection {
+  /** Aktionen der gewählten Figur, getrennt nach Zug, Held und Champion */
+  fromSel: Action[]; heroHere: Action[]; champHere: Action[];
+  selKind: Kind | undefined;
+  /** Zielfelder, auf denen der Zug Ladung bringt (Evolution) */
+  evoMoves: Set<number> | undefined;
+  /** Vorschau beim Überfahren eines Fähigkeits-Knopfs */
+  preview: { kind: AbilKind; squares: number[] } | null;
+  /** Text bei der Zielwahl einer Fähigkeit (Schlüssel in i18n) */
+  aim: DictKey | null;
+}
+
+/** Ableitung der Auswahl. `sel` ist `null`, wenn nichts gewählt ist oder nicht gezogen werden kann (z. B. Rückblick). */
+export function selection(s: State, legal: Action[], sel: number | null, abil: AbilKind | null, hoverAbil: AbilKind | null): Selection {
+  const fromSel = sel === null ? [] : legal.filter((a) => a.t !== 'resign' && a.from === sel);
+  const selKind = sel !== null ? s.board[sel]?.k : undefined;
+  const evo = new Set<number>();
+  for (const a of fromSel) if (a.t === 'move' && isEvoMove(s, a)) evo.add(a.to);
+  const squares = !abil && sel !== null && hoverAbil ? abilityPreview(s, sel, hoverAbil, legal) : [];
+  const AIM: Record<string, DictKey> = { 'hero-n': 'aimHeroN', 'hero-b': 'aimHeroB', 'champ-k': 'aimChampK', 'champ-q': 'aimChampQ' };
+  return {
+    fromSel,
+    heroHere: fromSel.filter((a) => a.t === 'hero'),
+    champHere: fromSel.filter((a) => a.t === 'champ'),
+    selKind,
+    evoMoves: evo.size ? evo : undefined,
+    preview: squares.length ? { kind: hoverAbil!, squares } : null,
+    aim: abil && selKind ? AIM[`${abil}-${selKind}`] ?? 'aimDefault' : null,
+  };
+}
+
+/** Klick auf einen Fähigkeits-Knopf: ein Held ohne Ziel wirkt sofort, sonst schaltet er die Zielwahl um. */
+export function abilityClick(list: Action[], kind: AbilKind, abil: AbilKind | null): { act: Action } | { abil: AbilKind | null } {
+  if (list.length === 1 && list[0].t === 'hero' && list[0].target === undefined) return { act: list[0] };
+  return { abil: abil === kind ? null : kind };
 }
 
 /** Felder, die beim Überfahren des Fähigkeits-Knopfs für `sq` als Vorschau markiert werden. */

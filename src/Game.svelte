@@ -23,7 +23,7 @@
   import EmoteBar from './EmoteBar.svelte';
   import Icon from './lib/Icon.svelte';
   import { legalActions, inCheck, type State, type Action, type Color } from './core/chess';
-  import { abilityHint, abilityPreview, gameEvents, isEvoMove, lastActionKind, moveAnnouncement, replayStates, sameLoadout } from './lib/ui';
+  import { abilityClick, abilityHint, gameEvents, lastActionKind, moveAnnouncement, replayStates, sameLoadout, selection } from './lib/ui';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
   import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t } from './lib/i18n';
   import { play as sfx } from './lib/sound';
@@ -144,30 +144,14 @@
     const a = legal.find((x) => x.t === 'move' && x.from === p.from && x.to === p.to && (x.promo ?? 'q') === (p.promo ?? 'q'));
     if (a) onact(a);
   });
-  const fromSel = $derived(sel === null || viewingHistory ? [] : legal.filter((a) => a.t !== 'resign' && a.from === sel));
-  const heroHere = $derived(fromSel.filter((a) => a.t === 'hero'));
-  const champHere = $derived(fromSel.filter((a) => a.t === 'champ'));
-  const selKind = $derived(sel !== null && !viewingHistory ? display.board[sel]?.k : undefined);
+  // Auswahl, Evolutionsfelder, Vorschau und Zieltext: gemeinsam mit dem Rätsel (selection in src/lib/ui.ts). Im Rückblick keine Auswahl.
+  const pick = $derived(selection(display, legal, viewingHistory ? null : sel, abil, hoverAbil));
+  const { heroHere, champHere, selKind, evoMoves, preview } = $derived(pick);
   const top = $derived<Color>(flipped ? 'w' : 'b');
   const bottom = $derived<Color>(flipped ? 'b' : 'w');
   // Spiegelpartie: beide Seiten haben dieselben Karten, also jede Karte nur einmal zeigen
   const mirror = $derived(sameLoadout(s.loadout.w, s.loadout.b));
   const check = $derived(!display.result && inCheck(display, display.turn));
-
-  const evoMoves = $derived.by(() => {
-    if (viewingHistory || sel === null) return undefined;
-    const set = new Set<number>();
-    for (const a of fromSel) {
-      if (a.t === 'move' && isEvoMove(display, a)) set.add(a.to);
-    }
-    return set.size ? set : undefined;
-  });
-
-  const preview = $derived.by(() => {
-    if (viewingHistory || abil || sel === null || !hoverAbil) return null;
-    const squares = abilityPreview(display, sel, hoverAbil, legal);
-    return squares.length ? { kind: hoverAbil, squares } : null;
-  });
 
   const tr = $derived(t(prefs.lang));
   const hintMsg = $derived(!viewingHistory && canAct && sel !== null && !abil ? abilityHint(display, sel, legal, prefs.lang) : null);
@@ -281,15 +265,7 @@
   }
 
   /** Was bei der Zielwahl anzuklicken ist. */
-  const aimText = $derived.by(() => {
-    if (!abil || !selKind) return '';
-    const key = `${abil}-${selKind}`;
-    if (key === 'hero-n') return tr.aimHeroN;
-    if (key === 'hero-b') return tr.aimHeroB;
-    if (key === 'champ-k') return tr.aimChampK;
-    if (key === 'champ-q') return tr.aimChampQ;
-    return tr.aimDefault;
-  });
+  const aimText = $derived(pick.aim ? tr[pick.aim] : '');
 
   function selectPly(ply: number) {
     const clamped = Math.max(0, Math.min(s.history.length, ply));
@@ -323,12 +299,8 @@
 
   function useAbility(list: Action[], kind: 'hero' | 'champ') {
     hoverAbil = null;
-    if (list.length === 1 && list[0].t === 'hero' && list[0].target === undefined) {
-      sel = null;
-      onact(list[0]);
-    } else {
-      abil = abil === kind ? null : kind;
-    }
+    const r = abilityClick(list, kind, abil);
+    if ('act' in r) { sel = null; onact(r.act); } else abil = r.abil;
   }
 
   /** Zweitklick-Bestätigung (Aufgeben, Verlassen): lang genug für Tastatur, Screenreader und zittrige Finger (WCAG 2.2.1) */
