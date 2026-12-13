@@ -55,3 +55,17 @@ Keine offenen Fehler in Issues oder Übergabe-Notizen. Gesucht wurde mit Fuzz-Sc
 | # | Fehler | Ursache | Regressionstest |
 |---|---|---|---|
 | F1 | Seitenschritt des Veteranen hatte dieselbe Notation wie ein anderer Bauernzug auf dasselbe Feld („c5“ für b5-c5, d5-c5 und c4-c5), auf das En-passant-Feld wurde er als Schlag („dxe6“) notiert. Betraf Zugliste und PGN-Export. | `moveSan` in `src/lib/san.ts` kannte den Seitenschritt nicht und prüfte für En passant nur den Linienwechsel. Jetzt `b5-c5` (docs/PGN.md). | `tests/analysis.test.ts`, „SAN: Veteran-Seitenschritt …“ |
+
+### Zweite Runde (13.12.2026)
+
+Fuzz-Schleifen über die übrigen Module, jede vorher mit einem absichtlich eingebauten Fehler geprüft, ob sie rot werden kann:
+
+- Draft: 3000 Zufallsfolgen aus Bans und Picks, auch ungültige Felder und Karten. Jeder Draft endet; keine gebannte Karte, nie Evolution und Held auf derselben Figur, jeder Slot genau einmal belegt. Rot bei entfernter Evo-Held-Sperre.
+- Uhr: 3000 Zugfolgen aller Bedenkzeiten, gezielt auf die Grenze „Restzeit genau aufgebraucht“, mit fremden Restzeiten (`NaN`, negativ, riesig). Restzeit nie negativ, Flagge nur bei aufgebrauchter Zeit und nur für den Ziehenden, `formatClock` immer gültig. Rot bei verschobener Flaggengrenze.
+- Netz-Parser: 400 Zufallspartien je Seed (auch Chess960) im Rundlauf durch `replaySync`, `validateRemoteAct`, `parseMatchRecord`, Übergabe-Link, Zuschauer-Stand, `parseRecord`/`storedAction`/`mergeRecords` und `judge` (Ergebnis wie am Brett). Dazu je Partie 20 verfälschte Fassungen jeder Nachricht: nie eine Ausnahme, was angenommen wird, ist wieder rundlauffähig.
+- Raum (`room.ts`): echte Partie zweier Räume, der Gast schickt 60 verfälschte Nachrichten aller Typen. Keine Ausnahme, der Stand des Gastgebers ist immer aus Start und Zügen nachspielbar, kein Remis ohne eigenes Angebot, keine fremde Aufgabe. Rot bei entfernter Prüfung „eigenes Remisangebot offen“.
+- Analyse und Gespeichertes: Gewinnchance monoton, Fehlerstufen symmetrisch für beide Farben, Analyse kurzer Zufallspartien (beste Züge legal, Matt = ±10000), ISO-Woche 1999–2040, Besuchszähler, `cleanError` ohne Adressen oder Pfade, Erfolge und Bot-Wertung aus kaputtem Speicher, jedes Rätsel lösbar.
+
+Ergebnis: kein neuer Fehler, darum kein neuer Regressionstest.
+
+Bewusst kein Fehler: `flag` nimmt eine Zeitüberschreitung auch für die Seite an, deren Uhr gerade ruht, solange ihr weniger als die P2P-Toleranz (4 s) bleibt. Das hält beide Geräte im Wettlauf zwischen letztem Zug und Flagge einig; ohne die Toleranz sähe eine Seite Zeitverlust, die andere eine laufende Partie.
