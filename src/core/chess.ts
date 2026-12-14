@@ -595,6 +595,38 @@ function castle960(s: State, sq: number, p: Piece, out: Action[]) {
   }
 }
 
+/**
+ * Ziele des Kundschafters bzw. Sehers auf `sq`, nur nach der Stellung: ohne „Held schon benutzt“, „im Schach“
+ * und Versteinerung (das prüft `abilityActions`). Andere Figurenarten haben keine Ziele.
+ */
+export function heroTargets(s: State, sq: number): number[] {
+  const p = s.board[sq];
+  if (!p) return [];
+  const f = fileOf(sq), r = rankOf(sq), out: number[] = [];
+  if (p.k === 'n') {
+    for (let i = 0; i < KNIGHT.length; i++) {
+      const t = at(f + KNIGHT[i][0], r + KNIGHT[i][1]);
+      const q = t >= 0 ? s.board[t] : null;
+      // Kundschafter tauscht nur mit eigenem Turm, Läufer oder anderem Springer
+      if (q && q.c === p.c && (q.k === 'r' || q.k === 'b' || q.k === 'n')) out.push(t);
+    }
+  }
+  if (p.k === 'b') {
+    for (let d = 0; d < DIAG.length; d++) {
+      const df = DIAG[d][0], dr = DIAG[d][1];
+      for (let i = 1; ; i++) {
+        const t = at(f + df * i, r + dr * i);
+        if (t < 0) break;
+        const q = s.board[t];
+        if (!q) continue;
+        if (q.c !== p.c && q.k !== 'k') out.push(t);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 function abilityActions(s: State, sq: number, checked: boolean): Action[] {
   const p = s.board[sq]!;
   if (isFrozen(s, p)) return [];
@@ -612,29 +644,7 @@ function abilityActions(s: State, sq: number, checked: boolean): Action[] {
   const f = fileOf(sq), r = rankOf(sq);
   if (lo.hero === p.k && !s.heroUsed[p.c]) {
     if (p.k === 'p' || p.k === 'r') out.push({ t: 'hero', from: sq });
-    if (p.k === 'n') {
-      for (let i = 0; i < KNIGHT.length; i++) {
-        const t = at(f + KNIGHT[i][0], r + KNIGHT[i][1]);
-        const q = t >= 0 ? s.board[t] : null;
-        if (!q || q.c !== p.c) continue;
-        // Kundschafter tauscht nur mit eigenem Turm, Läufer oder anderem Springer
-        if (q.k !== 'r' && q.k !== 'b' && q.k !== 'n') continue;
-        out.push({ t: 'hero', from: sq, target: t });
-      }
-    }
-    if (p.k === 'b') {
-      for (let d = 0; d < DIAG.length; d++) {
-        const df = DIAG[d][0], dr = DIAG[d][1];
-        for (let i = 1; ; i++) {
-          const t = at(f + df * i, r + dr * i);
-          if (t < 0) break;
-          const q = s.board[t];
-          if (!q) continue;
-          if (q.c !== p.c && q.k !== 'k') out.push({ t: 'hero', from: sq, target: t });
-          break;
-        }
-      }
-    }
+    else for (const t of heroTargets(s, sq)) out.push({ t: 'hero', from: sq, target: t });
   }
   if (lo.champ === p.k && s.ply >= s.champReady[p.c]) {
     if (p.k === 'k') {

@@ -1,6 +1,6 @@
 // Reine, lesende Helfer für die Oberfläche. Kein DOM, damit sie testbar bleiben.
 import {
-  EVOS, evolved, fileOf, inCheck, isFrozen, legalActions, newGame, other, play, rankOf,
+  EVOS, evolved, fileOf, heroTargets, inCheck, isFrozen, legalActions, newGame, other, play, rankOf,
   type Action, type Color, type Kind, type Loadout, type Piece, type State,
 } from '../core/chess.ts';
 import { champCopy, hintChampWaitText, hintKingOnlyText, t, type DictKey, type Lang } from './i18n.ts';
@@ -69,6 +69,17 @@ export function lastActionKind(s: State): 'move' | 'hero' | 'champ' | null {
   const last = s.history[s.history.length - 1];
   if (!last) return null;
   return parseNotation(last).icon ?? 'move';
+}
+
+/**
+ * Karte hinter der letzten Helden- oder Champion-Aktion: Slot und Figurenart aus den Karten dessen, der sie
+ * gespielt hat (jeder Spieler hat genau einen Helden und einen Champion). null nach einem normalen Zug.
+ */
+export function lastAbility(s: State): { slot: 'hero' | 'champ'; kind: Kind } | null {
+  const slot = lastActionKind(s);
+  if (slot !== 'hero' && slot !== 'champ') return null;
+  const kind = s.loadout[other(s.turn)][slot];
+  return kind ? { slot, kind } : null;
 }
 
 /** Ist `a` ein Zug, der nur durch die freigeschaltete Evolution der Figur möglich ist? */
@@ -152,35 +163,6 @@ export function abilityPreview(s: State, sq: number, kind: 'hero' | 'champ', leg
   return acts.flatMap((a) => (a.t === 'champ' ? [a.to] : []));
 }
 
-const KNIGHT_DIRS = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
-const DIAG_DIRS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
-
-function hasScoutPartner(s: State, sq: number, c: Color): boolean {
-  const f = fileOf(sq), r = rankOf(sq);
-  for (const [df, dr] of KNIGHT_DIRS) {
-    const nf = f + df, nr = r + dr;
-    if (nf < 0 || nf > 7 || nr < 0 || nr > 7) continue;
-    const q = s.board[nr * 8 + nf];
-    if (q && q.c === c && (q.k === 'r' || q.k === 'b' || q.k === 'n')) return true;
-  }
-  return false;
-}
-
-function hasSeerTarget(s: State, sq: number, c: Color): boolean {
-  const f = fileOf(sq), r = rankOf(sq);
-  for (const [df, dr] of DIAG_DIRS) {
-    for (let i = 1; ; i++) {
-      const nf = f + df * i, nr = r + dr * i;
-      if (nf < 0 || nf > 7 || nr < 0 || nr > 7) break;
-      const q = s.board[nr * 8 + nf];
-      if (!q) continue;
-      if (q.c !== c && q.k !== 'k') return true;
-      break;
-    }
-  }
-  return false;
-}
-
 /** Kurzer Hinweis, wenn eine gewählte eigene Figur gerade keine Fähigkeit einsetzen kann. */
 export function abilityHint(s: State, sq: number, legal: Action[], lang: Lang = 'de'): string | null {
   if (s.result) return null;
@@ -198,8 +180,8 @@ export function abilityHint(s: State, sq: number, legal: Action[], lang: Lang = 
   if (lo.hero === p.k) {
     if (s.heroUsed[p.c]) return tr.hintHeroUsed;
     if (checked) return tr.hintInCheck;
-    if (p.k === 'b') return hasSeerTarget(s, sq, p.c) ? tr.hintNoTarget : tr.hintSeerNoTarget;
-    if (p.k === 'n') return hasScoutPartner(s, sq, p.c) ? tr.hintNoTarget : tr.hintScoutNoTarget;
+    if (p.k === 'b') return heroTargets(s, sq).length ? tr.hintNoTarget : tr.hintSeerNoTarget;
+    if (p.k === 'n') return heroTargets(s, sq).length ? tr.hintNoTarget : tr.hintScoutNoTarget;
     return tr.hintNoTarget;
   }
   if (lo.champ === p.k) {

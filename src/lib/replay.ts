@@ -1,9 +1,6 @@
 // Kompakte, backend-freie Replay-Links (#replay=...) und PGN-Export für Gambit Ascend.
 // Rein, deterministisch, ohne externe Abhängigkeiten; jede geladene Partie wird streng über `play()` geprüft.
 import {
-  CHAMPS,
-  EVOS,
-  HEROES,
   backRank960,
   newGame,
   play,
@@ -15,6 +12,7 @@ import {
   type Loadout,
   type State,
 } from '../core/chess.ts';
+import { champCopy, evoCopy, heroCopy } from './i18n.ts';
 import { cleanName } from './protocol.ts';
 import { pgnMovetext } from './san.ts';
 
@@ -271,25 +269,6 @@ export function decodeReplay(hashOrToken: string): ReplayData | null {
 
 // ---------- PGN-Export ----------
 
-const EVO_NAMES_EN: Partial<Record<Kind, string>> = {
-  p: 'Veteran',
-  n: 'Wild Leap',
-  b: 'Colorchanger',
-  r: 'Battering Ram',
-};
-
-const HERO_NAMES_EN: Partial<Record<Kind, string>> = {
-  p: 'Shieldbearer',
-  n: 'Scout',
-  b: 'Seer',
-  r: 'Bulwark',
-};
-
-const CHAMP_NAMES_EN: Record<'k' | 'q', string> = {
-  k: 'Monarch',
-  q: 'Empress',
-};
-
 function escapePgnTag(s: string): string {
   return s.replace(/[\r\n]+/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"').trim();
 }
@@ -299,16 +278,16 @@ function formatLoadoutTag(lo: Loadout, lang: 'de' | 'en'): string {
   if (!s.evo && !s.hero && !s.champ) return lang === 'en' ? 'Classical' : 'Klassisch';
   const parts: string[] = [];
   if (s.evo) {
-    const name = lang === 'en' ? (EVO_NAMES_EN[s.evo] ?? s.evo) : (EVOS[s.evo]?.name ?? s.evo);
+    const name = evoCopy(s.evo, lang)?.name ?? s.evo;
     parts.push(`Evo: ${name}`);
   }
   if (s.hero) {
     const label = lang === 'en' ? 'Hero' : 'Held';
-    const name = lang === 'en' ? (HERO_NAMES_EN[s.hero] ?? s.hero) : (HEROES[s.hero]?.name ?? s.hero);
+    const name = heroCopy(s.hero, lang)?.name ?? s.hero;
     parts.push(`${label}: ${name}`);
   }
   if (s.champ) {
-    const name = lang === 'en' ? CHAMP_NAMES_EN[s.champ] : CHAMPS[s.champ].name;
+    const name = champCopy(s.champ, lang).name;
     parts.push(`Champion: ${name}`);
   }
   return parts.join(' | ');

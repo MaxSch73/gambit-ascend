@@ -8,7 +8,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, replayStates, lastActionKind,
-  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, selection, abilityClick, premoveTargets, resolvePremove, type Drawing,
+  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -187,6 +187,10 @@ test('abilityPreview liefert Vorschaufelder für alle Helden und Champions (inkl
     loadout: { w: { ...NONE, hero: 'n' } },
   });
   assert.deepEqual(abilityPreview(sn, sq('d4'), 'hero', legalActions(sn)), [sq('f3')]);
+  // Nach dem Tausch kennt das Brett die Karte aus den Karten des Ziehenden, nicht aus dem Springerabstand
+  assert.equal(lastAbility(sn), null);
+  const swapped = play(sn, { t: 'hero', from: sq('d4'), target: sq('f3') })!;
+  assert.deepEqual(lastAbility(swapped), { slot: 'hero', kind: 'n' });
 
   // Seher
   const sb = createPosition({
@@ -199,6 +203,17 @@ test('abilityPreview liefert Vorschaufelder für alle Helden und Champions (inkl
     loadout: { w: { ...NONE, hero: 'b' } },
   });
   assert.deepEqual(abilityPreview(sb, sq('c1'), 'hero', legalActions(sb)), [sq('f4')]);
+  assert.deepEqual(lastAbility(play(sb, { t: 'hero', from: sq('c1'), target: sq('f4') })!), { slot: 'hero', kind: 'b' });
+  // Hinweis und Aktionen lesen dieselbe Zielregel (heroTargets): ohne Gegner auf der Diagonale kein Seher-Ziel
+  const sbEmpty = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('c1'), c: 'w', k: 'b' },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, hero: 'b' } },
+  });
+  assert.equal(abilityHint(sbEmpty, sq('c1'), legalActions(sbEmpty)), 'Keine gegnerische Figur auf den Diagonalen');
 
   // Monarch: nur freie 1-2-Feld-Gleitzüge (keine Sprünge über Figuren!)
   const sm = createPosition({

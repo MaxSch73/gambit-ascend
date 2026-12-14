@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { inCheck, sqName, fileOf, rankOf, type State, type Action, type Kind, type Color, type Piece } from './core/chess';
   import { pieceUrl } from './lib/pieces';
-  import { lastActionKind, pieceStatus, squareAt, drawColor, toggleDrawing, previewDrawings, type Drawing } from './lib/ui';
+  import { lastAbility, lastActionKind, pieceStatus, squareAt, drawColor, toggleDrawing, previewDrawings, type Drawing } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
   import { pieceName, pieceWithColor, t } from './lib/i18n';
   import PieceView from './lib/PieceView.svelte';
@@ -98,11 +98,10 @@
     if (dist < 1) return null;
     const ux = dx / dist, uy = dy / dist;
     const nx = -uy, ny = ux;
-    const df = Math.abs(fileOf(b) - fileOf(a)), dr = Math.abs(rankOf(b) - rankOf(a));
-    const isKnight = (df === 1 && dr === 2) || (df === 2 && dr === 1);
+    const ab = lastAbility(s);
     const pad = Math.min(30, dist * 0.28);
 
-    if (lastKind === 'hero' && isKnight) {
+    if (ab?.slot === 'hero' && ab.kind === 'n') {
       // Kundschafter: zwei gegenläufige Tauschbögen
       const lift = 30;
       const sx1 = x1 + ux * pad + nx * 10, sy1 = y1 + uy * pad + ny * 10;
@@ -132,7 +131,7 @@
 
     const sx = x1 + ux * pad, sy = y1 + uy * pad;
     const ex = x2 - ux * pad, ey = y2 - uy * pad;
-    if (lastKind === 'champ' && isKnight) {
+    if (ab?.slot === 'champ' && ab.kind === 'q') {
       // Kaiserin: geschwungener gestrichelter Sprungbogen
       const mx = (x1 + x2) / 2 + nx * 28, my = (y1 + y2) / 2 + ny * 28;
       const tdx = ex - mx, tdy = ey - my, tdl = Math.hypot(tdx, tdy) || 1;
