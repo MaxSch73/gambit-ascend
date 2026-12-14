@@ -4,7 +4,7 @@
 
 import {
   castleOf, play, playKnown, searchStep, positionKey, cloneState, legalActions, inCheck, evolved, isShielded, isFrozen,
-  EVOS, fileOf, rankOf, other,
+  EVOS, fileOf, rankOf, other, covers,
   type State, type Action, type Color, type Kind,
 } from '../core/chess.ts';
 
@@ -1145,79 +1145,13 @@ function lowestAttackerValue(s: State, targetSq: number, by: Color): number {
   return lowest;
 }
 
+/** Deckt die Figur auf `sq` das Feld? Regel aus `covers`, dazu der Schlag per Kaiserin-Sprung. */
 function pieceAttacksSquare(s: State, sq: number, targetSq: number): boolean {
-  const p = s.board[sq];
-  if (!p) return false;
-  const f = fileOf(sq);
-  const r = rankOf(sq);
-  const tf = fileOf(targetSq);
-  const tr = rankOf(targetSq);
-  const df = tf - f;
-  const dr = tr - r;
-  const adf = Math.abs(df);
-  const adr = Math.abs(dr);
-
-  const evo = evolved(s, p);
-  const effectiveKind: Kind = p.k === 'q' && s.ply < s.queenLimit[p.c] ? 'k' : p.k;
-
-  if (effectiveKind === 'p') {
-    const dir = p.c === 'w' ? 1 : -1;
-    return dr === dir && adf === 1;
-  }
-  if (effectiveKind === 'n') {
-    if ((adf === 1 && adr === 2) || (adf === 2 && adr === 1)) return true;
-    if (evo && ((adf === 1 && adr === 3) || (adf === 3 && adr === 1))) return true;
-    return false;
-  }
-  if (effectiveKind === 'k') {
-    return adf <= 1 && adr <= 1 && (adf !== 0 || adr !== 0);
-  }
-  if (effectiveKind === 'b') {
-    if (evo && ((adf === 1 && adr === 0) || (adf === 0 && adr === 1))) return true;
-    if (adf !== adr || adf === 0) return false;
-    return clearRay(s.board, f, r, Math.sign(df), Math.sign(dr), tf, tr, p.c, false);
-  }
-  if (effectiveKind === 'r') {
-    if (df !== 0 && dr !== 0) return false;
-    if (df === 0 && dr === 0) return false;
-    return clearRay(s.board, f, r, Math.sign(df), Math.sign(dr), tf, tr, p.c, evo);
-  }
-  // Queen (normal slide; also Empress champ jump if ready & capturing)
-  if (adf === adr || df === 0 || dr === 0) {
-    if (df !== 0 || dr !== 0) {
-      if (clearRay(s.board, f, r, Math.sign(df), Math.sign(dr), tf, tr, p.c, false)) return true;
-    }
-  }
-  if (p.k === 'q' && s.loadout[p.c].champ === 'q' && s.ply >= s.champReady[p.c]) {
-    if ((adf === 1 && adr === 2) || (adf === 2 && adr === 1)) return true;
-  }
-  return false;
-}
-
-function clearRay(
-  board: State['board'],
-  f: number,
-  r: number,
-  sf: number,
-  sr: number,
-  tf: number,
-  tr: number,
-  ownColor: Color,
-  allowRam: boolean,
-): boolean {
-  let jumped = !allowRam;
-  let cf = f + sf;
-  let cr = r + sr;
-  while (cf !== tf || cr !== tr) {
-    const q = board[(cr << 3) | cf];
-    if (q) {
-      if (q.c !== ownColor || jumped) return false;
-      jumped = true;
-    }
-    cf += sf;
-    cr += sr;
-  }
-  return true;
+  if (covers(s, sq, targetSq)) return true;
+  const p = s.board[sq]!;
+  if (p.k !== 'q' || s.ply < s.queenLimit[p.c] || s.loadout[p.c].champ !== 'q' || s.ply < s.champReady[p.c]) return false;
+  const adf = Math.abs((targetSq & 7) - (sq & 7)), adr = Math.abs((targetSq >> 3) - (sq >> 3));
+  return (adf === 1 && adr === 2) || (adf === 2 && adr === 1);
 }
 
 /**

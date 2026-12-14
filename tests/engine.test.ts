@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {
   CHAMP_FIRST_PLY, CHAMPS, EVOS, HEROES,
-  cloneState, createPosition, newGame, play, legalActions, evolved, inCheck, isShielded, isFrozen,
+  cloneState, createPosition, newGame, play, legalActions, evolved, inCheck, isShielded, isFrozen, covers,
   type State, type Loadout, type Action,
 } from '../src/core/chess.ts';
 
@@ -278,6 +278,10 @@ test('Evo-Läufer (Farbwechsler): 1 Feld gerade NUR auf leeres Feld, kein Schlag
     loadout: { w: { ...NONE, evo: 'b' } },
   });
   assert.equal(inCheck(s, 'b'), false, 'Farbwechsler gibt KEIN orthogonales Schach (e4 -> e5)');
+  // Die Bot-Bewertung liest dieselbe Regel (covers): gerade Nachbarn sind nie gedeckt, die Diagonale schon
+  assert.equal(covers(s, sq('e4'), sq('d4')), false);
+  assert.equal(covers(s, sq('e4'), sq('e3')), false);
+  assert.equal(covers(s, sq('e4'), sq('f5')), true);
   illegal(s, { t: 'move', from: sq('e4'), to: sq('d4') }); // kein orthogonales Schlagen!
   illegal(s, { t: 'move', from: sq('e4'), to: sq('e3') }); // nicht auf eigene Figur
   // Leeres orthogonales Feld f4 ist legal und wechselt die Feldfarbe!

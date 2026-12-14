@@ -408,10 +408,12 @@ function attacks(s: State, sq: number): number[] {
   return out;
 }
 
-/** Allokationsfreie Prüfung, ob die Figur auf `from` das Feld `target` angreift. */
-function pieceAttacks(s: State, from: number, target: number): boolean {
+/**
+ * Allokationsfreie Prüfung, ob die Figur auf `from` das Feld `target` deckt (angreift oder, bei eigener
+ * Figur dort, verteidigt). Ohne Fähigkeiten: der Kaiserin-Sprung ist eine Champion-Aktion, kein Angriff.
+ */
+export function covers(s: State, from: number, target: number): boolean {
   const p = s.board[from]!;
-  if (s.board[target]?.c === p.c) return false;
   if (s.frozen.length && isFrozen(s, p)) return false; // versteinert: greift nicht an, gibt kein Schach
   const df = (target & 7) - (from & 7);
   const dr = (target >> 3) - (from >> 3);
@@ -468,10 +470,10 @@ function pieceAttacks(s: State, from: number, target: number): boolean {
 }
 
 export function isAttacked(s: State, sq: number, by: Color): boolean {
-  if (sq < 0) return false;
+  if (sq < 0 || s.board[sq]?.c === by) return false;
   for (let i = 0; i < 64; i++) {
     const p = s.board[i];
-    if (p && p.c === by && pieceAttacks(s, i, sq)) return true;
+    if (p && p.c === by && covers(s, i, sq)) return true;
   }
   return false;
 }
