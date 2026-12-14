@@ -281,16 +281,21 @@ test('detectLang wählt Deutsch für de-Locales/leer und Englisch für internati
   assert.equal(detectLang('ja'), 'en');
 });
 
-test('Alle Netzfehler-Schlüssel sind in DE und EN hinterlegt', () => {
+test('Alle Netzfehler-Schlüssel sind in DE und EN hinterlegt, ohne Protokollbegriffe', () => {
   const keys: NetErrorKey[] = [
     'connProblem', 'missingHostCommit', 'hostCommitMismatch',
     'peerCommitMismatch',
     'startUnconfirmed', 'startAborted', 'startTimeout',
-    'revealedAborted', 'versionMismatch', 'intruder', 'roomBusy',
+    'revealedAborted', 'versionMismatch', 'intruder', 'roomBusy', 'handedOver',
   ];
+  // Wörter aus Commit-Reveal und Netzcode, die Spieler nicht kennen müssen
+  const jargon = /versiegel|seal|commit|reveal|aufgedeckt|hash|signatur|signature|protokoll|protocol|peer|handshake|webrtc/i;
   for (const k of keys) {
-    assert.ok(netErrorText(k, 'de').length > 10);
-    assert.ok(netErrorText(k, 'en').length > 10);
+    for (const lang of ['de', 'en'] as Lang[]) {
+      const s = netErrorText(k, lang);
+      assert.ok(s.length > 10);
+      assert.doesNotMatch(s, jargon, `${lang}.${k}: ${s}`);
+    }
     assert.notEqual(netErrorText(k, 'de'), netErrorText(k, 'en'));
   }
 });
