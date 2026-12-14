@@ -1,14 +1,15 @@
 // Szenario-Tests für den Raum (src/lib/room.ts): zwei oder drei Instanzen über ein nachgebautes BroadcastChannel,
 // Oberfläche als einfaches Objekt, Spielaktionen mit echter chess.ts. node --no-warnings tests/room.test.ts
 import assert from 'node:assert/strict';
-import { newGame, other, play, type Action, type Color, type Loadout } from '../src/core/chess.ts';
+import { newGame, type Action, type Color, type Loadout } from '../src/core/chess.ts';
 import { applyDraftMove, draftOptions, draftProgress } from '../src/lib/modes.ts';
 import { commitLoadout, makeNonce } from '../src/lib/protocol.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
 import { createClock } from '../src/lib/clock.ts';
 import { connect, type Net } from '../src/net.ts';
-import { createRoom, currentRecord, type GamePort, type RankedPort, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
+import { createRoom, currentRecord, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
+import { createMatch, type MatchPort } from '../src/lib/match.ts';
 
 // ---------- Umgebung: lokales Netz und Speicher wie im Browser mit ?net=local ----------
 const channels = new Map<string, Set<MockBC>>();
@@ -65,29 +66,25 @@ function makeView(name: string, loadout: Loadout): RoomView {
     onlineFormat: 'free', onlineTc: 'none', c960: false, game: null, clock: null, drawOffer: 'none', draftSession: null,
     ranked: null, emotesMuted: false, watchers: 0, disconnectedAt: null, peerConnected: false, peerGone: false, peerName: null,
     peerCommit: null, starting: false, netErrorKey: null, netKind: null, handedOver: false,
-  } as unknown as RoomView;
+    clockNow: 0, reactions: {}, reactionTimers: { w: undefined, b: undefined }, hideResult: false, flipped: false,
+  } as unknown as RoomView & MatchPort;
 }
-/** Spielaktionen wie play.svelte.ts, nur ohne Uhr, Bot und Erfolge. */
-const gamePort = (v: RoomView): GamePort => ({
-  applyStart(start, state, actions, id, key, format, tc) {
-    const me: Color = v.isHost ? start.hostColor : other(start.hostColor);
-    v.game = { s: state, names: null, me, start, actions, id, key, format, tc } as RoomView['game'];
-    v.screen = 'game';
-  },
-  finishGame(result) { if (v.game) v.game = { ...v.game, s: { ...v.game.s, result } }; },
-  resetMatchExtras() { v.drawOffer = 'none'; },
-  showReaction() {},
-}) as GamePort;
 const unranked = { log: () => NO_LOG, rankedLog: () => null, rankedOn: () => false, makeRTake: async () => null, checkRTake: async () => null } as unknown as RankedPort;
 
-async function side(code: string, host: boolean, name: string, lo: Loadout, extra: Partial<RoomOpts> = {}) {
-  const v = makeView(name, lo);
-  const room = createRoom({
-    code, host, compat: 'test', view: v, game: gamePort(v), ranked: unranked, setHash() {}, reopen() {},
-    admitMs: 400, startMs: 400, ...extra,
+/** Raum mit echter Partie-Sitzung (match.ts) wie in der App, nur ohne Bot und Svelte. */
+function wire(v: ReturnType<typeof makeView>, ranked: RankedPort, opts: Omit<RoomOpts, 'view' | 'game' | 'ranked'>) {
+  let room: Room;
+  const match = createMatch({
+    view: v, ranked, cancelBot() {}, canSend: () => room.canSend(),
+    send: { act: (id, p) => room.send.act(id, p), flag: (id, c) => room.send.flag(id, c) },
   });
-  await room.ready;
-  return { v, room };
+  room = createRoom({ ...opts, view: v, game: { ...match, showReaction() {} }, ranked });
+  return { v, room, match };
+}
+async function side(code: string, host: boolean, name: string, lo: Loadout, extra: Partial<RoomOpts> = {}) {
+  const s = wire(makeView(name, lo), unranked, { code, host, compat: 'test', setHash() {}, reopen() {}, admitMs: 400, startMs: 400, ...extra });
+  await s.room.ready;
+  return s;
 }
 type Side = Awaited<ReturnType<typeof side>>;
 
@@ -98,20 +95,16 @@ async function lobby(code = newCode()) {
   await pause();
   return { code, A, B };
 }
-async function started(format: 'free' | 'mirror' = 'free') {
+async function started(format: 'free' | 'mirror' = 'free', tc: RoomView['onlineTc'] = 'none') {
   const r = await lobby();
   r.A.v.onlineFormat = format;
+  r.A.v.onlineTc = tc;
   r.A.room.hostStart('w');
   await until(() => r.A.v.game && r.B.v.game, 'Partie begonnen');
   return r;
 }
-/** Eigener Zug wie play.svelte.ts onact (ohne Uhr). */
-function move(p: Side, a: Action) {
-  const g = p.v.game!;
-  const ply = g.s.ply;
-  p.v.game = { ...g, s: play(g.s, a)!, actions: [...g.actions, a] };
-  p.room.send.act(g.id!, { ply, a });
-}
+/** Eigener Zug über die Partie-Sitzung, wie Brett und Bot in der App. */
+const move = (p: Side, a: Action) => p.match.own(a);
 
 // ---------- Szenarien ----------
 await test('Lobby: beide verbunden, Einstellungen des Gastgebers kommen beim Gast an', async () => {
@@ -224,6 +217,91 @@ await test('Wiederaufnahme: Gast verbindet sich mit gespeicherter Partie neu und
   A.room.close(); B2.room.close();
 });
 
+/** Gast geht mit gespeichertem Stand, Gastgeber zieht allein `solo`, Gast kommt wieder und holt nach. */
+async function rejoinAfter(code: string, A: Side, B: Side, solo: string[]) {
+  writeJson(recKey(code, false), currentRecord(B.v));
+  B.room.close();
+  await until(() => A.v.peerGone, 'Gastgeber merkt Abgang');
+  for (const u of solo) move(A, mv(u));
+  const B2 = await side(code, false, 'Ben', L2);
+  await until(() => B2.v.game!.actions.length === A.v.game!.actions.length && B2.v.peerConnected, 'catchup nach resume');
+  return B2;
+}
+
+await test('Uhr nach dem Nachholen: die Uhr des Gasts läuft, nicht weiter die des Gastgebers (Regression)', async () => {
+  const { code, A, B } = await started('free', '5+0');
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  move(B, mv('e7e5'));
+  await until(() => A.v.game!.actions.length === 2, 'Antwort beim Gastgeber');
+  const B2 = await rejoinAfter(code, A, B, ['g1f3']);
+  assert.equal(B2.v.game!.s.turn, 'b');
+  assert.equal(B2.v.clock!.active, 'b', 'Uhr folgt dem nachgeholten Zug');
+  assert.equal(B2.v.clock!.running, true);
+  A.room.close(); B2.room.close();
+});
+
+await test('Nachholen mit Matt: Gast sieht das Ergebnis, seine Uhr steht', async () => {
+  const { code, A, B } = await started('free', '5+0');
+  for (const [p, u] of [[A, 'e2e4'], [B, 'e7e5'], [A, 'f1c4'], [B, 'b8c6'], [A, 'd1h5'], [B, 'g8f6']] as const) {
+    const n = A.v.game!.actions.length + 1;
+    move(p, mv(u));
+    await until(() => A.v.game!.actions.length === n && B.v.game!.actions.length === n, 'Zug ' + u);
+  }
+  const B2 = await rejoinAfter(code, A, B, ['h5f7']);
+  assert.deepEqual(B2.v.game!.s.result, { winner: 'w', reason: 'mate' });
+  assert.equal(B2.v.clock!.running, false);
+  A.room.close(); B2.room.close();
+});
+
+await test('Flagge online: Takt beim Gastgeber beendet die Partie, der Gast nimmt die Flagge nur innerhalb der Toleranz an', async () => {
+  for (const inTolerance of [true, false]) {
+    const { A, B } = await started('free', '3+0');
+    move(A, mv('e2e4'));
+    await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+    const now = Date.now();
+    const expired = { ...createClock('3+0', now - 200_000), running: true, active: 'b' as Color, lastTick: now - 200_000 };
+    A.v.clock = expired;
+    B.v.clock = inTolerance ? expired : { ...createClock('3+0', now), running: true, active: 'b' as Color, lastTick: now };
+    A.match.tick(Date.now());
+    assert.deepEqual(A.v.game!.s.result, { winner: 'w', reason: 'timeout' });
+    if (inTolerance) await until(() => B.v.game!.s.result, 'Flagge beim Gast');
+    else await pause(60);
+    assert.deepEqual(B.v.game!.s.result, inTolerance ? { winner: 'w', reason: 'timeout' } : null);
+    A.room.close(); B.room.close();
+  }
+});
+
+await test('Remis: Angebot kommt an, Annahme beendet die Partie auf beiden Seiten', async () => {
+  const { A, B } = await started();
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  const id = A.v.game!.id!;
+  A.v.drawOffer = 'outgoing'; // wie offerDraw in play.svelte.ts
+  A.room.send.drawOffer({ match: id });
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  B.v.drawOffer = 'none'; // wie replyDraw in play.svelte.ts
+  B.room.send.drawReply({ match: id, accept: true });
+  B.match.finish({ winner: null, reason: 'agreement' });
+  await until(() => A.v.game!.s.result, 'Remis beim Gastgeber');
+  assert.deepEqual(A.v.game!.s.result, { winner: null, reason: 'agreement' });
+  assert.equal(A.v.drawOffer, 'none');
+  A.room.close(); B.room.close();
+});
+
+await test('Abgang: nach der Frist gewinnt, wer bleibt (ungewertet)', async () => {
+  const { A, B } = await started();
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  B.room.close();
+  await until(() => A.v.peerGone && A.v.disconnectedAt !== null, 'Gastgeber merkt Abgang');
+  A.match.tick(A.v.disconnectedAt! + 59_000);
+  assert.equal(A.v.game!.s.result, null, 'Frist läuft noch');
+  A.match.tick(A.v.disconnectedAt! + 61_000);
+  assert.deepEqual(A.v.game!.s.result, { winner: 'w', reason: 'disconnect' });
+  A.room.close();
+});
+
 await test('Eindringling: Peer ohne Sitznachweis in laufender Partie wird nach der Frist mit busy abgewiesen', async () => {
   const { code, A, B } = await started();
   B.room.close();
@@ -273,13 +351,12 @@ async function rankedSide(code: string, host: boolean, name: string, color: Colo
   o: { resuming?: boolean; trusted?: boolean; rtakeUntil?: number; reopen?: () => void } = {}) {
   const v = makeView(name, host ? L1 : L2);
   v.ranked = { id: MATCH, color, key: { pub, priv: null }, resuming: !!o.resuming, gameId: o.resuming ? undefined : null } as unknown as RoomView['ranked'];
-  const room = createRoom({
-    code, host, compat: 'test', view: v, game: gamePort(v), ranked: rankedPort(v, o.trusted ?? true), setHash() {},
-    reopen: o.reopen ?? (() => {}), rtakeUntil: o.rtakeUntil, admitMs: 400, startMs: 400,
+  const s = wire(v, rankedPort(v, o.trusted ?? true), {
+    code, host, compat: 'test', setHash() {}, reopen: o.reopen ?? (() => {}), rtakeUntil: o.rtakeUntil, admitMs: 400, startMs: 400,
   });
-  await room.ready;
+  await s.room.ready;
   if (!o.resuming && v.game) v.ranked = { ...v.ranked!, gameId: v.game.id };
-  return { v, room };
+  return s;
 }
 /** Laufende gewertete Partie: Anna (Weiß, Gastgeberin) und Ben, beide mit einem gespeicherten Stand nach 1. e4 e5. */
 async function rankedStarted() {

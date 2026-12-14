@@ -4,7 +4,8 @@ import { prefs } from './prefs.svelte';
 import { newGame, play, sanitizeLoadout, other, type Action, type Color, type GameResult, type Kind, type Loadout, type State } from '../core/chess';
 import { cleanName, makeNonce, type MatchStart } from './protocol';
 import { applyDraftMove, botDraftMove, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
-import { clockCheckFlag, clockStop, createClock, flagSide, isAbandoned, timedAction, type TimeControlId } from './clock';
+import { type TimeControlId } from './clock';
+import { createMatch } from './match';
 import { createBotClient } from './botClient';
 import { counter } from './telemetry';
 import { trackGame, type GameMode, type Live } from './counter';
@@ -23,16 +24,7 @@ import { markStep } from './onboarding.svelte';
 import { type DraftSession, CAMPAIGN_KEY, BOT_ELO_KEY, LAST_BOT_KEY, app } from './session.svelte';
 import { canSend, finishOnlineDraft, hostStart, leave, send } from './online.svelte';
 import { log, rankedOn } from './ranked.svelte';
-import { forfeitPending, mayOfferDraw, type MatchView } from './matchRules';
-
-/** Ausschnitt der Partie für die Regeln in matchRules.ts; derselbe für Anzeige und Durchsetzung. */
-export function matchView(g: NonNullable<typeof app.game>): MatchView {
-  return {
-    over: !!g.s.result, online: !!g.start, bot: !!g.bot, ranked: rankedOn(g), myTurn: g.s.turn === g.me,
-    peerGone: app.peerGone, disconnectedAt: app.disconnectedAt, canSend: canSend(), handedOver: app.handedOver,
-    drawPending: app.drawOffer !== 'none',
-  };
-}
+import { mayOfferDraw } from './matchRules';
 
 // Web Worker Bot und Analyse
 export const botClient = createBotClient();
@@ -42,33 +34,24 @@ let reactionSeq = 0;
 /** Bewertung der letzten Bot-Suche aus Sicht des Bots (für Sprüche nach groben Fehlern). */
 let botEval: number | null = null;
 
-// ---------- Hilfsfunktionen ----------
-export function resetMatchExtras(tc: TimeControlId) {
-  app.drawOffer = 'none';
-  app.disconnectedAt = null;
-  clearTimeout(app.reactionTimers.w);
-  clearTimeout(app.reactionTimers.b);
-  app.reactions = {};
-  const now = Date.now();
-  app.clockNow = now;
-  app.clock = tc !== 'none' ? createClock(tc, now) : null;
-}
+/** Partie-Sitzung (match.ts) mit `app`; Netz und Wertung erst beim Aufruf auflösen (Importzyklus mit online/ranked). */
+export const match = createMatch({
+  view: app,
+  send: { act: (id, p) => send.act(id, p), flag: (id, c) => send.flag(id, c) },
+  canSend: () => canSend(),
+  ranked: { log: (g) => log(g), rankedOn: (g) => rankedOn(g) },
+  cancelBot,
+});
+export const matchView = match.view;
+export const onact = (a: Action) => match.own(a);
 
+// ---------- Hilfsfunktionen ----------
 export function cancelBot() {
   botReqGen++;
   if (app.botThinking) {
     app.botThinking = false;
     botClient.cancel();
   }
-}
-
-export function finishGame(result: GameResult) {
-  const g = app.game;
-  if (!g || g.s.result) return;
-  cancelBot();
-  app.drawOffer = 'none';
-  if (app.clock) app.clock = clockStop(app.clock, Date.now());
-  app.game = { ...g, s: { ...g.s, result } };
 }
 
 export function rerollMirror() {
@@ -129,7 +112,7 @@ export function replyDraw(accept: boolean) {
       send.drawReply(sig ? { match: g.id, accept, sig } : { match: g.id, accept });
     });
   }
-  if (accept) finishGame({ winner: null, reason: 'agreement' });
+  if (accept) match.finish({ winner: null, reason: 'agreement' });
 }
 
 export function startCampaign(idx: number) {
@@ -146,7 +129,7 @@ const roll960 = (): number | null => (app.c960 ? Math.floor(Math.random() * 960)
 export function startLocalGame(wLo: Loadout, bLo: Loadout, format: GameFormat, tc: TimeControlId, n960 = roll960()) {
   cancelBot();
   app.hideResult = false;
-  resetMatchExtras(tc);
+  match.reset(tc);
   app.game = { s: newGame(wLo, bLo, n960 ?? undefined), names: null, me: null, actions: [], format, tc };
   app.flipped = false;
   app.screen = 'game';
@@ -155,7 +138,7 @@ export function startLocalGame(wLo: Loadout, bLo: Loadout, format: GameFormat, t
 export function startBotGame(wLo: Loadout, bLo: Loadout, humanColor: Color, id: BotId, format: GameFormat, tc: TimeControlId, n960 = roll960()) {
   cancelBot();
   app.hideResult = false;
-  resetMatchExtras(tc);
+  match.reset(tc);
   const bot = botById(id);
   const botLbl = bot.name;
   const myLbl = cleanName(app.name, app.tr.defaultPlayer);
@@ -252,7 +235,7 @@ export const handleDraftPick = (slot: DraftSlot, kind: Kind | null) => handleDra
 export function openReplay(rep: ReplayData) {
   cancelBot();
   app.hideResult = true;
-  resetMatchExtras('none');
+  match.reset('none');
   app.game = {
     s: rep.states[rep.states.length - 1],
     names: rep.names,
@@ -269,26 +252,6 @@ export function leaveReplay() {
   app.game = null;
   history.replaceState(null, '', location.pathname + location.search);
   app.screen = 'home';
-}
-
-export function applyStart(
-  start: MatchStart,
-  state: State,
-  actions: Action[],
-  id: string,
-  key: string,
-  format: GameFormat = 'free',
-  tc: TimeControlId = 'none',
-) {
-  const me: Color = app.isHost ? start.hostColor : other(start.hostColor);
-  cancelBot();
-  app.hideResult = false;
-  resetMatchExtras(tc);
-  // Gleiche Namen (z. B. beide „Spieler“ / „Player“) wären mehrdeutig: dann Farben zeigen.
-  const names = start.w.name === start.b.name ? null : { w: start.w.name, b: start.b.name };
-  app.game = { s: state, names, me, start, actions, id, key, format, tc };
-  app.flipped = me === 'b';
-  app.screen = 'game';
 }
 
 /** Neue Partie mit denselben Einstellungen; `swap` = Revanche mit getauschten Farben. */
@@ -338,34 +301,6 @@ export function leaveDraft() {
   if (ds?.mode === 'online') app.screen = 'lobby';
   else if (ds?.mode === 'bot') app.screen = 'botSetup';
   else app.screen = 'localSetup';
-}
-
-export function onact(a: Action) {
-  const g = app.game;
-  if (!g || g.s.result || app.handedOver) return;
-  const now = Date.now();
-  const ply = g.s.ply;
-  const n = play(g.s, a);
-  if (!n) return;
-  if (a.t === 'resign') cancelBot();
-  const r = timedAction(g.s, n, a, app.clock, now);
-  app.clock = r.clock;
-  if (r.flagged) {
-    finishGame(r.state.result!);
-    if (g.id) send.flag(g.id, r.flagged);
-    return;
-  }
-  app.drawOffer = 'none';
-  app.game = { ...g, s: r.state, actions: [...g.actions, a] };
-  const sentMs = r.ms;
-  // Ohne bestätigten Gegner bleibt der Zug lokal; nach dem Wiederverbinden holt `catchup` ihn nach.
-  const payload = sentMs !== undefined ? { ply, a, ms: sentMs } : { ply, a };
-  if (g.id) {
-    // Gewertet: erst signieren, dann senden (der Gegner nimmt nur signierte Züge an)
-    void log(g).own(g.s, a).then((sig) => {
-      send.act(g.id!, sig ? { ...payload, sig } : payload);
-    });
-  }
 }
 
 /** Effekte der Partie: Bot-Elo, Kampagne, Draft-Bot, Bot-Züge, Schachuhr. Einmal aus App.svelte aufrufen. */
@@ -482,27 +417,7 @@ export function initPlayEffects() {
     const tickAbandon = app.screen === 'game' && !!g?.start && !g.s.result && app.peerGone && app.disconnectedAt !== null;
     if (!tickClock && !tickAbandon) return;
 
-    const id = setInterval(() => {
-      const now = Date.now();
-      app.clockNow = now;
-      const cur = app.game;
-      if (!cur || cur.s.result) return;
-      if (app.clock && app.clock.running) {
-        const flagged = clockCheckFlag(app.clock, now);
-        if (flagged) {
-          const f = flagSide(app.clock, cur.s, flagged, now);
-          app.clock = f.clock;
-          finishGame(f.result);
-          if (cur.id) send.flag(cur.id, flagged);
-          return;
-        }
-      }
-      // Sieg durch Abgang des Gegners; Ausnahme gewertet und selbst am Zug (forfeitPending)
-      if (forfeitPending(matchView(cur)) && isAbandoned(app.disconnectedAt, now)) {
-        app.disconnectedAt = null;
-        finishGame({ winner: cur.me, reason: 'disconnect' });
-      }
-    }, 100);
+    const id = setInterval(() => match.tick(Date.now()), 100);
     return () => clearInterval(id);
   });
 

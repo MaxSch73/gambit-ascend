@@ -54,9 +54,20 @@ _Avoid_: Ranked, Ranglistenpartie
 Die signierten Züge und Remis-Zustimmungen einer gewerteten Partie, die beide Seiten beim Server einreichen. Im Code `rankedLog`.
 _Avoid_: Records
 
+**Partie-Sitzung**:
+Die laufende Partie auf einem Gerät mit Uhr, Remis-Angebot und Ergebnis; jede Aktion (eigener Zug, Zug des Gegners, nachgeholte Züge, Zeitablauf) läuft hier gleich ab, auch in lokalen und Bot-Partien. Im Code `match.ts`.
+_Avoid_: Spielzustand, Session
+
 **Übergabe-Link**:
 Link, mit dem ein Spieler seine laufende Partie ohne Konto auf einem anderen Gerät fortsetzt.
 _Avoid_: Fortsetzungslink, Resume-Link
+
+## Partie
+
+**Gesicherte Partie**:
+Die eine laufende lokale, Bot- oder Kampagnen-Partie, die das Gerät nach jedem Zug festhält und die sich nach Neuladen auf der Startseite fortsetzen lässt. Ihre Uhr steht, solange die App zu ist.
+_Avoid_: Spielstand, Savegame
+_Nicht zu verwechseln mit_: Übergabe-Link (Online-Partie auf ein anderes Gerät mitnehmen)
 
 ## Wertung
 

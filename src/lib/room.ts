@@ -1,7 +1,7 @@
 // Ein Raum: die Verbindung zum Gegner (plus Zuschauer) für eine Online-Partie, mit allen Netz-Nachrichten.
 // Eingaben vom Netz sind fremd und kommen nur über play(), sanitizeLoadout() und die Prüfer aus protocol.ts in den Zustand.
 // Ohne Svelte: Was die Oberfläche zeigt, schreibt der Raum in `view` (in der App das Objekt `app`), Spielaktionen gehen über
-// den Port `game` (play.svelte.ts), gewertete Partien über `ranked`. Szenario-Tests mit zwei Räumen: tests/room.test.ts.
+// den Port `game` (Partie-Sitzung, match.ts), gewertete Partien über `ranked`. Szenario-Tests mit zwei Räumen: tests/room.test.ts.
 //
 // Ablauf: `hello` (Commitment, Herausforderung, Partie-ID) -> beim Start `reveal-req`/`reveal-res`/`start`; beide Nonces
 // ergeben über `matchStart` (protocol.ts) Partiebeginn und Partieschlüssel. Nach dem Wiederverbinden beweisen beide mit
@@ -12,12 +12,13 @@ import { newGame, sanitizeLoadout, other, type Color, type Loadout } from '../co
 import { checkTakeover, makeReplayGuard, makeTakeover } from './handover.ts';
 import { applyCatchup, checkSeatProof, cleanName, commitLoadout, isToken, makeNonce, matchStart, parseMatchRecord, seatProof, validateRemoteAct, verifyCommit, type MatchRecord, type MatchStart, type Seat } from './protocol.ts';
 import { applyDraftMove, createDraft, draftLoadouts, isDraftComplete, type GameFormat } from './modes.ts';
-import { clockRemaining, clockStop, flagSide, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, type TimeControlId } from './clock.ts';
+import { clockStop, isTimeControlId, type TimeControlId } from './clock.ts';
 import { isValidEmoteId } from './emotes.ts';
 import { readJson, recKey, writeJson, writeSession } from './storage.ts';
 import { connect, type Net } from '../net.ts';
 import type { App, DraftSession } from './session.svelte.ts';
 import type * as Play from './play.svelte.ts';
+import type { Match } from './match.ts';
 import type * as Ranked from './ranked.svelte.ts';
 
 /** Ein verschicktes Commitment samt dem, was es verbirgt. */
@@ -33,7 +34,8 @@ export type RoomView = Pick<App,
   | 'loadout' | 'name' | 'tr' | 'room' | 'isHost' | 'screen' | 'onlineFormat' | 'onlineTc' | 'c960'
   | 'game' | 'clock' | 'drawOffer' | 'draftSession' | 'ranked' | 'emotesMuted' | 'watchers' | 'disconnectedAt'
   | 'peerConnected' | 'peerGone' | 'peerName' | 'peerCommit' | 'starting' | 'netErrorKey' | 'netKind' | 'handedOver'>;
-export type GamePort = Pick<typeof Play, 'applyStart' | 'finishGame' | 'resetMatchExtras' | 'showReaction'>;
+/** Partie-Sitzung (match.ts) plus Reaktion des Gegners anzeigen. */
+export type GamePort = Pick<Match, 'start' | 'reset' | 'finish' | 'remote' | 'catchup' | 'remoteFlag'> & Pick<typeof Play, 'showReaction'>;
 export type RankedPort = Pick<typeof Ranked, 'log' | 'rankedLog' | 'rankedOn' | 'makeRTake' | 'checkRTake'>;
 /** Nachweis aus einem Übergabe-Link: gilt bis `until`, solange der Gegner uns noch nicht angenommen hat. */
 export type TakeoverClaim = { key: string; id: string; seat: Seat; until: number };
@@ -188,7 +190,7 @@ export function createRoom(o: RoomOpts) {
 
   /** Neue Partie mit dem gerade verbundenen Gegner: er kennt unseren Sitz schon. */
   function begin(start: MatchStart, id: string, key: string, format: GameFormat, tc: TimeControlId) {
-    game.applyStart(start, newGame(start.w.loadout, start.b.loadout, start.p960), [], id, key, format, tc);
+    game.start(start, newGame(start.w.loadout, start.b.loadout, start.p960), [], id, key, format, tc);
     seatShown = true;
     peerN = 0;
   }
@@ -265,7 +267,7 @@ export function createRoom(o: RoomOpts) {
   v.handedOver = false;
   v.game = null;
   v.draftSession = null;
-  game.resetMatchExtras('none');
+  game.reset('none');
   if (host) writeSession('s27:host:' + code, '1');
   o.setHash(code);
   v.screen = 'lobby';
@@ -273,7 +275,7 @@ export function createRoom(o: RoomOpts) {
   // Eigene gespeicherte Partie in diesem Raum fortsetzen (komplett über play() geprüft).
   const rec = readJson(recKey(code, host), null, parseMatchRecord);
   if (rec) {
-    game.applyStart(rec.start, rec.state, rec.actions, rec.id, rec.key, rec.format, rec.tc);
+    game.start(rec.start, rec.state, rec.actions, rec.id, rec.key, rec.format, rec.tc);
     if (v.clock && rec.clock) {
       v.clock = { ...v.clock, ...rec.clock, running: rec.state.result ? false : rec.clock.running, flagged: null, stopped: !!rec.state.result };
     }
@@ -468,12 +470,7 @@ export function createRoom(o: RoomOpts) {
         if (v.game !== g) return;
         raw = all.slice(0, n);
       }
-      const res = applyCatchup(g.s, g.me, raw);
-      if (res.actions.length) {
-        v.drawOffer = 'none';
-        v.game = { ...g, s: res.state, actions: [...g.actions, ...res.actions] };
-        if (v.clock && res.state.result) v.clock = clockStop(v.clock, Date.now());
-      }
+      game.catchup(applyCatchup(g.s, g.me, raw).actions);
     }
 
     connNet.on('busy', () => {
@@ -619,31 +616,15 @@ export function createRoom(o: RoomOpts) {
       const res = validateRemoteAct(g.s, g.me, d?.a, d?.ply);
       // Gewertet: nur mit gültiger Signatur (ungewertet nimmt das Protokoll alles an)
       if (res.ok && (!(await ranked.log(g).foreign(g.s, res.action, d?.sig)) || v.game !== g)) return;
-      if (res.ok) {
-        const r = timedAction(g.s, res.next, res.action, v.clock, Date.now(), typeof d?.ms === 'number' ? d.ms : undefined);
-        v.clock = r.clock;
-        if (r.flagged) {
-          // Zeit des Gegners war bei uns schon um: Partie auf Zeit, Flagge an ihn (er nimmt sie innerhalb der P2P-Toleranz an)
-          game.finishGame(r.state.result!);
-          if (canSend()) connNet.send('flag', { match: g.id, c: r.flagged });
-          return;
-        }
-        v.drawOffer = 'none';
-        v.game = { ...g, s: r.state, actions: [...g.actions, res.action] };
-      }
+      // War die Zeit des Gegners hier schon um, endet die Partie auf Zeit und er bekommt die Flagge (match.ts)
+      if (res.ok) game.remote(res.action, res.next, typeof d?.ms === 'number' ? d.ms : undefined);
     }
 
     connNet.on('flag', (d) => {
       const g = v.game;
       if (closed || !v.peerConnected || !g?.id || g.s.result || !v.clock || v.clock.tc === 'none') return;
       if (!d || d.match !== g.id || (d.c !== 'w' && d.c !== 'b')) return;
-      const now = Date.now();
-      // Nur akzeptieren, wenn die Uhr auch lokal innerhalb der P2P-Toleranz abgelaufen ist.
-      if (clockRemaining(v.clock, d.c, now) <= P2P_CLOCK_TOLERANCE_MS) {
-        const f = flagSide(v.clock, g.s, d.c, now);
-        v.clock = f.clock;
-        game.finishGame(f.result);
-      }
+      game.remoteFlag(d.c); // nur innerhalb der P2P-Toleranz
     });
 
     /** Remis-Zustimmung des Gegners für den aktuellen Halbzug (gewertet: nur mit gültiger Signatur). */
@@ -664,7 +645,7 @@ export function createRoom(o: RoomOpts) {
       if (v.drawOffer !== 'outgoing') return;
       if (d.accept === true && !(await oppDrawOk(g, d.sig))) return;
       v.drawOffer = 'none';
-      if (d.accept === true) game.finishGame({ winner: null, reason: 'agreement' });
+      if (d.accept === true) game.finish({ winner: null, reason: 'agreement' });
     });
 
     connNet.on('emote', (d) => {

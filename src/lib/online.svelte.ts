@@ -5,7 +5,7 @@ import { decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX } from './handover
 import { compatTag, parseMatchRecord } from './protocol';
 import { readJson, readSession, readText, recKey, writeJson, writeSession } from './storage';
 import { app, type DraftSession } from './session.svelte';
-import { applyStart, cancelBot, finishGame, matchView, resetMatchExtras, showReaction } from './play.svelte';
+import { cancelBot, match, matchView, showReaction } from './play.svelte';
 import { mayHandover } from './matchRules';
 import { log, rankedLog, rankedOn, makeRTake, checkRTake } from './ranked.svelte';
 import { clearPeer, createRoom, currentRecord, type Room, type TakeoverClaim } from './room';
@@ -59,7 +59,7 @@ export async function openRoom(code: string, host: boolean, o: { rtakeUntil?: nu
   lastLoKey = JSON.stringify(app.loadout);
   const r = createRoom({
     code, host, compat: COMPAT, view: app, rtakeUntil: o.rtakeUntil,
-    game: { applyStart, finishGame, resetMatchExtras, showReaction },
+    game: { ...match, showReaction },
     ranked: { log, rankedLog, rankedOn, makeRTake, checkRTake },
     setHash: (c) => { if (location.hash !== '#room=' + c) history.pushState(null, '', '#room=' + c); },
     reopen: (x) => void openRoom(app.room, app.isHost, x),
@@ -111,7 +111,7 @@ export function leave() {
   app.game = null;
   app.draftSession = null;
   clearPeer(app);
-  resetMatchExtras('none');
+  match.reset('none');
   app.peerGone = false;
   app.starting = false;
   app.netErrorKey = null;

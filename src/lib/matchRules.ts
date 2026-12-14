@@ -1,5 +1,5 @@
-// Regeln einer laufenden Partie, die Anzeige (Play.svelte) und Durchsetzung (play.svelte.ts, online.svelte.ts) gleich beantworten müssen.
-// Rein und ohne Svelte; den Ausschnitt `MatchView` baut `matchView()` in play.svelte.ts aus `app`.
+// Regeln einer laufenden Partie, die Anzeige (Play.svelte) und Durchsetzung (match.ts, play.svelte.ts, online.svelte.ts) gleich beantworten müssen.
+// Rein und ohne Svelte; den Ausschnitt `MatchView` baut `view()` der Partie-Sitzung (match.ts) aus `app`.
 
 export interface MatchView {
   /** Partie entschieden */
