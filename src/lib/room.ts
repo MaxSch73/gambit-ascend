@@ -11,7 +11,7 @@ import type { NetErrorKey } from './i18n.ts';
 import { newGame, sanitizeLoadout, other, type Color, type Loadout } from '../core/chess.ts';
 import { checkTakeover, makeReplayGuard, makeTakeover } from './handover.ts';
 import { applyCatchup, checkSeatProof, cleanName, commitLoadout, isToken, makeNonce, matchStart, parseMatchRecord, seatProof, validateRemoteAct, verifyCommit, type MatchRecord, type MatchStart, type Seat } from './protocol.ts';
-import { applyDraftMove, createDraft, draftLoadouts, isDraftComplete, type GameFormat } from './modes.ts';
+import { applyDraftMove, createDraft, draftLoadouts, isDraftComplete, seatColor, type GameFormat } from './modes.ts';
 import { clockStop, isTimeControlId, type TimeControlId } from './clock.ts';
 import { isValidEmoteId } from './emotes.ts';
 import { readJson, recKey, writeJson, writeSession } from './storage.ts';
@@ -76,6 +76,18 @@ export function currentRecord(v: Pick<RoomView, 'game' | 'clock' | 'room'>): Mat
     id: g.id, key: g.key, start: g.start, actions: g.actions, at: Date.now(), end: g.s.result, format: g.format, tc: g.tc,
     ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running } } : {}),
   };
+}
+
+/** Raum-Anzeige ohne Gegner und ohne Partie (Raum betreten oder verlassen). Uhr und Remis setzt `match.reset` zurück. */
+export function resetRoomView(v: RoomView) {
+  clearPeer(v);
+  v.peerGone = false;
+  v.starting = false;
+  v.netErrorKey = null;
+  v.netKind = null;
+  v.handedOver = false;
+  v.game = null;
+  v.draftSession = null;
 }
 
 /** Gegner aus der Anzeige nehmen (neue Verbindung oder Raum verlassen). */
@@ -161,11 +173,16 @@ export function createRoom(o: RoomOpts) {
     peerN = g.actions.length;
   }
 
-  function rejectPeer(cur: Net) {
-    cur.send('busy', {});
+  /** Gegner ist weg: in laufender Partie beginnt die Abbruch-Frist (einmal, nicht bei jedem Abgang neu). */
+  function peerLost() {
     resetConn();
     v.peerGone = true;
     if (v.game?.id && !v.game.s.result && v.disconnectedAt === null) v.disconnectedAt = Date.now();
+  }
+
+  function rejectPeer(cur: Net) {
+    cur.send('busy', {});
+    peerLost();
     if (v.netErrorKey !== 'versionMismatch') v.netErrorKey = 'intruder';
     cur.skip();
   }
@@ -260,13 +277,7 @@ export function createRoom(o: RoomOpts) {
   v.room = code;
   v.isHost = host;
   resetConn();
-  v.peerGone = false;
-  v.starting = false;
-  v.netErrorKey = null;
-  v.netKind = null;
-  v.handedOver = false;
-  v.game = null;
-  v.draftSession = null;
+  resetRoomView(v);
   game.reset('none');
   if (host) writeSession('s27:host:' + code, '1');
   o.setHash(code);
@@ -330,12 +341,10 @@ export function createRoom(o: RoomOpts) {
 
     connNet.onLeave = () => {
       if (closed) return;
-      resetConn();
-      v.peerGone = true;
+      peerLost();
       v.starting = false;
       pendingHost = null;
       clearTimeout(startTimer);
-      if (v.game?.id && !v.game.s.result && v.disconnectedAt === null) v.disconnectedAt = Date.now();
       if (v.draftSession?.mode === 'online') {
         v.draftSession = null;
         v.screen = 'lobby';
@@ -440,7 +449,7 @@ export function createRoom(o: RoomOpts) {
       if (closed || !r?.key || !r.resuming || v.game || !d || d.match !== r.id) return;
       const rec = parseMatchRecord(d.rec);
       if (!rec || rec.state.result || rec.start.hostColor === undefined) return;
-      if ((v.isHost ? rec.start.hostColor : other(rec.start.hostColor)) !== r.color) return;
+      if (seatColor(rec.start.hostColor, v.isHost) !== r.color) return;
       if (!(await ranked.rankedLog()?.trusted(rec, d.sigs)) || closed || v.game || !v.ranked?.resuming) return;
       const { state: _state, ...plain } = rec;
       writeJson(recKey(v.room, v.isHost), plain);
@@ -600,7 +609,7 @@ export function createRoom(o: RoomOpts) {
       const ds = v.draftSession;
       if (closed || !v.peerConnected || !ds || ds.mode !== 'online' || !d || d.matchId !== ds.matchId) return;
       if (d.step !== ds.state.step) return;
-      const next = applyDraftMove(ds.state, v.isHost ? other(ds.hostColor) : ds.hostColor, { phase, slot: d.slot, kind: d.kind });
+      const next = applyDraftMove(ds.state, other(seatColor(ds.hostColor, v.isHost)), { phase, slot: d.slot, kind: d.kind }); // Zug des Gegners
       if (!next) return;
       const updated = { ...ds, state: next };
       v.draftSession = updated;

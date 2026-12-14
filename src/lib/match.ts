@@ -2,11 +2,11 @@
 // Takt der Uhr, Flagge und Partieende gleich (Uhr, Ergebnis, Remis-Angebot, Flagge an den Gegner).
 // Ohne Svelte (ADR 0002): Anzeige über den Port `view` (in der App `app`), Netz, Signatur und Bot über schmale Ports.
 // Aufrufer: play.svelte.ts (eigener Zug, Takt) und room.ts (Netz). Szenario-Tests mit zwei Räumen: tests/room.test.ts.
-import { other, play, type Action, type Color, type GameResult, type State } from '../core/chess.ts';
+import { play, type Action, type Color, type GameResult, type State } from '../core/chess.ts';
 import { clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, P2P_CLOCK_TOLERANCE_MS, timedAction, type TimeControlId, type TimedAction } from './clock.ts';
 import { forfeitPending, type MatchView } from './matchRules.ts';
 import type { MatchStart } from './protocol.ts';
-import type { GameFormat } from './modes.ts';
+import { seatColor, type GameFormat } from './modes.ts';
 import type { App } from './session.svelte.ts';
 import type * as Ranked from './ranked.svelte.ts';
 
@@ -54,7 +54,7 @@ export function createMatch(o: MatchOpts) {
 
   /** Online-Partie beginnen oder fortsetzen (Stand schon über play() geprüft). */
   function start(start: MatchStart, state: State, actions: Action[], id: string, key: string, format: GameFormat = 'free', tc: TimeControlId = 'none') {
-    const me: Color = v.isHost ? start.hostColor : other(start.hostColor);
+    const me = seatColor(start.hostColor, v.isHost);
     o.cancelBot();
     v.hideResult = false;
     reset(tc);

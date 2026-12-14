@@ -2,7 +2,8 @@
   import DraftBoard from '../DraftBoard.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { t } from '../lib/i18n';
-  import { other, type Color } from '../core/chess';
+  import { type Color } from '../core/chess';
+  import { draftSeat, pairNames } from '../lib/modes';
   import { cleanName } from '../lib/protocol';
   import { botById } from '../lib/bots';
   import { app } from '../lib/session.svelte';
@@ -13,21 +14,10 @@
       const ds = app.draftSession;
       if (!ds) return { w: app.tr.white, b: app.tr.black };
       if (ds.mode === 'local') return { w: app.tr.white, b: app.tr.black };
-      if (ds.mode === 'bot') {
-        const botLbl = botById(ds.botId).name;
-        const myLbl = cleanName(app.name, app.tr.defaultPlayer);
-        return ds.myColor === 'w' ? { w: myLbl, b: botLbl } : { w: botLbl, b: myLbl };
-      }
-      return ds.hostColor === 'w'
-        ? { w: ds.hostName, b: ds.guestName }
-        : { w: ds.guestName, b: ds.hostName };
+      if (ds.mode === 'bot') return pairNames(ds.myColor, cleanName(app.name, app.tr.defaultPlayer), botById(ds.botId).name);
+      return pairNames(ds.hostColor, ds.hostName, ds.guestName);
     });
-    const draftMyColor = $derived.by<Color | null>(() => {
-      const ds = app.draftSession;
-      if (!ds || ds.mode === 'local') return null;
-      if (ds.mode === 'bot') return ds.myColor;
-      return app.isHost ? ds.hostColor : other(ds.hostColor);
-    });
+    const draftMyColor = $derived(app.draftSession ? draftSeat(app.draftSession, app.isHost) : null);
 </script>
 
 <section class="page wide">

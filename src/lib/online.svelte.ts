@@ -8,7 +8,7 @@ import { app, type DraftSession } from './session.svelte';
 import { cancelBot, match, matchView, showReaction } from './play.svelte';
 import { mayHandover } from './matchRules';
 import { log, rankedLog, rankedOn, makeRTake, checkRTake } from './ranked.svelte';
-import { clearPeer, createRoom, currentRecord, type Room, type TakeoverClaim } from './room';
+import { createRoom, currentRecord, resetRoomView, type Room, type TakeoverClaim } from './room';
 
 const COMPAT = compatTag(__RULES_HASH__);
 const TAKEOVER_MS = 30_000;
@@ -104,17 +104,10 @@ export function leave() {
   room?.close();
   room = null;
   takeover = null;
-  app.handedOver = false;
   cancelBot();
   clearTimeout(app.botDraftTimer);
-  app.netKind = null;
-  app.game = null;
-  app.draftSession = null;
-  clearPeer(app);
+  resetRoomView(app);
   match.reset('none');
-  app.peerGone = false;
-  app.starting = false;
-  app.netErrorKey = null;
   app.room = '';
   app.watchers = 0;
   app.ranked = null;

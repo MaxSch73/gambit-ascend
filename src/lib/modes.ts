@@ -4,6 +4,24 @@ import { other, sanitizeLoadout, type Color, type Kind, type Loadout } from '../
 import { sha256Sync } from './protocol.ts';
 
 export type GameFormat = 'mirror' | 'draft' | 'free';
+
+/** Farbe des eigenen Sitzes, wenn der Gastgeber `hostColor` spielt (Online-Partie, Abwechselnd wählen online). */
+export const seatColor = (hostColor: Color, isHost: boolean): Color => (isHost ? hostColor : other(hostColor));
+
+/** Namen beider Farben, wenn `a` die Farbe `aColor` spielt und `b` die andere. */
+export const pairNames = (aColor: Color, a: string, b: string): Record<Color, string> =>
+  aColor === 'w' ? { w: a, b } : { w: b, b: a };
+
+/** Was Abwechselnd-Wählen über die Sitze wissen muss (DraftSession in session.svelte.ts). */
+type DraftSeats =
+  | { mode: 'local' }
+  | { mode: 'bot'; myColor: Color }
+  | { mode: 'online'; hostColor: Color; hostName: string; guestName: string };
+
+/** Eigene Farbe beim Abwechselnd-Wählen; lokal sitzen beide an einem Gerät (null). */
+export function draftSeat(ds: DraftSeats, isHost: boolean): Color | null {
+  return ds.mode === 'local' ? null : ds.mode === 'bot' ? ds.myColor : seatColor(ds.hostColor, isHost);
+}
 export type DraftSlot = 'evo' | 'hero' | 'champ';
 
 const PIECE_SLOTS: readonly ('p' | 'n' | 'b' | 'r')[] = ['p', 'n', 'b', 'r'];

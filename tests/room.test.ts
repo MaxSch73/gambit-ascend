@@ -8,7 +8,7 @@ import { NO_LOG } from '../src/lib/rankedLog.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
 import { createClock } from '../src/lib/clock.ts';
 import { connect, type Net } from '../src/net.ts';
-import { createRoom, currentRecord, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
+import { createRoom, currentRecord, resetRoomView, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
 import { createMatch, type MatchPort } from '../src/lib/match.ts';
 
 // ---------- Umgebung: lokales Netz und Speicher wie im Browser mit ?net=local ----------
@@ -300,6 +300,25 @@ await test('Abgang: nach der Frist gewinnt, wer bleibt (ungewertet)', async () =
   A.match.tick(A.v.disconnectedAt! + 61_000);
   assert.deepEqual(A.v.game!.s.result, { winner: 'w', reason: 'disconnect' });
   A.room.close();
+});
+
+await test('Neuer Raum auf derselben Anzeige: keine alte Partie, kein Gegner, keine Übergabe', async () => {
+  const { A, B } = await started('free', '5+0');
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  A.room.close(); B.room.close();
+  A.v.handedOver = true;
+  A.v.netErrorKey = 'handedOver';
+  const again = wire(A.v, unranked, { code: newCode(), host: true, compat: 'test', setHash() {}, reopen() {} });
+  await again.room.ready;
+  assert.equal(A.v.game, null);
+  assert.equal(A.v.clock, null);
+  assert.equal(A.v.handedOver, false);
+  assert.equal(A.v.netErrorKey, null);
+  assert.equal(A.v.peerConnected, false);
+  again.room.close();
+  resetRoomView(A.v); // wie leave() in online.svelte.ts
+  assert.equal(A.v.peerGone, false);
 });
 
 await test('Eindringling: Peer ohne Sitznachweis in laufender Partie wird nach der Frist mit busy abgewiesen', async () => {

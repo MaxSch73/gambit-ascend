@@ -1,6 +1,6 @@
-# Architektur-Kandidaten (Stand 13.12.2026)
+# Architektur-Kandidaten
 
-Suche nach Modulen, die tiefer werden könnten (Begriffe wie in `codebase-design`: Modul, Interface, Seam, Tiefe). Umgesetzt sind die Kandidaten 1 bis 4 und 6 bis 9. Kandidaten 5 und 10 sind bewusst zurückgestellt (Bedingung jeweils unten). Offene sichere Kandidaten gibt es keine.
+Suche nach Modulen, die tiefer werden könnten (Begriffe wie in `codebase-design`: Modul, Interface, Seam, Tiefe). Ob ein Kandidat umgesetzt, zurückgestellt oder verworfen ist, steht jeweils an seiner Überschrift; zurückgestellte nennen die Bedingung, unter der sie wieder aufgenommen werden.
 
 ## 1. Rätsel-Schritte bewerten (umgesetzt)
 
@@ -50,6 +50,30 @@ Bot-Elo, Erfolge und Kampagne sind drei Effekte in `play.svelte.ts` mit je eigen
 
 - Kopieren in die Zwischenablage an vier Stellen: ein gemeinsamer Helfer wäre flach.
 - Zweimal klicken zum Aufgeben oder Verlassen in `Game.svelte`: lokal und harmlos.
+
+## Dritte Runde (14.12.2026, improve-codebase-architecture)
+
+Hot Spots wie in Runde zwei. Kandidat 7 hatte nur den Kern der Zugabwicklung herausgelöst; die Hülle drumherum und die Kartenregeln standen weiter mehrfach da.
+
+### 11. Partie-Sitzung (umgesetzt)
+
+`createMatch` in `src/lib/match.ts` (ohne Svelte, Port `MatchPort` nach ADR 0002): `own`, `remote`, `catchup`, `remoteFlag`, `tick`, `finish`, `start`, `reset`, `view`. Vorher stand die Abwicklung (Uhr, Remis-Angebot, Ergebnis, Flagge senden) in `onact`, Takt-Effekt, `onRemoteAct`, `onCatchup` und Flaggen-Handler je einzeln, und `tests/room.test.ts` baute `applyStart`/`finishGame`/`onact` ohne Uhr nach. Jetzt nutzt der Raum-Test die echte Sitzung, mit Szenarien für Flagge, Remis, Abgang und Nachholen. Dabei gefunden: Fehler F5 in `docs/BEFUNDE.md`. Remis anbieten und beantworten (`offerDraw`/`replyDraw`) bleiben in `play.svelte.ts`, weil sie nur senden und den Banner setzen.
+
+### 12. Angriffsregel im Bot (umgesetzt)
+
+`covers(s, from, target)` in `src/core/chess.ts`; `bot.ts` hatte eine eigene Kopie (`pieceAttacksSquare`, `clearRay`). Gleich schnell laut `npm run bench`. Dabei gefunden: Fehler F4.
+
+### 13. Ziele einer Fähigkeit (umgesetzt)
+
+`heroTargets(s, sq)` in `chess.ts` liefert die Ziele von Kundschafter und Seher; `abilityActions` und `abilityHint` (`ui.ts`) lesen sie, statt sie nachzubauen. `lastAbility(s)` in `ui.ts` nennt dem Brett die Karte der letzten Aktion aus den Karten des Ziehenden (vorher aus dem Springerabstand geraten). Englische PGN-Namen kommen aus `i18n.ts` statt aus einer Kopie in `replay.ts`. Eine gemeinsame Kartentabelle (Diagramm, Texte, Regeln) ist nicht gebaut: Wieder aufnehmen, wenn eine neue Karte ansteht.
+
+### 14. Raum-Anzeige zurücksetzen (umgesetzt)
+
+`resetRoomView(v)` in `room.ts` für Betreten und `leave()`; `peerLost()` im Raum für „Gegner weg, Abbruch-Frist beginnt“ (vorher zweimal wörtlich).
+
+### 15. Eigener Sitz und Namen (umgesetzt)
+
+`seatColor`, `draftSeat`, `pairNames` in `src/lib/modes.ts`; vorher `isHost ? hostColor : other(hostColor)` an fünf Stellen, einmal gespiegelt.
 
 ## Verworfen
 

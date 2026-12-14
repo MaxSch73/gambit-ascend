@@ -23,6 +23,9 @@ import {
   canDraftPick,
   applyDraftMove,
   draftOptions,
+  draftSeat,
+  pairNames,
+  seatColor,
   botDraftMove,
   rollMirrorLoadout,
   restartPlan,
@@ -93,6 +96,18 @@ await test('modes: GameFormat & combineMirrorSeed kommutativ und kollisionsfrei'
   }
   // Längenpräfix verhindert Kollision zwischen ("a|b","c") und ("a","b|c")
   assert.notEqual(combineMirrorSeed('a|b', 'c'), combineMirrorSeed('a', 'b|c'));
+});
+
+await test('modes: Sitz und Namen (Gastgeber, Gast, Bot, lokal)', () => {
+  assert.equal(seatColor('b', true), 'b');
+  assert.equal(seatColor('b', false), 'w');
+  const online = { mode: 'online' as const, hostColor: 'b' as Color, hostName: 'Anna', guestName: 'Ben' };
+  assert.equal(draftSeat(online, true), 'b');
+  assert.equal(draftSeat(online, false), 'w');
+  assert.equal(draftSeat({ mode: 'bot', myColor: 'b' }, false), 'b');
+  assert.equal(draftSeat({ mode: 'local' }, true), null);
+  assert.deepEqual(pairNames(online.hostColor, online.hostName, online.guestName), { w: 'Ben', b: 'Anna' });
+  assert.deepEqual(pairNames('w', 'Ich', 'Bot'), { w: 'Ich', b: 'Bot' });
 });
 
 await test('modes: rollMirrorLoadout deterministisch, valide und evo !== hero über 50+ Seeds', () => {

@@ -3,7 +3,7 @@ import { untrack } from 'svelte';
 import { prefs } from './prefs.svelte';
 import { newGame, play, sanitizeLoadout, other, type Action, type Color, type GameResult, type Kind, type Loadout, type State } from '../core/chess';
 import { cleanName, makeNonce, type MatchStart } from './protocol';
-import { applyDraftMove, botDraftMove, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
+import { applyDraftMove, botDraftMove, draftSeat, pairNames, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
 import { type TimeControlId } from './clock';
 import { createMatch } from './match';
 import { createBotClient } from './botClient';
@@ -140,9 +140,7 @@ export function startBotGame(wLo: Loadout, bLo: Loadout, humanColor: Color, id: 
   app.hideResult = false;
   match.reset(tc);
   const bot = botById(id);
-  const botLbl = bot.name;
-  const myLbl = cleanName(app.name, app.tr.defaultPlayer);
-  const names: Record<Color, string> = humanColor === 'w' ? { w: myLbl, b: botLbl } : { w: botLbl, b: myLbl };
+  const names = pairNames(humanColor, cleanName(app.name, app.tr.defaultPlayer), bot.name);
   app.game = { s: newGame(wLo, bLo, n960 ?? undefined), names, me: humanColor, actions: [], format, tc, bot: { level: bot.level, id: bot.id } };
   botEval = null;
   setTimeout(() => botSays(bot.id, other(humanColor), { kind: 'start' }), 700);
@@ -215,7 +213,7 @@ function handleDraftMove(phase: 'ban' | 'pick', slot: DraftSlot, kind: Kind | nu
   const ds = app.draftSession;
   if (!ds) return;
   if (ds.mode === 'online' && (!app.peerConnected || app.peerGone)) return;
-  const by = ds.mode === 'local' ? draftProgress(ds.state).actor : ds.mode === 'bot' ? ds.myColor : app.isHost ? ds.hostColor : other(ds.hostColor);
+  const by = ds.mode === 'local' ? draftProgress(ds.state).actor : draftSeat(ds, app.isHost);
   if (!by) return;
   const prevStep = ds.state.step;
   const next = applyDraftMove(ds.state, by, { phase, slot, kind });
