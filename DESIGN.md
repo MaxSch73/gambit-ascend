@@ -25,13 +25,13 @@ colors:
 typography:
   display:
     fontFamily: "Young Serif, Georgia, serif"
-    fontSize: "clamp(28px, 3vw, 40px)"
+    fontSize: "clamp(1.75rem, 3vw, 2.5rem)"
     fontWeight: 400
     lineHeight: 1.1
     letterSpacing: "-0.01em"
   headline:
     fontFamily: "Young Serif, Georgia, serif"
-    fontSize: "24px"
+    fontSize: "26px"
     fontWeight: 400
     lineHeight: 1.2
   title:
@@ -153,7 +153,7 @@ Dunkelviolette Flächen in drei Stufen, Elfenbein als Schrift, drei Mechanik-Far
 - **Label** (600, 12px): Kartenart und Badges (außer dem Fähigkeits-Badge auf dem Brett, siehe Ausnahmen).
 
 ### Skala
-Schriftgrößen kommen aus den Tokens `--fs-12`, `--fs-13`, `--fs-14`, `--fs-15`, `--fs-16`, `--fs-18`, `--fs-22`, `--fs-26` in `src/app.css` (`:root`). Sie sind in rem angegeben, der Name nennt die Größe in px bei 16 px Basis. Die Wurzel-Schriftgröße steht auf 100 %, so übernimmt die App die Schriftgröße des Browsers. Neue Angaben nehmen die nächste Stufe statt eines px-Werts, nichts liegt unter `--fs-12`. Größer als die Skala sind nur Display-Angaben, direkt in rem: Seitentitel (`clamp`) und Raumcode der Lobby. Bestehende px-Angaben werden mit #37 auf die nächste Stufe umgestellt; bis dahin gilt für sie der Code.
+Schriftgrößen kommen aus den Tokens `--fs-12`, `--fs-13`, `--fs-14`, `--fs-15`, `--fs-16`, `--fs-18`, `--fs-22`, `--fs-26` in `src/app.css` (`:root`). Sie sind in rem angegeben, der Name nennt die Größe in px bei 16 px Basis. Die Wurzel-Schriftgröße steht auf 100 %, so übernimmt die App die Schriftgröße des Browsers. Neue Angaben nehmen die nächste Stufe statt eines px-Werts, nichts liegt unter `--fs-12`. Größer als die Skala sind nur Display-Angaben, direkt in rem: Seitentitel (meist mit `clamp`) und Raumcode der Lobby. Bestehende px-Angaben werden mit #37 auf die nächste Stufe umgestellt; bis dahin gilt für sie der Code.
 
 **Ausnahmen:** Brettkoordinaten und das Fähigkeits-Badge auf dem Brett skalieren mit der Feldgröße (`cqw`), nicht mit der Schrift-Skala, und sind mindestens 11px groß (Umstellung ebenfalls mit #37, bis dahin gelten die Werte in `src/Board.svelte` und `src/lib/PieceView.svelte`).
 
