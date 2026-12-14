@@ -32,6 +32,8 @@ try {
     const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
     const page = watch(await ctx.newPage(), 'bot');
     await page.goto(base);
+    const resume = page.getByRole('button', { name: /^Partie fortsetzen/ });
+    assert.equal(await resume.count(), 0, 'Partie fortsetzen ohne Gesicherte Partie');
     await page.getByRole('button', { name: 'Partie starten' }).click(); // Startseite: Bot vorgewählt, Karten Standardauswahl, zwei Klicks genügen
     await square(page, 'e2').waitFor();
     const before = await boardText(page);
@@ -41,6 +43,14 @@ try {
     assert.notEqual(afterMine, before, 'eigener Zug kam nicht aufs Brett');
     await page.waitForFunction((prev) => [...document.querySelectorAll('.board [aria-label]')].map((e) => e.getAttribute('aria-label')).join('|') !== prev, afterMine, { timeout: 15_000 });
     console.log('ok Bot-Partie: Zug und Antwort');
+
+    // Gesicherte Partie: neu laden, kein Sprung in die Partie, „Partie fortsetzen“ bringt dasselbe Brett zurück
+    const afterBot = await boardText(page);
+    await page.reload();
+    await resume.click();
+    await square(page, 'e2').waitFor();
+    assert.equal(await boardText(page), afterBot, 'Brett nach Fortsetzen verändert');
+    console.log('ok Gesicherte Partie: neu laden und fortsetzen');
     await ctx.close();
   }
 

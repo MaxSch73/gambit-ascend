@@ -57,6 +57,8 @@ export { MATCH_PREFIX, recKey } from './storage';
 export const CAMPAIGN_KEY = 's27:campaign';
 export const BOT_ELO_KEY = 's27:botElo';
 export const LAST_BOT_KEY = 's27:lastBot';
+/** Gesicherte Partie (match.ts, `SavedGame`): genau eine. */
+export const SAVED_KEY = 's27:saved';
 /** Zuletzt gewählter Bot; ein Wert, der nicht in BOTS steht, zählt als nicht gesetzt. */
 export const readLastBot = (): BotId | null => BOTS.find((b) => b.id === readText(LAST_BOT_KEY, ''))?.id ?? null;
 export const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };

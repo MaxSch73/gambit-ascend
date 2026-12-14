@@ -3,7 +3,11 @@
 // Ohne Svelte (ADR 0002): Anzeige über den Port `view` (in der App `app`), Netz, Signatur und Bot über schmale Ports.
 // Aufrufer: play.svelte.ts (eigener Zug, Takt) und room.ts (Netz). Szenario-Tests mit zwei Räumen: tests/room.test.ts.
 import { play, type Action, type Color, type GameResult, type State } from '../core/chess.ts';
-import { clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, P2P_CLOCK_TOLERANCE_MS, timedAction, type TimeControlId, type TimedAction } from './clock.ts';
+import { clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, type TimeControlId, type TimedAction } from './clock.ts';
+import { cleanName } from './protocol.ts';
+import { decodeReplay, encodeReplay } from './replay.ts';
+import { BOTS, type BotId } from './bots.ts';
+import { CHAPTERS } from './campaign.ts';
 import { forfeitPending, type MatchView } from './matchRules.ts';
 import type { MatchStart } from './protocol.ts';
 import { seatColor, type GameFormat } from './modes.ts';
@@ -28,6 +32,48 @@ export interface MatchOpts {
 
 export type Match = ReturnType<typeof createMatch>;
 type Game = NonNullable<App['game']>;
+
+/** Gesicherte Partie (GLOSSARY.md): die laufende lokale, Bot- oder Kampagnen-Partie im Gerätespeicher.
+ *  Uhr als Restzeiten ohne Zeitstempel, sie steht also, solange die App zu ist. */
+export interface SavedGame {
+  v: 1;
+  /** Karten, Startstellung und Züge im kompakten Replay-Format (replay.ts). */
+  r: string;
+  names: [string, string] | null;
+  me: Color | null;
+  format: GameFormat;
+  tc: TimeControlId;
+  ms?: Record<Color, number>;
+  bot?: BotId;
+  campaign?: number;
+}
+
+/** Gesicherte Partie aus dem Speicher (fremde Eingabe): Züge über play() (decodeReplay), sonst null = keine gesicherte Partie. */
+export function parseSavedGame(raw: unknown): { game: Game; ms?: Record<Color, number> } | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const x = raw as Partial<Record<keyof SavedGame, unknown>>;
+  if (x.v !== 1 || typeof x.r !== 'string') return null;
+  const rep = decodeReplay(x.r);
+  const s = rep?.states[rep.states.length - 1];
+  if (!rep || !s || s.result) return null;
+  if (x.format !== 'mirror' && x.format !== 'draft' && x.format !== 'free') return null;
+  if (!isTimeControlId(x.tc) || (x.me !== null && x.me !== 'w' && x.me !== 'b')) return null;
+  const bot = x.bot === undefined ? undefined : BOTS.find((b) => b.id === x.bot);
+  if (bot === undefined ? x.bot !== undefined || x.me !== null : x.me === null) return null;
+  const campaign = x.campaign;
+  if (campaign !== undefined && !(bot && Number.isInteger(campaign) && (campaign as number) >= 0 && (campaign as number) < CHAPTERS.length)) return null;
+  const n = x.names;
+  if (n !== null && !(Array.isArray(n) && n.length === 2 && n.every((y) => typeof y === 'string'))) return null;
+  const ok = (y: unknown) => typeof y === 'number' && Number.isFinite(y) && y >= 0;
+  const ms = x.ms as Record<Color, unknown> | undefined;
+  if (x.tc !== 'none' && !(typeof ms === 'object' && ms !== null && ok(ms.w) && ok(ms.b))) return null;
+  const game: Game = {
+    s, names: n ? { w: cleanName(n[0]), b: cleanName(n[1]) } : null, me: x.me, actions: rep.actions, format: x.format, tc: x.tc,
+    ...(bot ? { bot: { level: bot.level, id: bot.id } } : {}),
+    ...(campaign !== undefined ? { campaign: campaign as number } : {}),
+  };
+  return x.tc !== 'none' ? { game, ms: { w: ms!.w as number, b: ms!.b as number } } : { game };
+}
 
 export function createMatch(o: MatchOpts) {
   const v = o.view;
@@ -150,5 +196,35 @@ export function createMatch(o: MatchOpts) {
     }
   }
 
-  return { view, reset, start, finish, own, remote, catchup, remoteFlag, tick };
+  /** Gesicherte Partie zum Zeitpunkt `now`; null ohne laufende lokale, Bot- oder Kampagnen-Partie. */
+  function save(now = Date.now()): SavedGame | null {
+    const g = v.game;
+    if (!g || g.start || g.id || g.s.result) return null;
+    const c = v.clock;
+    return {
+      v: 1, r: encodeReplay({ w: g.s.loadout.w, b: g.s.loadout.b, actions: g.actions, p960: g.s.c960?.n }),
+      names: g.names && [g.names.w, g.names.b], me: g.me, format: g.format, tc: g.tc,
+      ...(c && c.tc !== 'none' ? { ms: { w: clockRemaining(c, 'w', now), b: clockRemaining(c, 'b', now) } } : {}),
+      ...(g.bot?.id ? { bot: g.bot.id } : {}),
+      ...(g.campaign !== undefined ? { campaign: g.campaign } : {}),
+    };
+  }
+
+  /** Gesicherte Partie fortsetzen; die Uhr der Seite am Zug läuft ab `now` weiter. false = keine gesicherte Partie. */
+  function resume(raw: unknown, now = Date.now()): boolean {
+    const p = parseSavedGame(raw);
+    if (!p) return false;
+    const g = p.game;
+    o.cancelBot();
+    v.hideResult = false;
+    reset(g.tc, now);
+    // Die Uhr läuft ab dem ersten Zug (createClock) und steht bei der Seite am Zug.
+    if (v.clock && p.ms) v.clock = { ...v.clock, ms: p.ms, active: g.s.turn, running: g.actions.length > 0, lastTick: now };
+    v.game = g;
+    v.flipped = g.me === 'b';
+    v.screen = 'game';
+    return true;
+  }
+
+  return { view, reset, start, finish, own, remote, catchup, remoteFlag, tick, save, resume };
 }

@@ -5,7 +5,7 @@ import { newGame, play, sanitizeLoadout, other, type Action, type Color, type Ga
 import { cleanName, makeNonce, type MatchStart } from './protocol';
 import { applyDraftMove, botDraftMove, draftSeat, pairNames, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
 import { type TimeControlId } from './clock';
-import { createMatch } from './match';
+import { createMatch, parseSavedGame } from './match';
 import { createBotClient } from './botClient';
 import { counter } from './telemetry';
 import { trackGame, type GameMode, type Live } from './counter';
@@ -19,9 +19,9 @@ import { ACH_KEY, gameFacts, readAch, updateAch } from './achievements';
 import { readBasicsSolved, BASICS_TASKS } from './basics';
 import { dailyStatus } from './progress';
 import { dayNumber } from './puzzles';
-import { writeJson, writeText } from './storage';
+import { readJson, removeKey, writeJson, writeText } from './storage';
 import { markStep } from './onboarding.svelte';
-import { type DraftSession, CAMPAIGN_KEY, BOT_ELO_KEY, LAST_BOT_KEY, app } from './session.svelte';
+import { type DraftSession, CAMPAIGN_KEY, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app } from './session.svelte';
 import { canSend, finishOnlineDraft, hostStart, leave, send } from './online.svelte';
 import { log, rankedOn } from './ranked.svelte';
 import { mayOfferDraw } from './matchRules';
@@ -287,9 +287,28 @@ export function restart(swap: boolean) {
 
 export function toMenu() {
   if (app.game?.start) return leave();
+  persistSaved(); // Restzeit beim Verlassen, nicht beim letzten Zug
   cancelBot();
   app.game = null;
   app.screen = 'home';
+}
+
+// ---------- Gesicherte Partie ----------
+/** Laufende lokale, Bot- oder Kampagnen-Partie als Gesicherte Partie festhalten; Partieende löscht sie. */
+function persistSaved() {
+  const g = app.game;
+  if (!g || g.start || g.id || app.screen !== 'game') return;
+  const saved = match.save();
+  if (saved) writeJson(SAVED_KEY, saved);
+  else removeKey(SAVED_KEY);
+}
+
+/** Gesicherte Partie für die Startseite; null = keine (auch bei kaputtem oder fremdem Inhalt). */
+export const readSavedGame = () => parseSavedGame(readJson(SAVED_KEY, null));
+
+export function continueSaved() {
+  botEval = null;
+  if (!match.resume(readJson(SAVED_KEY, null))) removeKey(SAVED_KEY);
 }
 
 export function leaveDraft() {
@@ -329,6 +348,18 @@ export function initPlayEffects() {
     writeJson(BOT_ELO_KEY, app.botRating);
     markStep('game');
     app.game = { ...g, bot: { ...g.bot, delta: Math.round(r.rating) - Math.round(cur.rating) } };
+  });
+
+  // Gesicherte Partie: nach jedem Zug und beim Verbergen der Seite (Restzeit wie beim Zumachen)
+  $effect(() => {
+    persistSaved();
+    const hide = () => { if (document.visibilityState === 'hidden') persistSaved(); };
+    document.addEventListener('visibilitychange', hide);
+    addEventListener('pagehide', persistSaved);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      removeEventListener('pagehide', persistSaved);
+    };
   });
 
   // Erfolge: jede beendete Partie mit eigener Seite (Bot, online) wird genau einmal ausgewertet (ach markiert sie)

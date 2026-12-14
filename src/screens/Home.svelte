@@ -9,7 +9,7 @@
   import OnboardingHub from './OnboardingHub.svelte';
   import { onlineEnabled } from '../lib/account.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { champCopy, evoCopy, heroCopy, t, timeControlName } from '../lib/i18n';
+  import { champCopy, evoCopy, formatName, heroCopy, t, timeControlName } from '../lib/i18n';
   import type { Kind } from '../core/chess';
   import { BOTS, botById } from '../lib/bots';
   import { CHAPTERS } from '../lib/campaign';
@@ -18,7 +18,7 @@
   import { onb } from '../lib/onboarding.svelte';
   import { dailyStatus } from '../lib/progress';
   import { app } from '../lib/session.svelte';
-  import { quickStartBot } from '../lib/play.svelte';
+  import { continueSaved, quickStartBot, readSavedGame } from '../lib/play.svelte';
   import { continueRanked } from '../lib/ranked.svelte';
 
   const tr = $derived(t(prefs.lang));
@@ -36,6 +36,15 @@
           },
         ].filter((c) => !!c)
       : [],
+  );
+  // Gesicherte Partie: Gegner, Zugzahl, Format; kein automatischer Sprung hinein
+  const saved = readSavedGame()?.game;
+  const savedVs = $derived(
+    !saved ? '' : saved.campaign !== undefined ? tr.modeCampaignTitle + ' · ' + tr.againChapter + ' ' + (saved.campaign + 1)
+      : saved.bot?.id ? tr.againRematchVs + ' ' + botById(saved.bot.id).name : tr.modeLocalTitle,
+  );
+  const savedSub = $derived(
+    !saved ? '' : [tr.savedMove + ' ' + (Math.floor(saved.s.ply / 2) + 1), formatName(saved.format, prefs.lang), timeControlName(saved.tc, prefs.lang)].join(' · '),
   );
   const rematch = $derived(returning && app.lastBot ? botById(app.lastBot) : null);
   const hasAfter = $derived(!onb.skipped || again.length > 0 || !!rematch);
@@ -56,6 +65,11 @@
   <!-- Satzzeichen mit dem Wort zusammen (nowrap), sonst beginnt eine Zeile mit dem Komma -->
   <h1>{tr.homeH1Before}<span class="nw"><em class="evo">{tr.homeEvoPlural}</em>{tr.homeH1Mid.trimEnd()}</span>{tr.homeH1Mid.slice(tr.homeH1Mid.trimEnd().length)}<em class="hero">{tr.homeHeroPlural}</em>{tr.homeH1And}<span class="nw"><em class="champ">{tr.homeChampPlural}</em>{tr.homeH1After}</span></h1>
 
+  {#if saved}
+    <div class="opt">
+      <button type="button" class="mini" onclick={continueSaved}><span>{tr.continueSaved}</span><b>{savedVs}</b><small>{savedSub}</small></button>
+    </div>
+  {/if}
   {#if app.ongoing}
     <div class="opt">
       <button type="button" class="mini" onclick={continueRanked}><span>{tr.modeRankedTitle}</span><b>{tr.continueRanked}</b><small>{tr.continueRankedSub}</small></button>
