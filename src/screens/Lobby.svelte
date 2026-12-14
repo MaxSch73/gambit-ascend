@@ -156,13 +156,13 @@
 </section>
 
 <style>
-  .loadout-h { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
-  input { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px 12px; font-size: 16px; color: var(--ink); }
+  .loadout-h { font: 400 var(--fs-26)/1.2 var(--display); margin: 18px 0 6px; }
+  input { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px 12px; font-size: var(--fs-16); color: var(--ink); }
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
   .pick { max-width: 980px; margin: 0 auto; }
   .pick > p.muted { margin: 0 0 14px; }
   .muted { color: var(--muted); }
-  .cfg-val { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .cfg-val { font-size: var(--fs-15); font-weight: 600; color: var(--ink); }
   /* Online-Lobby Konfiguration */
   .lobby-cfg {
     display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-start;
@@ -173,27 +173,27 @@
     margin-top: 14px; padding: 14px 16px; border-radius: var(--r-s);
     background: var(--panel); border: 1px solid var(--line); border-color: color-mix(in srgb, var(--muted) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--muted) 10%, transparent), color-mix(in srgb, var(--muted) 10%, transparent));
   }
-  .fmt-note b { font-size: 16px; font-weight: 600; }
-  .fmt-note p { margin: 4px 0 0; font-size: 14px; }
+  .fmt-note b { font-size: var(--fs-16); font-weight: 600; }
+  .fmt-note p { margin: 4px 0 0; font-size: var(--fs-14); }
   .roombox {
     display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
     background: var(--panel); border-radius: var(--r-s); padding: 14px 18px; border: 1px solid var(--line);
   }
-  .code.opp { letter-spacing: 0; font-size: 24px; }
-  .code.opp span { color: var(--muted); font-size: 18px; }
-  .code { font: 600 30px/1.1 var(--ui); letter-spacing: .14em; font-variant-numeric: tabular-nums; }
+  .code.opp { letter-spacing: 0; font-size: var(--fs-26); }
+  .code.opp span { color: var(--muted); font-size: var(--fs-18); }
+  .code { font: 600 1.875rem/1.1 var(--ui); letter-spacing: .14em; font-variant-numeric: tabular-nums; }
   .share { display: grid; gap: 8px; flex: 1; min-width: 240px; max-width: 460px; }
-  .linkin { width: 100%; font-size: 13px; color: var(--muted); padding: 7px 10px; }
+  .linkin { width: 100%; font-size: var(--fs-13); color: var(--muted); padding: 7px 10px; }
   @media (pointer: coarse) { .linkin { min-height: 44px; } }
   .row.tight { margin-top: 0; gap: 8px; }
   .ib { display: inline-flex; align-items: center; gap: 8px; }
   .ico { display: inline-block; width: 16px; height: 16px; flex: none; }
-  .lobbystate { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 14px 0 4px; font-size: 14px; }
+  .lobbystate { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 14px 0 4px; font-size: var(--fs-14); }
   .neterr {
-    margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: 14px; line-height: 1.4;
+    margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.4;
     background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: var(--danger-ink);
   }
-  .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
+  .conn { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); color: var(--ink); white-space: nowrap; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
   .conn.ready i { background: var(--ok); }
   .conn.waiting i, .conn.connecting i { background: var(--evo); }
@@ -207,9 +207,9 @@
     .leave-below { display: block; margin-top: 12px; }
     .lobby-actions { align-items: stretch; }
     .start-pair { flex: 1; flex-wrap: nowrap; gap: 8px; min-width: 0; }
-    .start-pair .btn-primary { flex: 1 1 0; min-width: 0; padding: 0 8px; font-size: 15px; white-space: nowrap; }
+    .start-pair .btn-primary { flex: 1 1 0; min-width: 0; padding: 0 8px; font-size: var(--fs-15); white-space: nowrap; }
   }
-  .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: 13px; }
+  .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: var(--fs-13); }
   .wrow { display: flex; gap: 8px; flex-wrap: wrap; }
   .wrow input { flex: 1 1 200px; }
 </style>

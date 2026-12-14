@@ -56,7 +56,7 @@
   .nm { position: relative; display: flex; align-items: center; }
   .nm-btn {
     all: unset; cursor: pointer; box-sizing: border-box; min-height: 44px; padding: 0 12px; border-radius: var(--r-pill);
-    display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--muted);
+    display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-15); color: var(--muted);
     transition: background-color var(--dur-s) var(--ease), color var(--dur-s) var(--ease);
   }
   .nm-btn:hover, .nm-btn[aria-expanded='true'] { color: var(--ink); background: var(--panel); }

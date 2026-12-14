@@ -112,10 +112,10 @@
 </section>
 
 <style>
-  h2 { font: 400 18px/1.2 var(--display); margin: 0; }
+  h2 { font: 400 var(--fs-18)/1.2 var(--display); margin: 0; }
   .muted { color: var(--muted); }
   .rating { margin: -8px 0 0; }
-  .rating small { font-size: 13px; }
+  .rating small { font-size: var(--fs-13); }
   .cfg-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .bot-row { grid-column: 1 / -1; }
   .bots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -127,9 +127,9 @@
   .bot-card:hover { background: var(--panel-2); border-color: var(--muted); }
   .bot-card.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
   .bot-txt { display: grid; gap: 1px; min-width: 0; }
-  .bot-txt b { font-size: 15px; }
-  .bot-txt small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; line-height: 1.3; }
-  .bot-style { margin: 2px 0 0; font-size: 14px; }
+  .bot-txt b { font-size: var(--fs-15); }
+  .bot-txt small { font-size: var(--fs-12); color: var(--muted); overflow-wrap: anywhere; line-height: 1.3; }
+  .bot-style { margin: 2px 0 0; font-size: var(--fs-14); }
   @media (max-width: 640px) {
     .bots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }

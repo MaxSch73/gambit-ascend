@@ -25,6 +25,6 @@
 </div>
 
 <style>
-  .cfg-val { font-size: 14px; }
-  .hint { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+  .cfg-val { font-size: var(--fs-14); }
+  .hint { font-size: var(--fs-13); color: var(--muted); line-height: 1.35; }
 </style>

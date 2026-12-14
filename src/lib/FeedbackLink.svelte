@@ -22,7 +22,7 @@
 {/if}
 
 <style>
-  .fb-line { flex-basis: 100%; margin: 4px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+  .fb-line { flex-basis: 100%; margin: 4px 0 0; text-align: center; font-size: var(--fs-13); color: var(--muted); }
   .fb-line a { color: inherit; text-underline-offset: 3px; display: inline-block; padding: 6px 2px; }
   .fb-line a:hover { color: var(--ink); }
   @media (pointer: coarse) { .fb-line a { padding: 12px 4px; } }

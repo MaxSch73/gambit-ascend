@@ -53,5 +53,5 @@
 
 <style>
   .wait { max-width: 520px; margin: 60px auto; text-align: center; color: var(--muted); display: grid; gap: 16px; justify-items: center; }
-  .res { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; padding: 10px 18px; border-radius: var(--r-pill); background: var(--panel-2); border: 1px solid var(--line); font-size: 15px; z-index: 20; }
+  .res { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; padding: 10px 18px; border-radius: var(--r-pill); background: var(--panel-2); border: 1px solid var(--line); font-size: var(--fs-15); z-index: 20; }
 </style>

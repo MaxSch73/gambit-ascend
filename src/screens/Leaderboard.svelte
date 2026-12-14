@@ -37,15 +37,15 @@
 <style>
   /* Auf dem Handy scrollt nur die Tabelle seitlich, nicht die Seite; Namen brechen nicht in Riesenzeilen um */
   .lb-wrap { min-width: 0; overflow-x: auto; margin: 14px 0; }
-  .lb { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .lb { width: 100%; border-collapse: collapse; font-size: var(--fs-15); }
   .lb td:nth-child(2) { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
   .lb th, .lb td { white-space: nowrap; }
   .lb th, .lb td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
-  .lb th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .lb th { color: var(--muted); font-weight: 600; font-size: var(--fs-13); }
   .lb tr.me { background: var(--panel-2); }
   .muted { color: var(--muted); }
   @media (max-width: 640px) {
-    .lb { font-size: 14px; }
+    .lb { font-size: var(--fs-14); }
     .lb th, .lb td { padding: 7px 6px; }
   }
 </style>

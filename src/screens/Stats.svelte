@@ -74,13 +74,13 @@
 
 <style>
   .stats { max-width: 780px; margin: 0 auto; display: grid; gap: 10px; }
-  h1 { font: 400 24px/1.2 var(--display); margin: 18px 0 0; }
-  h2 { font-size: 16px; margin: 14px 0 0; }
-  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  h1 { font: 400 var(--fs-26)/1.2 var(--display); margin: 18px 0 0; }
+  h2 { font-size: var(--fs-16); margin: 14px 0 0; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--fs-15); }
   th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  th { color: var(--muted); font-weight: 600; font-size: var(--fs-13); }
   .muted { color: var(--muted); margin: 0; }
   .row { margin-top: 12px; }
-  button { border-radius: var(--r-s); padding: 10px 16px; font-size: 15px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--ink); }
+  button { border-radius: var(--r-s); padding: 10px 16px; font-size: var(--fs-15); cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--ink); }
   button:hover { background: var(--panel); }
 </style>

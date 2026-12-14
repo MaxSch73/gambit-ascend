@@ -69,7 +69,7 @@
 </section>
 
 <style>
-  h2 { font: 400 18px/1.2 var(--display); margin: 0; }
+  h2 { font: 400 var(--fs-18)/1.2 var(--display); margin: 0; }
   .qstatus { margin: 0; min-height: 1.4em; display: flex; align-items: center; gap: 8px; font-weight: 600; }
   .qstatus:not(:has(.dot)) { display: none; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--evo); animation: pulse calc(var(--dur-l) * 4) var(--ease) infinite; }
@@ -80,7 +80,7 @@
   .rating { margin: -8px 0 0; }
   .subpick { display: grid; gap: 10px; }
   .neterr {
-    margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: 14px; line-height: 1.4;
+    margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.4;
     background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: var(--danger-ink);
   }
 </style>

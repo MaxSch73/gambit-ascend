@@ -177,14 +177,14 @@
 {/if}
 
 <style>
-  h2 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h2 { font: 400 var(--fs-26)/1.2 var(--display); margin: 18px 0 6px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
   .muted { color: var(--muted); }
   .neterr {
-    margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: 14px; line-height: 1.4;
+    margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.4;
     background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: var(--danger-ink);
   }
-  .neterr.small { font-size: 13px; padding: 7px 10px; }
+  .neterr.small { font-size: var(--fs-13); padding: 7px 10px; }
   .result {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
     background: var(--panel); border: 1px solid var(--muted); border-radius: var(--r-m); padding: 16px 22px;
@@ -199,7 +199,7 @@
   @media (prefers-reduced-motion: reduce) {
     .result { animation: none; }
   }
-  .result h2 { margin: 0; font-size: 24px; padding: 0 22px; }
+  .result h2 { margin: 0; font-size: var(--fs-26); padding: 0 22px; }
   .result h2:focus { outline: none; }
   .result p { margin: 4px 0 0; color: var(--muted); }
   .result .row { justify-content: center; margin-top: 10px; gap: 8px; }
@@ -209,19 +209,19 @@
   .elo-line { color: var(--ink) !important; }
   .elo-line .up { color: var(--ok); }
   .elo-line .down { color: var(--danger-ink); }
-  .card-stats { margin: 12px auto 0; border-collapse: collapse; font-size: 13px; text-align: left; font-variant-numeric: tabular-nums; }
+  .card-stats { margin: 12px auto 0; border-collapse: collapse; font-size: var(--fs-13); text-align: left; font-variant-numeric: tabular-nums; }
   .card-stats th, .card-stats td { padding: 3px 8px; border-bottom: 1px solid var(--line); }
   .card-stats thead th { color: var(--muted); font-weight: 600; }
   .card-stats tbody th { color: var(--muted); font-weight: 500; }
   .result-main { display: grid; gap: 2px; width: 100%; margin-top: 14px; padding: 10px 16px; }
-  .result-main b { font-size: 18px; }
-  .result-main small { font-size: 12.5px; font-weight: 500; opacity: .75; }
+  .result-main b { font-size: var(--fs-18); }
+  .result-main small { font-size: var(--fs-13); font-weight: 500; opacity: .75; }
   .result-x {
     position: absolute; top: 6px; right: 8px; width: 30px; height: 30px; border: 0; background: none;
-    color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; border-radius: 4px;
+    color: var(--muted); font-size: var(--fs-22); line-height: 1; cursor: pointer; border-radius: 4px;
   }
   .result-x:hover { color: var(--ink); background: var(--panel-2); }
-  .ach-new { margin: 10px 0 0; font-size: 14px; color: var(--ink-2); }
-  .ach-new span { font: 700 12px var(--ui); color: var(--evo-hi); margin-right: 4px; }
+  .ach-new { margin: 10px 0 0; font-size: var(--fs-14); color: var(--ink-2); }
+  .ach-new span { font: 700 var(--fs-12) var(--ui); color: var(--evo-hi); margin-right: 4px; }
   .ach-new a { color: var(--muted); margin-left: 6px; }
 </style>

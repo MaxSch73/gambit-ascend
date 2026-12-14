@@ -55,13 +55,13 @@
 </div>
 
 <style>
-  h2 { font: 400 18px/1.2 var(--display); margin: 0; }
+  h2 { font: 400 var(--fs-18)/1.2 var(--display); margin: 0; }
   .muted { color: var(--muted); }
   /* Spiegel-Loadout Vorschau */
   /* Ohne eigenen Rahmen: die Karten sind die Kästen, die Überschrift gruppiert */
   .mirror-box { display: grid; gap: 12px; padding: 4px 0; }
   .mirror-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-  .mirror-head p { margin: 2px 0 0; font-size: 13.5px; }
+  .mirror-head p { margin: 2px 0 0; font-size: var(--fs-14); }
   .mirror-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .mcard {
     display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: var(--r-s);
@@ -71,12 +71,12 @@
   .mcard.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); }
   .mcard.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); }
   .mbody { display: grid; gap: 2px; min-width: 0; }
-  .mtag { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .mtag { font-size: var(--fs-12); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
   .mtag.evo { color: var(--evo-hi); }
   .mtag.hero { color: var(--hero-hi); }
   .mtag.champ { color: var(--champ-hi); }
-  .mbody b { font-size: 14.5px; font-weight: 600; }
-  .mbody small { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+  .mbody b { font-size: var(--fs-15); font-weight: 600; }
+  .mbody small { font-size: var(--fs-13); color: var(--muted); line-height: 1.35; }
   @media (max-width: 760px) {
     .mirror-grid { grid-template-columns: 1fr; }
   }

@@ -19,7 +19,7 @@
 </section>
 
 <style>
-  h1 { font: 400 24px/1.2 var(--display); margin: 18px 0 6px; }
+  h1 { font: 400 var(--fs-26)/1.2 var(--display); margin: 18px 0 6px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
   .muted { color: var(--muted); }
   /* Lokale Übergabe zwischen Weiß und Schwarz */

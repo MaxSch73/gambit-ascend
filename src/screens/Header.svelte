@@ -115,14 +115,14 @@
 
 <style>
   .top { position: relative; z-index: 30; min-height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 20px; border-bottom: 1px solid var(--line); }
-  .logo { all: unset; cursor: pointer; display: inline-block; padding: 11px 0; font: 400 22px/22px var(--display); white-space: nowrap; margin-right: 14px; }
+  .logo { all: unset; cursor: pointer; display: inline-block; padding: 11px 0; font: 400 var(--fs-22)/1 var(--display); white-space: nowrap; margin-right: 14px; }
   .logo.static { cursor: default; }
   .logo:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 3px; border-radius: 3px; }
   .logo em { font-style: normal; color: var(--evo-hi); }
   .grps { display: flex; gap: 2px; align-items: center; }
   .lk {
     position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--r-pill);
-    text-decoration: none; font-size: 15px; color: var(--muted); transition: background-color var(--dur-s) var(--ease), color var(--dur-s) var(--ease);
+    text-decoration: none; font-size: var(--fs-15); color: var(--muted); transition: background-color var(--dur-s) var(--ease), color var(--dur-s) var(--ease);
   }
   .lk:hover { color: var(--ink); background: var(--panel); }
   .lk.cur { color: var(--ink); }
@@ -130,7 +130,7 @@
   .sp { flex: 1; }
   .tools { display: flex; align-items: center; gap: 2px; }
   .tool {
-    all: unset; cursor: pointer; box-sizing: border-box; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: var(--r-pill); color: var(--muted); font-size: 14px;
+    all: unset; cursor: pointer; box-sizing: border-box; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: var(--r-pill); color: var(--muted); font-size: var(--fs-14);
     display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background-color var(--dur-s) var(--ease), color var(--dur-s) var(--ease);
   }
   .tool:hover { color: var(--ink); background: var(--panel); }
@@ -138,8 +138,8 @@
   .acct { border: 2px solid var(--line); color: var(--ink); }
   .acct b { margin-left: 2px; }
   .ico { display: inline-block; width: 18px; height: 18px; flex: none; }
-  .tools :global(.nm-btn) { font-size: 14px; }
-  .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; margin-right: 6px; }
+  .tools :global(.nm-btn) { font-size: var(--fs-14); }
+  .conn { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); color: var(--ink); white-space: nowrap; margin-right: 6px; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
   /* Punktfarbe trägt den Zustand, der Text daneben (bzw. title/aria auf dem Handy) sagt ihn in Worten */
   .conn.ready i { background: var(--ok); }
@@ -150,14 +150,14 @@
   :global(.menu a:hover), :global(.menu a:focus-visible) { background: var(--panel-2); outline: none; }
   :global(.menu a:focus-visible) { box-shadow: inset 0 0 0 2px var(--evo-hi); }
   :global(.menu a[aria-current='page']) { background: color-mix(in srgb, var(--evo) 14%, transparent); color: var(--ink); }
-  :global(.menu a b) { font-weight: 600; font-size: 15px; }
-  :global(.menu a small) { grid-column: 1; color: var(--muted); font-size: 13px; line-height: 1.35; }
-  :global(.menu a i) { grid-row: 1 / 3; grid-column: 2; font-size: 12px; font-style: normal; color: var(--evo-hi); }
+  :global(.menu a b) { font-weight: 600; font-size: var(--fs-15); }
+  :global(.menu a small) { grid-column: 1; color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
+  :global(.menu a i) { grid-row: 1 / 3; grid-column: 2; font-size: var(--fs-12); font-style: normal; color: var(--evo-hi); }
   @media (max-width: 720px) {
     .top { padding: 0 10px 0 14px; gap: 2px; }
     .grps { display: none; }
     .lbl { display: none; }
-    .logo { font-size: 19px; margin-right: 4px; }
+    .logo { font-size: var(--fs-18); margin-right: 4px; }
     .tool { padding: 0 8px; min-width: 44px; }
     /* In Partie, Draft und Lobby fehlt die Tab-Leiste, dafür steht das Einstellungs-Symbol oben: Anmelden ist dort entbehrlich. */
     .ingame .acct { display: none; }
@@ -165,7 +165,7 @@
   /* Schmale Handys (375 px) mit Verbindungspunkt: Logo und Abstände etwas enger, damit „Regeln“ ganz sichtbar bleibt */
   @media (max-width: 420px) {
     .top { padding: 0 6px 0 12px; }
-    .logo { font-size: 17px; margin-right: 2px; }
+    .logo { font-size: var(--fs-18); margin-right: 2px; }
     .tool, .tools :global(.nm-btn) { padding: 0 6px; }
   }
 </style>

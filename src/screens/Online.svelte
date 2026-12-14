@@ -43,19 +43,19 @@
 
 <style>
   .on { max-width: 760px; }
-  h2 { font: 400 22px/1.2 var(--display); margin: 0; }
+  h2 { font: 400 var(--fs-22)/1.2 var(--display); margin: 0; }
   p { margin: 0; }
   .muted { color: var(--muted); }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; }
   .card { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: var(--r-l); background: var(--panel); border: 1px solid var(--line); }
-  .card label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-  input { min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); border: 2px solid var(--muted); background: var(--table); color: var(--ink); font-size: 16px; width: 100%; }
+  .card label { display: grid; gap: 4px; font-size: var(--fs-13); color: var(--muted); }
+  input { min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); border: 2px solid var(--muted); background: var(--table); color: var(--ink); font-size: var(--fs-16); width: 100%; }
   input[aria-invalid='true'] { border-color: var(--champ-hi); }
-  .err { min-height: 1.5em; font-size: 14px; color: var(--champ-hi); }
+  .err { min-height: 1.5em; font-size: var(--fs-14); color: var(--champ-hi); }
   /* Beide Karten: Knopf unten bündig, nur „Raum erstellen“ ist die Hauptaktion der Seite */
   .card > :is(.btn-primary, .btn-ghost) { align-self: flex-start; }
   .card > :is(.btn-primary, .btn-ghost):last-child { margin-top: auto; }
   .back { justify-self: start; }
-  .legal { font-size: 13px; color: var(--muted); }
+  .legal { font-size: var(--fs-13); color: var(--muted); }
   @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } }
 </style>
