@@ -223,6 +223,9 @@ export function formatResultReason(r: GameResult, lang: Lang): string {
 const DE = {
   brand: 'Gambit',
   title: 'Gambit Ascend',
+  docGame: 'Partie',
+  docWatch: 'Zuschauen',
+  docReplay: 'Analyse',
   white: 'Weiß',
   black: 'Schwarz',
   defaultPlayer: 'Spieler',
@@ -633,6 +636,7 @@ const DE = {
 
   // Brett
   boardAria: 'Schachbrett',
+  sqTarget: 'Zug möglich',
   cancelPromoAria: 'Umwandlung abbrechen',
 
   // Picker
@@ -736,6 +740,9 @@ export type Dict = Record<DictKey, string>;
 const EN: Dict = {
   brand: 'Gambit',
   title: 'Gambit Ascend',
+  docGame: 'Game',
+  docWatch: 'Watching',
+  docReplay: 'Analysis',
   white: 'White',
   black: 'Black',
   defaultPlayer: 'Player',
@@ -1146,6 +1153,7 @@ const EN: Dict = {
 
   // Board
   boardAria: 'Chessboard',
+  sqTarget: 'move possible',
   cancelPromoAria: 'Cancel promotion',
 
   // Picker

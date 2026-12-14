@@ -370,8 +370,11 @@
   const tr = $derived(t(prefs.lang));
   const label = (sq: number) => {
     const p = s.board[sq];
-    return sqName(sq) + (p ? ', ' + pieceWithColor(p.c, p.k, prefs.lang) : '');
+    const target = abil ? abilTo.has(sq) : moveTo.has(sq);
+    return sqName(sq) + (p ? ', ' + pieceWithColor(p.c, p.k, prefs.lang) : '') + (target ? ', ' + tr.sqTarget : '');
   };
+  /** Eigene, wählbare Figuren sind Schalter (gewählt oder nicht); andere Felder melden keinen Schaltzustand. */
+  const pressed = (sq: number) => (sel === sq ? true : canAct && s.board[sq]?.c === me ? false : undefined);
   const promoKind = (a: Action) => (a as { promo: Kind }).promo;
 </script>
 
@@ -412,6 +415,7 @@
         class:spot-hero={spot?.slot === 'hero' && spot.squares.includes(sq)}
         class:spot-champ={spot?.slot === 'champ' && spot.squares.includes(sq)}
         aria-label={label(sq)}
+        aria-pressed={pressed(sq)}
         onfocus={() => (focusSq = sq)}
         onkeydown={(e) => sqKey(e, sq)}
         onclick={(e) => e.detail === 0 && press(sq)}

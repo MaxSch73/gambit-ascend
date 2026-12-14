@@ -81,11 +81,12 @@
 </script>
 
 {#snippet list()}
-  <ul>
+  <!-- Auswahlliste: Fokus (Pfeiltasten über roving.ts) hebt die Figuren der Karte auf dem Brett hervor -->
+  <ul role="listbox" aria-label="{tr.cardsHeading}: {name}">
     {#each cards as card (card.slot)}
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <li
         class="card {card.slot}" class:on={card.on} class:off={card.off} tabindex="0"
+        role="option" aria-selected="false"
         onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
         onfocus={() => spot(card)} onblur={() => spot(null)}
       >
@@ -170,7 +171,8 @@
     background: var(--panel); border: 1px solid var(--line);
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
-  .card:hover, .card:focus-visible { background: var(--panel-2); outline: none; border-right-color: var(--muted); border-top-color: var(--muted); border-bottom-color: var(--muted); }
+  .card:hover, .card:focus-visible { background: var(--panel-2); border-right-color: var(--muted); border-top-color: var(--muted); border-bottom-color: var(--muted); }
+  .card:focus-visible { outline-offset: -2px; } /* globaler Ring, nach innen: die Liste schneidet außen ab */
   .card.evo { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); } .card.evo .ic { color: var(--evo-hi); }
   .card.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .card.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
   .card.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .card.champ .ic { color: var(--ink-dark); --icon-rim: var(--champ-hi); }

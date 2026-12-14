@@ -37,12 +37,15 @@ try {
     await page.getByRole('button', { name: 'Partie starten' }).click(); // Startseite: Bot vorgewählt, Karten Standardauswahl, zwei Klicks genügen
     await square(page, 'e2').waitFor();
     const before = await boardText(page);
-    await move(page, 'e2', 'e4');
-    await page.waitForFunction(() => document.querySelector('.board [aria-label^="e4"]')?.getAttribute('aria-label')?.includes(','));
+    await square(page, 'e2').click();
+    assert.equal(await square(page, 'e2').getAttribute('aria-pressed'), 'true', 'Auswahl wird nicht gemeldet');
+    assert.match((await square(page, 'e4').getAttribute('aria-label')) ?? '', /Zug möglich/, 'Zielfeld wird nicht gemeldet');
+    await square(page, 'e4').click();
+    await page.waitForFunction(() => /^e4, (?!Zug möglich)/.test(document.querySelector('.board [aria-label^="e4"]')?.getAttribute('aria-label') ?? ''));
     const afterMine = await boardText(page);
     assert.notEqual(afterMine, before, 'eigener Zug kam nicht aufs Brett');
     await page.waitForFunction((prev) => [...document.querySelectorAll('.board [aria-label]')].map((e) => e.getAttribute('aria-label')).join('|') !== prev, afterMine, { timeout: 15_000 });
-    console.log('ok Bot-Partie: Zug und Antwort');
+    console.log('ok Bot-Partie: Zug und Antwort, Auswahl und Zielfeld werden gemeldet');
 
     // Gesicherte Partie: neu laden, kein Sprung in die Partie, „Partie fortsetzen“ bringt dasselbe Brett zurück
     const afterBot = await boardText(page);
@@ -181,8 +184,11 @@ try {
     const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
     const page = watch(await ctx.newPage(), 'basics');
     await page.goto(base + '#learn');
+    await page.waitForFunction(() => document.title === 'Lernen – Gambit Ascend');
     await page.getByRole('link', { name: /Grundkurs/ }).first().click();
     await page.waitForURL(/#puzzles\/basics/);
+    await page.waitForFunction(() => document.title === 'Grundkurs – Gambit Ascend' && document.activeElement?.tagName === 'H1');
+    console.log('ok Dokumenttitel folgt der Route, Fokus auf der Überschrift');
     await page.getByRole('button', { name: 'Ausprobieren' }).click();
     await square(page, 'e2').waitFor();
     await move(page, 'e2', 'e4');

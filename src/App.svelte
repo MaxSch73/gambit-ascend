@@ -14,6 +14,7 @@
   import { cancelQueue, initRankedEffects, openLeaderboard } from './lib/ranked.svelte';
   import { formatHash, parseHash, type Route } from './lib/route';
   import { installRoving } from './lib/roving';
+  import { docTitle } from './lib/ui';
   import Header from './screens/Header.svelte';
   import TabBar from './screens/TabBar.svelte';
   import Settings from './screens/Settings.svelte';
@@ -60,7 +61,6 @@
   $effect(() => {
     const l = prefs.lang;
     document.documentElement.lang = l;
-    document.title = t(l).title;
     // Das erste Tag ohne lang-Attribut ist die deutsche Vorgabe; die Laufzeit-Sprache überschreibt es.
     document.querySelector('meta[name="description"]')?.setAttribute('content', t(l).metaDescription);
     if (l !== prevLang) {
@@ -94,10 +94,31 @@
     document.documentElement.classList.toggle('focus', prefs.focus && (app.screen === 'game' || app.screen === 'replay'));
   });
 
-  // Neuer Bildschirm beginnt oben (sonst bleibt die Scrollposition der Startseite stehen)
+  // Dokumenttitel nennt die aktuelle Seite (Route und Sprache)
   $effect(() => {
     void app.screen;
+    void app.puzzleMode;
+    document.title = docTitle(routeOfScreen(), prefs.lang);
+  });
+
+  // Neuer Bildschirm beginnt oben (sonst bleibt die Scrollposition der Startseite stehen).
+  // Nach einem Wechsel bekommt die Überschrift den Fokus (Screenreader sagen die Seite an); beim Öffnen der App nicht.
+  // Nachgeladene Bildschirme haben ihre h1 erst nach dem Import, daher kurz warten.
+  let firstScreen = true;
+  $effect(() => {
+    void app.screen;
+    void app.puzzleMode;
     window.scrollTo(0, 0);
+    if (firstScreen) { firstScreen = false; return; }
+    let tries = 0;
+    const id = setInterval(() => {
+      const h1 = document.querySelector<HTMLElement>('main h1');
+      if (h1 || ++tries > 40) clearInterval(id);
+      if (!h1) return;
+      if (!h1.hasAttribute('tabindex')) h1.tabIndex = -1;
+      h1.focus({ preventScroll: true });
+    }, 50);
+    return () => clearInterval(id);
   });
 
   // Tischfarbe folgt dem Brett-Theme (Variablen in app.css)

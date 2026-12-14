@@ -8,7 +8,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, replayStates, lastActionKind,
-  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, type Drawing,
+  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, docTitle, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -553,6 +553,23 @@ test('Vorzug: nur Figurenzüge vormerken, nach der Antwort einlösen oder verwer
   const L = legalActions(pr);
   assert.equal((resolvePremove(L, { t: 'move', from: sq('b7'), to: sq('b8') }) as any)?.promo, 'q');
   assert.equal((resolvePremove(L, { t: 'move', from: sq('b7'), to: sq('b8'), promo: 'n' }) as any)?.promo, 'n');
+});
+
+test('Dokumenttitel nennt die Seite, in beiden Sprachen', () => {
+  assert.equal(docTitle({ kind: 'home' }, 'de'), 'Gambit Ascend');
+  assert.equal(docTitle({ kind: 'menu', page: 'puzzles', mode: 'all' }, 'de'), 'Rätsel – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'menu', page: 'puzzles', mode: 'daily' }, 'de'), 'Tagesrätsel – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'menu', page: 'puzzles', mode: 'all' }, 'en'), 'Puzzles – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'menu', page: 'settings', mode: 'all' }, 'en'), 'Settings – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'room', code: 'abc123' }, 'de'), 'Raum abc123 – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'play' }, 'de'), 'Partie – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'replay', hash: '#replay=x' }, 'en'), 'Analysis – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'watch', code: 'abcd' }, 'de'), 'Zuschauen – Gambit Ascend');
+  const pages = ['localSetup', 'botSetup', 'campaign', 'queue', 'leaderboard', 'puzzles', 'learn', 'settings', 'online', 'stats'] as const;
+  for (const lang of ['de', 'en'] as const) {
+    const titles = pages.map((page) => docTitle({ kind: 'menu', page, mode: 'all' }, lang));
+    assert.equal(new Set(titles).size, pages.length, 'jede Seite eigener Titel');
+  }
 });
 
 console.log(count + ' UI-Tests bestanden');
