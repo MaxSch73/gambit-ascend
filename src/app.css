@@ -34,6 +34,8 @@
   --bar: 57px;
   /* Radien: klein (Felder, Pillen), mittel (Karten, Zeilen), groß (Panels), Pille */
   --r-s: 6px; --r-m: 12px; --r-l: 16px; --r-pill: 99px;
+  /* Schrift-Skala in rem (Name = px bei 16 px Basis), folgt der Browser-Schriftgröße; Stufen und Ausnahmen in DESIGN.md › Typography */
+  --fs-12: .75rem; --fs-13: .8125rem; --fs-14: .875rem; --fs-15: .9375rem; --fs-16: 1rem; --fs-18: 1.125rem; --fs-22: 1.375rem; --fs-26: 1.625rem;
   color-scheme: dark;
 }
 
@@ -52,11 +54,11 @@ html[data-board='tournament'] { --table: #13201a; --panel: #1a2b22; --panel-2: #
 @media (max-width: 720px) {
   main:not(.play) :where(.pill, .preset, .opt, .btn, .ghost, .btn-sm, .back-btn, .sm-btn, .seg-card) { min-height: 44px; }
 }
-html, body { margin: 0; background: var(--table) radial-gradient(ellipse 60% 50% at 50% 0%, #4a2a4f66, transparent 70%) no-repeat; color: var(--ink); font: 16px/1.5 var(--ui); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+html, body { margin: 0; background: var(--table) radial-gradient(ellipse 60% 50% at 50% 0%, #4a2a4f66, transparent 70%) no-repeat; color: var(--ink); font: 100%/1.5 var(--ui); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 h1, h2, h3 { font-family: var(--display); font-weight: 400; text-wrap: balance; }
 p { text-wrap: pretty; }
 ::placeholder { color: var(--muted); opacity: 1; }
-body { margin: 0; background: var(--table); color: var(--ink); font: 16px/1.5 var(--ui); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--table); color: var(--ink); -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
 /* Grundübergang für alles Anklickbare, damit kein Hover springt. :where hält die Spezifität bei 0, eigene transition-Regeln gewinnen.
