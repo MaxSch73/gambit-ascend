@@ -28,6 +28,8 @@ jobs:
       # Typprüfung der .svelte-Dateien; per npx, weil svelte-check als Peer noch TypeScript < 7 verlangt
       - run: npx --yes svelte-check@4.7.9 --threshold error
       - run: npm test
+      # Edge Function mit dem aktuellen src/core (scripts/sync-functions.ts) typprüfen
+      - run: npm run fn:check
       # Sperre: bricht ab, wenn das Live-Schema Spalten/RPCs nicht hat, die die App braucht (scripts/schema-check.ts).
       # Dann supabase/schema.sql ausführen und den Workflow neu starten.
       - run: npm run schema-check

@@ -6,14 +6,14 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - `src/core/chess.ts`: gesamte Spiellogik inkl. Karten (`EVOS`, `HEROES`, `CHAMPS`). Kein DOM, kein Zufall, keine Uhrzeit: beide Spieler rechnen online dieselbe Partie.
 - `src/net.ts`: trystero (WebRTC) bzw. `BroadcastChannel` mit `?net=local`.
 - `src/App.svelte` (Kopf, Hash-Router-Verdrahtung), `src/screens/` (ein Bildschirm pro Datei), `src/Board.svelte` (Brett, Fähigkeiten), `src/Picker.svelte` (Loadout-Wahl).
-- `src/lib/session.svelte.ts` (gemeinsamer Zustand `app`), `play.svelte.ts` (lokal, Bot, Draft, Zugabwicklung), `online.svelte.ts` (Raum öffnen/verlassen, Übergabe-Link) mit `room.ts` (Verbindung, Commit-Reveal, Wiederaufnahme, alle Netz-Nachrichten), `ranked.svelte.ts` (Warteschlange, signierte Züge), `route.ts` (Hash-Router, reine Funktionen).
-- `tests/engine.test.ts`: Tests mit `node:assert`, ohne Framework. Online-Abläufe mit zwei Räumen (`src/lib/room.ts`): `tests/room.test.ts`.
+- `src/lib/session.svelte.ts` (gemeinsamer Zustand `app`), `match.ts` (Partie-Sitzung: jeder Zug, Uhr, Flagge, Partieende, ohne Svelte), `play.svelte.ts` (lokal, Bot, Draft), `online.svelte.ts` (Raum öffnen/verlassen, Übergabe-Link) mit `room.ts` (Verbindung, Commit-Reveal, Wiederaufnahme, alle Netz-Nachrichten), `ranked.svelte.ts` (Warteschlange, signierte Züge), `route.ts` (Hash-Router, reine Funktionen).
+- `tests/*.test.ts`: Tests mit `node:assert`, ohne Framework; `npm test` (`tests/run.ts`) führt jede Datei aus. Online-Abläufe mit zwei Räumen (`src/lib/room.ts`): `tests/room.test.ts`.
 - `supabase/schema.sql` ist idempotent und wird immer ganz im SQL Editor ausgeführt; Prüfschritte je Änderung in `docs/SUPABASE-CHECKLIST.md`. Ohne Datenbank prüfbar: `tests/db.test.ts` führt es in PGlite (echtes Postgres) zweimal aus und macht Rechte-Proben; neue Rechte dort mit einer Probe absichern. Das Deploy bricht ab, solange das Live-Schema Spalten oder RPCs nicht hat, die der Code liest (`scripts/schema-check.ts`).
 - `supabase/functions/ranked/`: Edge Function für gewertete Partien. Signaturen prüft `store()` dort, nicht `judge`; Doppel-Signaturen erkennt `mergeRecords` in `src/core/ranked.ts`. Code aus `src/core` kommt über `scripts/sync-functions.ts` hinein: braucht sie ein neues Modul, dort eintragen.
 
 ## Regeln
 - Eingaben vom Netz sind fremd: nur über `play()` bzw. `sanitizeLoadout()` übernehmen, nie direkt (Netz-Handler stehen in `room.ts`).
-- Neue Karte = Eintrag in `EVOS`/`HEROES`/`CHAMPS` plus Logik in `attacks`/`pseudoMoves`/`abilityActions`/`perform` plus Test.
+- Neue Karte = Eintrag in `EVOS`/`HEROES`/`CHAMPS` plus Logik in `covers`/`pseudoMoves`/`heroTargets`/`abilityActions`/`perform` plus Test.
 - Kartentexte im Spiel kommen aus `chess.ts`; README nennt keine Werte, sondern verweist dorthin.
 - Sicherheit bei Netz und Datenbank: `CODING_STANDARDS.md` (Implementer beachten, Reviewer prüfen dagegen).
 
@@ -22,6 +22,8 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - Skills, die Branches oder Worktrees vorsehen (z. B. `/implement-spec`), laufen hier nacheinander direkt auf `main`.
 - Vor dem Push die Prüfbefehle unten laufen lassen, denn jeder Push auf `main` geht sofort live.
 - Vor dem Arbeiten `git pull`, damit kein Agent auf einem alten Stand aufsetzt. `.claude/` wird nicht committet.
+- Parallele Agenten arbeiten je in einem eigenen Klon. Committet werden nur eigene Änderungen: vor `git add <datei>` deren `git diff` ansehen.
+- Refactors über mehrere Dateien vor dem Push mit `/code-review` prüfen.
 
 ## Prüfbefehle (vor „fertig“)
 ```
@@ -30,7 +32,7 @@ npx --yes svelte-check@4.7.9 --threshold error
 npm test
 npm run build
 ```
-`npm test` bricht beim ersten Fehler ab: dann jede `tests/*.test.ts` einzeln laufen lassen. Vor dem Push zusätzlich `npm run smoke`.
+Vor dem Push zusätzlich `npm run smoke`.
 Oberfläche im Browser prüfen: `npx vite preview`, zwei Tabs mit `?net=local` für den Online-Ablauf.
 
 ## Agent skills
