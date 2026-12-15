@@ -48,7 +48,7 @@
     width: min(100%, 560px); max-height: 82dvh; display: flex; flex-direction: column;
     background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l) var(--r-l) 0 0;
     padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -16px 40px rgb(var(--black-rgb) / .5);
-    animation: up var(--dur-m, 200ms) var(--ease) backwards;
+    animation: up var(--dur-m) var(--ease) backwards;
   }
   @keyframes up { from { translate: 0 30px; opacity: 0; } }
   :global(.no-motion) .sheet { animation: none; }

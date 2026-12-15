@@ -128,6 +128,8 @@
   }
   @keyframes react-fade { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
   :global(.no-motion) .react { animation: none; }
+  /* ohne Animation bliebe die Blase im Endzustand des Ausblendens (unsichtbar): stehen lassen */
+  @media (prefers-reduced-motion: reduce) { .react { animation: none; } }
 
   .clock {
     flex: none; font: 600 var(--fs-15)/1 var(--ui); color: var(--muted); padding: 6px 8px; border-radius: var(--r-xs);
