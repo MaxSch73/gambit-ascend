@@ -8,7 +8,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, replayStates, lastActionKind,
-  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, docTitle, type Drawing,
+  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, docTitle, puzzleTitle, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -570,6 +570,17 @@ test('Dokumenttitel nennt die Seite, in beiden Sprachen', () => {
     const titles = pages.map((page) => docTitle({ kind: 'menu', page, mode: 'all' }, lang));
     assert.equal(new Set(titles).size, pages.length, 'jede Seite eigener Titel');
   }
+});
+
+
+test('puzzleTitle: ungelöst nur der Kartenteil, gelöst und Kartenkurs voll, ohne Doppelpunkt ganz', () => {
+  assert.equal(puzzleTitle('Veteran: Der Seitenschritt', 'all', false), 'Veteran');
+  assert.equal(puzzleTitle('Taktik: Seher', 'rush', false), 'Taktik');
+  assert.equal(puzzleTitle('Veteran: Der Seitenschritt', 'daily', false), 'Veteran');
+  assert.equal(puzzleTitle('Veteran: Der Seitenschritt', 'all', true), 'Veteran: Der Seitenschritt');
+  assert.equal(puzzleTitle('Veteran: Der Seitenschritt', 'tutorial', false), 'Veteran: Der Seitenschritt');
+  assert.equal(puzzleTitle('Schlagen', 'basics', false), 'Schlagen');
+  assert.equal(puzzleTitle('Kundschafter und Rammbock', 'all', false), 'Kundschafter und Rammbock');
 });
 
 console.log(count + ' UI-Tests bestanden');

@@ -6,7 +6,7 @@
   import { BASICS_KEY, BASICS_TASKS, lessonStartingWith } from './lib/basics';
   import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, type CardSlot, type Puzzle } from './lib/puzzles';
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, nextStreak, rushOrder } from './lib/rushPuzzles';
-  import { abilityClick, abilityHint, gameEvents, lastActionKind, selection } from './lib/ui';
+  import { abilityClick, abilityHint, gameEvents, lastActionKind, puzzleTitle, selection } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
   import {
     champCopy,
@@ -96,6 +96,8 @@
   const hintMsg = $derived(canAct && sel !== null && !abil ? abilityHint(s, sel, legal, prefs.lang) : null);
 
   const aimText = $derived(pick.aim ? tr[pick.aim] : '');
+  // Motiv erst nach dem Lösen zeigen (Titel „Karte: Motiv“)
+  const shownTitle = $derived(puzzleTitle(puzzle.title[prefs.lang], mode, isSolvedEver || feedback === 'solved'));
 
   const slotIcon = (slot: CardSlot): IconName =>
     slot === 'evo' ? 'chevron' : slot === 'hero' ? 'diamond' : 'crown';
@@ -378,7 +380,7 @@
         </div>
       {:else if puzzle.generic}
         <div class="card-box">
-          <h2>{puzzle.title[prefs.lang]}</h2>
+          <h2>{shownTitle}</h2>
           <p class="prompt">{puzzle.prompt[prefs.lang]}</p>
         </div>
       {:else}
@@ -397,7 +399,7 @@
                 </span>
               {/if}
             </div>
-            <h2>{puzzle.title[prefs.lang]}</h2>
+            <h2>{shownTitle}</h2>
           </div>
         </div>
         <p class="prompt">{puzzle.prompt[prefs.lang]}</p>
@@ -533,8 +535,9 @@
   }
 
   .pz-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .pz-title-wrap { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
-  .pz-title-wrap h1 { margin: 0; font: 400 var(--fs-22)/1.2 var(--display); }
+  /* Kopf wie .page > h1 (app.css): große Anzeigeschrift, Fortschritt als Zusatz daneben */
+  .pz-title-wrap { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-right: auto; }
+  .pz-title-wrap h1 { margin: 0; font: 400 clamp(1.75rem, 3vw, 2.5rem)/1.1 var(--display); }
   .pz-prog {
     font-size: var(--fs-13); color: var(--muted); padding: 2px 8px; white-space: nowrap;
     border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel);
@@ -679,10 +682,22 @@
     /* Rätselleiste bleibt einzeilig (scrollt), damit die Brett-Höhe stimmt */
   }
 
+  /* Einspaltig: Aktionsreihe direkt unter dem Brett, darunter die Karteninfo */
+  @media (max-width: 779px) {
+    .ctl { order: -1; margin-top: 0; }
+  }
+
   @media (max-width: 480px) {
     .pz-page { padding: 10px 10px 20px; }
     .workspace { --bs: 100%; }
     .aim kbd { display: none; }
+    /* Chips umbrechen statt abzuschneiden; Brett randlos in voller Breite */
+    .strip { flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; }
+    .pill { flex: 0 1 auto; min-width: 0; min-height: 30px; padding: 0 8px; }
+    .pill .pn { overflow: hidden; text-overflow: ellipsis; }
+    .board-col { margin-inline: -24px; width: auto; } /* main 14 px + pz-page 10 px */
+    .ctl .btn { padding: 0 8px; }
+    .strip { order: 1; }
   }
   @media (pointer: coarse) and (min-height: 520px) { .btn, .btn.sm { min-height: 44px; } }
 </style>

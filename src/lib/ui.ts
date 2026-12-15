@@ -382,3 +382,9 @@ export function docTitle(r: Route, lang: Lang): string {
     : tr.docGame;
   return page ? `${page} – ${tr.title}` : tr.title;
 }
+
+/** Rätseltitel „Karte: Motiv“: vor dem Lösen nur der Kartenteil, damit das Motiv nicht verraten wird; der Kartenkurs zeigt alles. */
+export function puzzleTitle(title: string, mode: PuzzleMode, solved: boolean): string {
+  const i = title.indexOf(':');
+  return solved || i < 0 || mode === 'tutorial' || mode === 'basics' ? title : title.slice(0, i);
+}
