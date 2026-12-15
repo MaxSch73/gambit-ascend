@@ -155,7 +155,7 @@ Dunkelviolette Flächen in drei Stufen, Elfenbein als Schrift, drei Mechanik-Far
 ### Skala
 Schriftgrößen kommen aus den Tokens `--fs-12`, `--fs-13`, `--fs-14`, `--fs-15`, `--fs-16`, `--fs-18`, `--fs-22`, `--fs-26` in `src/app.css` (`:root`). Sie sind in rem angegeben, der Name nennt die Größe in px bei 16 px Basis. Die Wurzel-Schriftgröße steht auf 100 %, so übernimmt die App die Schriftgröße des Browsers. Neue Angaben nehmen die nächste Stufe statt eines px-Werts, nichts liegt unter `--fs-12`. Halbe Pixel runden auf, damit nichts kleiner wird. Größer als die Skala sind nur Display-Angaben, direkt in rem: Seitentitel (meist mit `clamp`), Raumcode der Lobby und die Ergebniszahl im Rush (`3rem`).
 
-**Ausnahmen:** Brettkoordinaten und das Fähigkeits-Badge auf dem Brett skalieren mit der Feldgröße (`cqw`), nicht mit der Schrift-Skala, und sind mindestens 11px groß (`.coord` in `src/Board.svelte`, `.b .n` in `src/lib/PieceView.svelte`).
+**Ausnahmen:** Brettkoordinaten und das Fähigkeits-Badge auf dem Brett skalieren mit der Feldgröße (`cqw`), nicht mit der Schrift-Skala, und sind mindestens 11px groß (`.coord` in `src/Board.svelte`, `.b .n` in `src/lib/PieceView.svelte`). `tests/fontScale.test.ts` prüft die Skala und führt alle Ausnahmen mit Grund (dazu die Glyphe im Bot-Porträt, ein SVG, das mit seiner viewBox skaliert).
 
 ## Layout
 
