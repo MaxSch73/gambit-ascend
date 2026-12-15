@@ -230,7 +230,7 @@
 
 <Header />
 
-<main class:play={app.screen === 'game' || app.screen === 'replay'} class:tabs={!BUSY_SCREENS.includes(app.screen)}>
+<main class:play={app.screen === 'game' || app.screen === 'replay'} class:tabs={!isBusyScreen(app.screen)}>
   {#if app.handoverError}
     <p class="lazy-err" role="alert">{tr[app.handoverError]} <button type="button" onclick={() => (app.handoverError = null)}>{tr.handoverClose}</button></p>
   {/if}

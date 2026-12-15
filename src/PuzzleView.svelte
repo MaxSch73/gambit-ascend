@@ -389,7 +389,7 @@
           </p>
         {:else if canAct && selKind && (heroHere.length || champHere.length)}
           {#if heroHere.length}
-            {@const h = heroCopy(selKind, prefs.lang)!}
+            {@const h = cardInfo('hero', selKind, prefs.lang)}
             <button
               type="button"
               class="ab hero"
@@ -404,7 +404,7 @@
             </button>
           {/if}
           {#if champHere.length}
-            {@const c = champCopy(selKind as 'k' | 'q', prefs.lang)}
+            {@const c = cardInfo('champ', selKind, prefs.lang)}
             <button
               type="button"
               class="ab champ"

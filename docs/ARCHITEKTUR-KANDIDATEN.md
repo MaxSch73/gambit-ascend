@@ -42,9 +42,9 @@ Hot Spots nach den Commits seit Oktober: `Game.svelte`, `play.svelte.ts`, `room.
 
 `premoveTargets(s, me)` und `resolvePremove(legal, p)` in `src/lib/ui.ts`, vorher als `$derived` und `$effect` in `Game.svelte`. Test in `tests/ui.test.ts`.
 
-### 10. Abrechnung nach Partieende (zurückgestellt)
+### 10. Abrechnung nach Partieende (umgesetzt 15.12.2026 in Runde 4, Kandidat 16)
 
-Bot-Elo, Erfolge und Kampagne sind drei Effekte in `play.svelte.ts` mit je eigenem „nur einmal“-Merker. Die Bausteine (`rateVsBot`, `updateAch`) sind schon rein und getestet; übrig ist Verdrahtung mit Speichern. Ein Zusammenlegen wäre fast nur eine Verschiebung (Deletion-Test knapp). Wieder aufnehmen, sobald eine neue Abrechnungsregel ansteht.
+Bot-Elo, Erfolge und Kampagne sind drei Effekte in `play.svelte.ts` mit je eigenem „nur einmal“-Merker. Durch Gesicherte Partie (#44) kam ein vierter Effekt dazu, und ein realer Reihenfolge-Bug (Kampagnen-Erfolg beim letzten Kapitel verpasst) plus Listener-Thrash machten das Zusammenlegen in `match.ts` tragfähig.
 
 ### Geprüft und verworfen
 
@@ -74,6 +74,34 @@ Hot Spots wie in Runde zwei. Kandidat 7 hatte nur den Kern der Zugabwicklung her
 ### 15. Eigener Sitz und Namen (umgesetzt)
 
 `seatColor`, `draftSeat`, `pairNames` in `src/lib/modes.ts`; vorher `isHost ? hostColor : other(hostColor)` an fünf Stellen, einmal gespiegelt.
+
+## Vierte Runde (15.12.2026, improve-codebase-architecture)
+
+Hot Spots seit Runde 3 (`afc2f36`): `play.svelte.ts`, `Game.svelte`, `CardRail.svelte`, `Analysis.svelte`, `PuzzleView.svelte`, `Home.svelte`, `App.svelte`. Alle sechs Kandidaten umgesetzt.
+
+### 16. Partie-Sitzung: Start, Gesicherte Partie, Puls-Zähler und atomare Abrechnung (umgesetzt)
+
+`match.ts` übernimmt `startLocal`, `startBot`, `openReplay`, `persist` und die atomare Abrechnung `settleEnded` (Reihenfolge fest: Kampagne → Bot-Wertung + Einführung → Erfolge → eine einzige `v.game`-Zuweisung → Gesicherte Partie löschen) über den optionalen Port `MatchPersist` (ADR 0002). Die vier gekoppelten `$effect`-Blöcke in `play.svelte.ts` fallen weg; `visibilitychange`/`pagehide` hängen einmalig statisch. Behoben: Kampagnen-Erfolg beim Sieg im letzten Kapitel wird sofort vergeben, und `s27:games` zählt echte gestartete Partien statt Komponenten-Mounts. Tests: `tests/match.test.ts`.
+
+### 17. Bot-freie Partieanalyse (umgesetzt)
+
+`src/lib/analysis.ts` bündelt `MATE_CP`, `winChance`, `Mark`, `MARK_GLYPH`, `KeyMoment`, `GameReview`, `evalLabel`, `cardEvents`, `cardStats`, `resolvedMoments`, `turningPlies`, `stepTurning`, `analysisJump`, `markedSans` und `plyInsight` (einheitliche SAN-Alternative + Hinweis-Pfeil über `sameAction` statt `JSON.stringify`). `src/lib/winchance.ts` gelöscht; `review.ts` (Bot-Worker) importiert Typen und `winChance` von hier, ohne `bot.ts` ins Hauptpaket zu ziehen. Begriff **Partieanalyse** in `GLOSSARY.md` ergänzt und `anaTitle` angeglichen. Tests: `tests/analysis.test.ts`.
+
+### 18. Kartenkatalog und Laufzeit-Kartenstatus (umgesetzt)
+
+`src/lib/cards.ts` liefert `cardCatalog`, `cardInfo`, `cardName`, `loadoutCards`, `slotIcon`, `spotSquares`, `deployTargets` und `railCards`. `CardRail.svelte` und `Game.svelte` reichen die bereits berechnete Zugliste `legal` durch (keine 4–6× erneuten `legalActions`-Aufrufe pro Zug mehr); `Picker.svelte`, `DraftBoard.svelte`, `MirrorPreview.svelte` (zeigt jetzt auch den Champion-Nachteil), `Home.svelte`, `Learn.svelte`, `PuzzleView.svelte`, `rushPuzzles.ts` und `replay.ts` nutzen dieselbe Quelle. Tests: `tests/cards.test.ts`.
+
+### 19. Lernfortschritt als einziger Besitzer (umgesetzt)
+
+`src/lib/progress.ts` besitzt Schlüssel, Bereinigung und atomares Verbuchen (`readSolved`, `readBasicsSolved`, `readCampaignDone`, `readDaily`, `readRushBest`, `readGamesStarted`, `recordGameStarted`, `recordPuzzleSolved`, `recordRushBest`, `recordCampaignWin`, `progressInput`, `isVeteran`, `syncProgress`). Entfernt: drei manuelle `app.puzzleSolved = readPuzzleCount()`-Nachzüge, Render-Seiteneffekte in `Learn.svelte` und `OnboardingHub.svelte` (einmaliger `syncProgress`-Abgleich beim App-Start für Altstände) sowie das DOM-Quergreifen aus `OnboardingHub.svelte` nach `Home.svelte`. Tests: `tests/progress.test.ts`.
+
+### 20. Kanonische Aktions-Naht in `chess.ts` (umgesetzt)
+
+`parseAction`, `sameAction` und strenges `replayStates` aus `src/core/chess.ts` exportiert. Ersetzt alle vier doppelten Aktions-Parser (`protocol.ts`, `ranked.ts`, `watch.ts`), `actionMatches` (`puzzles.ts`), die `JSON.stringify`-Vergleiche und die vier Nachspiel-Schleifen (`protocol.ts`, `watch.ts`, `replay.ts`, `ui.ts`). `parseAction` behandelt `promo: null` / `target: null` wie fehlend (kompatibel mit gespeicherten Zugprotokoll-Zeilen). Tests: `tests/engine.test.ts`.
+
+### 21. Hash-Router und Seiten-Metadaten in `route.ts` (umgesetzt)
+
+`src/lib/route.ts` besitzt die zentrale Seitentabelle (`MENU_META`), `Screen`, `BUSY_SCREENS`, `isBusyScreen`, `routeOfScreen` und `docTitle`. Entfernt: doppelte `MENU_PAGES`-Liste in `App.svelte` und `docTitle` in `ui.ts`; Start-Hash läuft über `showRoute(r, { initial: true })` ohne `history.back()` bei `#play`. Tests: `tests/route.test.ts`.
 
 ## Verworfen
 
