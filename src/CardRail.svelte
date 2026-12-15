@@ -1,6 +1,6 @@
 <script lang="ts">
   import { EVOS, CHAMPS, evolved, type State, type Color, type Kind } from './core/chess';
-  import { champUnlockingSoon, ownTurnsUntil } from './lib/ui';
+  import { champUnlockingSoon, deployTargets, ownTurnsUntil } from './lib/ui';
   import { pieceUrl } from './lib/pieces';
   import { prefs, toggleCardText } from './lib/prefs.svelte';
   import {
@@ -18,6 +18,8 @@
     c,
     name,
     onspot,
+    onuse,
+    pulse = false,
     variant = 'full',
   }: {
     s: State;
@@ -25,6 +27,10 @@
     name: string;
     /** Hover/Fokus auf eine Karte: betroffene eigene Figuren auf dem Brett hervorheben (null = aus). */
     onspot?: (spot: { slot: Slot; squares: number[] } | null) => void;
+    /** „Einsetzen“ im Karten-Sheet: Held bzw. Champion jetzt einsetzen (nur gesetzt, wenn die Seite ziehen darf). */
+    onuse?: (slot: 'hero' | 'champ') => void;
+    /** Punkt „bereit“ pulsiert (die ersten Partien). */
+    pulse?: boolean;
     /** full: Karten mit Text (Seitenspalte); chips: kompakte Chips, Details im Blatt. */
     variant?: 'full' | 'chips';
   } = $props();
@@ -71,6 +77,8 @@
     return out;
   });
 
+  const canUse = (card: Card) => !!onuse && card.slot !== 'evo' && !!deployTargets(s, c, card.slot);
+
   function spot(card: Card | null) {
     if (!onspot) return;
     if (!card) return onspot(null);
@@ -100,6 +108,9 @@
           <p class="tx">{card.text}{#if card.cost}{' '}<span class="cost"><b>{tr.drawback}:</b> {card.cost}</span>{/if}</p>
         {/if}
         <p class="st tnum" title={card.hint}>{card.status}</p>
+        {#if variant === 'chips' && card.slot !== 'evo' && canUse(card)}
+          <button type="button" class="use" onclick={() => { open = false; spot(null); onuse!(card.slot as 'hero' | 'champ'); }}>{tr.deploy}</button>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -119,7 +130,7 @@
           <span class="cn"><Icon name={card.slot === 'evo' ? 'chevron' : card.slot === 'hero' ? 'diamond' : 'crown'} /><span class="cnt">{card.name}</span></span>
           <span class="cs tnum">
             {#if card.seg}<span class="seg" aria-hidden="true">{#each { length: card.seg.of } as _, i}<i class:f={i < card.seg.n}></i>{/each}</span>{/if}
-            {card.on ? '● ' : '○ '}{card.short}
+            <span class="pt" class:pulse={pulse && card.slot !== 'evo' && canUse(card)}>{card.on ? '●' : '○'}</span> {card.short}
           </span>
         </button>
       {/each}
@@ -212,6 +223,13 @@
   .seg { display: inline-flex; gap: 2px; }
   .seg i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
   .seg i.f { background: currentColor; }
+  .use { justify-self: start; min-height: 44px; padding: 0 16px; border-radius: var(--r-m); border: 2px solid var(--c, var(--line)); background: transparent; color: var(--ink); font: 600 var(--fs-14)/1 var(--ui); cursor: pointer; }
+  .card.hero .use { --c: var(--hero); } .card.champ .use { --c: var(--champ); }
+  .use:hover { background: var(--panel-2); }
+  .pt.pulse { display: inline-block; animation: pt-pulse 1.6s ease-in-out infinite; }
+  @keyframes pt-pulse { 50% { transform: scale(1.5); opacity: .6; } }
+  @media (prefers-reduced-motion: reduce) { .pt.pulse { animation: none; } }
+  :global(html.no-motion) .pt.pulse { animation: none; }
   .in-sheet ul { overflow: visible; }
   .in-sheet .card { cursor: default; }
   @media (max-width: 639px), (orientation: portrait) {

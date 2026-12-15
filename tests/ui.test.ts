@@ -8,7 +8,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, replayStates, lastActionKind,
-  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, docTitle, puzzleTitle, cardEvents, turningPlies, stepTurning, analysisJump, evalLabel, type Drawing,
+  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, docTitle, puzzleTitle, cardEvents, turningPlies, stepTurning, analysisJump, evalLabel, deployTargets, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -638,6 +638,30 @@ test('evalLabel: Seite vorn mit Namen, Dezimalkomma auf Deutsch', () => {
   assert.equal(evalLabel(0, 'de'), '0,0');
   assert.match(evalLabel(10000, 'de'), /^Weiß /);
   assert.match(evalLabel(-10000, 'en'), /^Black .*[Mm]ate/);
+});
+
+test('deployTargets: Einsetzen führt zu den Figuren der Karte', () => {
+  const hero = (k: 'p' | 'r'): State => newGame({ ...NONE, hero: k }, NONE);
+  // mehrere Figuren: markieren
+  assert.deepEqual(deployTargets(hero('r'), 'w', 'hero'), { kind: 'r', squares: [0, 7], direct: false });
+  assert.equal(deployTargets(hero('p'), 'w', 'hero')!.squares.length, 8);
+  // genau eine Figur: direkt auswählen
+  const one = hero('r');
+  one.board[7] = null;
+  assert.deepEqual(deployTargets(one, 'w', 'hero'), { kind: 'r', squares: [0], direct: true });
+  // verbraucht, nicht am Zug, Spielende, keine Karte
+  const used = hero('r');
+  used.heroUsed.w = true;
+  assert.equal(deployTargets(used, 'w', 'hero'), null);
+  assert.equal(deployTargets(hero('r'), 'b', 'hero'), null);
+  assert.equal(deployTargets(hero('r'), 'w', 'champ'), null);
+  assert.equal(deployTargets({ ...hero('r'), result: { winner: null, reason: 'agreement' } } as unknown as State, 'w', 'hero'), null);
+  // Champion: erst bereit
+  const ch = newGame({ ...NONE, champ: 'k' }, NONE);
+  for (let i = 8; i < 16; i++) ch.board[i] = null;
+  assert.equal(deployTargets(ch, 'w', 'champ'), null, 'noch nicht bereit');
+  ch.ply = 16;
+  assert.deepEqual(deployTargets(ch, 'w', 'champ'), { kind: 'k', squares: [4], direct: true });
 });
 
 console.log(count + ' UI-Tests bestanden');

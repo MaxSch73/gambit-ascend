@@ -23,10 +23,11 @@
   import EmoteBar from './EmoteBar.svelte';
   import Icon from './lib/Icon.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
-  import { legalActions, inCheck, type State, type Action, type Color } from './core/chess';
-  import { abilityClick, abilityHint, analysisJump, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, replayStates, resolvePremove, sameLoadout, selection } from './lib/ui';
+  import { legalActions, inCheck, type State, type Action, type Color, type Kind } from './core/chess';
+  import { readText, writeText } from './lib/storage';
+  import { abilityClick, abilityHint, analysisJump, deployTargets, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, replayStates, resolvePremove, sameLoadout, selection } from './lib/ui';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
-  import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t } from './lib/i18n';
+  import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
   import { play as sfx } from './lib/sound';
   import { encodeReplay, formatS27Pgn, REPLAY_HASH_PREFIX } from './lib/replay';
   import Analysis, { MARK_GLYPH } from './Analysis.svelte';
@@ -103,6 +104,8 @@
   let abil = $state<'hero' | 'champ' | null>(null);
   let hoverAbil = $state<'hero' | 'champ' | null>(null);
   let spot = $state<{ slot: 'evo' | 'hero' | 'champ'; squares: number[] } | null>(null);
+  /** Nach „Einsetzen“ mit mehreren Figuren: markierte Felder, bis eine gewählt wird oder der Zug fällt. */
+  let deployMark = $state<{ slot: 'hero' | 'champ'; squares: number[]; kind: Kind } | null>(null);
   let viewPly = $state<number | null>(null);
   let sheet = $state(false);
   let confirmResign = $state(false);
@@ -315,6 +318,25 @@
     if (to !== null) selectPly(to); // sonst läuft die Bewertung noch: der Sprung folgt von allein
   }
 
+  // Der Puls am Punkt „bereit“ gilt nur für die ersten zwei Partien (Zähler pro Gerät).
+  const GAMES_KEY = 's27:games';
+  const gamesBefore = Number(readText(GAMES_KEY, '0')) || 0;
+  const pulse = !replay && gamesBefore < 2;
+  if (!replay) writeText(GAMES_KEY, String(gamesBefore + 1));
+
+  $effect(() => { void s.ply; deployMark = null; });
+  $effect(() => { if (sel !== null) deployMark = null; });
+
+  /** „Einsetzen“ im Karten-Sheet: eine Figur direkt wählen, mehrere markieren. */
+  function deploy(c: Color, slot: 'hero' | 'champ') {
+    const d = deployTargets(display, c, slot);
+    abil = null;
+    if (!d) return;
+    if (d.direct) { deployMark = null; sel = d.squares[0]; return; }
+    sel = null;
+    deployMark = { slot, squares: d.squares, kind: d.kind };
+  }
+
   function useAbility(list: Action[], kind: 'hero' | 'champ') {
     hoverAbil = null;
     const r = abilityClick(list, kind, abil);
@@ -405,7 +427,7 @@
       {preview}
       {lastKind}
       {viewingHistory}
-      {spot}
+      spot={spot ?? deployMark}
       hint={viewingHistory || s.result || replay ? hint : null}
     />
   </div>
@@ -421,7 +443,7 @@
       reaction={reactions[bottom] ?? null}
       thinking={botThinking && s.turn === bottom}
     >
-      <div class="oc"><CardRail variant="chips" s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} /></div>
+      <div class="oc"><CardRail variant="chips" s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} onuse={canAct && !viewingHistory ? (slot) => deploy(bottom, slot) : undefined} {pulse} /></div>
     </PlayerStrip>
   </div>
 
@@ -485,7 +507,7 @@
         {/if}
       {:else}
         <p class="status" class:check>{check ? tr.checkPrefix : ''}{status}</p>
-        {#if hintMsg}<p class="ab-hint">{hintMsg}</p>{/if}
+        {#if hintMsg}<p class="ab-hint">{hintMsg}</p>{:else if deployMark}<p class="ab-hint">{tapMarkedText(deployMark.kind, prefs.lang)}</p>{/if}
       {/if}
       {#if draw?.outgoing && !s.result}<p class="ab-hint">{tr.drawOffered}</p>{/if}
       {#if peerGone && !s.result}
@@ -542,7 +564,7 @@
 
   <div class="a-cards">
     <div class="own-full"><CardRail s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} /></div>
-    <div class="own-chips"><CardRail variant="chips" s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} /></div>
+    <div class="own-chips"><CardRail variant="chips" s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} onuse={canAct && !viewingHistory ? (slot) => deploy(bottom, slot) : undefined} {pulse} /></div>
     {#if mirror}<p class="mirror-note">{tr.bothSidesHint}</p>
     {:else}<div class="opp-flat"><CardRail variant="chips" s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>{/if}
   </div>

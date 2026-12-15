@@ -166,6 +166,14 @@ export function abilityPreview(s: State, sq: number, kind: 'hero' | 'champ', leg
   return acts.flatMap((a) => (a.t === 'champ' ? [a.to] : []));
 }
 
+/** Karten-Sheet „Einsetzen“: eigene Figuren, die die Fähigkeit der Karte jetzt einsetzen können. Eine Figur: direkt wählen, sonst markieren. */
+export function deployTargets(s: State, c: Color, slot: AbilKind): { kind: Kind; squares: number[]; direct: boolean } | null {
+  const kind = s.loadout[c][slot];
+  if (s.result || s.turn !== c || !kind) return null;
+  const squares = [...new Set(legalActions(s).flatMap((a) => (a.t === slot && s.board[a.from]?.c === c ? [a.from] : [])))];
+  return squares.length ? { kind, squares, direct: squares.length === 1 } : null;
+}
+
 /** Kurzer Hinweis, wenn eine gewählte eigene Figur gerade keine Fähigkeit einsetzen kann. */
 export function abilityHint(s: State, sq: number, legal: Action[], lang: Lang = 'de'): string | null {
   if (s.result) return null;

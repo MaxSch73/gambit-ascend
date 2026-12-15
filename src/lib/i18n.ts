@@ -668,6 +668,7 @@ const DE = {
   heroUsedStatus: 'In dieser Partie bereits eingesetzt',
   heroAvailStatus: 'Noch einmal einsetzbar, statt eines Zugs',
   chipReady: 'bereit',
+  deploy: 'Einsetzen',
   chipActive: 'aktiv',
   chipUsed: 'benutzt',
   chipSoon: 'gleich',
@@ -1201,6 +1202,7 @@ const EN: Dict = {
   heroUsedStatus: 'Already used this game',
   heroAvailStatus: 'Can be used once, instead of a move',
   chipReady: 'ready',
+  deploy: 'Deploy',
   chipActive: 'active',
   chipUsed: 'used',
   chipSoon: 'soon',
@@ -1465,6 +1467,11 @@ export const hintKingOnlyText = (left: number, lang: Lang) =>
   lang === 'de'
     ? (left === 1 ? 'Kaiserin zieht noch 1 Zug wie ein König' : `Kaiserin zieht noch ${left} Züge wie ein König`)
     : (left === 1 ? 'Empress moves like a king for 1 more turn' : `Empress moves like a king for ${left} more turns`);
+
+export const tapMarkedText = (kind: Kind, lang: Lang) =>
+  lang === 'de'
+    ? `Tippe ${kind === 'q' ? 'eine markierte' : 'einen markierten'} ${PIECE_NAMES.de[kind]} an`
+    : `Tap a highlighted ${PIECE_NAMES.en[kind].toLowerCase()}`;
 
 export const hintChampWaitText = (name: string, wait: number, lang: Lang) =>
   lang === 'de'
