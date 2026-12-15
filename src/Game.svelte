@@ -408,7 +408,7 @@
       thinking={botThinking && s.turn === top}
     >
       {#if !mirror}
-        <div class="oc"><CardRail variant="chips" s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>
+        <div class="oc"><CardRail variant="chips" row s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>
       {/if}
     </PlayerStrip>
   </div>
@@ -611,6 +611,8 @@
   .oc { flex: 1 0 100%; order: 9; min-width: 0; }
   .mirror-note { margin: 0; font-size: var(--fs-13); color: var(--muted); }
   .a-board { width: var(--bs); }
+  /* Handy hochkant: Brett randlos in voller Breite, der Rest darf darunter scrollen */
+  @media (max-width: 639px) and (orientation: portrait) { .game { --bs: 100vw; } }
 
   .a-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
   .abil { display: grid; gap: 5px; min-width: 0; }

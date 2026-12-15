@@ -120,6 +120,28 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'horizontaler Überlauf bei 360x640');
     assert.equal(await page.getByRole('radio', { name: /Elo/ }).count(), 0, 'Bot-Kachel nennt noch „Elo“');
     console.log('ok Kleinstes Handy: Start sichtbar, kein Überlauf');
+
+    // Erster Besuch: Frage nach der Spielstärke belegt den Gegner vor und verschwindet; bei „Neu“ Angebot Kartenkurs
+    const ask = page.getByRole('group', { name: 'Wie gut kennst du Schach?' });
+    await ask.getByRole('button', { name: 'Neu', exact: true }).click();
+    assert.equal(await ask.count(), 0, 'Frage bleibt nach der Wahl stehen');
+    assert.equal(await page.getByRole('radio', { name: /Pip/ }).getAttribute('aria-checked'), 'true', '„Neu“ wählt Pip nicht vor');
+    await page.locator('.course').getByRole('link', { name: /Kartenkurs/ }).waitFor();
+    await page.reload();
+    await start.waitFor();
+    assert.equal(await page.getByRole('group', { name: 'Wie gut kennst du Schach?' }).count(), 0, 'Frage erscheint beim zweiten Besuch wieder');
+    console.log('ok Erster Besuch: Spielstärke gefragt, Gegner vorbelegt, danach weg');
+
+    // Partie bei 360 px: Brett randlos, eigene Chips einzeilig, Gegnerkarten als Icon-Zeile, kein Überlauf
+    await start.click();
+    await square(page, 'e2').waitFor();
+    assert.ok(((await page.locator('.board').boundingBox())?.width ?? 0) >= 355, 'Brett bei 360 px nicht in voller Breite');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'horizontaler Überlauf in der Partie bei 360 px');
+    const chips = await page.locator('.a-me .chip').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+    assert.ok(chips.length && chips.every((h) => h <= 46), 'eigene Chips nicht einzeilig: ' + chips);
+    await page.locator('.a-opp .icons').click();
+    await page.getByRole('dialog').waitFor();
+    console.log('ok Partie bei 360 px: Brett randlos, Chips einzeilig, Gegnerkarten als Icon-Zeile');
     await ctx.close();
   }
 

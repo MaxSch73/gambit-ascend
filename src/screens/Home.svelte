@@ -14,8 +14,9 @@
   import { BOTS, botById } from '../lib/bots';
   import { CHAPTERS } from '../lib/campaign';
   import { TIME_CONTROLS } from '../lib/clock';
-  import { LEVEL_BOT } from '../lib/onboarding';
-  import { onb } from '../lib/onboarding.svelte';
+  import { LEVELS, LEVEL_BOT, askLevel, type Level } from '../lib/onboarding';
+  import { onb, setLevel, skipOnboarding } from '../lib/onboarding.svelte';
+  import { tick } from 'svelte';
   import { dailyStatus } from '../lib/progress';
   import { app } from '../lib/session.svelte';
   import { continueSaved, quickStartBot, readSavedGame } from '../lib/play.svelte';
@@ -59,6 +60,22 @@
     }),
   );
   let sheet = $state<Slot | null>(null);
+
+  // Erster Besuch: Spielstärke belegt den Gegner vor; bei „Neu“ folgt das Angebot Kartenkurs (nur in dieser Sitzung, Spielen geht trotzdem sofort)
+  const levelText = $derived<Record<Level, string>>({ neu: tr.levelNew, regeln: tr.levelRules, erfahren: tr.levelRegular });
+  let course = $state(false);
+  async function pickLevel(l: Level) {
+    setLevel(l);
+    app.botId = LEVEL_BOT[l]; // nur Vorauswahl, der Gegner bleibt frei wählbar
+    course = l === 'neu';
+    await tick(); // die Frage ist weg: Fokus nicht verlieren
+    (document.querySelector<HTMLElement>('.course a') ?? document.querySelector<HTMLElement>('.bot[aria-checked="true"]'))?.focus();
+  }
+  async function skipLevel() {
+    skipOnboarding();
+    await tick();
+    document.querySelector<HTMLElement>('.bot[aria-checked="true"]')?.focus();
+  }
 </script>
 
 <section class="home" class:two={hasAfter}>
@@ -77,6 +94,19 @@
   {/if}
 
   <div class="start">
+    {#if askLevel(onb)}
+      <div class="ask" role="group" aria-labelledby="ask-level">
+        <div class="ahead">
+          <h2 class="lbl" id="ask-level">{tr.levelAsk}</h2>
+          <button type="button" class="skip" onclick={skipLevel}>{tr.hubSkip}</button>
+        </div>
+        <div class="lvls">
+          {#each LEVELS as l}<button type="button" onclick={() => pickLevel(l)}>{levelText[l]}</button>{/each}
+        </div>
+      </div>
+    {:else if course}
+      <p class="course">{tr.levelCourse} <a href="#puzzles/tutorial">{tr.modeTutorialTitle} →</a></p>
+    {/if}
     <h2 class="h2">{tr.homeChooseBot}</h2>
     <div class="bots" role="radiogroup" aria-label={tr.homeChooseBot}>
       {#each BOTS as b, i (b.id)}
@@ -178,6 +208,21 @@
   h1 .hero { color: var(--hero-hi); }
   h1 .champ { color: var(--champ-hi); }
   .h2 { font: 400 var(--fs-22)/1.2 var(--display); margin: 0 0 12px; }
+  .ask { max-width: 520px; margin: 0 auto 18px; text-align: left; }
+  .ahead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ask .lbl { font: 600 var(--fs-16) var(--ui); color: var(--ink); }
+  .lvls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .lvls button {
+    min-height: 44px; padding: 6px 10px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+    font: 600 var(--fs-14) var(--ui); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-m) var(--ease);
+  }
+  .lvls button:hover { background: var(--panel-2); }
+  .skip { all: unset; cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; font-size: var(--fs-14); color: var(--muted); }
+  .skip:hover { color: var(--ink); }
+  .skip:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; border-radius: var(--r-s); }
+  .course { max-width: 520px; margin: 0 auto 18px; padding: 10px 14px; border-radius: var(--r-m); background: var(--panel); font-size: var(--fs-14); }
+  .course a { color: var(--evo-hi); font-weight: 600; text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; }
+  .course a:hover { color: var(--ink); }
   .bots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 auto 8px; max-width: 860px; }
   .two .bots { grid-template-columns: repeat(3, 1fr); max-width: 520px; }
   .bot {
@@ -302,7 +347,9 @@
     .time button { padding: 0 9px; flex: 1; }
     .startrow :is(.btn, .more) { width: 100%; max-width: 340px; }
     .startrow .btn { padding: 13px 40px; }
-    .loadout, .alt { max-width: 340px; }
+    .loadout, .alt, .ask, .course { max-width: 340px; }
+    .lvls { gap: 6px; }
+    .lvls button { padding: 6px 4px; font-size: var(--fs-13); }
     .loadout { margin-bottom: 14px; }
     .slots { gap: 6px; }
     .slot { min-height: 56px; }
@@ -314,6 +361,8 @@
     .bot .nm, .bot .elo { text-align: left; }
     .bot em { top: -8px; left: 6px; }
     .style { margin-bottom: 6px; min-height: 0; }
+    .ask { margin-bottom: 8px; }
+    .ask + .h2 { display: none; } /* die Frage steht schon über den Gegnern */
     h1 { margin: 0 auto 6px; }
     .btn { padding-block: 10px; }
   }

@@ -1,6 +1,6 @@
 // Tests der Einführung (reine Funktionen): node --no-warnings tests/onboarding.test.ts
 import assert from 'node:assert/strict';
-import { LEVEL_BOT, LEVELS, freshOnboarding, isComplete, sanitizeOnboarding } from '../src/lib/onboarding.ts';
+import { LEVEL_BOT, LEVELS, askLevel, freshOnboarding, isComplete, sanitizeOnboarding } from '../src/lib/onboarding.ts';
 import { BOTS } from '../src/lib/bots.ts';
 import { dailyStatus } from '../src/lib/progress.ts';
 
@@ -24,6 +24,12 @@ check('Fertig nur mit Stärke und allen Schritten (gespeichertes done zählt nic
 check('Jede Spielstärke wählt einen echten Bot vor', () => {
   for (const l of LEVELS) assert.ok(BOTS.some((b) => b.id === LEVEL_BOT[l]), l);
   assert.deepEqual(LEVEL_BOT, { neu: 'pip', regeln: 'ludo', erfahren: 'kasimir' });
+});
+check('Frage nach der Spielstärke nur beim ersten Besuch: ohne Wahl und nicht übersprungen', () => {
+  assert.equal(askLevel(freshOnboarding()), true);
+  for (const l of LEVELS) assert.equal(askLevel({ ...freshOnboarding(), level: l }), false, l);
+  assert.equal(askLevel({ ...freshOnboarding(), skipped: true }), false);
+  assert.equal(askLevel(sanitizeOnboarding({ v: 1, level: 'quatsch' })), true);
 });
 check('Tagesrätsel: ohne Speicher offen, Serie 0', () => {
   assert.deepEqual(dailyStatus(new Date(2026, 11, 2)), { open: true, streak: 0 });

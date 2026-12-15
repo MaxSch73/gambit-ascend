@@ -11,7 +11,7 @@
   import BottomSheet from './lib/BottomSheet.svelte';
 
   type Slot = 'evo' | 'hero' | 'champ';
-  type Card = { slot: Slot; kind: Kind; label: string; name: string; text: string; cost?: string; status: string; hint?: string; on: boolean; off: boolean; short: string; seg?: { n: number; of: number } };
+  type Card = { slot: Slot; kind: Kind; label: string; name: string; text: string; cost?: string; status: string; hint?: string; on: boolean; off: boolean; short: string; tiny?: string; seg?: { n: number; of: number } };
 
   let {
     s,
@@ -20,6 +20,7 @@
     onspot,
     onuse,
     pulse = false,
+    row = false,
     variant = 'full',
   }: {
     s: State;
@@ -31,6 +32,8 @@
     onuse?: (slot: 'hero' | 'champ') => void;
     /** Punkt „bereit“ pulsiert (die ersten Partien). */
     pulse?: boolean;
+    /** Unter 400 px statt Chips eine Icon-Zeile mit Kurzstatus (Gegnerleiste). */
+    row?: boolean;
     /** full: Karten mit Text (Seitenspalte); chips: kompakte Chips, Details im Blatt. */
     variant?: 'full' | 'chips';
   } = $props();
@@ -72,7 +75,7 @@
         if (left > 0) status += kingOnlySuffixText(left, lang);
       }
       const soon = !s.result && champUnlockingSoon(s, c);
-      out.push({ slot: 'champ', kind: k, label: tr.slotChamp, name: copy.name, text: copy.text, cost: copy.cost, status: soon ? `${status} · ${tr.champSoon}` : status, on: !wait || soon, off: false, short: !wait ? tr.chipReady : soon ? tr.chipSoon : chipWaitText(wait, lang) });
+      out.push({ slot: 'champ', kind: k, label: tr.slotChamp, name: copy.name, text: copy.text, cost: copy.cost, status: soon ? `${status} · ${tr.champSoon}` : status, on: !wait || soon, off: false, short: !wait ? tr.chipReady : soon ? tr.chipSoon : chipWaitText(wait, lang), tiny: !wait ? tr.chipReady : soon ? tr.chipSoon : String(wait) }); // tiny: unter 400 px bleibt neben dem Namen nur die Zahl
     }
     return out;
   });
@@ -118,7 +121,19 @@
 
 {#if variant === 'chips'}
   {#if cards.length}
-    <div class="chips" role="group" aria-label="{tr.cardsHeading}: {name}">
+    {#if row}
+      <!-- Schmal: Gegnerkarten als eine Zeile aus Icon und Kurzstatus, Tipp öffnet die Details -->
+      <button
+        type="button" class="icons" aria-haspopup="dialog"
+        aria-label="{cards.map((x) => `${x.name}, ${x.label}, ${x.short}`).join('; ')}. {tr.cardsOfAria}"
+        onclick={() => (open = true)}
+      >
+        {#each cards as card (card.slot)}
+          <span class="ir {card.slot}" class:on={card.on}><Icon name={card.slot === 'evo' ? 'chevron' : card.slot === 'hero' ? 'diamond' : 'crown'} /><span class="tnum">{card.short}</span></span>
+        {/each}
+      </button>
+    {/if}
+    <div class="chips" class:row role="group" aria-label="{tr.cardsHeading}: {name}">
       {#each cards as card (card.slot)}
         <button
           type="button" class="chip {card.slot}" class:on={card.on} aria-haspopup="dialog"
@@ -130,7 +145,7 @@
           <span class="cn"><Icon name={card.slot === 'evo' ? 'chevron' : card.slot === 'hero' ? 'diamond' : 'crown'} /><span class="cnt">{card.name}</span></span>
           <span class="cs tnum">
             {#if card.seg}<span class="seg" aria-hidden="true">{#each { length: card.seg.of } as _, i}<i class:f={i < card.seg.n}></i>{/each}</span>{/if}
-            <span class="pt" class:pulse={pulse && card.slot !== 'evo' && canUse(card)}>{card.on ? '●' : '○'}</span> {card.short}
+            <span class="pt" class:pulse={pulse && card.slot !== 'evo' && canUse(card)}>{card.on ? '●' : '○'}</span> <span class="sh">{card.short}</span><span class="ti">{card.tiny ?? card.short}</span>
           </span>
         </button>
       {/each}
@@ -228,6 +243,26 @@
   .use:hover { background: var(--panel-2); }
   .pt.pulse { display: inline-block; animation: pt-pulse var(--dur-loop) ease-in-out infinite; }
   @keyframes pt-pulse { 50% { transform: scale(1.5); opacity: .6; } }
+  .icons, .ti { display: none; }
+  /* Unter 400 px: eigene Chips einzeilig (Icon, Name mit „…“, Kurzstatus), Gegnerkarten als Icon-Zeile */
+  @media (max-width: 399px) {
+    .chips.row { display: none; }
+    .icons {
+      display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--muted); cursor: pointer;
+      font: 600 var(--fs-12)/1 var(--ui); white-space: nowrap;
+    }
+    .ir { display: inline-flex; align-items: center; gap: 4px; }
+    .ir :global(svg) { width: 12px; height: 12px; flex: none; }
+    .ir.evo :global(svg) { color: var(--evo-hi); } .ir.hero :global(svg) { color: var(--hero-hi); } .ir.champ :global(svg) { color: var(--champ-hi); }
+    .ir.on.evo { color: var(--evo-hi); } .ir.on.hero { color: var(--hero-hi); } .ir.on.champ { color: var(--champ-hi); }
+    .chips { display: flex; flex-wrap: nowrap; }
+    .chip { flex: 1 1 auto; display: flex; align-items: center; gap: 4px; padding: 0 6px; white-space: nowrap; }
+    .cn { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+    .cnt { white-space: nowrap; }
+    .cs { flex: none; flex-wrap: nowrap; gap: 0 3px; }
+    .seg, .sh, .pt:not(.pulse) { display: none; } /* Zustand zeigen Füllung und Text; der Puls der ersten Partien bleibt */
+    .ti { display: inline; }
+  }
   .in-sheet ul { overflow: visible; }
   .in-sheet .card { cursor: default; }
   @media (max-width: 639px), (orientation: portrait) {

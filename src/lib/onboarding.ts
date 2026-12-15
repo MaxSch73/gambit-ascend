@@ -21,6 +21,9 @@ export const freshOnboarding = (): Onboarding => ({
   v: 1, level: null, steps: { tutorial: false, game: false, campaign: false }, skipped: false, done: false,
 });
 
+/** Erster Besuch: noch keine Spielstärke gewählt und die Einführung nicht übersprungen. */
+export const askLevel = (o: Pick<Onboarding, 'level' | 'skipped'>): boolean => o.level === null && !o.skipped;
+
 export const isComplete = (o: Pick<Onboarding, 'level' | 'steps'>): boolean => o.level !== null && STEP_IDS.every((s) => o.steps[s]);
 
 /** Fremder oder kaputter Wert wird zu "neu" (alles offen). */
