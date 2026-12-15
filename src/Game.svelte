@@ -24,7 +24,8 @@
   import Icon from './lib/Icon.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
   import { legalActions, inCheck, newGame, replayStates, type State, type Action, type Color, type Kind } from './core/chess';
-  import { abilityClick, abilityHint, deployTargets, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, resolvePremove, sameLoadout, selection } from './lib/ui';
+  import { abilityClick, abilityHint, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, resolvePremove, sameLoadout, selection } from './lib/ui';
+  import { deployTargets } from './lib/cards';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
   import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
   import { play as sfx } from './lib/sound';
@@ -320,7 +321,7 @@
 
   /** „Einsetzen“ im Karten-Sheet: eine Figur direkt wählen, mehrere markieren. */
   function deploy(c: Color, slot: 'hero' | 'champ') {
-    const d = deployTargets(display, c, slot);
+    const d = deployTargets(display, c, slot, viewingHistory ? undefined : legal);
     abil = null;
     if (!d) return;
     if (d.direct) { deployMark = null; sel = d.squares[0]; return; }
@@ -434,7 +435,7 @@
       reaction={reactions[bottom] ?? null}
       thinking={botThinking && s.turn === bottom}
     >
-      <div class="oc"><CardRail variant="chips" s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} onuse={canAct && !viewingHistory ? (slot) => deploy(bottom, slot) : undefined} {pulse} /></div>
+      <div class="oc"><CardRail variant="chips" s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} legal={canAct && !viewingHistory ? legal : undefined} onspot={(x) => (spot = x)} onuse={canAct && !viewingHistory ? (slot) => deploy(bottom, slot) : undefined} {pulse} /></div>
     </PlayerStrip>
   </div>
 
@@ -555,7 +556,7 @@
 
   <div class="a-cards">
     <div class="own-full"><CardRail s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} /></div>
-    <div class="own-chips"><CardRail variant="chips" s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} onuse={canAct && !viewingHistory ? (slot) => deploy(bottom, slot) : undefined} {pulse} /></div>
+    <div class="own-chips"><CardRail variant="chips" s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} legal={canAct && !viewingHistory ? legal : undefined} onspot={(x) => (spot = x)} onuse={canAct && !viewingHistory ? (slot) => deploy(bottom, slot) : undefined} {pulse} /></div>
     {#if mirror}<p class="mirror-note">{tr.bothSidesHint}</p>
     {:else}<div class="opp-flat"><CardRail variant="chips" s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>{/if}
   </div>

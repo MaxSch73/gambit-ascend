@@ -1,12 +1,14 @@
 <script lang="ts">
   import CardDiagram from '../lib/CardDiagram.svelte';
+  import { loadoutCards } from '../lib/cards';
   import { prefs } from '../lib/prefs.svelte';
-  import { champCopy, evoCopy, heroCopy, pieceName, t } from '../lib/i18n';
+  import { pieceName, t } from '../lib/i18n';
   import type { Color, Loadout } from '../core/chess';
   import { rerollMirror } from '../lib/play.svelte';
 
   const tr = $derived(t(prefs.lang));
   let { lo, color }: { lo: Loadout; color: Color } = $props();
+  const cards = $derived(loadoutCards(lo, prefs.lang));
 </script>
 
 <div class="mirror-box">
@@ -18,39 +20,16 @@
     <button type="button" class="btn-ghost btn-sm" onclick={rerollMirror}>{tr.rerollMirror}</button>
   </div>
   <div class="mirror-grid">
-    {#if lo.evo}
-      {@const c = evoCopy(lo.evo, prefs.lang)!}
-      <div class="mcard evo">
-        <CardDiagram slot="evo" kind={lo.evo} {color} size={48} />
+    {#each cards as c (c.slot)}
+      <div class="mcard {c.slot}">
+        <CardDiagram slot={c.slot} kind={c.kind} {color} size={48} />
         <div class="mbody">
-          <span class="mtag evo">{tr.slotEvo} · {pieceName(lo.evo, prefs.lang)}</span>
+          <span class="mtag {c.slot}">{c.label} · {pieceName(c.kind, prefs.lang)}</span>
           <b>{c.name}</b>
-          <small>{c.text}</small>
+          <small>{c.text}{#if c.cost}{' '}<span class="cost"><b>{tr.drawback}:</b> {c.cost}</span>{/if}</small>
         </div>
       </div>
-    {/if}
-    {#if lo.hero}
-      {@const c = heroCopy(lo.hero, prefs.lang)!}
-      <div class="mcard hero">
-        <CardDiagram slot="hero" kind={lo.hero} {color} size={48} />
-        <div class="mbody">
-          <span class="mtag hero">{tr.slotHero} · {pieceName(lo.hero, prefs.lang)}</span>
-          <b>{c.name}</b>
-          <small>{c.text}</small>
-        </div>
-      </div>
-    {/if}
-    {#if lo.champ}
-      {@const c = champCopy(lo.champ, prefs.lang)}
-      <div class="mcard champ">
-        <CardDiagram slot="champ" kind={lo.champ} {color} size={48} />
-        <div class="mbody">
-          <span class="mtag champ">{tr.slotChamp} · {pieceName(lo.champ, prefs.lang)}</span>
-          <b>{c.name}</b>
-          <small>{c.text}</small>
-        </div>
-      </div>
-    {/if}
+    {/each}
   </div>
 </div>
 

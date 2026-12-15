@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CHAMPS, CHAMP_FIRST_PLY, EVOS, HEROES, type Color, type Kind } from './core/chess';
+  import type { Color, Kind } from './core/chess';
   import {
     canDraftBan,
     canDraftPick,
@@ -10,21 +10,14 @@
   } from './lib/modes';
   import { prefs } from './lib/prefs.svelte';
   import {
-    champCopy,
-    champMetaText,
     draftRemainingPicksText,
     draftStepOfText,
     draftStepSentence,
-    evoCopy,
-    evoMetaText,
-    heroCopy,
-    heroMetaText,
-    pieceName,
-    slotChampRuleText,
     t,
   } from './lib/i18n';
+  import { cardCatalog, cardName, slotIcon } from './lib/cards';
   import CardDiagram from './lib/CardDiagram.svelte';
-  import Icon, { type IconName } from './lib/Icon.svelte';
+  import Icon from './lib/Icon.svelte';
 
   let {
     draft,
@@ -40,9 +33,6 @@
     onpick: (slot: DraftSlot, kind: Kind | null) => void;
   } = $props();
 
-  type Opt = { k: Kind; name: string; meta: string; text: string; cost?: string };
-
-  const firstMove = CHAMP_FIRST_PLY / 2 + 1;
   const tr = $derived(t(prefs.lang));
   const progress = $derived(draftProgress(draft));
   const isMyTurn = $derived(progress.actor !== null && (myColor === null || progress.actor === myColor));
@@ -50,65 +40,7 @@
 
   let tab = $state<DraftSlot>('evo');
 
-  const slots = $derived<{ id: DraftSlot; title: string; icon: IconName; rule: string; opts: Opt[] }[]>([
-    {
-      id: 'evo',
-      title: tr.slotEvo,
-      icon: 'chevron',
-      rule: tr.slotEvoRule,
-      opts: Object.entries(EVOS).map(([k, e]) => {
-        const kind = k as Kind;
-        const copy = evoCopy(kind, prefs.lang)!;
-        return {
-          k: kind,
-          name: copy.name,
-          meta: evoMetaText(pieceName(kind, prefs.lang), e!.need, prefs.lang),
-          text: copy.text,
-        };
-      }),
-    },
-    {
-      id: 'hero',
-      title: tr.slotHero,
-      icon: 'diamond',
-      rule: tr.slotHeroRule,
-      opts: Object.keys(HEROES).map((k) => {
-        const kind = k as Kind;
-        const copy = heroCopy(kind, prefs.lang)!;
-        return {
-          k: kind,
-          name: copy.name,
-          meta: heroMetaText(pieceName(kind, prefs.lang)),
-          text: copy.text,
-        };
-      }),
-    },
-    {
-      id: 'champ',
-      title: tr.slotChamp,
-      icon: 'crown',
-      rule: slotChampRuleText(firstMove, prefs.lang),
-      opts: (Object.entries(CHAMPS) as ['k' | 'q', { cooldown: number }][]).map(([k, c]) => {
-        const copy = champCopy(k, prefs.lang);
-        return {
-          k,
-          name: copy.name,
-          meta: champMetaText(pieceName(k, prefs.lang), c.cooldown, prefs.lang),
-          text: copy.text,
-          cost: copy.cost,
-        };
-      }),
-    },
-  ]);
-
-  const slotIcon = (slot: DraftSlot): IconName =>
-    slot === 'evo' ? 'chevron' : slot === 'hero' ? 'diamond' : 'crown';
-
-  function cardName(slot: DraftSlot, kind: Kind): string {
-    if (slot === 'evo') return evoCopy(kind, prefs.lang)?.name ?? kind;
-    if (slot === 'hero') return heroCopy(kind, prefs.lang)?.name ?? kind;
-    return champCopy(kind as 'k' | 'q', prefs.lang).name;
-  }
+  const slots = $derived(cardCatalog(prefs.lang));
 
   function hasPieceConflict(slot: DraftSlot, kind: Kind): boolean {
     if (progress.phase !== 'pick' || !progress.actor) return false;
@@ -206,7 +138,7 @@
                   {:else if kind === null}
                     {tr.emptySlot}
                   {:else}
-                    {cardName(sl, kind)}
+                    {cardName(sl, kind, prefs.lang)}
                   {/if}
                 </span>
               </span>
@@ -232,7 +164,7 @@
           <span class="tt">{sl.title}</span>
           <span class="cv">
             {#if actorFilled}
-              {actorKind ? cardName(sl.id, actorKind) : tr.emptySlot}
+              {actorKind ? cardName(sl.id, actorKind, prefs.lang) : tr.emptySlot}
             {:else}
               <span class="sr">{tr.emptySlot}</span>
             {/if}
@@ -257,12 +189,12 @@
 
           <div class="opts">
             {#each sl.opts as o}
-              {@const banned = isCardBanned(draft, sl.id, o.k)}
-              {@const conflict = !banned && !slotFilled && hasPieceConflict(sl.id, o.k)}
-              {@const pickedW = draft.loadouts.w[sl.id] === o.k}
-              {@const pickedB = draft.loadouts.b[sl.id] === o.k}
-              {@const pickedByActor = progress.actor !== null && draft.loadouts[progress.actor][sl.id] === o.k}
-              {@const enabled = canSelectCard(sl.id, o.k)}
+              {@const banned = isCardBanned(draft, sl.id, o.kind)}
+              {@const conflict = !banned && !slotFilled && hasPieceConflict(sl.id, o.kind)}
+              {@const pickedW = draft.loadouts.w[sl.id] === o.kind}
+              {@const pickedB = draft.loadouts.b[sl.id] === o.kind}
+              {@const pickedByActor = progress.actor !== null && draft.loadouts[progress.actor][sl.id] === o.kind}
+              {@const enabled = canSelectCard(sl.id, o.kind)}
               <button
                 type="button"
                 class="opt"
@@ -272,10 +204,10 @@
                 class:ban-mode={enabled && progress.phase === 'ban'}
                 disabled={!enabled}
                 title={conflict ? tr.evoHeroConflict : undefined}
-                onclick={() => handleCardClick(sl.id, o.k)}
+                onclick={() => handleCardClick(sl.id, o.kind)}
               >
                 <span class="diag-wrap">
-                  <CardDiagram slot={sl.id} kind={o.k} color={diagramColor} size={50} />
+                  <CardDiagram slot={sl.id} kind={o.kind} color={diagramColor} size={50} />
                 </span>
                 <span class="body">
                   <span class="top">

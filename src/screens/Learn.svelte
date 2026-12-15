@@ -2,8 +2,8 @@
   // Lernen: Grundkurs, Tutorial, Kampagne und Rätsel in Pfadreihenfolge. Zählung nur über learnProgress, alles direkt anwählbar.
   import { prefs } from '../lib/prefs.svelte';
   import CardDiagram from '../lib/CardDiagram.svelte';
-  import { champCopy, evoCopy, heroCopy, pieceName, t } from '../lib/i18n';
-  import { sanitizeLoadout, type Kind } from '../core/chess';
+  import { loadoutCards } from '../lib/cards';
+  import { pieceName, t } from '../lib/i18n';
   import { learnProgress, readBasicsSolved, readSolved } from '../lib/progress';
   import { app } from '../lib/session.svelte';
   import { resetOnboarding } from '../lib/onboarding.svelte';
@@ -15,15 +15,7 @@
   const tr = $derived(t(prefs.lang));
   const lp = $derived(learnProgress(readSolved(), readBasicsSolved(), app.campaignDone));
   // Karten der Standardauswahl samt vollem Regeltext (Texte aus chess.ts über i18n)
-  const lo = $derived(sanitizeLoadout(app.loadout));
-  type Hand = { k: 'evo' | 'hero' | 'champ'; kind: Kind; label: string; name: string; text: string; cost?: string };
-  const hand = $derived.by(() => {
-    const out: Hand[] = [];
-    if (lo.evo) out.push({ k: 'evo', kind: lo.evo, label: tr.slotEvo, ...evoCopy(lo.evo, prefs.lang)! });
-    if (lo.hero) out.push({ k: 'hero', kind: lo.hero, label: tr.slotHero, ...heroCopy(lo.hero, prefs.lang)! });
-    if (lo.champ) out.push({ k: 'champ', kind: lo.champ, label: tr.slotChamp, ...champCopy(lo.champ, prefs.lang) });
-    return out;
-  });
+  const hand = $derived(loadoutCards(app.loadout, prefs.lang));
   const items = $derived(
     [
       { id: 'basics', href: '#puzzles/basics', title: tr.modeBasicsTitle, desc: tr.modeBasicsDesc, ...lp.basics },
@@ -64,8 +56,8 @@
     <h2>{tr.homeFanTitle}</h2>
     <div class="fan">
       {#each hand as c}
-        <article class="card {c.k}">
-          <CardDiagram slot={c.k} kind={c.kind} color="w" size={48} />
+        <article class="card {c.slot}">
+          <CardDiagram slot={c.slot} kind={c.kind} color="w" size={48} />
           <div class="body"><span class="kind">{c.label} · {pieceName(c.kind, prefs.lang)}</span><h3>{c.name}</h3><p>{c.text}</p>{#if c.cost}<p class="cost">{c.cost}</p>{/if}</div>
         </article>
       {/each}

@@ -1,19 +1,15 @@
 <script lang="ts">
-  import { EVOS, HEROES, CHAMPS, CHAMP_FIRST_PLY, type Loadout, type Kind, type Color } from './core/chess';
+  import type { Color, Kind, Loadout } from './core/chess';
   import { untrack } from 'svelte';
   import { prefs } from './lib/prefs.svelte';
-  import {
-    champCopy, champMetaText, evoCopy, evoMetaText, heroCopy, heroMetaText,
-    pieceName, presetLine, presetName, slotChampRuleText, t, type PresetId,
-  } from './lib/i18n';
+  import { presetLine, presetName, t, type PresetId } from './lib/i18n';
+  import { cardCatalog, type CardSlot } from './lib/cards';
+  import { sameLoadout } from './lib/ui';
   import CardDiagram from './lib/CardDiagram.svelte';
-  import Icon, { type IconName } from './lib/Icon.svelte';
+  import Icon from './lib/Icon.svelte';
 
-  let { loadout = $bindable(), color = 'w', readonly = false, start = 'evo' }: { loadout: Loadout; color?: Color; readonly?: boolean; start?: 'evo' | 'hero' | 'champ' } = $props();
+  let { loadout = $bindable(), color = 'w', readonly = false, start = 'evo' }: { loadout: Loadout; color?: Color; readonly?: boolean; start?: CardSlot } = $props();
 
-  type Slot = 'evo' | 'hero' | 'champ';
-  type Opt = { k: Kind; name: string; meta: string; text: string; cost?: string };
-  const firstMove = CHAMP_FIRST_PLY / 2 + 1;
   const PRESET_DEFS: { id: PresetId; l: Loadout }[] = [
     { id: 'balanced', l: { evo: 'n', hero: 'b', champ: 'k' } },
     { id: 'attack', l: { evo: 'b', hero: 'n', champ: 'q' } },
@@ -22,58 +18,18 @@
   ];
 
   const tr = $derived(t(prefs.lang));
-  const slots = $derived<{ id: Slot; title: string; icon: IconName; rule: string; opts: Opt[] }[]>([
-    {
-      id: 'evo',
-      title: tr.slotEvo,
-      icon: 'chevron',
-      rule: tr.slotEvoRule,
-      opts: Object.entries(EVOS).map(([k, e]) => {
-        const kind = k as Kind;
-        const copy = evoCopy(kind, prefs.lang)!;
-        return { k: kind, name: copy.name, meta: evoMetaText(pieceName(kind, prefs.lang), e!.need, prefs.lang), text: copy.text };
-      }),
-    },
-    {
-      id: 'hero',
-      title: tr.slotHero,
-      icon: 'diamond',
-      rule: tr.slotHeroRule,
-      opts: Object.keys(HEROES).map((k) => {
-        const kind = k as Kind;
-        const copy = heroCopy(kind, prefs.lang)!;
-        return { k: kind, name: copy.name, meta: heroMetaText(pieceName(kind, prefs.lang)), text: copy.text };
-      }),
-    },
-    {
-      id: 'champ',
-      title: tr.slotChamp,
-      icon: 'crown',
-      rule: slotChampRuleText(firstMove, prefs.lang),
-      opts: (Object.entries(CHAMPS) as ['k' | 'q', { cooldown: number }][]).map(([k, c]) => {
-        const copy = champCopy(k, prefs.lang);
-        return {
-          k,
-          name: copy.name,
-          meta: champMetaText(pieceName(k, prefs.lang), c.cooldown, prefs.lang),
-          text: copy.text,
-          cost: copy.cost,
-        };
-      }),
-    },
-  ]);
+  const slots = $derived(cardCatalog(prefs.lang));
   const presets = $derived(PRESET_DEFS.map((p) => ({ name: presetName(p.id, prefs.lang), line: presetLine(p.id, p.l, prefs.lang), l: p.l })));
-  const same = (a: Loadout, b: Loadout) => a.evo === b.evo && a.hero === b.hero && a.champ === b.champ;
 
   // Schmale Ansicht: mit diesem Reiter öffnen (Startseite öffnet am angetippten Kartenplatz)
-  let tab = $state<Slot>(untrack(() => start));
-  function pick(slot: Slot, k: Kind | null) {
+  let tab = $state<CardSlot>(untrack(() => start));
+  function pick(slot: CardSlot, k: Kind | null) {
     if (readonly) return;
     loadout = { ...loadout, [slot]: k } as Loadout;
   }
   /** „Eine Karte pro Figur“: In der Freien Wahl nur ein sanfter Hinweis, Spiegel-Match und Draft erzwingen es. */
   const clash = $derived(!readonly && loadout.evo !== null && loadout.evo === loadout.hero);
-  const chosen = (slot: Slot) => slots.find((x) => x.id === slot)!.opts.find((o) => o.k === loadout[slot]);
+  const chosen = (slot: CardSlot) => slots.find((x) => x.id === slot)!.opts.find((o) => o.kind === loadout[slot]);
 </script>
 
 <div class="picker-wrap">
@@ -83,7 +39,7 @@
       <span class="lbl">{tr.presetLabel}</span>
       <div class="preset-row">
         {#each presets as p}
-          <button type="button" class="preset" class:on={same(p.l, loadout)} onclick={() => (loadout = { ...p.l })}><b>{p.name}</b><small>{p.line}</small></button>
+          <button type="button" class="preset" class:on={sameLoadout(p.l, loadout)} onclick={() => (loadout = { ...p.l })}><b>{p.name}</b><small>{p.line}</small></button>
         {/each}
       </div>
     </div>
@@ -118,7 +74,7 @@
           {#each sl.opts as o}
             {#if readonly}
               <div class="opt card">
-                <CardDiagram slot={sl.id} kind={o.k} {color} size={56} />
+                <CardDiagram slot={sl.id} kind={o.kind} {color} size={56} />
                 <span class="body">
                   <span class="top"><b>{o.name}</b><span class="meta tnum">{o.meta}</span></span>
                   <span class="text">{o.text}</span>
@@ -130,12 +86,12 @@
                 type="button"
                 class="opt"
                 role="radio"
-                aria-checked={loadout[sl.id] === o.k}
-                class:on={loadout[sl.id] === o.k}
-                class:clash={clash && sl.id !== 'champ' && loadout[sl.id] === o.k}
-                onclick={() => pick(sl.id, o.k)}
+                aria-checked={loadout[sl.id] === o.kind}
+                class:on={loadout[sl.id] === o.kind}
+                class:clash={clash && sl.id !== 'champ' && loadout[sl.id] === o.kind}
+                onclick={() => pick(sl.id, o.kind)}
               >
-                <CardDiagram slot={sl.id} kind={o.k} {color} size={56} />
+                <CardDiagram slot={sl.id} kind={o.kind} {color} size={56} />
                 <span class="body">
                   <span class="top"><b>{o.name}</b><span class="meta tnum">{o.meta}</span></span>
                   <span class="text">{o.text}</span>

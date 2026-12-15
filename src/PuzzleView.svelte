@@ -2,20 +2,17 @@
   import Board from './Board.svelte';
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
-  import { CHAMPS, EVOS, HEROES, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
+  import { inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
   import { BASICS_TASKS, lessonStartingWith } from './lib/basics';
   import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, type CardSlot, type Puzzle } from './lib/puzzles';
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, rushOrder } from './lib/rushPuzzles';
   import { readBasicsSolved, readDaily, readRushBest, readSolved, recordPuzzleSolved, recordRushBest, type Daily } from './lib/progress';
+  import { cardInfo } from './lib/cards';
   import { markStep } from './lib/onboarding.svelte';
   import { app } from './lib/session.svelte';
   import { abilityClick, abilityHint, gameEvents, lastActionKind, puzzleTitle, selection } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
   import {
-    champCopy,
-    evoCopy,
-    heroCopy,
-    pieceName,
     puzzleProgressText,
     t,
   } from './lib/i18n';
@@ -94,18 +91,8 @@
     slot === 'evo' ? tr.slotEvo : slot === 'hero' ? tr.slotHero : tr.slotChamp;
 
   function cardMeta(slot: CardSlot, kind: Kind): { name: string; sub: string; text: string } {
-    if (slot === 'evo') {
-      const c = evoCopy(kind, prefs.lang)!;
-      const need = EVOS[kind]?.need ?? 2;
-      return { name: c.name, sub: `${pieceName(kind, prefs.lang)} · ${need}`, text: c.text };
-    }
-    if (slot === 'hero') {
-      const c = heroCopy(kind, prefs.lang)!;
-      return { name: c.name, sub: `${pieceName(kind, prefs.lang)} · 1×`, text: c.text };
-    }
-    const c = champCopy(kind as 'k' | 'q', prefs.lang);
-    const cd = CHAMPS[kind as 'k' | 'q'].cooldown;
-    return { name: c.name, sub: `${pieceName(kind, prefs.lang)} · ${cd}`, text: `${c.text} ${c.cost}` };
+    const info = cardInfo(slot, kind, prefs.lang);
+    return { name: info.name, sub: info.shortMeta, text: info.cost ? `${info.text} ${info.cost}` : info.text };
   }
 
   $effect(() => {

@@ -1,22 +1,17 @@
 <script lang="ts">
-  import { EVOS, CHAMPS, evolved, type State, type Color, type Kind } from './core/chess';
-  import { champUnlockingSoon, deployTargets, ownTurnsUntil } from './lib/ui';
+  import type { Action, Color, State } from './core/chess';
+  import { railCards, spotSquares, type CardSlot, type RailCard } from './lib/cards';
   import { pieceUrl } from './lib/pieces';
   import { prefs, toggleCardText } from './lib/prefs.svelte';
-  import {
-    champCopy, champReadyStatusText, champWaitStatusText, evoChargeShortText, evoChargingText, evoCopy,
-    evoProgressText, heroCopy, kingOnlySuffixText, pieceName, chipWaitText, t,
-  } from './lib/i18n';
+  import { pieceName, t } from './lib/i18n';
   import Icon from './lib/Icon.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
-
-  type Slot = 'evo' | 'hero' | 'champ';
-  type Card = { slot: Slot; kind: Kind; label: string; name: string; text: string; cost?: string; status: string; hint?: string; on: boolean; off: boolean; short: string; tiny?: string; seg?: { n: number; of: number } };
 
   let {
     s,
     c,
     name,
+    legal,
     onspot,
     onuse,
     pulse = false,
@@ -26,8 +21,10 @@
     s: State;
     c: Color;
     name: string;
+    /** Bereits berechnete legale Aktionen der Stellung (spart erneute Zuggenerierung für „Einsetzen“). */
+    legal?: readonly Action[];
     /** Hover/Fokus auf eine Karte: betroffene eigene Figuren auf dem Brett hervorheben (null = aus). */
-    onspot?: (spot: { slot: Slot; squares: number[] } | null) => void;
+    onspot?: (spot: { slot: CardSlot; squares: number[] } | null) => void;
     /** „Einsetzen“ im Karten-Sheet: Held bzw. Champion jetzt einsetzen (nur gesetzt, wenn die Seite ziehen darf). */
     onuse?: (slot: 'hero' | 'champ') => void;
     /** Punkt „bereit“ pulsiert (die ersten Partien). */
@@ -40,54 +37,13 @@
   let open = $state(false);
 
   const tr = $derived(t(prefs.lang));
-  const lo = $derived(s.loadout[c]);
+  const cards = $derived(railCards(s, c, prefs.lang, onuse ? legal : undefined));
+  const canUse = (card: RailCard) => !!onuse && card.canDeploy;
 
-  const cards = $derived.by(() => {
-    const out: Card[] = [];
-    const lang = prefs.lang;
-    if (lo.evo) {
-      const k = lo.evo;
-      const need = EVOS[k]!.need;
-      const copy = evoCopy(k, lang)!;
-      const mine = s.board.filter((p) => p && p.c === c && p.k === k);
-      const evCount = mine.filter((p) => p && evolved(s, p)).length;
-      const maxCharge = mine.reduce((m, p) => Math.max(m, p ? Math.min(p.charge, need) : 0), 0);
-      const status =
-        mine.length === 0 ? tr.evoNoneLeft
-        : evCount > 0 ? evoProgressText(evCount, mine.length, need, lang)
-        : evoChargeShortText(maxCharge, need, lang);
-      const hint = evCount === 0 && mine.length ? evoChargingText(maxCharge, need, lang) : undefined;
-      out.push({ slot: 'evo', kind: k, label: tr.slotEvo, name: copy.name, text: copy.text, status, hint, on: evCount > 0, off: mine.length === 0, short: mine.length === 0 ? tr.chipGone : evCount > 0 ? tr.chipActive : `${maxCharge}/${need}`, seg: { n: maxCharge, of: need } });
-    }
-    if (lo.hero) {
-      const k = lo.hero;
-      const copy = heroCopy(k, lang)!;
-      const used = s.heroUsed[c];
-      out.push({ slot: 'hero', kind: k, label: tr.slotHero, name: copy.name, text: copy.text, status: used ? tr.heroUsedStatus : tr.heroAvailStatus, on: !used, off: used, short: used ? tr.chipUsed : tr.chipReady });
-    }
-    if (lo.champ) {
-      const k = lo.champ;
-      const copy = champCopy(k, lang);
-      const wait = ownTurnsUntil(s.ply, s.champReady[c], c);
-      let status = wait ? champWaitStatusText(wait, lang) : champReadyStatusText(CHAMPS[k].cooldown, lang);
-      if (k === 'q' && s.ply < s.queenLimit[c]) {
-        const left = ownTurnsUntil(s.ply, s.queenLimit[c], c);
-        if (left > 0) status += kingOnlySuffixText(left, lang);
-      }
-      const soon = !s.result && champUnlockingSoon(s, c);
-      out.push({ slot: 'champ', kind: k, label: tr.slotChamp, name: copy.name, text: copy.text, cost: copy.cost, status: soon ? `${status} · ${tr.champSoon}` : status, on: !wait || soon, off: false, short: !wait ? tr.chipReady : soon ? tr.chipSoon : chipWaitText(wait, lang), tiny: !wait ? tr.chipReady : soon ? tr.chipSoon : String(wait) }); // tiny: unter 400 px bleibt neben dem Namen nur die Zahl
-    }
-    return out;
-  });
-
-  const canUse = (card: Card) => !!onuse && card.slot !== 'evo' && !!deployTargets(s, c, card.slot);
-
-  function spot(card: Card | null) {
+  function spot(card: RailCard | null) {
     if (!onspot) return;
     if (!card) return onspot(null);
-    const squares: number[] = [];
-    s.board.forEach((p, i) => { if (p && p.c === c && p.k === card.kind) squares.push(i); });
-    onspot({ slot: card.slot, squares });
+    onspot({ slot: card.slot, squares: spotSquares(s, c, card.kind) });
   }
 </script>
 
@@ -102,7 +58,7 @@
         onfocus={() => spot(card)} onblur={() => spot(null)}
       >
         <div class="top">
-          <span class="ic"><Icon name={card.slot === 'evo' ? 'chevron' : card.slot === 'hero' ? 'diamond' : 'crown'} /></span>
+          <span class="ic"><Icon name={card.icon} /></span>
           <span class="ptile"><img src={pieceUrl(c, card.kind)} alt="" /></span>
           <b class="nm">{card.name}</b>
           <span class="meta">{card.label} · {pieceName(card.kind, prefs.lang)}</span>
@@ -129,7 +85,7 @@
         onclick={() => (open = true)}
       >
         {#each cards as card (card.slot)}
-          <span class="ir {card.slot}" class:on={card.on}><Icon name={card.slot === 'evo' ? 'chevron' : card.slot === 'hero' ? 'diamond' : 'crown'} /><span class="tnum">{card.short}</span></span>
+          <span class="ir {card.slot}" class:on={card.on}><Icon name={card.icon} /><span class="tnum">{card.short}</span></span>
         {/each}
       </button>
     {/if}
@@ -142,7 +98,7 @@
           onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
           onfocus={() => spot(card)} onblur={() => spot(null)}
         >
-          <span class="cn"><Icon name={card.slot === 'evo' ? 'chevron' : card.slot === 'hero' ? 'diamond' : 'crown'} /><span class="cnt">{card.name}</span></span>
+          <span class="cn"><Icon name={card.icon} /><span class="cnt">{card.name}</span></span>
           <span class="cs tnum">
             {#if card.seg}<span class="seg" aria-hidden="true">{#each { length: card.seg.of } as _, i}<i class:f={i < card.seg.n}></i>{/each}</span>{/if}
             <span class="pt" class:pulse={pulse && card.slot !== 'evo' && canUse(card)}>{card.on ? '●' : '○'}</span> <span class="sh">{card.short}</span><span class="ti">{card.tiny ?? card.short}</span>

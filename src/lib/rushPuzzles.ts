@@ -1,6 +1,6 @@
 // Rätsel-Pool für Tagesrätsel und Puzzle Rush: handgemachte Rätsel plus generierte (scripts/gen-puzzles.ts).
 import type { Action, Kind } from '../core/chess.ts';
-import { champCopy, evoCopy, heroCopy } from './i18n.ts';
+import { cardName } from './cards.ts';
 import { PUZZLES, dayNumber, type CardSlot, type Puzzle, type PuzzleSetup } from './puzzles.ts';
 import { nextStreak } from './progress.ts';
 import { GENERATED } from './rushPuzzles.data.ts';
@@ -10,12 +10,6 @@ export interface GeneratedPuzzle {
   kind?: Kind;
   setup: PuzzleSetup;
   accept: Action[];
-}
-
-function cardName(slot: CardSlot, kind: Kind, lang: 'de' | 'en'): string {
-  if (slot === 'evo') return evoCopy(kind, lang)!.name;
-  if (slot === 'hero') return heroCopy(kind, lang)!.name;
-  return champCopy(kind as 'k' | 'q', lang).name;
 }
 
 function toPuzzle(g: GeneratedPuzzle, i: number): Puzzle {

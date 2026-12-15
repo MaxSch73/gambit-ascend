@@ -9,7 +9,8 @@
   import OnboardingHub from './OnboardingHub.svelte';
   import { onlineEnabled } from '../lib/account.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { champCopy, evoCopy, formatName, heroCopy, t, timeControlName } from '../lib/i18n';
+  import { formatName, t, timeControlName } from '../lib/i18n';
+  import { CARD_SLOTS, cardName, slotIcon, type CardSlot } from '../lib/cards';
   import type { Kind } from '../core/chess';
   import { BOTS, botById } from '../lib/bots';
   import { CHAPTERS } from '../lib/campaign';
@@ -50,16 +51,14 @@
   const rematch = $derived(returning && app.lastBot ? botById(app.lastBot) : null);
   const hasAfter = $derived(!onb.skipped || again.length > 0 || !!rematch);
 
-  type Slot = 'evo' | 'hero' | 'champ';
-  const cardName = (slot: Slot, k: Kind) =>
-    slot === 'evo' ? evoCopy(k, prefs.lang)?.name : slot === 'hero' ? heroCopy(k, prefs.lang)?.name : champCopy(k as 'k' | 'q', prefs.lang).name;
   const slots = $derived(
-    ([['evo', tr.slotEvo, 'chevron'], ['hero', tr.slotHero, 'diamond'], ['champ', tr.slotChamp, 'crown']] as [Slot, string, IconName][]).map(([id, title, icon]) => {
+    CARD_SLOTS.map((id) => {
       const k = app.loadout[id];
-      return { id, title, icon, k, name: k ? cardName(id, k) ?? '' : null };
+      const title = id === 'evo' ? tr.slotEvo : id === 'hero' ? tr.slotHero : tr.slotChamp;
+      return { id, title, icon: slotIcon(id), k, name: k ? cardName(id, k, prefs.lang) : null };
     }),
   );
-  let sheet = $state<Slot | null>(null);
+  let sheet = $state<CardSlot | null>(null);
   let askEl = $state<HTMLElement | null>(null);
   let startBtn = $state<HTMLElement | null>(null);
   function focusOnboardingTarget(id: 'level' | 'game') {

@@ -12,7 +12,7 @@ import {
   type Loadout,
   type State,
 } from '../core/chess.ts';
-import { champCopy, evoCopy, heroCopy } from './i18n.ts';
+import { cardName } from './cards.ts';
 import { cleanName } from './protocol.ts';
 import { pgnMovetext } from './san.ts';
 
@@ -271,19 +271,9 @@ function formatLoadoutTag(lo: Loadout, lang: 'de' | 'en'): string {
   const s = sanitizeLoadout(lo);
   if (!s.evo && !s.hero && !s.champ) return lang === 'en' ? 'Classical' : 'Klassisch';
   const parts: string[] = [];
-  if (s.evo) {
-    const name = evoCopy(s.evo, lang)?.name ?? s.evo;
-    parts.push(`Evo: ${name}`);
-  }
-  if (s.hero) {
-    const label = lang === 'en' ? 'Hero' : 'Held';
-    const name = heroCopy(s.hero, lang)?.name ?? s.hero;
-    parts.push(`${label}: ${name}`);
-  }
-  if (s.champ) {
-    const name = champCopy(s.champ, lang).name;
-    parts.push(`Champion: ${name}`);
-  }
+  if (s.evo) parts.push(`Evo: ${cardName('evo', s.evo, lang)}`);
+  if (s.hero) parts.push(`${lang === 'en' ? 'Hero' : 'Held'}: ${cardName('hero', s.hero, lang)}`);
+  if (s.champ) parts.push(`Champion: ${cardName('champ', s.champ, lang)}`);
   return parts.join(' | ');
 }
 
