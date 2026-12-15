@@ -110,11 +110,11 @@
   }
   .moves {
     list-style: none; margin: 0; padding: 4px 0; flex: 1; min-height: 0; overflow: auto;
-    font-size: 14px;
+    font-size: var(--fs-14);
   }
   li { display: grid; grid-template-columns: 34px 1fr 1fr; align-items: center; padding: 1px 8px; gap: 2px; }
   li:nth-child(even) { background: rgb(255 255 255 / .025); }
-  .no { color: var(--muted); font-size: 13px; }
+  .no { color: var(--muted); font-size: var(--fs-13); }
   .mv {
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 3px;
     border: 0; background: transparent; cursor: pointer; text-align: left; white-space: nowrap;
@@ -148,14 +148,14 @@
     .movelist { flex-direction: row; align-items: center; height: 34px; }
     .moves {
       display: flex; height: 100%; padding: 0 18px 0 10px; align-items: center;
-      overflow-x: auto; overflow-y: hidden; scrollbar-width: none; font-size: 13px;
+      overflow-x: auto; overflow-y: hidden; scrollbar-width: none; font-size: var(--fs-13);
       mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 16px), transparent 100%);
       -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 16px), transparent 100%);
     }
     .moves::-webkit-scrollbar { display: none; }
     li { display: flex; gap: 2px; padding: 0 3px; background: none !important; flex: none; }
     li:last-child { padding-right: 12px; }
-    .no { padding-left: 3px; font-size: 12px; }
+    .no { padding-left: 3px; font-size: var(--fs-12); }
     .mv { padding: 2px 5px; }
     .empty { padding: 0 4px; }
     .nav { border-top: 0; border-left: 1px solid var(--line); height: 100%; }

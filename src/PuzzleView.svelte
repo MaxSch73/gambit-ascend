@@ -516,17 +516,17 @@
 </div>
 
 <style>
-  .rush-bar { display: flex; align-items: center; gap: 18px; font-size: 15px; }
-  .rush-time { font: 400 26px/1 var(--display); min-width: 3.2em; }
+  .rush-bar { display: flex; align-items: center; gap: 18px; font-size: var(--fs-15); }
+  .rush-time { font: 400 var(--fs-26)/1 var(--display); min-width: 3.2em; }
   .rush-time.low { color: var(--danger-ink); }
-  .rush-score b { font-size: 18px; }
+  .rush-score b { font-size: var(--fs-18); }
   .rush-lives { display: inline-flex; gap: 6px; }
   .rush-lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--evo); }
   .rush-lives i.lost { background: var(--line); }
   .mode-box { display: grid; gap: 10px; justify-items: start; }
   .mode-box h2 { margin: 0; }
   .intro-diagram { justify-self: center; padding: 6px 0; }
-  .big-num { margin: 0; font: 400 48px/1 var(--display); }
+  .big-num { margin: 0; font: 400 3rem/1 var(--display); }
   .pz-page {
     max-width: 1360px; margin: 0 auto; padding: 12px 14px 24px;
     display: grid; gap: 12px;
@@ -534,9 +534,9 @@
 
   .pz-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .pz-title-wrap { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
-  .pz-title-wrap h1 { margin: 0; font: 400 22px/1.2 var(--display); }
+  .pz-title-wrap h1 { margin: 0; font: 400 var(--fs-22)/1.2 var(--display); }
   .pz-prog {
-    font-size: 13px; color: var(--muted); padding: 2px 8px;
+    font-size: var(--fs-13); color: var(--muted); padding: 2px 8px; white-space: nowrap;
     border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel);
   }
   .pz-prog.done { border-color: var(--evo); color: var(--evo-hi); background: rgb(217 162 58 / .12); }
@@ -547,9 +547,9 @@
   }
   .pill {
     flex: none; display: inline-flex; align-items: center; gap: 6px;
-    height: 34px; padding: 0 10px; border-radius: var(--r-s);
+    min-height: 34px; padding: 0 10px; border-radius: var(--r-s);
     border: 1px solid var(--line);
-    background: var(--panel); cursor: pointer; font-size: 13px; white-space: nowrap;
+    background: var(--panel); cursor: pointer; font-size: var(--fs-13); white-space: nowrap;
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .pill:hover { background: var(--panel-2); }
@@ -582,7 +582,7 @@
 
   .card-head { display: flex; gap: 11px; align-items: flex-start; }
   .card-info { display: grid; gap: 4px; min-width: 0; flex: 1; }
-  .slot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .slot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-12); color: var(--muted); }
   .slot-row .ic { width: 12px; height: 12px; flex: none; }
   .card-box.evo .slot-row .ic { color: var(--evo-hi); }
   .card-box.hero .slot-row .ic { color: var(--hero); --icon-rim: var(--ink); }
@@ -591,30 +591,30 @@
   .card-sub { color: var(--muted); }
   .solved-tag {
     margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
-    font-size: 12px; font-weight: 600; color: var(--evo-hi);
+    font-size: var(--fs-12); font-weight: 600; color: var(--evo-hi);
   }
   .sic { width: 12px; height: 12px; display: block; }
-  .card-info h2 { margin: 0; font: 400 17px/1.25 var(--display); }
-  .prompt { margin: 0; font-size: 14.5px; line-height: 1.48; color: var(--ink); }
+  .card-info h2 { margin: 0; font: 400 var(--fs-18)/1.25 var(--display); }
+  .prompt { margin: 0; font-size: var(--fs-15); line-height: 1.48; color: var(--ink); }
   .card-rule {
     margin: 0; padding-top: 8px; border-top: 1px solid var(--line);
-    font-size: 12.5px; line-height: 1.42; color: var(--muted);
+    font-size: var(--fs-13); line-height: 1.42; color: var(--muted);
   }
 
   .abil { display: grid; gap: 6px; min-width: 0; }
   .aim {
     margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 8px 10px; border-radius: var(--r-s); border: 1px solid; font-size: 13.5px; line-height: 1.35;
+    padding: 8px 10px; border-radius: var(--r-s); border: 1px solid; font-size: var(--fs-14); line-height: 1.35;
   }
   .aim.hero { border-color: var(--hero); background: rgb(47 107 216 / .12); }
   .aim.champ { border-color: var(--champ); background: rgb(178 42 64 / .14); }
   .aim-msg { min-width: 0; }
   .txt {
     border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 0;
-    font-size: 13px; white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 4px;
+    font-size: var(--fs-13); white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 4px;
   }
   .txt:hover { color: var(--ink); }
-  kbd { font: 500 11px var(--ui); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
+  kbd { font: 500 var(--fs-12) var(--ui); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
 
   .ab {
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
@@ -626,12 +626,12 @@
   .ab.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .ab.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
   .ab.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .ab.champ .ic { color: var(--champ); --icon-rim: var(--ink); }
   .tx { display: grid; gap: 1px; min-width: 0; }
-  .tx b { font-weight: 600; font-size: 14.5px; line-height: 1.25; }
-  .tx small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
-  .ab-hint { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
-  .status-check { margin: 0; color: var(--danger-ink); font-size: 13.5px; font-weight: 600; }
+  .tx b { font-weight: 600; font-size: var(--fs-15); line-height: 1.25; }
+  .tx small { color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
+  .ab-hint { margin: 0; color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
+  .status-check { margin: 0; color: var(--danger-ink); font-size: var(--fs-14); font-weight: 600; }
 
-  .fb { margin: 0; padding: 10px 12px; border-radius: var(--r-s); font-size: 13.5px; line-height: 1.45; }
+  .fb { margin: 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.45; }
   .fb.wrong {
     border: 1px solid rgb(216 67 47 / .5); background: rgb(216 67 47 / .1); color: var(--danger-ink);
   }
@@ -639,17 +639,17 @@
     display: grid; gap: 8px;
     border: 1px solid var(--evo); background: rgb(217 162 58 / .11);
   }
-  .ok-head { display: flex; align-items: center; gap: 6px; color: var(--evo-hi); font-size: 14px; }
+  .ok-head { display: flex; align-items: center; gap: 6px; color: var(--evo-hi); font-size: var(--fs-14); }
   .ok-ic { width: 15px; height: 15px; display: block; }
   .fb.ok p { margin: 0; color: var(--ink); }
-  .all-done { color: var(--evo-hi) !important; font-weight: 600; font-size: 13px; }
+  .all-done { color: var(--evo-hi) !important; font-weight: 600; font-size: var(--fs-13); }
   .next-btn { justify-self: start; }
 
   .hint-box {
     display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r-s);
-    border: 1px solid var(--line); background: var(--panel-2); font-size: 13px; line-height: 1.42;
+    border: 1px solid var(--line); background: var(--panel-2); font-size: var(--fs-13); line-height: 1.42;
   }
-  .hint-box b { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  .hint-box b { font-size: var(--fs-12); text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
   .hint-box p { margin: 0; color: var(--ink-2); }
 
   .ctl { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
@@ -657,8 +657,8 @@
 
   /* Gleiche Familie wie .btn-ghost.btn-sm und .btn-primary (app.css), nur flacher für die enge Seitenspalte; auf Touch 44 px */
   .btn {
-    height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line);
-    background: var(--panel); color: var(--ink); cursor: pointer; font-size: 14px; font-weight: 600; white-space: nowrap;
+    min-height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); cursor: pointer; font-size: var(--fs-14); font-weight: 600; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }
   .btn:hover:not(:disabled) { background: var(--panel-2); }
@@ -684,5 +684,5 @@
     .workspace { --bs: 100%; }
     .aim kbd { display: none; }
   }
-  @media (pointer: coarse) and (min-height: 520px) { .btn, .btn.sm { height: 44px; } }
+  @media (pointer: coarse) and (min-height: 520px) { .btn, .btn.sm { min-height: 44px; } }
 </style>

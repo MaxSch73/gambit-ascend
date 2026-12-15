@@ -167,18 +167,18 @@
   .picker-wrap { container-type: inline-size; }
   .picker { display: grid; gap: 14px; padding-bottom: 12px; }
   .presets { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
-  .lbl { color: var(--muted); font-size: 13px; }
+  .lbl { color: var(--muted); font-size: var(--fs-13); }
   .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
   .preset {
     height: 32px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line);
-    background: transparent; cursor: pointer; font-size: 14px; white-space: nowrap;
+    background: transparent; cursor: pointer; font-size: var(--fs-14); white-space: nowrap;
   }
   .preset:hover { background: var(--panel); }
   .preset.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
 
   .clash-note {
     margin: 0; display: flex; gap: 8px; align-items: flex-start; padding: 8px 11px; border-radius: var(--r-s);
-    font-size: 13px; line-height: 1.4; color: var(--ink-2); background: rgb(217 162 58 / .08); border: 1px solid rgb(217 162 58 / .45);
+    font-size: var(--fs-13); line-height: 1.4; color: var(--ink-2); background: rgb(217 162 58 / .08); border: 1px solid rgb(217 162 58 / .45);
   }
   .clash-note b { font-weight: 600; color: var(--evo-hi); }
   .clash-ic { width: 12px; height: 12px; flex: none; margin-top: 3px; color: var(--evo-hi); --icon-rim: var(--evo-hi); }
@@ -187,12 +187,12 @@
   .tabs { display: none; }
   .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
   .col header { display: flex; align-items: center; gap: 8px; }
-  .col h2 { margin: 0; font: 400 18px/1.2 var(--display); }
+  .col h2 { margin: 0; font: 400 var(--fs-18)/1.2 var(--display); }
   .col .ic, .tab .ic { width: 13px; height: 13px; flex: none; }
   .evo .ic { color: var(--evo-hi); }
   .hero .ic { color: var(--hero); --icon-rim: var(--ink); }
   .champ .ic { color: var(--champ); --icon-rim: var(--ink); }
-  .rule { margin: 4px 0 10px; color: var(--muted); font-size: 13px; line-height: 1.4; min-height: 2.8em; }
+  .rule { margin: 4px 0 10px; color: var(--muted); font-size: var(--fs-13); line-height: 1.4; min-height: 2.8em; }
   .opts { display: grid; gap: 7px; }
 
   .opt {
@@ -204,13 +204,13 @@
   .opt:not(.card):hover { background: var(--panel-2); }
   .body { display: grid; gap: 2px; min-width: 0; flex: 1; }
   .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-  .top b { font-weight: 600; font-size: 15px; line-height: 1.25; }
-  .meta { color: var(--muted); font-size: 12px; }
-  .text { font-size: 13px; line-height: 1.38; color: var(--ink-2); }
-  .cost { font-size: 12.5px; line-height: 1.38; color: var(--champ-hi); }
+  .top b { font-weight: 600; font-size: var(--fs-15); line-height: 1.25; }
+  .meta { color: var(--muted); font-size: var(--fs-12); }
+  .text { font-size: var(--fs-13); line-height: 1.38; color: var(--ink-2); }
+  .cost { font-size: var(--fs-13); line-height: 1.38; color: var(--champ-hi); }
   .cost b { font-weight: 600; margin-right: 2px; }
   .opt.empty { padding: 9px 12px; color: var(--muted); }
-  .opt.empty b { font-weight: 500; font-size: 14px; }
+  .opt.empty b { font-weight: 500; font-size: var(--fs-14); }
 
   .evo .opt.on { border-color: var(--evo); background: rgb(217 162 58 / .1); }
   .hero .opt.on { border-color: var(--hero); background: rgb(47 107 216 / .12); }
@@ -230,8 +230,8 @@
       padding: 8px 10px; text-align: left; border-radius: var(--r-s); border: 1px solid var(--line);
       border-bottom-width: 3px; background: var(--panel); cursor: pointer; min-width: 0;
     }
-    .tab .tt { font-weight: 600; font-size: 14px; }
-    .tab .cv { grid-column: 1 / -1; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tab .tt { font-weight: 600; font-size: var(--fs-14); }
+    .tab .cv { grid-column: 1 / -1; font-size: var(--fs-12); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tab.on.evo { border-bottom-color: var(--evo); }
     .tab.on.hero { border-bottom-color: var(--hero); }
     .tab.on.champ { border-bottom-color: var(--champ); }

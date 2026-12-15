@@ -545,7 +545,7 @@
   .own-full, .opp-flat { display: none; }
   .own-chips { display: block; min-width: 0; }
   .oc { flex: 1 0 100%; order: 9; min-width: 0; }
-  .mirror-note { margin: 0; font-size: 12.5px; color: var(--muted); }
+  .mirror-note { margin: 0; font-size: var(--fs-13); color: var(--muted); }
   .a-board { width: var(--bs); }
 
   .a-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
@@ -553,35 +553,35 @@
   .ctl { display: flex; gap: 6px; flex-wrap: wrap; }
   .ctl .btn { flex: 1; }
 
-  .status { margin: 0; color: var(--muted); font-size: 14px; }
+  .status { margin: 0; color: var(--muted); font-size: var(--fs-14); }
   .status.check { color: var(--danger-ink); font-weight: 600; }
-  .ab-hint { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
-  .warn { margin: 0; color: var(--evo-hi); font-size: 13px; line-height: 1.35; }
+  .ab-hint { margin: 0; color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
+  .warn { margin: 0; color: var(--evo-hi); font-size: var(--fs-13); line-height: 1.35; }
 
   .hist-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     padding: 7px 10px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--muted);
-    font-size: 13.5px;
+    font-size: var(--fs-14);
   }
   .hist-live {
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
-    border-radius: 4px; padding: 3px 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    border-radius: 4px; padding: 3px 9px; font-size: var(--fs-13); font-weight: 600; cursor: pointer; white-space: nowrap;
   }
   .hist-live:hover { opacity: .92; }
 
   .hint {
     margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 8px 10px; border-radius: var(--r-s); border: 1px solid; font-size: 14px; line-height: 1.35;
+    padding: 8px 10px; border-radius: var(--r-s); border: 1px solid; font-size: var(--fs-14); line-height: 1.35;
   }
   .hint.hero { border-color: var(--hero); background: rgb(47 107 216 / .12); }
   .hint.champ { border-color: var(--champ); background: rgb(178 42 64 / .14); }
   .aim-msg { min-width: 0; }
   .txt {
     border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 0;
-    font-size: 13px; white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 4px;
+    font-size: var(--fs-13); white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 4px;
   }
   .txt:hover { color: var(--ink); }
-  kbd { font: 500 11px var(--ui); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
+  kbd { font: 500 var(--fs-12) var(--ui); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
 
   .ab {
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
@@ -593,36 +593,36 @@
   .ab.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .ab.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
   .ab.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .ab.champ .ic { color: var(--champ); --icon-rim: var(--ink); }
   .tx { display: grid; gap: 1px; min-width: 0; }
-  .tx b { font-weight: 600; font-size: 15px; line-height: 1.25; }
-  .tx small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+  .tx b { font-weight: 600; font-size: var(--fs-15); line-height: 1.25; }
+  .tx small { color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
 
   /* Gleiche Familie wie .btn-ghost.btn-sm und .btn-primary (app.css), nur flacher für die enge Seitenspalte; auf Touch 44 px */
   .btn {
-    height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line);
-    background: var(--panel); color: var(--ink); cursor: pointer; font-size: 14px; font-weight: 600; white-space: nowrap;
+    min-height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); cursor: pointer; font-size: var(--fs-14); font-weight: 600; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }
   .btn:hover:not(:disabled) { background: var(--panel-2); }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
-  .btn.sm { height: 30px; padding: 0 10px; font-size: 13px; flex: none; }
+  .btn.sm { min-height: 30px; padding: 0 10px; font-size: var(--fs-13); flex: none; }
 
   .offer {
     display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap;
     padding: 7px 8px 7px 11px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--muted);
-    border-color: color-mix(in srgb, var(--ink) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--ink) 10%, transparent), color-mix(in srgb, var(--ink) 10%, transparent)); font-size: 14px;
+    border-color: color-mix(in srgb, var(--ink) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--ink) 10%, transparent), color-mix(in srgb, var(--ink) 10%, transparent)); font-size: var(--fs-14);
   }
   .offer-msg { font-weight: 600; min-width: 0; }
   .offer-btns { display: flex; gap: 6px; }
 
   .post { display: grid; gap: 8px; padding-top: 2px; }
-  .opening { margin: 0 0 4px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .opening { margin: 0 0 4px; font-size: var(--fs-13); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .opening .tnum { font-weight: 600; margin-right: 4px; }
   .share { display: flex; gap: 6px; flex-wrap: wrap; }
   .share .btn { flex: 1; }
 
   .replay-tag {
     flex: 1; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 2px;
-    font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap;
+    font-size: var(--fs-13); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap;
   }
   .replay-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--evo-hi); flex: none; }
   .btn.primary { background: var(--evo); color: var(--on-evo); border-color: var(--evo); font-weight: 700; box-shadow: 0 3px 0 var(--evo-edge); }
@@ -633,7 +633,7 @@
   @media (max-width: 639px), (orientation: portrait), (max-height: 519px) {
     .hint kbd { display: none; }
     .ab { padding: 7px 9px; }
-    .tx small { font-size: 12.5px; }
+    .tx small { font-size: var(--fs-13); }
   }
 
   /* Desktop & Querformat (>= 640px): Spalte aus Gegnerleiste, Brett, eigener Leiste; rechts Seitenspalte */
@@ -682,7 +682,7 @@
     .opp-flat { display: block; }
     .oc { display: none; }
     .tx small { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .btn { height: 32px; font-size: 13px; padding: 0 8px; }
+    .btn { min-height: 32px; font-size: var(--fs-13); padding: 0 8px; }
   }
 
   /* Fokus-Modus: nur Brett, Spielerleisten, Karten-Chips, Zugliste; Fähigkeiten, Hinweise und Angebote bleiben bedienbar */
@@ -691,9 +691,9 @@
   .game.focus .a-cards { max-height: none; overflow: visible; }
   .focus-exit {
     position: fixed; top: 8px; right: 10px; z-index: 30; display: inline-flex; gap: 8px; align-items: center; min-height: 36px; padding: 0 12px;
-    border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: 600 13px var(--ui); cursor: pointer; opacity: .75;
+    border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: 600 var(--fs-13) var(--ui); cursor: pointer; opacity: .75;
   }
   .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; color: var(--ink); }
-  .focus-exit kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }
-  @media (pointer: coarse) and (min-height: 520px) { .btn, .btn.sm { height: 44px; } }
+  .focus-exit kbd { font: 600 var(--fs-12) var(--mono); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }
+  @media (pointer: coarse) and (min-height: 520px) { .btn, .btn.sm { min-height: 44px; } }
 </style>

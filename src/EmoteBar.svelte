@@ -140,7 +140,7 @@
 
   .btn {
     height: 36px; padding: 0 11px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--panel); cursor: pointer; font-size: 14px; white-space: nowrap;
+    background: var(--panel); cursor: pointer; font-size: var(--fs-14); white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     width: 100%;
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
@@ -149,7 +149,7 @@
   .btn.open { border-color: var(--muted); background: var(--panel-2); }
   .btn.muted { color: var(--muted); }
   .btn:disabled { opacity: .5; cursor: default; }
-  .glyph { font-size: 13px; line-height: 1; color: var(--muted); }
+  .glyph { font-size: var(--fs-13); line-height: 1; color: var(--muted); }
 
   .pop {
     position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 16;
@@ -163,7 +163,7 @@
   .item {
     display: flex; align-items: center; gap: 7px; text-align: left;
     padding: 7px 8px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--table); cursor: pointer; font-size: 13px; line-height: 1.25;
+    background: var(--table); cursor: pointer; font-size: var(--fs-13); line-height: 1.25;
     min-width: 0;
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
@@ -171,19 +171,19 @@
   .item:disabled { opacity: .45; cursor: default; }
   .ic {
     width: 18px; flex: none; text-align: center;
-    font-weight: 600; font-size: 12px; color: var(--evo-hi);
+    font-weight: 600; font-size: var(--fs-12); color: var(--evo-hi);
   }
   .tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .foot {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding-top: 7px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted);
+    padding-top: 7px; border-top: 1px solid var(--line); font-size: var(--fs-13); color: var(--muted);
   }
   .mute-lbl { display: inline-flex; align-items: center; gap: 6px; }
   .mic { width: 13px; height: 13px; display: block; }
   .sw {
     height: 26px; padding: 0 9px; border-radius: 4px; border: 1px solid var(--line);
-    background: transparent; cursor: pointer; font-size: 12px; color: var(--ink);
+    background: transparent; cursor: pointer; font-size: var(--fs-12); color: var(--ink);
   }
   .sw:hover { background: var(--panel-2); }
   .sw[aria-checked='true'] {

@@ -573,7 +573,7 @@
   }
   .sq.p-champ::before { border-color: var(--champ); background: rgb(178 42 64 / .15); }
 
-  .coord { position: absolute; font: 600 max(10px, 1.75cqw)/1 var(--ui); color: var(--coord-dark, var(--sq-light)); pointer-events: none; }
+  .coord { position: absolute; font: 600 max(11px, 1.75cqw)/1 var(--ui); color: var(--coord-dark, var(--sq-light)); pointer-events: none; }
   .sq.spot-evo { box-shadow: inset 0 0 0 max(3px, .7cqw) var(--evo); }
   .sq.spot-hero { box-shadow: inset 0 0 0 max(3px, .7cqw) var(--hero); }
   .sq.spot-champ { box-shadow: inset 0 0 0 max(3px, .7cqw) var(--champ); }

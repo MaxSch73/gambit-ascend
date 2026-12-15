@@ -342,7 +342,7 @@
   .head-top { display: grid; gap: 5px; }
   .phase-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .phase-badge {
-    font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase;
+    font-size: var(--fs-12); font-weight: 600; letter-spacing: .02em; text-transform: uppercase;
     padding: 2px 8px; border-radius: 4px; border: 1px solid var(--evo);
     background: rgb(217 162 58 / .14); color: var(--evo-hi);
   }
@@ -352,13 +352,13 @@
   .phase-badge.done {
     border-color: var(--muted); background: var(--panel-2); color: var(--ink);
   }
-  .step { color: var(--muted); font-size: 12.5px; }
+  .step { color: var(--muted); font-size: var(--fs-13); }
   .rem {
-    font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: var(--r-pill);
+    font-size: var(--fs-12); font-weight: 600; padding: 1px 7px; border-radius: var(--r-pill);
     background: var(--panel-2); border: 1px solid var(--line); color: var(--ink);
   }
 
-  .turn-line { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 15px; line-height: 1.35; }
+  .turn-line { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: var(--fs-15); line-height: 1.35; }
   .actor { font-weight: 600; }
   .prompt { color: var(--ink-2); }
 
@@ -372,12 +372,12 @@
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
     padding-top: 8px; border-top: 1px solid var(--line);
   }
-  .bans-lbl { color: var(--muted); font-size: 12.5px; font-weight: 500; }
-  .no-bans { color: var(--muted); font-size: 12.5px; opacity: .8; }
+  .bans-lbl { color: var(--muted); font-size: var(--fs-13); font-weight: 500; }
+  .no-bans { color: var(--muted); font-size: var(--fs-13); opacity: .8; }
   .ban-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .ban-chip {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px; border-radius: 4px; font-size: 12.5px;
+    padding: 2px 8px; border-radius: 4px; font-size: var(--fs-13);
     background: rgb(216 67 47 / .1); border: 1px solid rgb(216 67 47 / .45); color: var(--danger-ink);
   }
   .ban-chip .bn { text-decoration: line-through; text-decoration-color: rgb(244 164 152 / .7); }
@@ -391,12 +391,12 @@
   }
   .side-card.acting { border-color: var(--evo); background: rgb(217 162 58 / .06); }
   .side-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .side-name { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .side-col { margin-left: auto; font-size: 12px; color: var(--muted); flex: none; }
+  .side-name { font-weight: 600; font-size: var(--fs-14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .side-col { margin-left: auto; font-size: var(--fs-12); color: var(--muted); flex: none; }
   .side-slots { display: flex; flex-wrap: wrap; gap: 5px; }
   .slot-pill {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 3px 7px; border-radius: 4px; font-size: 12px;
+    padding: 3px 7px; border-radius: 4px; font-size: var(--fs-12);
     border: 1px solid var(--line); background: var(--table); color: var(--muted);
     max-width: 100%;
   }
@@ -411,16 +411,16 @@
   .tabs { display: none; }
   .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
   .col-head { display: flex; align-items: center; gap: 8px; }
-  .col h2 { margin: 0; font: 400 18px/1.2 var(--display); }
+  .col h2 { margin: 0; font: 400 var(--fs-18)/1.2 var(--display); }
   .slot-done {
-    margin-left: auto; font-size: 12px; color: var(--muted);
+    margin-left: auto; font-size: var(--fs-12); color: var(--muted);
     padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line);
   }
   .col-head .ic, .tab .ic { width: 13px; height: 13px; flex: none; }
   .evo .ic { color: var(--evo-hi); }
   .hero .ic { color: var(--hero); --icon-rim: var(--ink); }
   .champ .ic { color: var(--champ); --icon-rim: var(--ink); }
-  .rule { margin: 4px 0 10px; color: var(--muted); font-size: 13px; line-height: 1.4; min-height: 2.8em; }
+  .rule { margin: 4px 0 10px; color: var(--muted); font-size: var(--fs-13); line-height: 1.4; min-height: 2.8em; }
   .opts { display: grid; gap: 7px; }
 
   .opt {
@@ -444,14 +444,14 @@
   .diag-wrap { flex: none; display: block; }
   .body { display: grid; gap: 2px; min-width: 0; flex: 1; }
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; }
-  .name { font-weight: 600; font-size: 14.5px; line-height: 1.25; }
-  .meta { color: var(--muted); font-size: 12px; }
-  .text { font-size: 12.8px; line-height: 1.38; color: var(--ink-2); }
-  .cost { font-size: 12px; line-height: 1.38; color: var(--champ-hi); }
+  .name { font-weight: 600; font-size: var(--fs-15); line-height: 1.25; }
+  .meta { color: var(--muted); font-size: var(--fs-12); }
+  .text { font-size: var(--fs-13); line-height: 1.38; color: var(--ink-2); }
+  .cost { font-size: var(--fs-12); line-height: 1.38; color: var(--champ-hi); }
   .cost b { font-weight: 600; margin-right: 2px; }
 
   .tag {
-    margin-left: auto; font-size: 12px; font-weight: 600; line-height: 1.2;
+    margin-left: auto; font-size: var(--fs-12); font-weight: 600; line-height: 1.2;
     padding: 2px 6px; border-radius: 4px; white-space: nowrap;
   }
   .tag-ban { color: var(--danger-ink); background: rgb(216 67 47 / .18); border: 1px solid rgb(216 67 47 / .45); }
@@ -463,7 +463,7 @@
   .pip.b { background: #1d1814; box-shadow: 0 0 0 1.5px #c5b8a8; }
 
   .opt.empty { padding: 9px 12px; color: var(--muted); }
-  .opt.empty b { font-weight: 500; font-size: 14px; }
+  .opt.empty b { font-weight: 500; font-size: var(--fs-14); }
   .opt.empty.picked { border-color: var(--muted); background: var(--panel-2); color: var(--ink); }
 
   @container (max-width: 720px) {
@@ -474,8 +474,8 @@
       padding: 8px 9px; text-align: left; border-radius: var(--r-s); border: 1px solid var(--line);
       border-bottom-width: 3px; background: var(--panel); cursor: pointer; min-width: 0;
     }
-    .tab .tt { font-weight: 600; font-size: 13.5px; }
-    .tab .cv { grid-column: 1 / -1; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tab .tt { font-weight: 600; font-size: var(--fs-14); }
+    .tab .cv { grid-column: 1 / -1; font-size: var(--fs-12); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tab.on.evo { border-bottom-color: var(--evo); }
     .tab.on.hero { border-bottom-color: var(--hero); }
     .tab.on.champ { border-bottom-color: var(--champ); }

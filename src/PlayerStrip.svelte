@@ -98,8 +98,8 @@
   .head { display: flex; align-items: center; gap: 4px 8px; min-width: 0; flex: 1 1 0; flex-wrap: wrap; }
   .who { display: flex; align-items: center; gap: 7px; min-width: 0; }
   .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
-  .muted { color: var(--muted); font-size: 13px; }
-  .turn { font-size: 12px; color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 8px; white-space: nowrap; }
+  .muted { color: var(--muted); font-size: var(--fs-13); }
+  .turn { font-size: var(--fs-12); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 8px; white-space: nowrap; }
   /* Bot denkt: drei Punkte laufen nacheinander auf */
   .think { display: inline-flex; gap: 3px; align-items: center; height: 18px; padding: 0 8px; border-radius: var(--r-pill); background: var(--panel-2); border: 1px solid var(--line); }
   .think i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); opacity: .3; animation: think 1.1s var(--ease-io) infinite; }
@@ -118,10 +118,10 @@
   .cap-pill img { width: 14px; height: 14px; display: block; margin-left: 1px; }
   .cap-pill img:first-child { margin-left: 0; }
   .cap-pill img.tight { margin-left: -4px; }
-  .adv { font-size: 12px; font-weight: 600; color: var(--ink); }
+  .adv { font-size: var(--fs-12); font-weight: 600; color: var(--ink); }
 
   .react {
-    font-size: 12px; line-height: 18px; padding: 0 8px; border-radius: var(--r-pill); white-space: nowrap;
+    font-size: var(--fs-12); line-height: 1.5; padding: 0 8px; border-radius: var(--r-pill); white-space: nowrap;
     color: var(--ink); background: var(--panel-2); border: 1px solid var(--line);
     max-width: 140px; overflow: hidden; text-overflow: ellipsis;
     animation: react-fade 3.2s var(--ease) forwards;
@@ -130,7 +130,7 @@
   :global(.no-motion) .react { animation: none; }
 
   .clock {
-    flex: none; font: 600 15px/1 var(--ui); color: var(--muted); padding: 6px 8px; border-radius: 4px;
+    flex: none; font: 600 var(--fs-15)/1 var(--ui); color: var(--muted); padding: 6px 8px; border-radius: 4px;
     background: var(--table); border: 1px solid var(--line); min-width: 58px; text-align: center;
   }
   .clock.run { color: var(--ink); border-color: var(--muted); }
@@ -140,8 +140,8 @@
   @media (max-width: 639px), (orientation: portrait), (max-height: 519px) {
     .strip { padding: 4px 8px; gap: 6px 8px; }
     .think { height: 14px; padding: 0 5px; }
-    .name { max-width: 110px; font-size: 15px; }
+    .name { max-width: 110px; font-size: var(--fs-15); }
     .react { max-width: 90px; }
-    .clock { font-size: 14px; padding: 5px 6px; min-width: 52px; }
+    .clock { font-size: var(--fs-14); padding: 5px 6px; min-width: 52px; }
   }
 </style>

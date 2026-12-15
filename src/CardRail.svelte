@@ -116,7 +116,7 @@
           onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
           onfocus={() => spot(card)} onblur={() => spot(null)}
         >
-          <span class="cn"><Icon name={card.slot === 'evo' ? 'chevron' : card.slot === 'hero' ? 'diamond' : 'crown'} />{card.name}</span>
+          <span class="cn"><Icon name={card.slot === 'evo' ? 'chevron' : card.slot === 'hero' ? 'diamond' : 'crown'} /><span class="cnt">{card.name}</span></span>
           <span class="cs tnum">
             {#if card.seg}<span class="seg" aria-hidden="true">{#each { length: card.seg.of } as _, i}<i class:f={i < card.seg.n}></i>{/each}</span>{/if}
             {card.on ? '● ' : '○ '}{card.short}
@@ -152,7 +152,7 @@
 
 <style>
   .rail { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 5px; min-width: 0; min-height: 0; }
-  .rh { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); min-width: 0; }
+  .rh { display: flex; align-items: center; gap: 7px; font-size: var(--fs-13); color: var(--muted); min-width: 0; }
   .who { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(241 233 218 / .45); }
   .dot.w { background: var(--ink); } .dot.b { background: var(--table); }
@@ -163,7 +163,7 @@
   .tg :global(svg) { transform: rotate(90deg); transition: transform var(--dur-s) var(--ease); }
   .tg[aria-pressed='true'] :global(svg) { transform: rotate(-90deg); }
   .tg:hover { color: var(--ink); background: var(--panel-2); }
-  .none { margin: 0; font-size: 13.5px; color: var(--muted); }
+  .none { margin: 0; font-size: var(--fs-14); color: var(--muted); }
 
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; align-content: start; overflow: auto; min-height: 0; }
   .card {
@@ -186,12 +186,12 @@
     border-radius: 4px; background: var(--tile); box-shadow: inset 0 0 0 1px rgb(27 23 20 / .24);
   }
   .ptile img { width: 20px; height: 20px; display: block; }
-  .nm { font-weight: 600; font-size: 15px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .meta { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .tx, .st { margin: 0; font-size: 13.5px; line-height: 1.38; }
+  .nm { font-weight: 600; font-size: var(--fs-15); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { margin-left: auto; font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
+  .tx, .st { margin: 0; font-size: var(--fs-14); line-height: 1.38; }
   .tx { color: var(--ink-2); }
   .cost { color: var(--champ-hi); }
-  .st { font-size: 12.5px; line-height: 1.3; color: var(--muted); }
+  .st { font-size: var(--fs-13); line-height: 1.3; color: var(--muted); }
   .card.evo.on .st { color: var(--evo-hi); }
   .card.hero.on .st { color: var(--hero-hi); }
   .card.champ.on .st { color: var(--champ-hi); }
@@ -199,15 +199,16 @@
   /* Chips: Farbe je Slot, Zustand als Text plus ●/○, Ladung als Segmente */
   .chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   .chip {
-    --c: var(--evo); --f: var(--on-evo); position: relative; display: grid; gap: 1px; justify-items: start; text-align: left;
+    --c: var(--evo); --f: var(--on-evo); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; justify-items: start; text-align: left;
     min-height: 44px; padding: 4px 10px; border-radius: var(--r-m); border: 2px solid var(--c); background: transparent; color: var(--ink); cursor: pointer; min-width: 0;
   }
   .chip.hero { --c: var(--hero); --f: var(--on-mech); } .chip.champ { --c: var(--champ); --f: var(--on-mech); }
   .chip.on { background: var(--c); color: var(--f); }
   .chip:hover { filter: brightness(1.1); }
-  .cn { display: inline-flex; align-items: center; gap: 4px; font: 600 13px/1.2 var(--ui); overflow-wrap: anywhere; max-width: 100%; }
+  .cn { display: inline-flex; align-items: center; gap: 4px; font: 600 var(--fs-13)/1.2 var(--ui); hyphens: auto; overflow-wrap: break-word; max-width: 100%; }
+  .cnt { min-width: 0; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; } /* eigener Knoten: ein zu langes Wort endet mit „…“, statt am Chiprand abgeschnitten zu werden */
   .cn :global(svg) { width: 12px; height: 12px; flex: none; }
-  .cs { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1.2; white-space: nowrap; }
+  .cs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 5px; font-size: var(--fs-12); line-height: 1.2; }
   .seg { display: inline-flex; gap: 2px; }
   .seg i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
   .seg i.f { background: currentColor; }
@@ -216,37 +217,37 @@
   @media (max-width: 639px), (orientation: portrait) {
     .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .chip { padding: 5px 6px; }
-    .cn { font-size: 12.5px; gap: 3px; }
+    .cn { font-size: var(--fs-13); gap: 3px; }
   }
 
   /* Große Monitore (z. B. Full HD 1920×1080): noch etwas großzügigere Lesbarkeit */
   @media (min-width: 1600px) and (min-height: 960px) {
     ul { gap: 7px; }
     .card { gap: 3px; padding: 7px 12px 8px; }
-    .nm { font-size: 15.5px; }
-    .meta { font-size: 12.5px; }
-    .tx { font-size: 14px; line-height: 1.42; }
-    .st { font-size: 13px; }
+    .nm { font-size: var(--fs-16); }
+    .meta { font-size: var(--fs-13); }
+    .tx { font-size: var(--fs-14); line-height: 1.42; }
+    .st { font-size: var(--fs-13); }
   }
   @media (min-width: 2200px) and (min-height: 1200px) {
-    .nm { font-size: 18px; }
-    .meta { font-size: 14px; }
-    .tx { font-size: 16px; }
-    .st { font-size: 14.5px; }
+    .nm { font-size: var(--fs-18); }
+    .meta { font-size: var(--fs-14); }
+    .tx { font-size: var(--fs-16); }
+    .st { font-size: var(--fs-15); }
   }
 
   /* Kompaktere Höhe auf 1366×768 oder im schmalen Seitenstreifen, damit 2×3 Karten ohne Scrollbalken sitzen */
   @media (min-width: 640px) and (orientation: landscape) and (max-height: 820px),
          (min-width: 640px) and (orientation: landscape) and (max-width: 1199px) {
     .rail { gap: 3px; }
-    .rh { font-size: 12.5px; }
+    .rh { font-size: var(--fs-13); }
     ul { gap: 4.5px; }
     .card { gap: 1.5px; padding: 4.5px 9px 5.5px; }
     .ptile { width: 22px; height: 22px; }
     .ptile img { width: 18px; height: 18px; }
-    .nm { font-size: 14.5px; }
-    .tx { font-size: 13px; line-height: 1.34; }
-    .st { font-size: 12px; }
+    .nm { font-size: var(--fs-15); }
+    .tx { font-size: var(--fs-13); line-height: 1.34; }
+    .st { font-size: var(--fs-12); }
   }
 
   /* Hochformat/Tablet: Karten nebeneinander, wenn Platz ist */

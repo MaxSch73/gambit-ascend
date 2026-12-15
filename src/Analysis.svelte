@@ -151,11 +151,11 @@
 
 <style>
   .ana { display: grid; gap: 6px; --m-blunder: var(--danger); --m-mistake: #c98a1e; --m-inaccuracy: #4f86e8; }
-  .note { margin: 0; font-size: 13px; color: var(--muted); }
+  .note { margin: 0; font-size: var(--fs-13); color: var(--muted); }
 
   .bar { position: relative; height: 18px; border-radius: 4px; background: var(--ink-dark); border: 1px solid var(--line); overflow: hidden; }
   .fill { position: absolute; inset: 0 auto 0 0; background: var(--ink); transition: width var(--dur-m) var(--ease); }
-  .val { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 600; color: var(--ink-dark); }
+  .val { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: var(--fs-12); font-weight: 600; color: var(--ink-dark); }
   .val.dark { color: var(--ink); }
 
   .plot { position: relative; height: 72px; border-radius: 4px; background: var(--ink-dark); border: 1px solid var(--line); cursor: pointer; touch-action: pan-y; }
@@ -178,12 +178,12 @@
 
   .tip {
     position: absolute; bottom: calc(100% + 4px); pointer-events: none; white-space: nowrap;
-    padding: 3px 7px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--line); font-size: 12px; color: var(--ink);
+    padding: 3px 7px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--line); font-size: var(--fs-12); color: var(--ink);
   }
   .tip.left { transform: translateX(-100%); }
   .tip b { margin-left: 6px; }
 
-  .verdict { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13.5px; }
+  .verdict { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: var(--fs-14); }
   .tag { font-weight: 600; padding-left: 7px; border-left: 3px solid var(--c); }
   .tag.blunder { --c: var(--m-blunder); } .tag.mistake { --c: var(--m-mistake); } .tag.inaccuracy { --c: var(--m-inaccuracy); }
   .alt, .ok { color: var(--muted); }
@@ -191,8 +191,8 @@
 
   .moments { display: flex; flex-wrap: wrap; gap: 6px; }
   .mchip {
-    height: 28px; padding: 0 9px; border-radius: 4px; border: 1px solid var(--line);
-    background: var(--panel); font-size: 12.5px; cursor: pointer; white-space: nowrap;
+    min-height: 28px; padding: 0 9px; border-radius: 4px; border: 1px solid var(--line);
+    background: var(--panel); font-size: var(--fs-13); cursor: pointer; white-space: nowrap;
   }
   .mchip:hover, .mchip.on { background: var(--panel-2); }
   .mchip.blunder { border-color: color-mix(in srgb, var(--danger) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--danger) 10%, transparent), color-mix(in srgb, var(--danger) 10%, transparent)); }
