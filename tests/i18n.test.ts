@@ -11,7 +11,7 @@ import { CHAPTERS } from '../src/lib/campaign.ts';
 import { BOTS } from '../src/lib/bots.ts';
 import { ACHIEVEMENTS } from '../src/lib/achievements.ts';
 import {
-  achCopy, DICT, botLevelName, evoMetaText, evoProgressText, champCopy, detectLang, draftRemainingPicksText, draftStepOfText,
+  achCopy, DICT, botLevelName, evoMetaText, evoProgressText, champCopy, detectLang, draftRemainingPicksText, draftStepOfText, draftStepSentence, presetLine,
   evoCopy, forfeitCountdownText, formatDesc, formatName, formatNotation, formatResultReason,
   heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, piecesAria, presetName,
   puzzleProgressText, slotChampRuleText, themeAria, themeName, timeControlName,
@@ -331,8 +331,15 @@ test('v2-Helfer für Formate, Bot, Uhr, Draft, Analyse & Puzzles funktionieren i
   assert.equal(draftRemainingPicksText(2, 'de'), 'noch 2 Wahlen');
   assert.equal(draftRemainingPicksText(1, 'en'), '1 pick left');
   assert.equal(draftRemainingPicksText(2, 'en'), '2 picks left');
-  assert.equal(draftStepOfText(3, 8, 'de'), 'Schritt 3 von 8');
-  assert.equal(draftStepOfText(3, 8, 'en'), 'Step 3 of 8');
+  assert.equal(draftStepOfText(3, 8), '3 / 8');
+  assert.equal(draftStepSentence('ban', 'Weiß', 'de'), 'Weiß sperrt eine Karte: Sie ist für beide raus.');
+  assert.equal(draftStepSentence('pick', 'Anna', 'en'), 'Anna picks a card for an empty slot.');
+  assert.equal(presetLine('balanced', { evo: 'n', hero: 'b', champ: 'k' }, 'de'),
+    `${evoCopy('n', 'de')!.name} · ${heroCopy('b', 'de')!.name} · ${champCopy('k', 'de').name}: für jeden Spielstil`);
+  for (const lang of ['de', 'en'] as Lang[]) {
+    assert.ok(presetLine('classical', NONE, lang).length > 0);
+    assert.ok(!presetLine('classical', NONE, lang).includes(':'));
+  }
   assert.equal(puzzleProgressText(4, 10, 'de'), '4 von 10 gelöst');
   assert.equal(puzzleProgressText(4, 10, 'en'), '4 of 10 solved');
 });

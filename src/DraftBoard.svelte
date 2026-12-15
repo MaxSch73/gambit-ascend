@@ -14,6 +14,7 @@
     champMetaText,
     draftRemainingPicksText,
     draftStepOfText,
+    draftStepSentence,
     evoCopy,
     evoMetaText,
     heroCopy,
@@ -150,14 +151,13 @@
 
   const promptText = $derived.by(() => {
     if (progress.phase === 'done') return tr.draftPhaseDone;
-    if (!isMyTurn) return tr.draftWaitingOpponent;
-    return progress.phase === 'ban' ? tr.draftBanPrompt : tr.draftPickPrompt;
+    return draftStepSentence(progress.phase, names[progress.actor!], prefs.lang);
   });
 
   const stepCounter = $derived(
     progress.phase === 'done'
-      ? draftStepOfText(progress.total, progress.total, prefs.lang)
-      : draftStepOfText(progress.step + 1, progress.total, prefs.lang),
+      ? draftStepOfText(progress.total, progress.total)
+      : draftStepOfText(progress.step + 1, progress.total),
   );
 </script>
 
@@ -177,26 +177,9 @@
         <div class="turn-line">
           {#if progress.actor}
             <span class="disc" class:w={progress.actor === 'w'} class:b={progress.actor === 'b'} aria-hidden="true"></span>
-            <b class="actor">{names[progress.actor]}:</b>
           {/if}
           <span class="prompt">{promptText}</span>
         </div>
-      </div>
-
-      <div class="bans" aria-label={tr.draftBansLabel}>
-        <span class="bans-lbl">{tr.draftBansLabel}</span>
-        {#if draft.bans.length === 0}
-          <span class="no-bans">{tr.draftNoBans}</span>
-        {:else}
-          <div class="ban-chips">
-            {#each draft.bans as b}
-              <span class="ban-chip {b.slot}">
-                <span class="ic"><Icon name={slotIcon(b.slot)} /></span>
-                <span class="bn">{cardName(b.slot, b.kind)}</span>
-              </span>
-            {/each}
-          </div>
-        {/if}
       </div>
     </header>
 
@@ -207,7 +190,9 @@
           <div class="side-head">
             <span class="disc" class:w={side === 'w'} class:b={side === 'b'} aria-hidden="true"></span>
             <span class="side-name">{names[side]}</span>
-            <span class="side-col">{side === 'w' ? tr.white : tr.black}</span>
+            {#if names[side] !== (side === 'w' ? tr.white : tr.black)}
+              <span class="side-col">{side === 'w' ? tr.white : tr.black}</span>
+            {/if}
           </div>
           <div class="side-slots">
             {#each (['evo', 'hero', 'champ'] as const) as sl}
@@ -217,7 +202,7 @@
                 <span class="ic"><Icon name={slotIcon(sl)} /></span>
                 <span class="sv">
                   {#if !picked}
-                    —
+                    <span class="sr">{tr.emptySlot}</span>
                   {:else if kind === null}
                     {tr.emptySlot}
                   {:else}
@@ -249,7 +234,7 @@
             {#if actorFilled}
               {actorKind ? cardName(sl.id, actorKind) : tr.emptySlot}
             {:else}
-              —
+              <span class="sr">{tr.emptySlot}</span>
             {/if}
           </span>
         </button>
@@ -358,8 +343,7 @@
     background: var(--panel-2); border: 1px solid var(--line); color: var(--ink);
   }
 
-  .turn-line { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: var(--fs-15); line-height: 1.35; }
-  .actor { font-weight: 600; }
+  .turn-line { display: flex; align-items: baseline; gap: 7px; font-size: var(--fs-15); line-height: 1.35; }
   .prompt { color: var(--ink-2); }
 
   .disc {
@@ -368,20 +352,6 @@
   .disc.w { background: var(--ink); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .35); }
   .disc.b { background: #26211d; box-shadow: inset 0 0 0 1.5px #a3968a; }
 
-  .bans {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
-    padding-top: 8px; border-top: 1px solid var(--line);
-  }
-  .bans-lbl { color: var(--muted); font-size: var(--fs-13); font-weight: 500; }
-  .no-bans { color: var(--muted); font-size: var(--fs-13); opacity: .8; }
-  .ban-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .ban-chip {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px; border-radius: 4px; font-size: var(--fs-13);
-    background: rgb(216 67 47 / .1); border: 1px solid rgb(216 67 47 / .45); color: var(--danger-ink);
-  }
-  .ban-chip .bn { text-decoration: line-through; text-decoration-color: rgb(244 164 152 / .7); }
-  .ban-chip .ic { width: 11px; height: 11px; flex: none; }
 
   .summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .side-card {
@@ -403,6 +373,7 @@
   .slot-pill .ic { width: 11px; height: 11px; flex: none; }
   .slot-pill .sv { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .slot-pill.filled { color: var(--ink); }
+  .slot-pill:not(.filled):not(.skipped) .ic { opacity: .45; }
   .slot-pill.filled.evo { border-color: rgb(217 162 58 / .55); }
   .slot-pill.filled.hero { border-color: rgb(47 107 216 / .6); }
   .slot-pill.filled.champ { border-color: rgb(178 42 64 / .65); }

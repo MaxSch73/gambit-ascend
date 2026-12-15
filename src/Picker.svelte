@@ -4,7 +4,7 @@
   import { prefs } from './lib/prefs.svelte';
   import {
     champCopy, champMetaText, evoCopy, evoMetaText, heroCopy, heroMetaText,
-    pieceName, presetName, slotChampRuleText, t, type PresetId,
+    pieceName, presetLine, presetName, slotChampRuleText, t, type PresetId,
   } from './lib/i18n';
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
@@ -62,7 +62,7 @@
       }),
     },
   ]);
-  const presets = $derived(PRESET_DEFS.map((p) => ({ name: presetName(p.id, prefs.lang), l: p.l })));
+  const presets = $derived(PRESET_DEFS.map((p) => ({ name: presetName(p.id, prefs.lang), line: presetLine(p.id, p.l, prefs.lang), l: p.l })));
   const same = (a: Loadout, b: Loadout) => a.evo === b.evo && a.hero === b.hero && a.champ === b.champ;
 
   // Schmale Ansicht: mit diesem Reiter öffnen (Startseite öffnet am angetippten Kartenplatz)
@@ -83,7 +83,7 @@
       <span class="lbl">{tr.presetLabel}</span>
       <div class="preset-row">
         {#each presets as p}
-          <button type="button" class="preset" class:on={same(p.l, loadout)} onclick={() => (loadout = { ...p.l })}>{p.name}</button>
+          <button type="button" class="preset" class:on={same(p.l, loadout)} onclick={() => (loadout = { ...p.l })}><b>{p.name}</b><small>{p.line}</small></button>
         {/each}
       </div>
     </div>
@@ -166,15 +166,17 @@
 <style>
   .picker-wrap { container-type: inline-size; }
   .picker { display: grid; gap: 14px; padding-bottom: 12px; }
-  .presets { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  .presets { display: grid; gap: 6px; }
   .lbl { color: var(--muted); font-size: var(--fs-13); }
-  .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .preset-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px; }
   .preset {
-    height: 32px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line);
-    background: transparent; cursor: pointer; font-size: var(--fs-14); white-space: nowrap;
+    display: grid; gap: 1px; align-content: start; text-align: left; padding: 7px 12px; border-radius: var(--r-s); border: 1px solid var(--line);
+    background: transparent; cursor: pointer; font-size: var(--fs-14);
   }
+  .preset small { font-size: var(--fs-12); color: var(--muted); line-height: 1.35; }
   .preset:hover { background: var(--panel); }
-  .preset.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
+  .preset.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); }
+  .preset.on small { color: inherit; opacity: .8; }
 
   .clash-note {
     margin: 0; display: flex; gap: 8px; align-items: flex-start; padding: 8px 11px; border-radius: var(--r-s);
@@ -245,8 +247,6 @@
 
   /* Schmale Ansicht (z. B. 390px): ausgewogenes 2×2-Raster statt einsamer "Klassisch"-Zeile */
   @container (max-width: 460px) {
-    .presets { display: grid; gap: 6px; }
-    .preset-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-    .preset { text-align: center; }
+    .preset-row { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

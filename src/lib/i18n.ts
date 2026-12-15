@@ -1,6 +1,6 @@
 // Vollständige, reine Lokalisierung (DE / EN) ohne DOM-Abhängigkeiten.
 import type { AchId } from './achievements';
-import type { Color, GameResult, Kind, ResultReason } from '../core/chess.ts';
+import type { Color, GameResult, Kind, Loadout, ResultReason } from '../core/chess.ts';
 import type { BotLevel, KeyMoment } from './bot.ts';
 import type { GameFormat } from './modes.ts';
 import type { TimeControlId } from './clock.ts';
@@ -380,11 +380,6 @@ const DE = {
   draftPhaseBan: 'Sperren',
   draftPhasePick: 'Wählen',
   draftPhaseDone: 'Alle Karten gewählt',
-  draftBanPrompt: 'Wähle eine Karte, die keiner spielen darf',
-  draftPickPrompt: 'Wähle eine Karte für einen freien Platz',
-  draftWaitingOpponent: 'Dein Gegner wählt …',
-  draftBansLabel: 'Gesperrt',
-  draftNoBans: 'Noch nichts gesperrt',
   draftBannedBadge: 'Gesperrt',
   draftChosenBadge: 'Gewählt',
   draftSlotLocked: 'Platz belegt',
@@ -550,6 +545,7 @@ const DE = {
   loadFailed: 'Dieser Teil der Seite ließ sich nicht laden.',
   nextToBlack: 'Weiter zu Schwarz',
   startMatch: 'Partie starten',
+  toCardPick: 'Weiter zur Kartenwahl',
   handoffTitle: 'Weiß hat gewählt',
   handoffDesc: 'Gib das Gerät an Schwarz weiter, damit die Karten von Weiß geheim bleiben.',
   backToWhite: 'Zurück zu Weiß',
@@ -903,11 +899,6 @@ const EN: Dict = {
   draftPhaseBan: 'Ban',
   draftPhasePick: 'Pick',
   draftPhaseDone: 'All cards picked',
-  draftBanPrompt: 'Choose a card that nobody may play',
-  draftPickPrompt: 'Choose a card for an empty slot',
-  draftWaitingOpponent: 'Your opponent is choosing…',
-  draftBansLabel: 'Banned',
-  draftNoBans: 'No bans yet',
   draftBannedBadge: 'Banned',
   draftChosenBadge: 'Picked',
   draftSlotLocked: 'Slot filled',
@@ -1073,6 +1064,7 @@ const EN: Dict = {
   loadFailed: 'This part of the page couldn’t be loaded.',
   nextToBlack: 'Continue to Black',
   startMatch: 'Start match',
+  toCardPick: 'Continue to card pick',
   handoffTitle: 'White is ready',
   handoffDesc: 'Pass the device to Black so White’s cards stay hidden.',
   backToWhite: 'Back to White',
@@ -1363,8 +1355,27 @@ export const draftRemainingPicksText = (count: number, lang: Lang) =>
     ? (count === 1 ? 'noch 1 Wahl' : `noch ${count} Wahlen`)
     : (count === 1 ? '1 pick left' : `${count} picks left`);
 
-export const draftStepOfText = (cur: number, total: number, lang: Lang) =>
-  lang === 'de' ? `Schritt ${cur} von ${total}` : `Step ${cur} of ${total}`;
+export const draftStepOfText = (cur: number, total: number) => `${cur} / ${total}`;
+
+/** Ein ganzer Satz je Abwechselnd-wählen-Schritt: wer was tut. */
+export const draftStepSentence = (phase: 'ban' | 'pick', name: string, lang: Lang) =>
+  phase === 'ban'
+    ? (lang === 'de' ? `${name} sperrt eine Karte: Sie ist für beide raus.` : `${name} bans a card: it is out for both players.`)
+    : (lang === 'de' ? `${name} wählt eine Karte für einen freien Platz.` : `${name} picks a card for an empty slot.`);
+
+const PRESET_PURPOSE: Record<Lang, Record<PresetId, string>> = {
+  de: { balanced: 'für jeden Spielstil', attack: 'für schnellen Druck', fortress: 'für sicheres Spiel', classical: 'Reines Schach ohne Karten' },
+  en: { balanced: 'for any play style', attack: 'for fast pressure', fortress: 'for safe play', classical: 'Plain chess without cards' },
+};
+/** Eine Zeile je Vorlage: welche Karten sie setzt und wofür. */
+export function presetLine(id: PresetId, l: Loadout, lang: Lang): string {
+  const cards = [
+    l.evo && evoCopy(l.evo, lang)?.name,
+    l.hero && heroCopy(l.hero, lang)?.name,
+    l.champ && champCopy(l.champ as 'k' | 'q', lang).name,
+  ].filter(Boolean);
+  return cards.length ? `${cards.join(' · ')}: ${PRESET_PURPOSE[lang][id]}` : PRESET_PURPOSE[lang][id];
+}
 
 export const puzzleProgressText = (solved: number, total: number, lang: Lang) =>
   lang === 'de' ? `${solved} von ${total} gelöst` : `${solved} of ${total} solved`;

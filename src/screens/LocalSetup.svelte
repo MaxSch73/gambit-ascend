@@ -61,7 +61,7 @@
   <div class="page-actions">
     <button type="button" class="btn-ghost" onclick={() => (app.screen = 'home')}>{tr.back}</button>
     <button type="button" class="btn-primary" onclick={beginLocalSetup}>
-      {app.localFormat === 'mirror' ? tr.startMatch : app.localFormat === 'draft' ? tr.formatDraft : tr.pickWhiteTitle}
+      {app.localFormat === 'mirror' ? tr.startMatch : tr.toCardPick}
     </button>
   </div>
 </section>
