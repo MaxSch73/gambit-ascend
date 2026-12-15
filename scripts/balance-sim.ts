@@ -500,7 +500,7 @@ async function runWorkers<T>(kind: WorkerData['kind'], o: Opts, book: string[][]
   const timer = setInterval(show, 1000);
   try {
     await Promise.all(chunks.map((c) => new Promise<void>((res, rej) => {
-      const w = new Worker(new URL(import.meta.url), { workerData: { kind, opts: o, book, jobs: c } satisfies WorkerData });
+      const w = new Worker(new URL(import.meta.url), { workerData: { kind, opts: o, book, jobs: c as Job[] | BotJob[] /* ein Lauf hat nur eine Job-Art */ } satisfies WorkerData });
       w.on('message', (m: { p: number; rs: T[] } | { end: true }) => { if ('p' in m) { done += m.p; got.push(...m.rs); } else res(); });
       w.once('error', rej);
     })));

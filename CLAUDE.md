@@ -28,6 +28,7 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 ## Prüfbefehle (vor „fertig“)
 ```
 npx tsc --noEmit -p .
+npx tsc --noEmit -p tsconfig.node.json
 npx --yes svelte-check@4.7.9 --threshold error
 npm test
 npm run build

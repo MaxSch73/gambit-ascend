@@ -60,7 +60,7 @@ const mv = (u: string): Action => ({ t: 'move', from: sq(u.slice(0, 2)), to: sq(
 let roomNo = 0;
 const newCode = () => 'room-test-' + ++roomNo;
 
-function makeView(name: string, loadout: Loadout): RoomView {
+function makeView(name: string, loadout: Loadout): RoomView & MatchPort {
   return {
     loadout, name, tr: { defaultPlayer: 'Spieler', defaultOpponent: 'Gegner' }, room: '', isHost: false, screen: 'home',
     onlineFormat: 'free', onlineTc: 'none', c960: false, game: null, clock: null, drawOffer: 'none', draftSession: null,

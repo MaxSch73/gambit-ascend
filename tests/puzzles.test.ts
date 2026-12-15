@@ -245,7 +245,7 @@ test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', ()
     const sf = Math.sign(df);
     const sr = Math.sign(dr);
     for (let i = 1; i < Math.abs(df); i++) {
-      const mid = (rankOf(a1.from) + sr * i) * 8 + (fileOf(a1.from) + sf * i);
+      const mid: number = (rankOf(a1.from) + sr * i) * 8 + (fileOf(a1.from) + sf * i);
       assert.equal(s.board[mid], null, 'erste Figur auf Diagonale');
     }
     const s1 = play(s, a1)!;
@@ -299,7 +299,7 @@ test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', ()
     const df = fileOf(a1.to) - fileOf(a1.from);
     const dr = rankOf(a1.to) - rankOf(a1.from);
     assert.ok(Math.abs(df) <= 2 && Math.abs(dr) <= 2 && (df === 0 || dr === 0 || Math.abs(df) === Math.abs(dr)), 'gerade oder diagonale Gleitlinie');
-    const mid = (rankOf(a1.from) + Math.sign(dr)) * 8 + (fileOf(a1.from) + Math.sign(df));
+    const mid: number = (rankOf(a1.from) + Math.sign(dr)) * 8 + (fileOf(a1.from) + Math.sign(df));
     assert.equal(s.board[mid], null, 'Zwischenfeld f2 frei (kein Springen)');
     assert.equal(s.board[a1.to], null, 'Zielfeld g3 frei');
     const s1 = play(s, a1)!;

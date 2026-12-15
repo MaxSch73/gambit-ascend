@@ -21,12 +21,13 @@ function fakeServer(keys: Record<Color, SeatKeys> = { w: seat(W.pub), b: seat(B.
     keys, acts: [] as { ply: number; action: Action }[], fail: false, status: 'active',
     log, got,
     server: {
-      submit: async (_m: string, recs: RankedRecord[]) => {
+      // Rückgabetypen ausgeschrieben: srv verweist auf sich selbst, sonst TS7022
+      submit: async (_m: string, recs: RankedRecord[]): Promise<string> => {
         if (srv.fail) throw new Error('offline');
         log.push(`submit:${recs.length}`); got.push(...recs); return srv.status;
       },
-      keys: async () => srv.keys,
-      acts: async () => srv.acts,
+      keys: async (): Promise<Record<Color, SeatKeys>> => srv.keys,
+      acts: async (): Promise<{ ply: number; action: Action }[]> => srv.acts,
       reportSetup: async () => { await Promise.resolve(); log.push('setup'); },
       sleep: async () => {},
       now: () => (clock += 1000), // jede Abfrage eine Sekunde später: die 500-ms-Sperre für frisches Laden greift nicht
