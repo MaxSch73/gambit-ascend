@@ -19,7 +19,7 @@
   --hero: #2f6bd8; --hero-hi: #9dbdf6; --hero-lo: #14284d;
   --champ: #b22a40; --champ-hi: #ee7183; --champ-lo: #4a0f1a;
   --danger: #d8432f;
-  --hero-deep: #1b43a0; --champ-mid: #c4304c; --champ-deep: #7e1527; --evo-flash: #fff1c4; --on-ok: #10261a;
+  --evo-flash: #fff1c4; --on-ok: #10261a;
 
   /* Farbanteile (R G B) für Flächen mit Deckkraft: rgb(var(--hero-rgb) / .12). Müssen zu den Hex-Tönen oben passen (tests/tokens.test.ts) */
   --black-rgb: 0 0 0; --shade-rgb: 27 23 20; --paper-rgb: 241 233 218; --stone-rgb: 163 150 138; --scrim-rgb: 10 6 14;
