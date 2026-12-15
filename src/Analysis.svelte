@@ -5,10 +5,12 @@
 </script>
 
 <script lang="ts">
-  // Auswertung nach der Partie: Bewertungsleiste, Bewertungsgraph, Einstufung des gezeigten Zugs, Schlüsselmomente.
+  // Auswertung nach der Partie: Bewertungsleiste, Bewertungsgraph, Karteneinsätze, Einstufung des gezeigten Zugs, Wendepunkte und Schlüsselmomente.
   import { play, type Action, type State } from './core/chess';
   import { displaySan } from './lib/san';
-  import { MATE_CP, winChance } from './lib/winchance';
+  import { winChance } from './lib/winchance';
+  import { cardEvents, evalLabel, stepTurning, turningPlies } from './lib/ui';
+  import Icon from './lib/Icon.svelte';
   import type { GameReview } from './lib/review';
   import { keyMomentLabel, t, type Lang } from './lib/i18n';
   import { prefs } from './lib/prefs.svelte';
@@ -51,11 +53,7 @@
 
   const cur = $derived(review ? review.evals[Math.min(activePly, n - 1)] ?? 0 : 0);
   const whiteShare = $derived(((winChance(cur) + 1) / 2) * 100);
-  function fmt(cp: number): string {
-    if (Math.abs(cp) >= MATE_CP - 100) return (cp > 0 ? '+' : '−') + d.anaMate;
-    const v = (cp / 100).toFixed(1);
-    return cp > 0 ? '+' + v : cp < 0 ? '−' + v.slice(1) : '0.0';
-  }
+  const fmt = (cp: number) => evalLabel(cp, lang);
   const moveNo = (ply: number) => `${Math.floor((ply - 1) / 2) + 1}${ply % 2 ? '.' : '…'}`;
 
   /** Gezeigter Zug: Einstufung und, falls anders gespielt, die bessere Alternative in SAN. */
@@ -79,6 +77,14 @@
           return idx >= 1 && idx <= plies ? [{ idx, kind: m.kind }] : [];
         })
       : [],
+  );
+
+  const points = $derived(review ? turningPlies(review, states) : []);
+  const prevPt = $derived(stepTurning(points, activePly, -1));
+  const nextPt = $derived(stepTurning(points, activePly, 1));
+  const cardName = $derived({ hero: d.anaCardHero, champ: d.anaCardChamp, evo: d.anaCardEvo });
+  const plays = $derived(
+    review ? cardEvents(states, actions).flatMap((kind, i) => (kind && i + 1 < n ? [{ ply: i + 1, kind, color: states[i].turn }] : [])) : [],
   );
 
   let hover = $state<number | null>(null);
@@ -117,6 +123,8 @@
           aria-label="{moveNo(d.ply)} {sans[d.ply - 1]} {MARK_GLYPH[d.m]} {markText[d.m]}" onclick={() => onselect(d.ply)}
         ></button>
       {/each}
+      <span class="side top" aria-hidden="true">{d.white}</span>
+      <span class="side bot" aria-hidden="true">{d.black}</span>
       {#if hover !== null}
         <div class="tip tnum" class:left={hover > (n - 1) / 2} style="left: {(x(hover) / W) * 100}%">
           {#if hover === 0}{d.anaStart}{:else}{moveNo(hover)} {sans[hover - 1]}{review.marks[hover - 1] ? ' ' + MARK_GLYPH[review.marks[hover - 1]!] : ''}{/if}
@@ -136,6 +144,22 @@
         {/if}
       </p>
     {/if}
+
+    {#if plays.length}
+      <div class="plays" role="group" aria-label={d.anaCards}>
+        {#each plays as p (p.ply)}
+          <button
+            type="button" class="play {p.kind} {p.color}" style="left: {(x(p.ply) / W) * 100}%" onclick={() => onselect(p.ply)}
+            aria-label="{moveNo(p.ply)} {sans[p.ply - 1]} · {p.color === 'w' ? d.white : d.black} · {cardName[p.kind]}" title={cardName[p.kind]}
+          >{#if p.kind === 'hero'}<Icon name="diamond" />{:else if p.kind === 'champ'}<Icon name="crown" />{:else}<span aria-hidden="true">⚡</span>{/if}</button>
+        {/each}
+      </div>
+    {/if}
+
+    <div class="turns">
+      <button type="button" class="mchip" disabled={prevPt === null} onclick={() => prevPt !== null && onselect(prevPt)}>{d.turnPrev}</button>
+      <button type="button" class="mchip" disabled={nextPt === null} onclick={() => nextPt !== null && onselect(nextPt)}>{d.turnNext}</button>
+    </div>
 
     {#if moments.length}
       <div class="moments" role="group" aria-label={d.keyMoments}>
@@ -188,6 +212,21 @@
   .tag.blunder { --c: var(--m-blunder); } .tag.mistake { --c: var(--m-mistake); } .tag.inaccuracy { --c: var(--m-inaccuracy); }
   .alt, .ok { color: var(--muted); }
   .alt b { color: var(--ink); font-weight: 600; }
+
+  .side { position: absolute; left: 6px; font-size: var(--fs-12); font-weight: 600; pointer-events: none; color: var(--muted); }
+  .side.top { top: 3px; } .side.bot { bottom: 3px; }
+
+  .plays { position: relative; height: 22px; }
+  .play {
+    position: absolute; top: 0; width: 22px; height: 22px; margin-left: -11px; padding: 3px; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--panel); cursor: pointer; display: grid; place-items: center;
+    font-size: var(--fs-12); line-height: 1; color: var(--c);
+  }
+  .play :global(.icon) { width: 100%; height: 100%; fill: currentColor; }
+  .play.hero { --c: var(--hero-hi); } .play.champ { --c: var(--champ-hi); } .play.evo { --c: var(--evo-hi); }
+  .play.b { background: var(--ink-dark); }
+  .turns { display: flex; gap: 6px; }
+  .mchip:disabled { opacity: .45; cursor: default; }
 
   .moments { display: flex; flex-wrap: wrap; gap: 6px; }
   .mchip {

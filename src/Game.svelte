@@ -23,7 +23,7 @@
   import EmoteBar from './EmoteBar.svelte';
   import Icon from './lib/Icon.svelte';
   import { legalActions, inCheck, type State, type Action, type Color } from './core/chess';
-  import { abilityClick, abilityHint, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, replayStates, resolvePremove, sameLoadout, selection } from './lib/ui';
+  import { abilityClick, abilityHint, analysisJump, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, replayStates, resolvePremove, sameLoadout, selection } from './lib/ui';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
   import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t } from './lib/i18n';
   import { play as sfx } from './lib/sound';
@@ -109,6 +109,8 @@
   let rev = $state<GameReview | null>(null);
   let analysis = $state<'idle' | 'running' | 'done'>('idle');
   let analyzeGen = 0;
+  /** Hat der Nutzer in dieser Auswertung schon selbst einen Zug gewählt? Dann springt die Analyse nicht mehr von allein. */
+  let navigated = false;
 
   const states = $derived(replayStates(s.loadout.w, s.loadout.b, actions, s.c960?.n));
   const activePly = $derived(viewPly === null ? s.history.length : Math.min(viewPly, s.history.length));
@@ -212,6 +214,7 @@
     const done = !!s.result || replay;
     const gen = ++analyzeGen;
     rev = null;
+    navigated = false;
     if (!done || !fn || st.length < 7) {
       analysis = 'idle';
       return;
@@ -222,6 +225,8 @@
         if (gen !== analyzeGen) return;
         rev = r;
         analysis = 'done';
+        const to = analysisJump(r, st, navigated);
+        if (to !== null) viewPly = to >= s.history.length ? null : to;
       },
       () => {
         if (gen === analyzeGen) analysis = 'done';
@@ -255,19 +260,27 @@
     copyTimer = setTimeout(() => (copied = null), 1800);
   }
 
-  function copyReplay() {
-    const token = encodeReplay({ w: s.loadout.w, b: s.loadout.b, names, actions, p960: s.c960?.n });
-    void copyText(location.origin + location.pathname + REPLAY_HASH_PREFIX + token, 'link');
-  }
+  const replayUrl = () => location.origin + location.pathname + REPLAY_HASH_PREFIX + encodeReplay({ w: s.loadout.w, b: s.loadout.b, names, actions, p960: s.c960?.n });
+  const pgnText = () => formatS27Pgn({ w: s.loadout.w, b: s.loadout.b, names, finalState: s, actions, lang: prefs.lang });
+  const copyReplay = () => void copyText(replayUrl(), 'link');
+  const copyPgn = () => void copyText(pgnText(), 'pgn');
 
-  function copyPgn() {
-    void copyText(formatS27Pgn({ w: s.loadout.w, b: s.loadout.b, names, finalState: s, actions, lang: prefs.lang }), 'pgn');
+  let shareMenu = $state(false);
+  /** „Teilen“: natives Teilen-Menü (Link und PGN), wo es das gibt, sonst kleines Menü zum Kopieren. */
+  async function shareGame() {
+    if (typeof navigator.share !== 'function') { shareMenu = !shareMenu; return; }
+    try {
+      await navigator.share({ title: tr.title, text: pgnText(), url: replayUrl() });
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') shareMenu = true; // abgelehnt: dann zum Kopieren
+    }
   }
 
   /** Was bei der Zielwahl anzuklicken ist. */
   const aimText = $derived(pick.aim ? tr[pick.aim] : '');
 
   function selectPly(ply: number) {
+    navigated = true;
     const clamped = Math.max(0, Math.min(s.history.length, ply));
     viewPly = clamped >= s.history.length ? null : clamped;
   }
@@ -291,10 +304,10 @@
     else if (e.key === 'ArrowDown' || e.key === 'End') { e.preventDefault(); selectPly(s.history.length); }
   }
 
-  /** Rückblick wie „Game Review“: ab dem ersten Schlüsselmoment, sonst ab Partiebeginn. */
+  /** „Partie analysieren“: zum größten Schlüsselmoment, falls die Bewertung schon fertig ist. */
   export function review() {
-    const m = rev?.moments[0];
-    selectPly(m ? Math.max(0, states.findIndex((x) => x.ply === m.ply)) : 0);
+    const to = analysisJump(rev, states, false);
+    if (to !== null) selectPly(to); // sonst läuft die Bewertung noch: der Sprung folgt von allein
   }
 
   function useAbility(list: Action[], kind: 'hero' | 'champ') {
@@ -474,14 +487,19 @@
           <Analysis review={rev} running={analysis === 'running'} {states} {actions} {sans} {activePly} lang={prefs.lang} onselect={selectPly} />
         {/if}
         <div class="share">
-          <button type="button" class="btn sm ib" onclick={copyReplay}>
-            <span class="bic"><Icon name={copied === 'link' ? 'check' : 'link'} /></span>
-            <span>{copied === 'link' ? tr.linkCopied : tr.replayLink}</span>
+          <button type="button" class="btn sm ib" aria-expanded={shareMenu} onclick={shareGame}>
+            <span class="bic"><Icon name="share" /></span><span>{tr.share}</span>
           </button>
-          <button type="button" class="btn sm ib" onclick={copyPgn}>
-            {#if copied === 'pgn'}<span class="bic"><Icon name="check" /></span>{/if}
-            <span>{copied === 'pgn' ? tr.pgnCopied : tr.copyPgn}</span>
-          </button>
+          {#if shareMenu}
+            <button type="button" class="btn sm ib" onclick={copyReplay}>
+              <span class="bic"><Icon name={copied === 'link' ? 'check' : 'link'} /></span>
+              <span>{copied === 'link' ? tr.linkCopied : tr.replayLink}</span>
+            </button>
+            <button type="button" class="btn sm ib" onclick={copyPgn}>
+              {#if copied === 'pgn'}<span class="bic"><Icon name="check" /></span>{/if}
+              <span>{copied === 'pgn' ? tr.pgnCopied : tr.copyPgn}</span>
+            </button>
+          {/if}
         </div>
       </div>
     {/if}
