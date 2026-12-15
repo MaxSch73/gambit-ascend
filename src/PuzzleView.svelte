@@ -542,7 +542,7 @@
     font-size: var(--fs-13); color: var(--muted); padding: 2px 8px; white-space: nowrap;
     border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel);
   }
-  .pz-prog.done { border-color: var(--evo); color: var(--evo-hi); background: rgb(217 162 58 / .12); }
+  .pz-prog.done { border-color: var(--evo); color: var(--evo-hi); background: rgb(var(--evo-rgb) / .12); }
 
   .strip {
     display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;
@@ -557,13 +557,13 @@
   }
   .pill:hover { background: var(--panel-2); }
   .pill.evo { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
-  .pill.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); }
-  .pill.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); }
+  .pill.hero { border-color: color-mix(in srgb, var(--hero-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); }
+  .pill.champ { border-color: color-mix(in srgb, var(--champ-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); }
   .pill.on { background: var(--panel-2); border-color: var(--ink); font-weight: 600; }
   .pill .ic { width: 12px; height: 12px; flex: none; }
   .pill.evo .ic { color: var(--evo-hi); }
-  .pill.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
-  .pill.champ .ic { color: var(--champ); --icon-rim: var(--ink); }
+  .pill.hero .ic { color: var(--hero-hi); }
+  .pill.champ .ic { color: var(--champ-hi); }
   .chk { width: 13px; height: 13px; color: var(--evo-hi); flex: none; }
 
   .workspace {
@@ -580,16 +580,16 @@
     background: var(--panel);
   }
   .card-box.evo { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
-  .card-box.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); }
-  .card-box.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); }
+  .card-box.hero { border-color: color-mix(in srgb, var(--hero-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); }
+  .card-box.champ { border-color: color-mix(in srgb, var(--champ-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); }
 
   .card-head { display: flex; gap: 11px; align-items: flex-start; }
   .card-info { display: grid; gap: 4px; min-width: 0; flex: 1; }
   .slot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-12); color: var(--muted); }
   .slot-row .ic { width: 12px; height: 12px; flex: none; }
   .card-box.evo .slot-row .ic { color: var(--evo-hi); }
-  .card-box.hero .slot-row .ic { color: var(--hero); --icon-rim: var(--ink); }
-  .card-box.champ .slot-row .ic { color: var(--champ); --icon-rim: var(--ink); }
+  .card-box.hero .slot-row .ic { color: var(--hero-hi); }
+  .card-box.champ .slot-row .ic { color: var(--champ-hi); }
   .slot-name { font-weight: 600; color: var(--ink); }
   .card-sub { color: var(--muted); }
   .solved-tag {
@@ -609,15 +609,15 @@
     margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px;
     padding: 8px 10px; border-radius: var(--r-s); border: 1px solid; font-size: var(--fs-14); line-height: 1.35;
   }
-  .aim.hero { border-color: var(--hero); background: rgb(47 107 216 / .12); }
-  .aim.champ { border-color: var(--champ); background: rgb(178 42 64 / .14); }
+  .aim.hero { border-color: var(--hero-hi); background: rgb(var(--hero-rgb) / .12); }
+  .aim.champ { border-color: var(--champ-hi); background: rgb(var(--champ-rgb) / .14); }
   .aim-msg { min-width: 0; }
   .txt {
     border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 0;
     font-size: var(--fs-13); white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 4px;
   }
   .txt:hover { color: var(--ink); }
-  kbd { font: 500 var(--fs-12) var(--ui); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
+  kbd { font: 500 var(--fs-12) var(--ui); border: 1px solid var(--line); border-radius: var(--r-xs); padding: 1px 4px; }
 
   .ab {
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
@@ -626,8 +626,8 @@
   }
   .ab:hover { background: var(--panel-2); }
   .ab .ic { width: 14px; height: 14px; margin-top: 3px; flex: none; }
-  .ab.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .ab.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
-  .ab.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .ab.champ .ic { color: var(--champ); --icon-rim: var(--ink); }
+  .ab.hero { border-color: color-mix(in srgb, var(--hero-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .ab.hero .ic { color: var(--hero-hi); }
+  .ab.champ { border-color: color-mix(in srgb, var(--champ-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .ab.champ .ic { color: var(--champ-hi); }
   .tx { display: grid; gap: 1px; min-width: 0; }
   .tx b { font-weight: 600; font-size: var(--fs-15); line-height: 1.25; }
   .tx small { color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
@@ -636,11 +636,11 @@
 
   .fb { margin: 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.45; }
   .fb.wrong {
-    border: 1px solid rgb(216 67 47 / .5); background: rgb(216 67 47 / .1); color: var(--danger-ink);
+    border: 1px solid rgb(var(--danger-rgb) / .5); background: rgb(var(--danger-rgb) / .1); color: var(--danger-ink);
   }
   .fb.ok {
     display: grid; gap: 8px;
-    border: 1px solid var(--evo); background: rgb(217 162 58 / .11);
+    border: 1px solid var(--evo); background: rgb(var(--evo-rgb) / .11);
   }
   .ok-head { display: flex; align-items: center; gap: 6px; color: var(--evo-hi); font-size: var(--fs-14); }
   .ok-ic { width: 15px; height: 15px; display: block; }

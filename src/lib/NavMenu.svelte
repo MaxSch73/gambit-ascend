@@ -62,12 +62,12 @@
   .nm-btn:hover, .nm-btn[aria-expanded='true'] { color: var(--ink); background: var(--panel); }
   .nm-btn:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
   .nm.cur .nm-btn { color: var(--ink); }
-  .nm.cur:not(.plain)::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--g); }
+  .nm.cur:not(.plain)::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; border-radius: var(--r-xs); background: var(--g); }
   .chev { width: 12px; height: 12px; display: block; transition: transform var(--dur-m) var(--ease); transform: rotate(180deg); }
   .nm-btn[aria-expanded='true'] .chev { transform: none; }
   .menu {
     position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; width: min(340px, calc(100vw - 24px)); padding: 8px;
-    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: 0 30px 50px -20px #000; outline: none;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: 0 30px 50px -20px rgb(var(--black-rgb)); outline: none;
   }
   .menu.right { left: auto; right: 0; }
   :global(.no-motion) .chev { transition: none; }

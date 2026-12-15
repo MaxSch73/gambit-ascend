@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-03T10:00:00Z",
+  "generatedAt": "2026-12-15T08:00:00Z",
   "title": "Design System: Gambit Ascend",
   "extensions": {
     "colorMeta": {
@@ -22,6 +22,9 @@
       { "name": "dur-s", "value": "180ms", "purpose": "Farb-, Rahmen- und Deckkraftwechsel (Hover, Auswahl)." },
       { "name": "dur-m", "value": "240ms", "purpose": "Bewegung: Hover-Lift, Züge, Pfeile." },
       { "name": "dur-l", "value": "420ms", "purpose": "Fähigkeiten auf dem Brett." },
+      { "name": "dur-xl", "value": "600ms", "purpose": "Auftritt ganzer Seiten (Startseite, Rechtstexte)." },
+      { "name": "dur-loop", "value": "1100ms", "purpose": "Dauer einer Schleife (Denk-Punkte)." },
+      { "name": "dur-hold", "value": "3200ms", "purpose": "Anzeigedauer einer Sprechblase (Emote)." },
       { "name": "ease", "value": "cubic-bezier(.2, .8, .2, 1)", "purpose": "Ankommen: schnell los, weich aus. Standard." },
       { "name": "ease-io", "value": "cubic-bezier(.65, 0, .35, 1)", "purpose": "Fähigkeiten: sichtbar anfahren und abbremsen." }
     ],
@@ -53,7 +56,7 @@
       "refersTo": "card-panel",
       "description": "Karte in Leiste und Rätsel: voller Rahmen in der Kartenfarbe, leichte Tönung.",
       "html": "<div class=\"ds-cardbox\"><b>Seher</b><small>Held · Läufer</small></div>",
-      "css": ".ds-cardbox { display: grid; gap: 2px; padding: 9px 11px; border-radius: 6px; color: var(--ink, #f6ecdc); background: var(--panel, #241829); border: 1px solid color-mix(in srgb, var(--hero, #2f6bd8) 60%, var(--line, #46314f)); background-image: linear-gradient(color-mix(in srgb, var(--hero, #2f6bd8) 10%, transparent), color-mix(in srgb, var(--hero, #2f6bd8) 10%, transparent)); } .ds-cardbox small { color: var(--muted, #bdacc0); font-size: 12px; }"
+      "css": ".ds-cardbox { display: grid; gap: 2px; padding: 9px 11px; border-radius: 6px; color: var(--ink, #f6ecdc); background: var(--panel, #241829); border: 1px solid color-mix(in srgb, var(--hero-hi, #9dbdf6) 60%, var(--line, #46314f)); background-image: linear-gradient(color-mix(in srgb, var(--hero, #2f6bd8) 10%, transparent), color-mix(in srgb, var(--hero, #2f6bd8) 10%, transparent)); } .ds-cardbox small { color: var(--muted, #bdacc0); font-size: 12px; }"
     },
     {
       "name": "Kartenchip Evolution",
@@ -70,9 +73,11 @@
     "keyCharacteristics": ["Dunkler, warmer Tisch; Farbe gehört den Kartenarten", "Serife für Überschriften, Grotesk für Bedienung, Mono für Zahlen", "Greifbare Knöpfe, gefächerte Karten"],
     "rules": [
       { "name": "Die Mechanik-Regel", "body": "Gold, Blau und Rot stehen für Evolution, Held und Champion.", "section": "colors" },
+      { "name": "Die Hellton-Regel", "body": "Icons und Rahmen der Mechaniken auf Panels nutzen --hero-hi und --champ-hi (mindestens 3:1); kräftige Töne nur als Fläche mit weißer Schrift.", "section": "colors" },
+      { "name": "Die Token-Regel", "body": "Farben, Dauern und Radien nur über Tokens aus src/app.css; Deckkraft über rgb(var(--x-rgb) / a).", "section": "colors" },
       { "name": "Die Knopf-Regel", "body": "Nur der Hauptknopf trägt den harten Schatten.", "section": "elevation" }
     ],
-    "dos": ["Do Übergänge nur mit --dur-s/--dur-m/--dur-l und --ease", "Do Farben über Tokens aus src/app.css"],
+    "dos": ["Do Dauern nur über --dur-* und --ease", "Do reduzierte Bewegung zentral in src/app.css, nicht pro Komponente", "Do Farben über Tokens aus src/app.css"],
     "donts": ["Don't Casino- oder Gacha-Effekte", "Don't steriles graues Turnier-Portal", "Don't Comic-Optik oder Bonbonfarben", "Don't Streifen an einer Seite, Karten in Karten"]
   }
 }

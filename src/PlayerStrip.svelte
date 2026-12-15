@@ -102,18 +102,18 @@
   .turn { font-size: var(--fs-12); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 8px; white-space: nowrap; }
   /* Bot denkt: drei Punkte laufen nacheinander auf */
   .think { display: inline-flex; gap: 3px; align-items: center; height: 18px; padding: 0 8px; border-radius: var(--r-pill); background: var(--panel-2); border: 1px solid var(--line); }
-  .think i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); opacity: .3; animation: think 1.1s var(--ease-io) infinite; }
+  .think i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); opacity: .3; animation: think var(--dur-loop) var(--ease-io) infinite; }
   .think i:nth-child(2) { animation-delay: .15s; } .think i:nth-child(3) { animation-delay: .3s; }
   @keyframes think { 30% { opacity: 1; translate: 0 -2px; } 60% { opacity: .3; translate: 0 0; } }
   :global(.no-motion) .think i { animation: none; opacity: .8; }
   @media (prefers-reduced-motion: reduce) { .think i { animation: none; opacity: .8; } }
-  .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(241 233 218 / .45); }
+  .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(var(--paper-rgb) / .45); }
   .dot.w { background: var(--ink); } .dot.b { background: var(--table); }
 
   .mat { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
   .cap-pill {
-    display: inline-flex; align-items: center; padding: 1px 4px; border-radius: 3px;
-    background: var(--tile); box-shadow: inset 0 0 0 1px rgb(27 23 20 / .25);
+    display: inline-flex; align-items: center; padding: 1px 4px; border-radius: var(--r-xs);
+    background: var(--tile); box-shadow: inset 0 0 0 1px rgb(var(--shade-rgb) / .25);
   }
   .cap-pill img { width: 14px; height: 14px; display: block; margin-left: 1px; }
   .cap-pill img:first-child { margin-left: 0; }
@@ -124,17 +124,17 @@
     font-size: var(--fs-12); line-height: 1.5; padding: 0 8px; border-radius: var(--r-pill); white-space: nowrap;
     color: var(--ink); background: var(--panel-2); border: 1px solid var(--line);
     max-width: 140px; overflow: hidden; text-overflow: ellipsis;
-    animation: react-fade 3.2s var(--ease) forwards;
+    animation: react-fade var(--dur-hold) var(--ease) forwards;
   }
   @keyframes react-fade { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
   :global(.no-motion) .react { animation: none; }
 
   .clock {
-    flex: none; font: 600 var(--fs-15)/1 var(--ui); color: var(--muted); padding: 6px 8px; border-radius: 4px;
+    flex: none; font: 600 var(--fs-15)/1 var(--ui); color: var(--muted); padding: 6px 8px; border-radius: var(--r-xs);
     background: var(--table); border: 1px solid var(--line); min-width: 58px; text-align: center;
   }
   .clock.run { color: var(--ink); border-color: var(--muted); }
-  .clock.low { color: var(--danger-ink); border-color: rgb(216 67 47 / .6); background: rgb(216 67 47 / .1); }
+  .clock.low { color: var(--danger-ink); border-color: rgb(var(--danger-rgb) / .6); background: rgb(var(--danger-rgb) / .1); }
 
   /* Schmal (Mobil hoch oder flaches Querformat): Farbname weg, Rest bleibt einzeilig */
   @media (max-width: 639px), (orientation: portrait), (max-height: 519px) {

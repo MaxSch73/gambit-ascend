@@ -184,13 +184,13 @@
   .muted { color: var(--muted); }
   .neterr {
     margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.4;
-    background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: var(--danger-ink);
+    background: rgb(var(--danger-rgb) / .12); border: 1px solid var(--danger); color: var(--danger-ink);
   }
   .neterr.small { font-size: var(--fs-13); padding: 7px 10px; }
   .result {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
     background: var(--panel); border: 1px solid var(--muted); border-radius: var(--r-m); padding: 16px 22px;
-    box-shadow: 0 16px 40px rgb(0 0 0 / .55); text-align: center; z-index: 5;
+    box-shadow: 0 16px 40px rgb(var(--black-rgb) / .55); text-align: center; z-index: 5;
     width: max-content; max-width: calc(100vw - 32px);
     animation: result-in var(--dur-m) var(--ease) backwards;
   }
@@ -220,7 +220,7 @@
   .result-main small { font-size: var(--fs-13); font-weight: 500; opacity: .75; }
   .result-x {
     position: absolute; top: 6px; right: 8px; width: 30px; height: 30px; border: 0; background: none;
-    color: var(--muted); font-size: var(--fs-22); line-height: 1; cursor: pointer; border-radius: 4px;
+    color: var(--muted); font-size: var(--fs-22); line-height: 1; cursor: pointer; border-radius: var(--r-xs);
   }
   .result-x:hover { color: var(--ink); background: var(--panel-2); }
   .ach-new { margin: 10px 0 0; font-size: var(--fs-14); color: var(--ink-2); }

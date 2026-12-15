@@ -243,18 +243,18 @@
 </svg>
 
 <style>
-  .diag { display: block; flex: none; border-radius: 3px; }
-  .diag image { filter: drop-shadow(0 0 .8px rgb(241 233 218 / .4)); }
+  .diag { display: block; flex: none; border-radius: var(--r-xs); }
+  .diag image { filter: drop-shadow(0 0 .8px rgb(var(--paper-rgb) / .4)); }
   .sq-l { fill: var(--sq-light); }
   .sq-d { fill: var(--sq-dark); }
-  .frame { fill: none; stroke: rgb(27 23 20 / .65); stroke-width: 1.5; }
+  .frame { fill: none; stroke: rgb(var(--shade-rgb) / .65); stroke-width: 1.5; }
 
-  .tint-evo { fill: rgb(217 162 58 / .24); }
-  .tint-hero { fill: rgb(47 107 216 / .22); }
-  .tint-champ { fill: rgb(178 42 64 / .2); }
+  .tint-evo { fill: rgb(var(--evo-rgb) / .24); }
+  .tint-hero { fill: rgb(var(--hero-rgb) / .22); }
+  .tint-champ { fill: rgb(var(--champ-rgb) / .2); }
 
-  .guide { fill: none; stroke: rgb(27 23 20 / .34); stroke-width: 1.8; stroke-linecap: round; }
-  .dot-base { fill: rgb(27 23 20 / .4); }
+  .guide { fill: none; stroke: rgb(var(--shade-rgb) / .34); stroke-width: 1.8; stroke-linecap: round; }
+  .dot-base { fill: rgb(var(--shade-rgb) / .4); }
   .dot-evo { fill: var(--evo-hi); stroke: var(--ink-dark); stroke-width: 1.6; }
   .dot-champ-soft { fill: var(--champ); fill-opacity: 0.55; }
 

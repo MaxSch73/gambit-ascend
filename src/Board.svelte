@@ -499,20 +499,20 @@
   .board {
     position: relative; width: 100%; aspect-ratio: 1; container-type: inline-size;
     touch-action: none; user-select: none; -webkit-user-select: none;
-    border-radius: 3px; overflow: hidden; outline: none;
-    box-shadow: 0 0 0 1px rgb(0 0 0 / .5), 0 14px 34px rgb(0 0 0 / .4);
+    border-radius: var(--r-xs); overflow: hidden; outline: none;
+    box-shadow: 0 0 0 1px rgb(var(--black-rgb) / .5), 0 14px 34px rgb(var(--black-rgb) / .4);
     transition: box-shadow var(--dur-s) var(--ease);
   }
   .board.history {
-    box-shadow: 0 0 0 2px rgb(163 150 138 / .55), 0 8px 22px rgb(0 0 0 / .32);
+    box-shadow: 0 0 0 2px rgb(var(--stone-rgb) / .55), 0 8px 22px rgb(var(--black-rgb) / .32);
   }
   .board.history::after {
     content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 5;
-    box-shadow: inset 0 0 0 max(3px, .65cqw) rgb(27 23 20 / .35);
-    background: rgb(27 23 20 / .06);
+    box-shadow: inset 0 0 0 max(3px, .65cqw) rgb(var(--shade-rgb) / .35);
+    background: rgb(var(--shade-rgb) / .06);
   }
-  .board.aim-hero { box-shadow: 0 0 0 3px var(--hero), 0 14px 34px rgb(0 0 0 / .4); }
-  .board.aim-champ { box-shadow: 0 0 0 3px var(--champ), 0 14px 34px rgb(0 0 0 / .4); }
+  .board.aim-hero { box-shadow: 0 0 0 3px var(--hero), 0 14px 34px rgb(var(--black-rgb) / .4); }
+  .board.aim-champ { box-shadow: 0 0 0 3px var(--champ), 0 14px 34px rgb(var(--black-rgb) / .4); }
   .board.dragging, .board.dragging .sq { cursor: grabbing; }
 
   .squares { position: absolute; inset: 0; z-index: 0; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); }
@@ -520,15 +520,15 @@
   .sq.light { background: var(--sq-light); }
   .board.can .sq.own { cursor: grab; }
   .board.can .sq:is(.move, .cap, .t-hero, .t-champ) { cursor: pointer; }
-  .sq.pre { background-image: linear-gradient(rgb(200 60 60 / .38), rgb(200 60 60 / .38)) !important; }
+  .sq.pre { background-image: linear-gradient(rgb(var(--premove-rgb) / .38), rgb(var(--premove-rgb) / .38)) !important; }
   .sq.last { background-image: linear-gradient(var(--mk-last), var(--mk-last)); }
-  .sq.last-hero { background-image: linear-gradient(var(--mk-last-hero, rgb(47 107 216 / .32)), var(--mk-last-hero, rgb(47 107 216 / .32))); }
-  .sq.last-champ { background-image: linear-gradient(var(--mk-last-champ, rgb(178 42 64 / .32)), var(--mk-last-champ, rgb(178 42 64 / .32))); }
+  .sq.last-hero { background-image: linear-gradient(var(--mk-last-hero, rgb(var(--hero-rgb) / .32)), var(--mk-last-hero, rgb(var(--hero-rgb) / .32))); }
+  .sq.last-champ { background-image: linear-gradient(var(--mk-last-champ, rgb(var(--champ-rgb) / .32)), var(--mk-last-champ, rgb(var(--champ-rgb) / .32))); }
   .sq.sel { background-image: linear-gradient(var(--mk-sel), var(--mk-sel)); }
   .sq.check { overflow: hidden; }
   .sq.check::before {
     content: ''; position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(circle, rgb(216 67 47) 0, rgb(216 67 47 / .85) 38%, rgb(216 67 47 / .25) 62%, rgb(216 67 47 / 0) 74%);
+    background: radial-gradient(circle, rgb(var(--danger-rgb)) 0, rgb(var(--danger-rgb) / .85) 38%, rgb(var(--danger-rgb) / .25) 62%, rgb(var(--danger-rgb) / 0) 74%);
     animation: check-pulse var(--dur-l) var(--ease);
   }
   /* Schach: das Königsfeld schlägt einmal aus (nur transform, kein Neuzeichnen pro Bild) */
@@ -538,7 +538,7 @@
   .sq.move::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--mk-move); box-shadow: 0 0 0 2px var(--mk-move-ring); }
   .sq.move.evo::after {
     inset: 31%; background: var(--evo);
-    box-shadow: inset 0 0 0 max(1.5px, .32cqw) var(--evo-hi), 0 0 0 max(1.5px, .32cqw) rgb(27 23 20 / .65);
+    box-shadow: inset 0 0 0 max(1.5px, .32cqw) var(--evo-hi), 0 0 0 max(1.5px, .32cqw) rgb(var(--shade-rgb) / .65);
   }
   .sq.cap::after {
     content: ''; position: absolute; inset: 0;
@@ -550,28 +550,28 @@
   }
   .sq.cap.evo::after {
     background:
-      linear-gradient(135deg, var(--evo) 16%, rgb(27 23 20 / .55) 16% 18.5%, transparent 18.5%),
-      linear-gradient(225deg, var(--evo) 16%, rgb(27 23 20 / .55) 16% 18.5%, transparent 18.5%),
-      linear-gradient(315deg, var(--evo) 16%, rgb(27 23 20 / .55) 16% 18.5%, transparent 18.5%),
-      linear-gradient(45deg, var(--evo) 16%, rgb(27 23 20 / .55) 16% 18.5%, transparent 18.5%);
+      linear-gradient(135deg, var(--evo) 16%, rgb(var(--shade-rgb) / .55) 16% 18.5%, transparent 18.5%),
+      linear-gradient(225deg, var(--evo) 16%, rgb(var(--shade-rgb) / .55) 16% 18.5%, transparent 18.5%),
+      linear-gradient(315deg, var(--evo) 16%, rgb(var(--shade-rgb) / .55) 16% 18.5%, transparent 18.5%),
+      linear-gradient(45deg, var(--evo) 16%, rgb(var(--shade-rgb) / .55) 16% 18.5%, transparent 18.5%);
   }
-  .sq.over, .board.can:not(.dragging) .sq:is(.move, .cap):hover { box-shadow: inset 0 0 0 max(2px, .5cqw) rgb(28 24 20 / .45); }
+  .sq.over, .board.can:not(.dragging) .sq:is(.move, .cap):hover { box-shadow: inset 0 0 0 max(2px, .5cqw) rgb(var(--shade-rgb) / .45); }
   .sq.evo.over, .board.can:not(.dragging) .sq.evo:hover { box-shadow: inset 0 0 0 max(2px, .5cqw) var(--evo); }
 
   .sq:is(.t-hero, .t-champ)::after {
-    content: ''; position: absolute; inset: 21%; transform: rotate(45deg); border-radius: 2px;
-    border: max(2px, .45cqw) solid var(--hero); background: rgb(47 107 216 / .2);
+    content: ''; position: absolute; inset: 21%; transform: rotate(45deg); border-radius: var(--r-xs);
+    border: max(2px, .45cqw) solid var(--hero); background: rgb(var(--hero-rgb) / .2);
   }
-  .sq.t-champ::after { border-color: var(--champ); background: rgb(178 42 64 / .2); }
+  .sq.t-champ::after { border-color: var(--champ); background: rgb(var(--champ-rgb) / .2); }
   .sq.t-champ.over, .board.can:not(.dragging) .sq.t-champ:hover { box-shadow: inset 0 0 0 max(2px, .5cqw) var(--champ); }
   .board.can:not(.dragging) .sq.t-hero:hover { box-shadow: inset 0 0 0 max(2px, .5cqw) var(--hero); }
 
   /* Vorschau beim Überfahren eines Fähigkeits-Knopfs */
   .sq.p-hero::before, .sq.p-champ::before {
-    content: ''; position: absolute; inset: 8%; border-radius: 3px; pointer-events: none;
-    border: max(1.5px, .35cqw) dashed var(--hero); background: rgb(47 107 216 / .14);
+    content: ''; position: absolute; inset: 8%; border-radius: var(--r-xs); pointer-events: none;
+    border: max(1.5px, .35cqw) dashed var(--hero); background: rgb(var(--hero-rgb) / .14);
   }
-  .sq.p-champ::before { border-color: var(--champ); background: rgb(178 42 64 / .15); }
+  .sq.p-champ::before { border-color: var(--champ); background: rgb(var(--champ-rgb) / .15); }
 
   .coord { position: absolute; font: 600 max(11px, 1.75cqw)/1 var(--ui); color: var(--coord-dark, var(--sq-light)); pointer-events: none; }
   .sq.spot-evo { box-shadow: inset 0 0 0 max(3px, .7cqw) var(--evo); }
@@ -586,19 +586,19 @@
   @keyframes fx-in { from { opacity: 0; } }
   .fx-layer.hero { --fx: var(--hero); }
   .fx-layer.champ { --fx: var(--champ); }
-  .fx-halo { fill: none; stroke: rgb(241 233 218 / .65); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+  .fx-halo { fill: none; stroke: rgb(var(--paper-rgb) / .65); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
   .fx-line, .fx-head { fill: none; stroke: var(--fx); stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
   .fx-halo.dashed, .fx-line.dashed { stroke-dasharray: 18 14; }
-  .fx-dot { fill: var(--fx); stroke: rgb(241 233 218 / .75); stroke-width: 3; }
+  .fx-dot { fill: var(--fx); stroke: rgb(var(--paper-rgb) / .75); stroke-width: 3; }
 
   .layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 
   /* Eigene Zeichnungen (Rechtsklick): Töne weg von Evo-Gold, Held-Blau, Champion-Rot */
   .draw-layer { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; }
-  .draw { --d: #3d9b3a; opacity: .78; }
-  .draw.red { --d: #e5581e; }
-  .draw.blue { --d: #14a3b8; }
-  .draw.violet { --d: #9a55d4; }
+  .draw { --d: var(--draw-green); opacity: .78; }
+  .draw.red { --d: var(--draw-red); }
+  .draw.blue { --d: var(--draw-blue); }
+  .draw.violet { --d: var(--draw-violet); }
   path.draw { fill: var(--d); }
   circle.draw { fill: none; stroke: var(--d); stroke-width: 7; }
   .pc { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; }
@@ -608,15 +608,15 @@
   @keyframes gone { to { opacity: 0; } }
   @keyframes gone-shrink { to { scale: .78; } }
   /* Matt: der König kippt, nachdem der letzte Zug gelandet ist */
-  .pc.mated > :global(.pv) { animation: mated 520ms var(--ease-io) var(--dur-m) forwards; transform-origin: 50% 88%; }
+  .pc.mated > :global(.pv) { animation: mated var(--dur-l) var(--ease-io) var(--dur-m) forwards; transform-origin: 50% 88%; }
   @keyframes mated { to { rotate: -14deg; translate: 0 4%; filter: saturate(.5) brightness(.85); } }
-  .promo-back { position: absolute; inset: 0; border: 0; padding: 0; background: rgb(27 23 20 / .55); cursor: default; z-index: 3; }
-  .promo { position: absolute; width: 12.5%; height: 50%; display: flex; background: var(--ink); border-radius: 3px; box-shadow: 0 8px 24px rgb(0 0 0 / .45); overflow: hidden; z-index: 4; }
+  .promo-back { position: absolute; inset: 0; border: 0; padding: 0; background: rgb(var(--shade-rgb) / .55); cursor: default; z-index: 3; }
+  .promo { position: absolute; width: 12.5%; height: 50%; display: flex; background: var(--ink); border-radius: var(--r-xs); box-shadow: 0 8px 24px rgb(var(--black-rgb) / .45); overflow: hidden; z-index: 4; }
   .promo button { flex: 1; border: 0; padding: 6%; background: transparent; cursor: pointer; }
   .promo button:hover, .promo button:focus-visible { background: var(--sq-light); }
   .promo img { width: 100%; height: 100%; display: block; }
 
-  .ghost { position: fixed; z-index: 50; pointer-events: none; transform: translate(-50%, -50%) scale(1.08); filter: drop-shadow(0 6px 8px rgb(0 0 0 / .35)); }
+  .ghost { position: fixed; z-index: 50; pointer-events: none; transform: translate(-50%, -50%) scale(1.08); filter: drop-shadow(0 6px 8px rgb(var(--black-rgb) / .35)); }
 
   /* Ohne Bewegung: sofortige Zustandswechsel, der Endzustand bleibt sichtbar */
   @media (prefers-reduced-motion: reduce) {

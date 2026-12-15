@@ -607,7 +607,7 @@
   }
   .hist-live {
     border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
-    border-radius: 4px; padding: 3px 9px; font-size: var(--fs-13); font-weight: 600; cursor: pointer; white-space: nowrap;
+    border-radius: var(--r-xs); padding: 3px 9px; font-size: var(--fs-13); font-weight: 600; cursor: pointer; white-space: nowrap;
   }
   .hist-live:hover { opacity: .92; }
 
@@ -615,15 +615,15 @@
     margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px;
     padding: 8px 10px; border-radius: var(--r-s); border: 1px solid; font-size: var(--fs-14); line-height: 1.35;
   }
-  .hint.hero { border-color: var(--hero); background: rgb(47 107 216 / .12); }
-  .hint.champ { border-color: var(--champ); background: rgb(178 42 64 / .14); }
+  .hint.hero { border-color: var(--hero-hi); background: rgb(var(--hero-rgb) / .12); }
+  .hint.champ { border-color: var(--champ-hi); background: rgb(var(--champ-rgb) / .14); }
   .aim-msg { min-width: 0; }
   .txt {
     border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 0;
     font-size: var(--fs-13); white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 4px;
   }
   .txt:hover { color: var(--ink); }
-  kbd { font: 500 var(--fs-12) var(--ui); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
+  kbd { font: 500 var(--fs-12) var(--ui); border: 1px solid var(--line); border-radius: var(--r-xs); padding: 1px 4px; }
 
   .ab {
     display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
@@ -632,8 +632,8 @@
   }
   .ab:hover { background: var(--panel-2); }
   .ab .ic { width: 14px; height: 14px; margin-top: 3px; flex: none; }
-  .ab.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .ab.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
-  .ab.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .ab.champ .ic { color: var(--champ); --icon-rim: var(--ink); }
+  .ab.hero { border-color: color-mix(in srgb, var(--hero-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .ab.hero .ic { color: var(--hero-hi); }
+  .ab.champ { border-color: color-mix(in srgb, var(--champ-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .ab.champ .ic { color: var(--champ-hi); }
   .tx { display: grid; gap: 1px; min-width: 0; }
   .tx b { font-weight: 600; font-size: var(--fs-15); line-height: 1.25; }
   .tx small { color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
@@ -737,6 +737,6 @@
     border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: 600 var(--fs-13) var(--ui); cursor: pointer; opacity: .75;
   }
   .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; color: var(--ink); }
-  .focus-exit kbd { font: 600 var(--fs-12) var(--mono); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }
+  .focus-exit kbd { font: 600 var(--fs-12) var(--mono); padding: 1px 6px; border-radius: var(--r-xs); border: 1px solid var(--line); }
   @media (pointer: coarse) and (min-height: 520px) { .btn, .btn.sm { min-height: 44px; } }
 </style>

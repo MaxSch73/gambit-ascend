@@ -30,7 +30,7 @@
   }
   .handoff-dot {
     display: inline-block; width: 16px; height: 16px; border-radius: 50%;
-    background: var(--table); box-shadow: 0 0 0 2px rgb(241 233 218 / .5); margin-bottom: 10px;
+    background: var(--table); box-shadow: 0 0 0 2px rgb(var(--paper-rgb) / .5); margin-bottom: 10px;
   }
   .handoff-card h1 { margin: 0 0 8px; }
   .handoff-card p { margin: 0; }

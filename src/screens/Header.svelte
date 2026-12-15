@@ -115,7 +115,7 @@
   .top { position: relative; z-index: 30; min-height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 20px; border-bottom: 1px solid var(--line); }
   .logo { all: unset; cursor: pointer; display: inline-block; padding: 11px 0; font: 400 var(--fs-22)/1 var(--display); white-space: nowrap; margin-right: 14px; }
   .logo.static { cursor: default; }
-  .logo:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 3px; border-radius: 3px; }
+  .logo:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 3px; border-radius: var(--r-xs); }
   .logo em { font-style: normal; color: var(--evo-hi); }
   .grps { display: flex; gap: 2px; align-items: center; }
   .lk {
@@ -124,7 +124,7 @@
   }
   .lk:hover { color: var(--ink); background: var(--panel); }
   .lk.cur { color: var(--ink); }
-  .lk.cur::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--g); }
+  .lk.cur::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; border-radius: var(--r-xs); background: var(--g); }
   .sp { flex: 1; }
   .tools { display: flex; align-items: center; gap: 2px; }
   .tool {

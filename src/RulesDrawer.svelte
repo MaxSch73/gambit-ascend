@@ -162,11 +162,11 @@
 </div>
 
 <style>
-  .back { position: fixed; inset: 0; background: rgb(0 0 0 / .55); z-index: 35; }
+  .back { position: fixed; inset: 0; background: rgb(var(--black-rgb) / .55); z-index: 35; }
   .sheet {
     position: fixed; z-index: 36; top: var(--top, 0); right: 0; bottom: 0; width: min(560px, 100vw);
     background: var(--table); border-left: 1px solid var(--line); overflow: auto; outline: none;
-    padding: 0 22px 32px; animation: slide-in 180ms var(--ease);
+    padding: 0 22px 32px; animation: slide-in var(--dur-s) var(--ease);
   }
   @keyframes slide-in { from { transform: translateX(24px); opacity: 0; } }
   .sheet > header { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 0 10px; background: var(--table); border-bottom: 1px solid var(--line); z-index: 2; }
@@ -188,7 +188,7 @@
 
   .legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
   .legend li { display: flex; align-items: center; gap: 12px; font-size: var(--fs-14); line-height: 1.35; }
-  .tile { position: relative; flex: none; width: 52px; height: 52px; background: var(--sq-dark); border-radius: 2px; overflow: hidden; }
+  .tile { position: relative; flex: none; width: 52px; height: 52px; background: var(--sq-dark); border-radius: var(--r-xs); overflow: hidden; }
   .tile.light { background: var(--sq-light); }
   .mk.dot { background: var(--sq-light); }
   .mk.dot::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--mk-move); box-shadow: 0 0 0 2px var(--mk-move-ring); }
@@ -204,20 +204,20 @@
   .mk.evo-dot { background: var(--sq-dark); }
   .mk.evo-dot::after {
     content: ''; position: absolute; inset: 31%; border-radius: 50%; background: var(--evo);
-    box-shadow: inset 0 0 0 1.5px var(--evo-hi), 0 0 0 1.5px rgb(27 23 20 / .65);
+    box-shadow: inset 0 0 0 1.5px var(--evo-hi), 0 0 0 1.5px rgb(var(--shade-rgb) / .65);
   }
   .mk.aim { background: var(--sq-dark); }
-  .mk.aim::after { content: ''; position: absolute; inset: 21%; transform: rotate(45deg); border-radius: 2px; border: 2px solid var(--hero); background: rgb(47 107 216 / .2); }
+  .mk.aim::after { content: ''; position: absolute; inset: 21%; transform: rotate(45deg); border-radius: var(--r-xs); border: 2px solid var(--hero); background: rgb(var(--hero-rgb) / .2); }
 
   .set { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-15); }
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }
   .seg button, .toggle { height: 34px; padding: 0 10px; border-radius: var(--r-s); border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: var(--fs-14); display: inline-flex; align-items: center; gap: 6px; }
   .seg button.on, .toggle[aria-checked='true'] { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
   .pc { width: 20px; height: 20px; }
-  .sw { width: 12px; height: 12px; border-radius: 2px; background: conic-gradient(var(--sq-light) 0 25%, var(--sq-dark) 0 50%, var(--sq-light) 0 75%, var(--sq-dark) 0); box-shadow: 0 0 0 1px rgb(0 0 0 / .4); }
+  .sw { width: 12px; height: 12px; border-radius: var(--r-xs); background: conic-gradient(var(--sq-light) 0 25%, var(--sq-dark) 0 50%, var(--sq-light) 0 75%, var(--sq-dark) 0); box-shadow: 0 0 0 1px rgb(var(--black-rgb) / .4); }
 
   @media (max-width: 640px) {
-    .sheet { top: auto; left: 0; width: 100vw; max-height: min(88dvh, calc(100dvh - var(--top, 0px))); border-left: 0; border-top: 1px solid var(--line); border-radius: 10px 10px 0 0; padding: 0 16px 28px; animation-name: slide-up; }
+    .sheet { top: auto; left: 0; width: 100vw; max-height: min(88dvh, calc(100dvh - var(--top, 0px))); border-left: 0; border-top: 1px solid var(--line); border-radius: var(--r-m) var(--r-m) 0 0; padding: 0 16px 28px; animation-name: slide-up; }
     @keyframes slide-up { from { transform: translateY(32px); opacity: 0; } }
   }
   @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }

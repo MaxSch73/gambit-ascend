@@ -154,10 +154,10 @@
   .rail { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 5px; min-width: 0; min-height: 0; }
   .rh { display: flex; align-items: center; gap: 7px; font-size: var(--fs-13); color: var(--muted); min-width: 0; }
   .who { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(241 233 218 / .45); }
+  .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(var(--paper-rgb) / .45); }
   .dot.w { background: var(--ink); } .dot.b { background: var(--table); }
   .tg {
-    margin-left: auto; flex: none; width: 28px; height: 28px; padding: 5px; border: 0; border-radius: 4px;
+    margin-left: auto; flex: none; width: 28px; height: 28px; padding: 5px; border: 0; border-radius: var(--r-xs);
     background: transparent; color: var(--muted); cursor: pointer;
   }
   .tg :global(svg) { transform: rotate(90deg); transition: transform var(--dur-s) var(--ease); }
@@ -174,16 +174,16 @@
   .card:hover, .card:focus-visible { background: var(--panel-2); border-right-color: var(--muted); border-top-color: var(--muted); border-bottom-color: var(--muted); }
   .card:focus-visible { outline-offset: -2px; } /* globaler Ring, nach innen: die Liste schneidet außen ab */
   .card.evo { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); } .card.evo .ic { color: var(--evo-hi); }
-  .card.hero { border-color: color-mix(in srgb, var(--hero) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .card.hero .ic { color: var(--hero); --icon-rim: var(--ink); }
-  .card.champ { border-color: color-mix(in srgb, var(--champ) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .card.champ .ic { color: var(--ink-dark); --icon-rim: var(--champ-hi); }
-  .card.champ.on .ic { color: var(--champ); --icon-rim: var(--ink); }
+  .card.hero { border-color: color-mix(in srgb, var(--hero-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .card.hero .ic { color: var(--hero-hi); }
+  .card.champ { border-color: color-mix(in srgb, var(--champ-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .card.champ .ic { color: var(--ink-dark); --icon-rim: var(--champ-hi); }
+  .card.champ.on .ic { color: var(--champ-hi); }
   .card.off { opacity: .6; } .card.off .nm { text-decoration: line-through; }
 
   .top { display: flex; align-items: center; gap: 7px; min-width: 0; }
   .ic { width: 13px; height: 13px; flex: none; }
   .ptile {
     width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 4px; background: var(--tile); box-shadow: inset 0 0 0 1px rgb(27 23 20 / .24);
+    border-radius: var(--r-xs); background: var(--tile); box-shadow: inset 0 0 0 1px rgb(var(--shade-rgb) / .24);
   }
   .ptile img { width: 20px; height: 20px; display: block; }
   .nm { font-weight: 600; font-size: var(--fs-15); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

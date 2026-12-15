@@ -137,7 +137,7 @@
 </div>
 
 <style>
-  .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .5); z-index: 40; }
+  .backdrop { position: fixed; inset: 0; background: rgb(var(--black-rgb) / .5); z-index: 40; }
   .panel {
     position: fixed; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%);
     width: min(400px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto;
@@ -154,9 +154,9 @@
   button { cursor: pointer; border-radius: var(--r-s); padding: 9px 14px; font-size: var(--fs-15); }
   .primary { background: var(--ink); color: var(--table); border: 0; font-weight: 600; }
   .ghost { background: none; border: 1px solid var(--line); color: var(--ink); }
-  .danger { background: none; border: 1px solid #c0392b; color: #e5655a; font-weight: 600; }
+  .danger { background: none; border: 1px solid var(--danger); color: var(--danger-ink); font-weight: 600; }
   div.row { display: flex; gap: 8px; }
-  .google { background: #fff; color: #222; border: 1px solid var(--line); font-weight: 600; }
+  .google { background: var(--on-mech); color: var(--ink-dark); border: 1px solid var(--line); font-weight: 600; }
   .or { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-12); }
   .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
   .links { display: flex; justify-content: space-between; gap: 8px; }

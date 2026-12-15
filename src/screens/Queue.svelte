@@ -84,6 +84,6 @@
   .subpick { display: grid; gap: 10px; }
   .neterr {
     margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.4;
-    background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: var(--danger-ink);
+    background: rgb(var(--danger-rgb) / .12); border: 1px solid var(--danger); color: var(--danger-ink);
   }
 </style>

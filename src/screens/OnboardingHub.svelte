@@ -99,7 +99,7 @@
   .steps li { display: grid; grid-template-columns: 32px 1fr; gap: 4px 10px; align-content: start; padding: 10px 12px; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--table); }
   .steps li.next { border-color: var(--evo); }
   .n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 700 var(--fs-14) var(--mono); background: var(--line); grid-row: 1 / 2; }
-  .done .n { background: var(--ok); color: #10261a; }
+  .done .n { background: var(--ok); color: var(--on-ok); }
   b { font-weight: 600; align-self: center; }
   .tag { display: inline-block; margin-left: 6px; font: 700 var(--fs-12) var(--ui); padding: 1px 8px; border-radius: var(--r-pill); background: var(--evo); color: var(--on-evo); }
   small, a { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }

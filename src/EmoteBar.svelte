@@ -155,7 +155,7 @@
     position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 16;
     width: min(296px, calc(100vw - 24px));
     padding: 8px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--panel); box-shadow: 0 10px 28px rgb(0 0 0 / .48);
+    background: var(--panel); box-shadow: 0 10px 28px rgb(var(--black-rgb) / .48);
     display: grid; gap: 8px;
   }
 
@@ -182,7 +182,7 @@
   .mute-lbl { display: inline-flex; align-items: center; gap: 6px; }
   .mic { width: 13px; height: 13px; display: block; }
   .sw {
-    height: 26px; padding: 0 9px; border-radius: 4px; border: 1px solid var(--line);
+    height: 26px; padding: 0 9px; border-radius: var(--r-xs); border: 1px solid var(--line);
     background: transparent; cursor: pointer; font-size: var(--fs-12); color: var(--ink);
   }
   .sw:hover { background: var(--panel-2); }

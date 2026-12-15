@@ -24,41 +24,42 @@ colors:
   tile: "#e2d5bb"
 typography:
   display:
-    fontFamily: "Young Serif, Georgia, serif"
+    fontFamily: "Young Serif, Young Serif Fallback, Georgia, serif"
     fontSize: "clamp(1.75rem, 3vw, 2.5rem)"
     fontWeight: 400
     lineHeight: 1.1
     letterSpacing: "-0.01em"
   headline:
-    fontFamily: "Young Serif, Georgia, serif"
+    fontFamily: "Young Serif, Young Serif Fallback, Georgia, serif"
     fontSize: "26px"
     fontWeight: 400
     lineHeight: 1.2
   title:
-    fontFamily: "Young Serif, Georgia, serif"
+    fontFamily: "Young Serif, Young Serif Fallback, Georgia, serif"
     fontSize: "18px"
     fontWeight: 400
     lineHeight: 1.2
   body:
-    fontFamily: "Schibsted Grotesk Variable, Arial, sans-serif"
+    fontFamily: "Schibsted Grotesk Variable, Schibsted Grotesk Fallback, Arial, sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
   small:
-    fontFamily: "Schibsted Grotesk Variable, Arial, sans-serif"
+    fontFamily: "Schibsted Grotesk Variable, Schibsted Grotesk Fallback, Arial, sans-serif"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.35
   label:
-    fontFamily: "Schibsted Grotesk Variable, Arial, sans-serif"
+    fontFamily: "Schibsted Grotesk Variable, Schibsted Grotesk Fallback, Arial, sans-serif"
     fontSize: "12px"
     fontWeight: 600
   data:
-    fontFamily: "JetBrains Mono Variable, Courier New, monospace"
+    fontFamily: "JetBrains Mono Variable, JetBrains Mono Fallback, Courier New, monospace"
     fontSize: "13px"
     fontWeight: 500
     fontFeature: "tnum"
 rounded:
+  xs: "3px"
   s: "6px"
   m: "12px"
   l: "16px"
@@ -134,6 +135,10 @@ Dunkelviolette Flächen in drei Stufen, Elfenbein als Schrift, drei Mechanik-Far
 ### Named Rules
 **Die Mechanik-Regel.** Gold, Blau und Rot stehen für Evolution, Held und Champion und für nichts anderes (Gold zusätzlich für Hauptaktion und Fokus). Neue Farben bekommen ein Token in `src/app.css`, keine Hex-Werte in Komponenten.
 
+**Die Hellton-Regel.** Icons und Rahmen der Mechaniken auf `--panel`/`--panel-2` nutzen `--hero-hi` und `--champ-hi` (mindestens 3:1 in allen Brett-Themes); die kräftigen Töne `--hero`/`--champ` nur als Fläche hinter weißer Schrift und auf dem Brett. `tests/tokens.test.ts` rechnet den Kontrast nach.
+
+**Die Token-Regel.** Farben, Dauern und Radien stehen als Token in `src/app.css`; Komponenten schreiben keine Hex-/rgb()-Werte, keine festen Millisekunden und keine festen Radien. Flächen mit Deckkraft nutzen die Farbanteile: `rgb(var(--hero-rgb) / .12)` (`--black-rgb`, `--shade-rgb`, `--paper-rgb`, `--stone-rgb`, `--scrim-rgb`, `--evo-rgb`, `--hero-rgb`, `--champ-rgb`, `--danger-rgb` und weitere in `:root`). Zeichenfarben auf dem Brett: `--draw-green`, `--draw-red`, `--draw-blue`, `--draw-violet`; Marken der Analyse: `--mark-mistake`, `--mark-inaccuracy`. Ausnahmen (mit Grund in `tests/tokens.test.ts`): die Palette der Bot-Porträts (`src/lib/bots.ts`, `BotPortrait.svelte`) und der Google-Knopf (Markenvorgabe).
+
 **Die Warn-Regel.** Fehler, Zeitnot und Aufgeben nutzen `--danger` für Rahmen und Flächen und `--danger-ink` für Text.
 
 ## Typography
@@ -170,7 +175,7 @@ Tiefe entsteht durch Tonstufen (`--table` → `--panel` → `--panel-2`), nicht 
 
 ## Shapes
 
-Radien in vier Stufen: `--r-s` 6px (Felder, Listen, Kartenkästen), `--r-m` 12px (Karten, Menüzeilen), `--r-l` 16px (Panels, Gegner-Kacheln), `--r-pill` für Knöpfe, Chips und Eingaben. Rahmen 1px in `--line`, gewählte Zustände 2px oder in `--ink`.
+Radien in fünf Stufen: `--r-xs` 3px (Marken, Tastenkappen, kleine Zähler), `--r-s` 6px (Felder, Listen, Kartenkästen), `--r-m` 12px (Karten, Menüzeilen), `--r-l` 16px (Panels, Gegner-Kacheln), `--r-pill` für Knöpfe, Chips und Eingaben. Rahmen 1px in `--line`, gewählte Zustände 2px oder in `--ink`.
 
 ## Components
 
@@ -184,7 +189,7 @@ Radien in vier Stufen: `--r-s` 6px (Felder, Listen, Kartenkästen), `--r-m` 12px
 - **Kartenchips:** Grund in der Mechanik-Farbe, Schrift `--on-evo` bzw. `--on-mech`, Pille, 12px fett.
 
 ### Cards / Containers
-- **Kartenkästen** (Kartenleiste, Rätsel, Auswahl): `--panel`, voller 1px-Rahmen in der Kartenfarbe (60 % mit `--line` gemischt) und 10 % Tönung. Keine Streifen an nur einer Seite.
+- **Kartenkästen** (Kartenleiste, Rätsel, Auswahl): `--panel`, voller 1px-Rahmen in der hellen Kartenfarbe (`--hero-hi`/`--champ-hi`, 60 % mit `--line` gemischt) und 10 % Tönung. Keine Streifen an nur einer Seite.
 - **Panels:** `--panel`, Rahmen `--line`, Radius `--r-s` bis `--r-l`. Keine Karte in einer Karte: Gruppen ohne eigenen Rahmen, die Überschrift gruppiert.
 
 ### Inputs / Fields
@@ -199,13 +204,13 @@ Drei Karten in Gold, Blau, Rot, je ±4° gedreht samt Text, überlappend. Hover 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** Übergänge nur mit `--dur-s` (180ms, Farbe), `--dur-m` (240ms, Bewegung) und `--dur-l` (420ms, Fähigkeiten), Kurve `--ease` bzw. `--ease-io`. Alles Anklickbare hat über `:where(...)` in `src/app.css` einen Grundübergang.
+- **Do** Dauern nur über Token: `--dur-s` (180ms, Farbe), `--dur-m` (240ms, Bewegung), `--dur-l` (420ms, Fähigkeiten), `--dur-xl` (600ms, Seitenauftritt), `--dur-loop` (1100ms, Schleifen), `--dur-hold` (3200ms, Sprechblasen), Kurve `--ease` bzw. `--ease-io`. Alles Anklickbare hat über `:where(...)` in `src/app.css` einen Grundübergang.
 - **Do** Animationen nur über `transform` und `opacity`, Auftritte mit `animation-fill-mode: backwards`, damit Hover danach gleitet.
-- **Do** `prefers-reduced-motion` und die Einstellung „ohne Animationen“ (`html.no-motion`) in jeder animierten Komponente beachten.
+- **Do** reduzierte Bewegung nicht pro Komponente lösen: `prefers-reduced-motion` und die Einstellung „ohne Animationen“ (`html.no-motion`) setzen in `src/app.css` alle Dauern auf 1 ms, die Endzustände bleiben. Nur Zustände, die ohne Animation anders aussehen müssen (z. B. die Denk-Punkte), bekommen eine eigene Regel. `npm run smoke` prüft Startseite und Partie in beiden Modi.
 - **Do** Farben über Tokens aus `src/app.css`.
 
 ### Don't:
 - **Don't** Casino- oder Gacha-Effekte: kein Neon, kein Glitzer, keine Lootbox-Animationen.
 - **Don't** graues, steriles Turnier-Portal-Design.
 - **Don't** Comic-Optik oder Bonbonfarben.
-- **Don't** Streifen an nur einer Seite eines abgerundeten Kastens, Karten in Karten, feste Millisekunden in `transition`.
+- **Don't** Streifen an nur einer Seite eines abgerundeten Kastens, Karten in Karten, feste Millisekunden in `transition` oder `animation`.

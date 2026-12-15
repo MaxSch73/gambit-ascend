@@ -43,11 +43,11 @@
 </div>
 
 <style>
-  .scrim { position: fixed; inset: 0; z-index: 60; background: rgb(10 6 14 / .6); display: flex; align-items: flex-end; justify-content: center; }
+  .scrim { position: fixed; inset: 0; z-index: 60; background: rgb(var(--scrim-rgb) / .6); display: flex; align-items: flex-end; justify-content: center; }
   .sheet {
     width: min(100%, 560px); max-height: 82dvh; display: flex; flex-direction: column;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 14px 14px 0 0;
-    padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -16px 40px rgb(0 0 0 / .5);
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l) var(--r-l) 0 0;
+    padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -16px 40px rgb(var(--black-rgb) / .5);
     animation: up var(--dur-m, 200ms) var(--ease) backwards;
   }
   @keyframes up { from { translate: 0 30px; opacity: 0; } }

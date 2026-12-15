@@ -15,15 +15,15 @@
   </defs>
   <circle cx="24" cy="24" r="23" fill="url(#{gid})" />
   {#each { length: bot.level } as _, i}
-    <circle cx="24" cy="24" r={20 - i * 3} fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1" />
+    <circle cx="24" cy="24" r={20 - i * 3} fill="none" stroke-width="1" style="stroke: rgb(var(--paper-rgb) / .22)" />
   {/each}
-  <text x="24" y="26" text-anchor="middle" dominant-baseline="middle" font-size="28" fill="#fff">{bot.glyph}</text>
+  <text x="24" y="26" text-anchor="middle" dominant-baseline="middle" font-size="28" style="fill: var(--on-mech)">{bot.glyph}</text>
 </svg>
 
 <style>
   .bot-portrait {
     flex: none;
     border-radius: 50%;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 1px 3px rgb(var(--black-rgb) / .35);
   }
 </style>

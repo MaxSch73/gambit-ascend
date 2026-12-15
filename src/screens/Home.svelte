@@ -252,22 +252,22 @@
   .mini small { color: var(--muted); font-size: var(--fs-13); }
   .mini span { font: 700 var(--fs-12) var(--ui); color: var(--evo-hi); }
   /* Auftritt der Startseite: Blöcke steigen nacheinander auf, Bots einzeln */
-  .home :is(h1, .h2, .style, .loadout, .startrow, .alt, .opt, .again) { animation: rise .6s var(--ease) backwards; }
+  .home :is(h1, .h2, .style, .loadout, .startrow, .alt, .opt, .again) { animation: rise var(--dur-xl) var(--ease) backwards; }
   .home .h2 { animation-delay: .08s; }
   .home .style { animation-delay: .22s; }
   .home .loadout { animation-delay: .24s; }
   .home .startrow { animation-delay: .28s; }
   .home :is(.alt, .opt) { animation-delay: .32s; }
   .home .again { animation-delay: .36s; }
-  .bot { animation: rise .5s var(--ease) backwards; animation-delay: calc(.1s + var(--i, 0) * 45ms); }
+  .bot { animation: rise var(--dur-xl) var(--ease) backwards; animation-delay: calc(.1s + var(--i, 0) * 45ms); }
   .bot:hover { transform: translateY(-3px); }
   .bot :global(svg), .bot :global(img) { transition: transform var(--dur-m) var(--ease); }
   .bot:hover :global(svg), .bot:hover :global(img), .bot[aria-checked='true'] :global(svg) { transform: scale(1.08) rotate(-4deg); }
-  h1 em { display: inline-block; animation: pop .7s var(--ease) backwards; }
+  h1 em { display: inline-block; animation: pop var(--dur-xl) var(--ease) backwards; }
   h1 .evo { animation-delay: .15s; }
   h1 .hero { animation-delay: .27s; }
   h1 .champ { animation-delay: .39s; }
-  .btn { animation: rise .6s var(--ease) .28s backwards; }
+  .btn { animation: rise var(--dur-xl) var(--ease) backwards; animation-delay: .28s; }
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
   @keyframes pop { from { opacity: 0; transform: translateY(.35em) scale(.85); } }
   :global(.no-motion) :is(.home *, .bot, h1 em, .btn) { animation: none; }

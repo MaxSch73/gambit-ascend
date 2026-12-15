@@ -61,7 +61,7 @@
     border-radius: var(--r-m);
     color: var(--ink);
     font-size: var(--fs-14);
-    box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+    box-shadow: 0 6px 24px rgb(var(--black-rgb) / 0.35);
     white-space: nowrap;
   }
   button {

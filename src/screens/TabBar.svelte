@@ -40,7 +40,7 @@
   .tabs { display: none; }
   @media (max-width: 720px) {
     .tabs {
-      display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: #1d1322f2; border-top: 1px solid var(--line);
+      display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: color-mix(in srgb, var(--panel) 95%, transparent); border-top: 1px solid var(--line);
       padding-bottom: env(safe-area-inset-bottom); backdrop-filter: blur(8px);
     }
     .tabs > a, .tabs :global(.nm) { flex: 1; }
