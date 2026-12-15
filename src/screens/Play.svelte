@@ -9,7 +9,7 @@
   import { botById } from '../lib/bots';
   import { newGame, other, replayStates } from '../core/chess';
   import { CHAPTERS } from '../lib/campaign';
-  import { cardStats } from '../lib/ui';
+  import { cardStats } from '../lib/analysis';
   import { app } from '../lib/session.svelte';
   import { botClient, sendEmote, offerDraw, replyDraw, restart, toMenu, onact, leaveReplay, matchView } from '../lib/play.svelte';
   import { forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';

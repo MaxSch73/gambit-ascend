@@ -1,6 +1,6 @@
 // Erfolge, rein lokal (s27:achievements). Ermittlung als reine Funktionen aus Partieverlauf und Fortschritt; Texte in i18n.ts.
 import { CHAMPS, EVOS, HEROES, evolved, type Action, type Color, type State } from '../core/chess.ts';
-import { cardStats } from './ui.ts';
+import { cardStats } from './analysis.ts';
 import { readJson } from './storage.ts';
 
 export const ACH_KEY = 's27:achievements';

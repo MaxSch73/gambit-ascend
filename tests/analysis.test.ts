@@ -1,11 +1,15 @@
-// Tests für SAN/PGN (src/lib/san.ts), Eröffnungsnamen (src/lib/openings.ts) und Partieanalyse (src/lib/review.ts).
+// Tests für SAN/PGN (src/lib/san.ts), Eröffnungsnamen (src/lib/openings.ts) und Partieanalyse (src/lib/analysis.ts, src/lib/review.ts).
 // node --no-warnings tests/analysis.test.ts
 import assert from 'node:assert/strict';
-import { createPosition, newGame, play, replayStates, type Action, type Kind, type Loadout, type State } from '../src/core/chess.ts';
+import { createPosition, legalActions, newGame, play, replayStates, type Action, type Kind, type Loadout, type State } from '../src/core/chess.ts';
 import { displaySan, pgnMovetext, pgnToken, sanList } from '../src/lib/san.ts';
 import { detectOpening } from '../src/lib/openings.ts';
-import { classify, reviewGame, winChance } from '../src/lib/review.ts';
+import {
+  MARK_GLYPH, analysisJump, cardEvents, cardStats, evalLabel, markedSans, plyInsight, resolvedMoments, stepTurning, turningPlies, winChance,
+} from '../src/lib/analysis.ts';
+import { classify, reviewGame } from '../src/lib/review.ts';
 import { formatS27Pgn } from '../src/lib/replay.ts';
+import { isEvoMove } from '../src/lib/ui.ts';
 
 let count = 0;
 const test = (name: string, fn: () => void) => {
@@ -169,6 +173,82 @@ test('SAN: Veteran-Seitenschritt eindeutig und nie als Schlag (Fuzz-Befund)', ()
     loadout: { w: VET, b: NONE }, ep: sq('e6'),
   });
   assert.deepEqual(san(s2, 'd6e6'), ['d6-e6', 'd6-e6']);
+});
+
+const rv = (marks: (null | 'inaccuracy' | 'mistake' | 'blunder')[], moments: { ply: number; swing: number }[]) =>
+  ({ marks, moments: moments.map((m) => ({ ...m, mover: 'w' as const, scoreBefore: 0, scoreAfter: 0, kind: 'turning' as const })) });
+const idle = Array.from({ length: 9 }, (_, i) => ({ ply: i })) as State[];
+
+test('Partieanalyse: Wendepunkte, Sprung, Schlüsselmomente und Bewertungstext', () => {
+  assert.deepEqual(turningPlies(rv([null, 'mistake', null, null, 'blunder', null], [{ ply: 5, swing: 300 }, { ply: 2, swing: 200 }]), idle), [2, 5]);
+  assert.deepEqual(turningPlies(rv([null, 'mistake', null, 'blunder'], []), idle), [2, 4]);
+  assert.deepEqual(turningPlies(rv([], [{ ply: 99, swing: 1 }]), idle), []);
+  assert.deepEqual(resolvedMoments(rv([], [{ ply: 3, swing: 200 }, { ply: 99, swing: 900 }]), idle), [{ idx: 3, kind: 'turning', swing: 200 }]);
+
+  const pts = [2, 5, 7];
+  assert.equal(stepTurning(pts, 0, 1), 2);
+  assert.equal(stepTurning(pts, 7, 1), null);
+  assert.equal(stepTurning(pts, 7, -1), 5);
+  assert.equal(stepTurning(pts, 2, -1), null);
+
+  const jumpRev = rv([], [{ ply: 3, swing: 200 }, { ply: 6, swing: 500 }, { ply: 7, swing: 500 }]);
+  assert.equal(analysisJump(jumpRev, idle, false), 6);
+  assert.equal(analysisJump(jumpRev, idle, true), null);
+  assert.equal(analysisJump(null, idle, false), null);
+
+  assert.equal(evalLabel(40, 'de'), 'Weiß +0,4');
+  assert.equal(evalLabel(-120, 'en'), 'Black +1.2');
+  assert.equal(evalLabel(0, 'de'), '0,0');
+  assert.match(evalLabel(-10000, 'en'), /^Black .*[Mm]ate/);
+});
+
+test('Partieanalyse: plyInsight liefert konsistente SAN-Alternative, Pfeil (inkl. Held ohne Ziel) und markedSans', () => {
+  const w: Loadout = { evo: null, hero: 'p', champ: null };
+  const acts: Action[] = [mv('e2e4'), mv('e7e5')];
+  const st = game(w, NONE, acts);
+  const bestHero: Action = { t: 'hero', from: sq('e2') };
+  const rev = { marks: ['blunder' as const, 'inaccuracy' as const], best: [bestHero, acts[1]] };
+
+  // Held ohne Ziel: Kreis auf dem eigenen Feld + SAN-Alternative
+  const ins1 = plyInsight(rev, st, acts, 1, 'en', 'en');
+  assert.equal(ins1?.mark, 'blunder');
+  assert.ok(ins1?.altSan && ins1.altSan.includes('e2'));
+  assert.deepEqual(ins1?.hintArrow, { from: sq('e2'), to: sq('e2'), color: 'blue' });
+
+  // Identischer Zug wie best: keine Alternative, kein Pfeil
+  assert.deepEqual(plyInsight(rev, st, acts, 2, 'en', 'en'), { mark: 'inaccuracy', altSan: null, hintArrow: null });
+
+  // Aufgabe als best: kein Pfeil, keine Alternative
+  assert.deepEqual(
+    plyInsight({ marks: ['blunder'], best: [{ t: 'resign', c: 'w' }] }, st, acts, 1, 'en', 'en'),
+    { mark: 'blunder', altSan: null, hintArrow: null },
+  );
+
+  // markedSans nutzt kanonisches MARK_GLYPH
+  assert.deepEqual(markedSans(['e4', 'e5'], rev), ['e4' + MARK_GLYPH.blunder, 'e5' + MARK_GLYPH.inaccuracy]);
+  assert.deepEqual(markedSans(['e4', 'e5'], null), ['e4', 'e5']);
+});
+
+test('Partieanalyse: cardEvents und cardStats zählen Held, Champion und Evolution konsistent', () => {
+  const lo = { evo: 'p' as const, hero: 'b' as const, champ: 'k' as const };
+  const s0 = newGame(lo, lo);
+  const acts = legalActions(s0).filter((x) => x.t === 'move').slice(0, 1);
+  const st = game(lo, lo, acts);
+  assert.deepEqual(cardEvents(st, acts), [null]);
+  const cs = cardStats(st, acts);
+  assert.equal(cs.w.heroPly, null);
+  assert.equal(cs.w.champUses + cs.b.champUses, 0);
+
+  const fake: Action[] = [{ t: 'hero', from: 0 }, { t: 'champ', from: 4, to: 5 }, { t: 'resign', c: 'w' }];
+  assert.deepEqual(cardEvents([s0, { ...s0, turn: 'b', ply: 1 }, s0], fake), ['hero', 'champ', null]);
+  const cs2 = cardStats([s0, { ...s0, turn: 'b', ply: 1 }], fake.slice(0, 2));
+  assert.equal(cs2.w.heroPly, 0);
+  assert.equal(cs2.b.champUses, 1);
+
+  const evoPos = createPosition({ pieces: [{ sq: sq('e1'), c: 'w', k: 'k' }, { sq: sq('e8'), c: 'b', k: 'k' }, { sq: sq('d4'), c: 'w', k: 'p', charge: 1 }], loadout: { w: { evo: 'p', hero: null, champ: null } } });
+  const sideways: Action = { t: 'move', from: sq('d4'), to: sq('e4') };
+  assert.equal(isEvoMove(evoPos, sideways), true);
+  assert.deepEqual(cardEvents([evoPos], [sideways]), ['evo']);
 });
 
 console.log(`\n${count} Tests ok`);

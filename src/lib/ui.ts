@@ -4,8 +4,6 @@ import {
   type Action, type Color, type Kind, type Loadout, type Piece, type State,
 } from '../core/chess.ts';
 import { champCopy, hintChampWaitText, hintKingOnlyText, t, type DictKey, type Lang } from './i18n.ts';
-import type { GameReview } from './review.ts';
-import { MATE_CP } from './winchance.ts';
 import type { MenuPage, PuzzleMode, Route } from './route.ts';
 
 /** Anzahl eigener Züge von c, die ab Halbzug `ply` noch vor Halbzug `until` liegen. */
@@ -247,25 +245,6 @@ export function sameLoadout(a: Loadout, b: Loadout): boolean {
   return a.evo === b.evo && a.hero === b.hero && a.champ === b.champ;
 }
 
-export interface CardStats { evoMoves: number; heroPly: number | null; champUses: number }
-
-/** Karten-Auswertung einer Partie: wie oft jede Seite ihre Karten genutzt hat. `states[i]` ist die Stellung vor `actions[i]`. */
-export function cardStats(states: State[], actions: Action[]): Record<Color, CardStats> {
-  const out: Record<Color, CardStats> = {
-    w: { evoMoves: 0, heroPly: null, champUses: 0 },
-    b: { evoMoves: 0, heroPly: null, champUses: 0 },
-  };
-  actions.forEach((a, i) => {
-    const st = states[i];
-    if (!st || a.t === 'resign') return;
-    const o = out[st.turn];
-    if (a.t === 'hero') o.heroPly ??= st.ply;
-    else if (a.t === 'champ') o.champUses++;
-    else if (isEvoMove(st, a)) o.evoMoves++;
-  });
-  return out;
-}
-
 export type GameEvent = 'move' | 'capture' | 'castle' | 'promote' | 'hero' | 'champ' | 'evo' | 'check' | 'end';
 /** Was ist zwischen zwei aufeinanderfolgenden Zuständen passiert? Leer bei Sprüngen (neue Partie, Nachladen). */
 export function gameEvents(prev: State, next: State): GameEvent[] {
@@ -384,48 +363,4 @@ export function docTitle(r: Route, lang: Lang): string {
 export function puzzleTitle(title: string, mode: PuzzleMode, solved: boolean): string {
   const i = title.indexOf(':');
   return solved || i < 0 || mode === 'tutorial' || mode === 'basics' ? title : title.slice(0, i);
-}
-
-// ---------- Analyse (Auswertung nach der Partie) ----------
-
-/** Stellungsindex zum Halbzug `ply` einer Schlüsselstellung, sonst -1 (Index 0 ist die Ausgangsstellung). */
-const stateIdx = (states: readonly State[], ply: number) => states.findIndex((s) => s.ply === ply);
-
-/** Stellungen, zu denen „Wendepunkt“ springt: Schlüsselmomente und markierte Fehler, aufsteigend ohne Doppelte. */
-export function turningPlies(rev: Pick<GameReview, 'marks' | 'moments'>, states: readonly State[]): number[] {
-  const all = new Set<number>();
-  rev.marks.forEach((m, i) => { if (m && i + 1 < states.length) all.add(i + 1); });
-  for (const m of rev.moments) {
-    const i = stateIdx(states, m.ply);
-    if (i >= 1) all.add(i);
-  }
-  return [...all].sort((a, b) => a - b);
-}
-
-/** Nächster (+1) oder voriger (-1) Wendepunkt von `cur` aus, null am Ende der Liste. */
-export function stepTurning(points: readonly number[], cur: number, dir: 1 | -1): number | null {
-  return (dir === 1 ? points.find((p) => p > cur) : points.filter((p) => p < cur).pop()) ?? null;
-}
-
-/** Einmaliger Sprung nach fertiger Bewertung: größter Schlüsselmoment (bei Gleichstand der frühere), außer es wurde schon navigiert. */
-export function analysisJump(rev: Pick<GameReview, 'moments'> | null, states: readonly State[], navigated: boolean): number | null {
-  if (!rev || navigated) return null;
-  let best: { ply: number; swing: number } | null = null;
-  for (const m of rev.moments) if (stateIdx(states, m.ply) >= 1 && (!best || m.swing > best.swing)) best = m;
-  return best ? stateIdx(states, best.ply) : null;
-}
-
-/** Karteneinsatz je Aktion (`states[i]` ist die Stellung vor `actions[i]`): Held, Champion oder Evolutionszug. */
-export function cardEvents(states: readonly State[], actions: readonly Action[]): (GameCard | null)[] {
-  return actions.map((a, i) => (a.t === 'hero' ? 'hero' : a.t === 'champ' ? 'champ' : states[i] && isEvoMove(states[i], a) ? 'evo' : null));
-}
-export type GameCard = 'hero' | 'champ' | 'evo';
-
-/** Bewertung als Text mit Seite vorn: „Weiß +0,4“, „Schwarz +1,2“, ausgeglichen „0,0“. */
-export function evalLabel(cp: number, lang: Lang): string {
-  const tr = t(lang);
-  if (cp === 0) return lang === 'de' ? '0,0' : '0.0';
-  const side = cp > 0 ? tr.white : tr.black;
-  const v = Math.abs(cp) >= MATE_CP - 100 ? tr.anaMate : '+' + (Math.abs(cp) / 100).toFixed(1);
-  return `${side} ${lang === 'de' ? v.replace('.', ',') : v}`;
 }

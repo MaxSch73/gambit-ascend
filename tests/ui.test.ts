@@ -8,7 +8,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, lastActionKind,
-  squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, docTitle, puzzleTitle, cardEvents, turningPlies, stepTurning, analysisJump, evalLabel, deployTargets, type Drawing,
+  squareAt, drawColor, toggleDrawing, previewDrawings, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, docTitle, puzzleTitle, deployTargets, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -480,20 +480,6 @@ test('jedes Figuren-Set hat alle 12 Figuren und eine Lizenz', () => {
   }
 });
 
-test('Karten-Auswertung zählt Held, Champion und Evolutionszüge je Seite', () => {
-  const lo = { evo: 'p' as const, hero: 'b' as const, champ: 'k' as const };
-  const s0 = newGame(lo, lo);
-  const acts = legalActions(s0).filter((x) => x.t === 'move').slice(0, 1);
-  const states = replayStates(lo, lo, acts)!;
-  const st = cardStats(states, acts);
-  assert.equal(st.w.heroPly, null);
-  assert.equal(st.w.champUses + st.b.champUses, 0);
-  const fake = [{ t: 'hero', from: 0 } as const, { t: 'champ', from: 4, to: 5 } as const];
-  const st2 = cardStats([s0, { ...s0, turn: 'b', ply: 1 }], fake);
-  assert.equal(st2.w.heroPly, 0);
-  assert.equal(st2.b.champUses, 1);
-});
-
 test('sameLoadout erkennt die Spiegelpartie', () => {
   const lo: Loadout = { evo: 'n', hero: 'b', champ: 'q' };
   assert.equal(sameLoadout(lo, { ...lo }), true);
@@ -581,63 +567,6 @@ test('puzzleTitle: ungelöst nur der Kartenteil, gelöst und Kartenkurs voll, oh
   assert.equal(puzzleTitle('Veteran: Der Seitenschritt', 'tutorial', false), 'Veteran: Der Seitenschritt');
   assert.equal(puzzleTitle('Schlagen', 'basics', false), 'Schlagen');
   assert.equal(puzzleTitle('Kundschafter und Rammbock', 'all', false), 'Kundschafter und Rammbock');
-});
-
-// ---- Analyse: Wendepunkte, Startsprung, Karteneinsätze, Bewertungstext ----
-const rv = (marks: (null | 'mistake' | 'blunder')[], moments: { ply: number; swing: number }[]) =>
-  ({ marks, moments: moments.map((m) => ({ ...m, mover: 'w', scoreBefore: 0, scoreAfter: 0, kind: 'turning' })) }) as Parameters<typeof turningPlies>[0];
-const idle = Array.from({ length: 9 }, (_, i) => ({ ply: i })) as State[];
-
-test('turningPlies: Schlüsselmomente und markierte Fehler, sortiert und ohne Doppelte', () => {
-  // marks[i] bewertet Aktion i, also Stellung i + 1
-  assert.deepEqual(turningPlies(rv([null, 'mistake', null, null, 'blunder', null], [{ ply: 5, swing: 300 }, { ply: 2, swing: 200 }]), idle), [2, 5]);
-  assert.deepEqual(turningPlies(rv([null, 'mistake', null, 'blunder'], []), idle), [2, 4]);
-  assert.deepEqual(turningPlies(rv([], []), idle), []);
-  assert.deepEqual(turningPlies(rv([], [{ ply: 99, swing: 1 }]), idle), [], 'Moment ohne Stellung wird ignoriert');
-});
-
-test('stepTurning: nächster und voriger Wendepunkt, ohne Umlauf', () => {
-  const p = [2, 5, 7];
-  assert.equal(stepTurning(p, 0, 1), 2);
-  assert.equal(stepTurning(p, 2, 1), 5);
-  assert.equal(stepTurning(p, 7, 1), null);
-  assert.equal(stepTurning(p, 7, -1), 5);
-  assert.equal(stepTurning(p, 2, -1), null);
-  assert.equal(stepTurning(p, 8, -1), 7);
-  assert.equal(stepTurning([], 3, 1), null);
-});
-
-test('analysisJump: einmal zum größten Schlüsselmoment, nie nach eigener Navigation', () => {
-  const r = rv([], [{ ply: 3, swing: 200 }, { ply: 6, swing: 500 }, { ply: 7, swing: 500 }]);
-  assert.equal(analysisJump(r, idle, false), 6, 'größter Swing, bei Gleichstand der frühere');
-  assert.equal(analysisJump(r, idle, true), null);
-  assert.equal(analysisJump(rv([], []), idle, false), null);
-  assert.equal(analysisJump(null, idle, false), null);
-});
-
-test('cardEvents: Held, Champion und Evolution je Aktion', () => {
-  const w: Loadout = { evo: 'p', hero: 'p', champ: 'q' };
-  const acts: Action[] = [
-    { t: 'move', from: sq('e2'), to: sq('e4') },
-  ];
-  const st = replayStates(w, NONE, acts)!;
-  assert.deepEqual(cardEvents(st, acts), [null]);
-  // Held und Champion kommen aus der Aktionsart; Evolution über isEvoMove
-  const fake: Action[] = [{ t: 'hero', from: 0 }, { t: 'champ', from: 0, to: 1 }, { t: 'resign', c: 'w' }];
-  assert.deepEqual(cardEvents([st[0], st[0], st[0], st[0]], fake), ['hero', 'champ', null]);
-  const evoPos = createPosition({ pieces: [{ sq: sq('e1'), c: 'w', k: 'k' }, { sq: sq('e8'), c: 'b', k: 'k' }, { sq: sq('d4'), c: 'w', k: 'p', charge: 1 }], loadout: { w: { evo: 'p', hero: null, champ: null } } });
-  const sideways: Action = { t: 'move', from: sq('d4'), to: sq('e4') };
-  assert.equal(isEvoMove(evoPos, sideways), true, 'Vorbedingung des Tests');
-  assert.deepEqual(cardEvents([evoPos], [sideways]), ['evo']);
-});
-
-test('evalLabel: Seite vorn mit Namen, Dezimalkomma auf Deutsch', () => {
-  assert.equal(evalLabel(40, 'de'), 'Weiß +0,4');
-  assert.equal(evalLabel(-120, 'de'), 'Schwarz +1,2');
-  assert.equal(evalLabel(-120, 'en'), 'Black +1.2');
-  assert.equal(evalLabel(0, 'de'), '0,0');
-  assert.match(evalLabel(10000, 'de'), /^Weiß /);
-  assert.match(evalLabel(-10000, 'en'), /^Black .*[Mm]ate/);
 });
 
 test('deployTargets: Einsetzen führt zu den Figuren der Karte', () => {

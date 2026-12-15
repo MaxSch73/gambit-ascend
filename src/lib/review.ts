@@ -1,22 +1,10 @@
 // Partieanalyse nach dem Spiel: Bewertung jeder Stellung, bester Zug, Fehlerstufen und Schlüsselmomente.
 // Läuft im Bot-Worker (botWorker.ts), rechnet mit derselben Suche wie der Bot.
 import type { Action, Color, State } from '../core/chess.ts';
-import { findKeyMoments, pickBotMove, type KeyMoment } from './bot.ts';
+import { findKeyMoments, pickBotMove } from './bot.ts';
+import { MATE_CP, winChance, type GameReview, type Mark } from './analysis.ts';
 
-export type Mark = 'inaccuracy' | 'mistake' | 'blunder';
-
-export interface GameReview {
-  /** Bewertung jeder Stellung `states[i]` in Centipawns aus Sicht von Weiß (Matt = ±MATE_CP). */
-  evals: number[];
-  /** Bester Zug in `states[i]`, null nach Partieende. */
-  best: (Action | null)[];
-  /** Einstufung der Aktion `states[i] → states[i + 1]`. */
-  marks: (Mark | null)[];
-  moments: KeyMoment[];
-}
-
-import { MATE_CP, winChance } from './winchance.ts';
-export { MATE_CP, winChance };
+export { MATE_CP, winChance, type GameReview, type Mark };
 
 /** Fehlerstufe nach Verlust an Gewinnchance für den Ziehenden. */
 export function classify(before: number, after: number, mover: Color): Mark | null {

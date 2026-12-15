@@ -29,6 +29,9 @@ export interface BotOptions {
 }
 
 /** Stil über Bewertungsgewichte: Faktoren auf Evolution, unbenutzten Helden und Bauernschild, Angriff in cp je Figur am gegnerischen König. */
+import type { KeyMoment } from './analysis.ts';
+export type { KeyMoment };
+
 export interface EvalWeights {
   evo: number;
   hero: number;
@@ -38,15 +41,6 @@ export interface EvalWeights {
   champ?: number;
 }
 export const NEUTRAL_WEIGHTS: EvalWeights = { evo: 1, hero: 1, safety: 1, attack: 0 };
-
-export interface KeyMoment {
-  ply: number;
-  mover: Color;
-  swing: number;
-  scoreBefore: number;
-  scoreAfter: number;
-  kind: 'blunder' | 'mistake' | 'brilliant' | 'turning';
-}
 
 // ---------- Constants & Piece-Square Tables ----------
 

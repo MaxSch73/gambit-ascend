@@ -1,17 +1,11 @@
-<script lang="ts" module>
-  import type { Mark } from './lib/review';
-  /** Glyphen wie im PGN-Standard (NAG ?!, ?, ??). */
-  export const MARK_GLYPH: Record<Mark, string> = { inaccuracy: '?!', mistake: '?', blunder: '??' };
-</script>
-
 <script lang="ts">
-  // Auswertung nach der Partie: Bewertungsleiste, Bewertungsgraph, Karteneinsätze, Einstufung des gezeigten Zugs, Wendepunkte und Schlüsselmomente.
-  import { play, type Action, type State } from './core/chess';
-  import { displaySan } from './lib/san';
-  import { winChance } from './lib/winchance';
-  import { cardEvents, evalLabel, stepTurning, turningPlies } from './lib/ui';
+  // Partieanalyse nach der Partie: Bewertungsleiste, Bewertungsgraph, Karteneinsätze, Einstufung des gezeigten Zugs, Wendepunkte und Schlüsselmomente.
+  import type { Action, State } from './core/chess';
+  import {
+    MARK_GLYPH, cardEvents, evalLabel, plyInsight, resolvedMoments, stepTurning, turningPlies, winChance,
+    type GameReview,
+  } from './lib/analysis';
   import Icon from './lib/Icon.svelte';
-  import type { GameReview } from './lib/review';
   import { keyMomentLabel, t, type Lang } from './lib/i18n';
   import { prefs } from './lib/prefs.svelte';
 
@@ -57,27 +51,10 @@
   const moveNo = (ply: number) => `${Math.floor((ply - 1) / 2) + 1}${ply % 2 ? '.' : '…'}`;
 
   /** Gezeigter Zug: Einstufung und, falls anders gespielt, die bessere Alternative in SAN. */
-  const verdict = $derived.by(() => {
-    if (!review || activePly < 1 || activePly > plies) return null;
-    const i = activePly - 1;
-    const mark = review.marks[i] ?? null;
-    const best = review.best[i];
-    let alt: string | null = null;
-    if (mark && best && JSON.stringify(best) !== JSON.stringify(actions[i])) {
-      const after = play(states[i], best);
-      if (after) alt = displaySan(states[i], best, after, prefs.figurines ? 'figurine' : lang, lang);
-    }
-    return { mark, alt };
-  });
+  const insight = $derived(plyInsight(review, states, actions, activePly, prefs.figurines ? 'figurine' : lang, lang));
+  const verdict = $derived(insight ? { mark: insight.mark, alt: insight.altSan } : null);
 
-  const moments = $derived(
-    review
-      ? review.moments.flatMap((m) => {
-          const idx = states.findIndex((s) => s.ply === m.ply);
-          return idx >= 1 && idx <= plies ? [{ idx, kind: m.kind }] : [];
-        })
-      : [],
-  );
+  const moments = $derived(resolvedMoments(review, states).filter((m) => m.idx <= plies));
 
   const points = $derived(review ? turningPlies(review, states) : []);
   const prevPt = $derived(stepTurning(points, activePly, -1));

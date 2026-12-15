@@ -25,13 +25,13 @@
   import BottomSheet from './lib/BottomSheet.svelte';
   import { legalActions, inCheck, newGame, replayStates, type State, type Action, type Color, type Kind } from './core/chess';
   import { readText, writeText } from './lib/storage';
-  import { abilityClick, abilityHint, analysisJump, deployTargets, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, resolvePremove, sameLoadout, selection } from './lib/ui';
+  import { abilityClick, abilityHint, deployTargets, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, resolvePremove, sameLoadout, selection } from './lib/ui';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
   import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
   import { play as sfx } from './lib/sound';
   import { encodeReplay, formatS27Pgn, REPLAY_HASH_PREFIX } from './lib/replay';
-  import Analysis, { MARK_GLYPH } from './Analysis.svelte';
-  import type { GameReview } from './lib/review';
+  import Analysis from './Analysis.svelte';
+  import { analysisJump, markedSans, MIN_ANALYSIS_PLIES, plyInsight, type GameReview } from './lib/analysis';
   import { sanList } from './lib/san';
   import { detectOpening } from './lib/openings';
 
@@ -127,16 +127,11 @@
   const sans = $derived(sanList(states, actions, prefs.figurines ? 'figurine' : prefs.lang, prefs.lang));
   // Ansage ohne Figurinen, damit Screenreader „Sf3“ statt eines Symbols vorlesen
   const spoken = $derived(moveAnnouncement(prefs.figurines ? sanList(states, actions, prefs.lang, prefs.lang) : sans, s.turn, !!s.result, prefs.lang));
-  const marked = $derived(rev ? sans.map((x, i) => (rev!.marks[i] ? x + MARK_GLYPH[rev!.marks[i]!] : x)) : sans);
+  const marked = $derived(markedSans(sans, rev));
   // Eröffnungsname bis zur ersten Fähigkeit (detectOpening hält dort an)
   const opening = $derived(detectOpening(actions.slice(0, activePly)));
   /** Beste Alternative zu einem markierten Fehler als Pfeil (Kreis bei Fähigkeit ohne Ziel). */
-  const hint = $derived.by(() => {
-    const b = rev && activePly >= 1 && rev.marks[activePly - 1] ? rev.best[activePly - 1] : null;
-    if (!b || b.t === 'resign' || JSON.stringify(b) === JSON.stringify(actions[activePly - 1])) return null;
-    const to = b.t === 'hero' ? (b.target ?? b.from) : b.to;
-    return { from: b.from, to, color: 'blue' as const };
-  });
+  const hint = $derived(plyInsight(rev, states, actions, activePly, prefs.figurines ? 'figurine' : prefs.lang, prefs.lang)?.hintArrow ?? null);
 
   const legal = $derived(legalActions(s));
   const canAct = $derived(!replay && !s.result && !botThinking && (me === null || me === s.turn));
@@ -223,7 +218,7 @@
     const gen = ++analyzeGen;
     rev = null;
     navigated = false;
-    if (!done || !fn || st.length < 7) {
+    if (!done || !fn || st.length < MIN_ANALYSIS_PLIES + 1) {
       analysis = 'idle';
       return;
     }

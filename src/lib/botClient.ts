@@ -5,7 +5,7 @@
 
 import type { State } from '../core/chess.ts';
 import type { BotLevel, BotResult } from './bot.ts';
-import type { GameReview } from './review.ts';
+import type { GameReview } from './analysis.ts';
 import type { BotWorkerRequest, BotWorkerResponse } from './botWorker.ts';
 
 export interface BotClient {

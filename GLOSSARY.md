@@ -69,6 +69,10 @@ Die eine laufende lokale, Bot- oder Kampagnen-Partie, die das Gerät nach jedem 
 _Avoid_: Spielstand, Savegame
 _Nicht zu verwechseln mit_: Übergabe-Link (Online-Partie auf ein anderes Gerät mitnehmen)
 
+**Partieanalyse**:
+Die nachträgliche Zug-für-Zug-Bewertung einer gespielten Partie mit Stellungsbewertung, Fehlermarkierungen, Schlüsselmomenten und besserer Alternative.
+_Avoid_: Auswertung, Review
+
 ## Wertung
 
 **Online-Wertung**:
