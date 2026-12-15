@@ -16,7 +16,8 @@ import { sanitizeBotRating } from './botRating';
 import { BOTS, defaultBot, type BotId } from './bots';
 import { readCampaignDone, readPuzzleCount } from './progress';
 import { readJson, readSession, readText } from './storage';
-import type { PuzzleMode } from './route';
+import type { PuzzleMode, Screen } from './route';
+export type { Screen };
 import type { AchId } from './achievements';
 /** Online-Partien tragen `id` und `key` (geheimer Partieschlüssel für den Sitz-Nachweis). */
 export type GameSession = {
@@ -63,13 +64,6 @@ export const SAVED_KEY = 's27:saved';
 export const readLastBot = (): BotId | null => BOTS.find((b) => b.id === readText(LAST_BOT_KEY, ''))?.id ?? null;
 export const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
 export const FORMATS: readonly GameFormat[] = ['mirror', 'draft', 'free'];
-
-export type Screen =
-  | 'home' | 'localSetup' | 'botSetup' | 'pickW' | 'handoff' | 'pickB' | 'draft' | 'lobby' | 'game' | 'replay'
-  | 'puzzles' | 'campaign' | 'queue' | 'leaderboard' | 'learn' | 'settings' | 'online' | 'watch' | 'stats';
-
-/** Partie, Lobby, Auswahl, Übergabe und Draft: Kopf-Menü und Tab-Leiste sind dort ausgeblendet. */
-export const BUSY_SCREENS: readonly Screen[] = ['game', 'lobby', 'draft', 'pickW', 'pickB', 'handoff', 'watch'];
 
 /** Gewertete Partie: `key` eigenes Signaturpaar (privat nur in sessionStorage), `gameId` die gewertete Partie im
  *  Raum (Revanchen zählen nicht), `recs` alle bekannten signierten Einträge, `sent` so viele davon hat der Server,

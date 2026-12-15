@@ -4,7 +4,7 @@ import {
   type Action, type Color, type Kind, type Loadout, type Piece, type State,
 } from '../core/chess.ts';
 import { champCopy, hintChampWaitText, hintKingOnlyText, t, type DictKey, type Lang } from './i18n.ts';
-import type { MenuPage, PuzzleMode, Route } from './route.ts';
+import type { PuzzleMode } from './route.ts';
 
 /** Anzahl eigener Züge von c, die ab Halbzug `ply` noch vor Halbzug `until` liegen. */
 export function ownTurnsUntil(ply: number, until: number, c: Color): number {
@@ -327,28 +327,6 @@ export function premoveTargets(s: State, me: Color): MoveAction[] {
 /** Vorgemerkten Zug nach der Antwort des Gegners einlösen: der passende legale Zug (Umwandlung ohne Angabe = Dame), sonst null. */
 export function resolvePremove(legal: readonly Action[], p: MoveAction): Action | null {
   return legal.find((x) => x.t === 'move' && x.from === p.from && x.to === p.to && (x.promo ?? 'q') === (p.promo ?? 'q')) ?? null;
-}
-
-const PAGE_TITLE: Record<MenuPage, DictKey> = {
-  localSetup: 'modeLocalTitle', botSetup: 'modeBotTitle', campaign: 'modeCampaignTitle', queue: 'modeRankedTitle',
-  leaderboard: 'leaderboardTitle', puzzles: 'modePuzzlesTitle', learn: 'navLearn', settings: 'settingsTitle',
-  online: 'modeOnlineTitle', stats: 'statsTitle',
-};
-const PUZZLE_TITLE: Record<PuzzleMode, DictKey> = {
-  all: 'modePuzzlesTitle', tutorial: 'tutorialTitle', daily: 'dailyTitle', rush: 'rushTitle', basics: 'basicsTitle',
-};
-
-/** Dokumenttitel der Route, z. B. „Rätsel – Gambit Ascend“; die Startseite heißt nur „Gambit Ascend“. */
-export function docTitle(r: Route, lang: Lang): string {
-  const tr = t(lang);
-  const page =
-    r.kind === 'home' ? null
-    : r.kind === 'menu' ? tr[r.page === 'puzzles' ? PUZZLE_TITLE[r.mode] : PAGE_TITLE[r.page]]
-    : r.kind === 'room' ? `${tr.room} ${r.code}`
-    : r.kind === 'watch' ? tr.docWatch
-    : r.kind === 'replay' ? tr.docReplay
-    : tr.docGame;
-  return page ? `${page} – ${tr.title}` : tr.title;
 }
 
 /** Rätseltitel „Karte: Motiv“: vor dem Lösen nur der Kartenteil, damit das Motiv nicht verraten wird; der Kartenkurs zeigt alles. */

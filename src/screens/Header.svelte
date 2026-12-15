@@ -6,12 +6,13 @@
   import Settings from './Settings.svelte';
   import { prefs, toggleSound } from '../lib/prefs.svelte';
   import { t, watchersText } from '../lib/i18n';
-  import { BUSY_SCREENS, app } from '../lib/session.svelte';
+  import { app } from '../lib/session.svelte';
+  import { isBusyScreen } from '../lib/route';
   import { PUZZLES } from '../lib/puzzles';
   import { leaveReplay } from '../lib/play.svelte';
 
   const tr = $derived(t(prefs.lang));
-  const busy = $derived(BUSY_SCREENS.includes(app.screen));
+  const busy = $derived(isBusyScreen(app.screen));
   const scr = $derived(app.screen);
   const curPlay = $derived(scr === 'localSetup' || scr === 'botSetup' || scr === 'online' || scr === 'queue');
   // „Regeln“ nur dort, wo man sie braucht: in Partie und Kartenwahl; sonst über Lernen

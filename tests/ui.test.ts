@@ -8,7 +8,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, lastActionKind,
-  squareAt, drawColor, toggleDrawing, previewDrawings, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, docTitle, puzzleTitle, type Drawing,
+  squareAt, drawColor, toggleDrawing, previewDrawings, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, puzzleTitle, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -540,24 +540,6 @@ test('Vorzug: nur Figurenzüge vormerken, nach der Antwort einlösen oder verwer
   assert.equal((resolvePremove(L, { t: 'move', from: sq('b7'), to: sq('b8') }) as any)?.promo, 'q');
   assert.equal((resolvePremove(L, { t: 'move', from: sq('b7'), to: sq('b8'), promo: 'n' }) as any)?.promo, 'n');
 });
-
-test('Dokumenttitel nennt die Seite, in beiden Sprachen', () => {
-  assert.equal(docTitle({ kind: 'home' }, 'de'), 'Gambit Ascend');
-  assert.equal(docTitle({ kind: 'menu', page: 'puzzles', mode: 'all' }, 'de'), 'Rätsel – Gambit Ascend');
-  assert.equal(docTitle({ kind: 'menu', page: 'puzzles', mode: 'daily' }, 'de'), 'Tagesrätsel – Gambit Ascend');
-  assert.equal(docTitle({ kind: 'menu', page: 'puzzles', mode: 'all' }, 'en'), 'Puzzles – Gambit Ascend');
-  assert.equal(docTitle({ kind: 'menu', page: 'settings', mode: 'all' }, 'en'), 'Settings – Gambit Ascend');
-  assert.equal(docTitle({ kind: 'room', code: 'abc123' }, 'de'), 'Raum abc123 – Gambit Ascend');
-  assert.equal(docTitle({ kind: 'play' }, 'de'), 'Partie – Gambit Ascend');
-  assert.equal(docTitle({ kind: 'replay', hash: '#replay=x' }, 'en'), 'Analysis – Gambit Ascend');
-  assert.equal(docTitle({ kind: 'watch', code: 'abcd' }, 'de'), 'Zuschauen – Gambit Ascend');
-  const pages = ['localSetup', 'botSetup', 'campaign', 'queue', 'leaderboard', 'puzzles', 'learn', 'settings', 'online', 'stats'] as const;
-  for (const lang of ['de', 'en'] as const) {
-    const titles = pages.map((page) => docTitle({ kind: 'menu', page, mode: 'all' }, lang));
-    assert.equal(new Set(titles).size, pages.length, 'jede Seite eigener Titel');
-  }
-});
-
 
 test('puzzleTitle: ungelöst nur der Kartenteil, gelöst und Kartenkurs voll, ohne Doppelpunkt ganz', () => {
   assert.equal(puzzleTitle('Veteran: Der Seitenschritt', 'all', false), 'Veteran');

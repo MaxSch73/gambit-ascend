@@ -1,6 +1,9 @@
-// Tests des Hash-Routers: node --no-warnings tests/route.test.ts
+// Tests des Hash-Routers und der Seiten-Metadaten: node --no-warnings tests/route.test.ts
 import assert from 'node:assert/strict';
-import { formatHash, needsAccountCheck, parseHash, type Route } from '../src/lib/route.ts';
+import {
+  BUSY_SCREENS, MENU_PAGES, docTitle, formatHash, isBusyScreen, needsAccountCheck, parseHash, routeOfScreen,
+  type Route, type Screen,
+} from '../src/lib/route.ts';
 import { REPLAY_HASH_PREFIX } from '../src/lib/replay.ts';
 
 let count = 0;
@@ -37,15 +40,44 @@ check('Statistik #stats ist eine Menüseite', () => {
 check('Lernen, Einstellungen und Online', () => {
   for (const page of ['learn', 'settings', 'online'] as const) assert.deepEqual(parseHash('#' + page), { kind: 'menu', page, mode: 'all' }, page);
 });
-check('format ist die Umkehrung von parse', () => {
+check('format ist die Umkehrung von parse für alle Menüseiten und Routen', () => {
   const routes: Route[] = [
-    { kind: 'home' }, { kind: 'play' }, { kind: 'room', code: 'abc123' },
-    { kind: 'menu', page: 'localSetup', mode: 'all' }, { kind: 'menu', page: 'queue', mode: 'all' },
-    { kind: 'menu', page: 'leaderboard', mode: 'all' }, { kind: 'menu', page: 'campaign', mode: 'all' },
-    { kind: 'menu', page: 'puzzles', mode: 'all' }, { kind: 'menu', page: 'puzzles', mode: 'rush' }, { kind: 'menu', page: 'puzzles', mode: 'basics' },
-    { kind: 'menu', page: 'learn', mode: 'all' }, { kind: 'menu', page: 'settings', mode: 'all' }, { kind: 'menu', page: 'online', mode: 'all' },
+    { kind: 'home' }, { kind: 'play' }, { kind: 'room', code: 'abc123' }, { kind: 'watch', code: 'xyz999' },
+    ...MENU_PAGES.map((page): Route => ({ kind: 'menu', page, mode: 'all' })),
+    { kind: 'menu', page: 'puzzles', mode: 'rush' }, { kind: 'menu', page: 'puzzles', mode: 'basics' },
   ];
   for (const r of routes) assert.deepEqual(parseHash(formatHash(r)), r, formatHash(r));
+});
+check('routeOfScreen Roundtrip und isBusyScreen', () => {
+  const ctx = { room: '', watchRoom: 'w1234', puzzleMode: 'daily' as const, hash: '#replay=abc' };
+  assert.deepEqual(parseHash(formatHash(routeOfScreen('home', ctx))), { kind: 'home' });
+  assert.deepEqual(parseHash(formatHash(routeOfScreen('puzzles', ctx))), { kind: 'menu', page: 'puzzles', mode: 'daily' });
+  assert.deepEqual(parseHash(formatHash(routeOfScreen('watch', ctx))), { kind: 'watch', code: 'w1234' });
+  assert.deepEqual(parseHash(formatHash(routeOfScreen('replay', ctx))), { kind: 'replay', hash: '#replay=abc' });
+  assert.deepEqual(parseHash(formatHash(routeOfScreen('game', ctx))), { kind: 'play' });
+  assert.deepEqual(parseHash(formatHash(routeOfScreen('game', { ...ctx, room: 'r5678' }))), { kind: 'room', code: 'r5678' });
+  for (const page of MENU_PAGES) {
+    const r = routeOfScreen(page, { puzzleMode: 'all' });
+    assert.deepEqual(parseHash(formatHash(r)), r, page);
+    assert.equal(isBusyScreen(page), false, page);
+  }
+  for (const s of BUSY_SCREENS) assert.equal(isBusyScreen(s), true, s);
+  for (const s of ['home', 'replay'] as Screen[]) assert.equal(isBusyScreen(s), false, s);
+});
+check('docTitle nennt jede Seite eindeutig in beiden Sprachen', () => {
+  assert.equal(docTitle({ kind: 'home' }, 'de'), 'Gambit Ascend');
+  assert.equal(docTitle({ kind: 'menu', page: 'puzzles', mode: 'all' }, 'de'), 'Rätsel – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'menu', page: 'puzzles', mode: 'daily' }, 'de'), 'Tagesrätsel – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'menu', page: 'puzzles', mode: 'all' }, 'en'), 'Puzzles – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'menu', page: 'settings', mode: 'all' }, 'en'), 'Settings – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'room', code: 'abc123' }, 'de'), 'Raum abc123 – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'play' }, 'de'), 'Partie – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'replay', hash: '#replay=x' }, 'en'), 'Analysis – Gambit Ascend');
+  assert.equal(docTitle({ kind: 'watch', code: 'abcd' }, 'de'), 'Zuschauen – Gambit Ascend');
+  for (const lang of ['de', 'en'] as const) {
+    const titles = MENU_PAGES.map((page) => docTitle({ kind: 'menu', page, mode: 'all' }, lang));
+    assert.equal(new Set(titles).size, MENU_PAGES.length, 'eindeutige Seitentitel in ' + lang);
+  }
 });
 check('needsAccountCheck: Supabase nur bei Sitzung oder Login-Rücksprung', () => {
   assert.equal(needsAccountCheck([], '', ''), false);

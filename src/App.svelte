@@ -7,16 +7,15 @@
   import { unlockAudio } from './lib/sound';
   import { decodeReplay } from './lib/replay';
   import { keysWithPrefix, readJson, removeKey, writeJson, writeText } from './lib/storage';
-  import { BUSY_SCREENS, MATCH_PREFIX, app } from './lib/session.svelte';
+  import { MATCH_PREFIX, app } from './lib/session.svelte';
   import { syncProgress } from './lib/progress';
   import { markStep } from './lib/onboarding.svelte';
   import { botClient, cancelBot, openReplay, initPlayEffects } from './lib/play.svelte';
   import { acceptHandover, closeNet, joinRoom, leave, initOnlineEffects } from './lib/online.svelte';
   import { initWatchEffects, leaveWatch, watch, watchRoom } from './lib/watch.svelte';
   import { cancelQueue, initRankedEffects, openLeaderboard } from './lib/ranked.svelte';
-  import { formatHash, parseHash, type Route } from './lib/route';
+  import { docTitle, formatHash, isBusyScreen, parseHash, routeOfScreen, type Route } from './lib/route';
   import { installRoving } from './lib/roving';
-  import { docTitle } from './lib/ui';
   import Header from './screens/Header.svelte';
   import TabBar from './screens/TabBar.svelte';
   import Settings from './screens/Settings.svelte';
@@ -103,7 +102,7 @@
   $effect(() => {
     void app.screen;
     void app.puzzleMode;
-    document.title = docTitle(routeOfScreen(), prefs.lang);
+    document.title = docTitle(currentRoute(), prefs.lang);
   });
 
   // Neuer Bildschirm beginnt oben (sonst bleibt die Scrollposition der Startseite stehen).
@@ -147,32 +146,25 @@
   // ---------- Hash-Router (reine Funktionen in src/lib/route.ts) ----------
   // Die Adresse folgt dem Bildschirm: Menüseiten, Raum und Replay haben eine eigene, alles Flüchtige (Partie, Auswahl,
   // Übergabe, Draft) heißt #play. Zurück-Knopf und Links laufen über hashchange.
-  const MENU_PAGES = ['localSetup', 'botSetup', 'campaign', 'queue', 'leaderboard', 'puzzles', 'learn', 'settings', 'online', 'stats'] as const;
   const urlOf = (r: Route) => location.pathname + location.search + formatHash(r);
-
-  function routeOfScreen(): Route {
-    const s = app.screen;
-    if (s === 'home') return { kind: 'home' };
-    if (s === 'replay') return { kind: 'replay', hash: location.hash };
-    if (s === 'watch') return { kind: 'watch', code: watch.room };
-    if (app.room && (s === 'lobby' || s === 'game' || s === 'draft')) return { kind: 'room', code: app.room };
-    const page = MENU_PAGES.find((p) => p === s);
-    return page ? { kind: 'menu', page, mode: page === 'puzzles' ? app.puzzleMode : 'all' } : { kind: 'play' };
-  }
+  const currentRoute = (): Route =>
+    routeOfScreen(app.screen, { room: app.room, watchRoom: watch.room, puzzleMode: app.puzzleMode, hash: location.hash });
 
   let addressSynced = false;
   $effect(() => {
-    const want = formatHash(routeOfScreen());
+    const r = currentRoute();
+    const want = formatHash(r);
     if (want === location.hash) return;
     // Erster Lauf (Seite geöffnet): Adresse nur korrigieren, keinen Verlaufseintrag anlegen
-    if (!addressSynced) history.replaceState(null, '', urlOf(routeOfScreen()));
-    else history.pushState(null, '', urlOf(routeOfScreen()));
+    if (!addressSynced) history.replaceState(null, '', urlOf(r));
+    else history.pushState(null, '', urlOf(r));
   });
   $effect(() => {
     addressSynced = true;
   });
 
-  function showRoute(r: Route) {
+  function showRoute(r: Route, opts: { initial?: boolean } = {}) {
+    if (opts.initial && r.kind === 'home') return;
     if (r.kind === 'replay') {
       const rep = decodeReplay(r.hash);
       if (!rep) return;
@@ -186,9 +178,9 @@
     } else if (r.kind === 'watch') {
       if (app.room) leave();
       if (r.code !== watch.room) void watchRoom(r.code);
-    } else if (r.kind === 'play' && routeOfScreen().kind === 'play') {
+    } else if (r.kind === 'play' && !opts.initial && currentRoute().kind === 'play') {
       // schon in einer flüchtigen Ansicht: nichts zu tun
-    } else if (r.kind === 'play' && history.length > 1) {
+    } else if (r.kind === 'play' && !opts.initial && history.length > 1) {
       history.back(); // Eintrag einer beendeten Partie überspringen
     } else {
       if (watch.room) leaveWatch(false);
@@ -203,14 +195,14 @@
       app.screen = next;
       if (r.kind === 'menu' && r.page === 'puzzles') app.puzzleMode = r.mode;
       if (next === 'leaderboard') void openLeaderboard();
-      history.replaceState(null, '', urlOf(routeOfScreen()));
+      history.replaceState(null, '', urlOf(currentRoute()));
     }
   }
 
   function onHashChange() {
     const r = parseHash(location.hash);
     const g = app.game;
-    const stays = routeOfScreen();
+    const stays = currentRoute();
     if (app.screen === 'game' && g && !g.s.result && formatHash(r) !== formatHash(stays)) {
       // Zurück aus einer laufenden Partie: nicht still verwerfen, sondern wie beim Knopf „Verlassen“ nachfragen
       history.pushState(null, '', urlOf(stays));
@@ -220,14 +212,8 @@
     showRoute(r);
   }
 
-  // Beim Start: erst #replay= prüfen, dann #room=, dann Menüseite
-  {
-    const r = parseHash(location.hash);
-    if (r.kind === 'replay' || r.kind === 'handover') showRoute(r);
-    else if (r.kind === 'room') joinRoom(r.code);
-    else if (r.kind === 'watch') void watchRoom(r.code);
-    else if (r.kind === 'menu') showRoute(r);
-  }
+  // Beim Start: anfänglichen Hash über denselben Pfad wie hashchange auswerten (ohne history.back() bei #play)
+  showRoute(parseHash(location.hash), { initial: true });
 
   function onGlobalKey(e: KeyboardEvent) {
     if (e.key === 'Escape' && app.screen === 'game' && app.game?.s.result && !app.hideResult && !app.showRules) {
@@ -302,7 +288,7 @@
   {#if app.showAccount}{#await loadAccountPanel() then { default: AccountPanel }}<AccountPanel onclose={() => (app.showAccount = false)} />{:catch}{@render failed()}{/await}{/if}
 </main>
 
-{#if !BUSY_SCREENS.includes(app.screen)}<TabBar />{/if}
+{#if !isBusyScreen(app.screen)}<TabBar />{/if}
 
 <style>
   main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 40px; }
