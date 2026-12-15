@@ -226,10 +226,8 @@
   .use { justify-self: start; min-height: 44px; padding: 0 16px; border-radius: var(--r-m); border: 2px solid var(--c, var(--line)); background: transparent; color: var(--ink); font: 600 var(--fs-14)/1 var(--ui); cursor: pointer; }
   .card.hero .use { --c: var(--hero); } .card.champ .use { --c: var(--champ); }
   .use:hover { background: var(--panel-2); }
-  .pt.pulse { display: inline-block; animation: pt-pulse 1.6s ease-in-out infinite; }
+  .pt.pulse { display: inline-block; animation: pt-pulse var(--dur-loop) ease-in-out infinite; }
   @keyframes pt-pulse { 50% { transform: scale(1.5); opacity: .6; } }
-  @media (prefers-reduced-motion: reduce) { .pt.pulse { animation: none; } }
-  :global(html.no-motion) .pt.pulse { animation: none; }
   .in-sheet ul { overflow: visible; }
   .in-sheet .card { cursor: default; }
   @media (max-width: 639px), (orientation: portrait) {
