@@ -613,7 +613,10 @@ const DE = {
   reviewGame: 'Partie analysieren',
   mainMenu: 'Hauptmenü',
   leaveRoom: 'Raum verlassen',
-  menu: 'Menü',
+  gameMenu: '⋯ Partie',
+  gameMenuTitle: 'Partie',
+  leaveGame: 'Partie verlassen',
+  leaveSavedNote: 'Die Partie bleibt gesichert.',
 
   // Partie-Steuerung & Status
   gameOver: 'Partie beendet',
@@ -1143,7 +1146,10 @@ const EN: Dict = {
   reviewGame: 'Analyze game',
   mainMenu: 'Main menu',
   leaveRoom: 'Leave room',
-  menu: 'Menu',
+  gameMenu: '⋯ Game',
+  gameMenuTitle: 'Game',
+  leaveGame: 'Leave game',
+  leaveSavedNote: 'The game stays saved.',
 
   // Game controls & status
   gameOver: 'Game over',

@@ -22,6 +22,7 @@
   import MoveList from './MoveList.svelte';
   import EmoteBar from './EmoteBar.svelte';
   import Icon from './lib/Icon.svelte';
+  import BottomSheet from './lib/BottomSheet.svelte';
   import { legalActions, inCheck, type State, type Action, type Color } from './core/chess';
   import { abilityClick, abilityHint, analysisJump, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, replayStates, resolvePremove, sameLoadout, selection } from './lib/ui';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
@@ -45,6 +46,7 @@
     onhandover,
     onleave,
     leaveLabel,
+    saved = false,
     peerGone = false,
     notice = null,
     onnewgame,
@@ -71,6 +73,8 @@
     onhandover?: () => void;
     onleave: () => void;
     leaveLabel: string;
+    /** Lokale, Bot- oder Kampagnen-Partie: Verlassen lässt sie gesichert (Gesicherte Partie). */
+    saved?: boolean;
     peerGone?: boolean;
     /** Netzhinweis (z. B. abgewiesener Fremder), wird unter dem Status gezeigt. */
     notice?: string | null;
@@ -100,6 +104,7 @@
   let hoverAbil = $state<'hero' | 'champ' | null>(null);
   let spot = $state<{ slot: 'evo' | 'hero' | 'champ'; squares: number[] } | null>(null);
   let viewPly = $state<number | null>(null);
+  let sheet = $state(false);
   let confirmResign = $state(false);
   let resignTimer: ReturnType<typeof setTimeout> | undefined;
   let confirmLeave = $state(false);
@@ -329,20 +334,27 @@
       resignTimer = setTimeout(() => (confirmResign = false), CONFIRM_MS);
       return;
     }
-    confirmResign = false;
-    clearTimeout(resignTimer);
+    closeSheet();
     onact({ t: 'resign', c: me ?? s.turn });
   }
 
-  /** Auch für den Zurück-Knopf des Browsers (App.svelte): erst nachfragen, beim zweiten Mal verlassen. */
+  function closeSheet() {
+    sheet = false;
+    confirmResign = false;
+    confirmLeave = false;
+    clearTimeout(resignTimer);
+    clearTimeout(leaveTimer);
+  }
+
+  /** Auch für den Zurück-Knopf des Browsers (App.svelte): öffnet das Sheet mit scharfer Rückfrage, beim zweiten Klick wird verlassen. */
   export function leaveClick() {
     if (s.result || replay) {
-      confirmLeave = false;
-      clearTimeout(leaveTimer);
+      closeSheet();
       onleave();
       return;
     }
     if (!confirmLeave) {
+      sheet = true;
       confirmResign = false;
       clearTimeout(resignTimer);
       confirmLeave = true;
@@ -350,8 +362,7 @@
       leaveTimer = setTimeout(() => (confirmLeave = false), CONFIRM_MS);
       return;
     }
-    confirmLeave = false;
-    clearTimeout(leaveTimer);
+    closeSheet();
     onleave();
   }
 </script>
@@ -409,7 +420,9 @@
       clockRunning={!!clock?.running && clock.active === bottom && !s.result}
       reaction={reactions[bottom] ?? null}
       thinking={botThinking && s.turn === bottom}
-    />
+    >
+      <div class="oc"><CardRail variant="chips" s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} /></div>
+    </PlayerStrip>
   </div>
 
   <div class="a-side">
@@ -510,28 +523,20 @@
       {:else if s.result}
         {#if onnewgame}<button type="button" class="btn primary" disabled={peerGone} onclick={onnewgame}>{tr.newGame}</button>{/if}
         {#if onshowresult}<button type="button" class="btn" onclick={onshowresult}>{tr.resultBtn}</button>{/if}
-      {:else}
-        <button type="button" class="btn" class:danger={confirmResign} onclick={resign}>
-          {confirmResign ? tr.confirmResign : tr.resign}
+      {:else if draw}
+        <button type="button" class="btn" disabled={!draw.canOffer || draw.outgoing || draw.incoming} onclick={draw.onoffer}>
+          {tr.offerDraw}
         </button>
-        {#if draw}
-          <button type="button" class="btn" disabled={!draw.canOffer || draw.outgoing || draw.incoming} onclick={draw.onoffer}>
-            {tr.offerDraw}
-          </button>
-        {/if}
       {/if}
       {#if emotes && !replay}
         <EmoteBar muted={emotes.muted} onsend={emotes.onsend} ontoggleMute={emotes.ontoggleMute} />
       {/if}
       {#if onflip}
-        <button type="button" class="btn ib" onclick={onflip} title={tr.flipBoardTitle}>
-          <span class="bic"><Icon name="flip" /></span><span>{tr.flip}</span>
+        <button type="button" class="btn icon" onclick={onflip} title={tr.flipBoardTitle} aria-label={tr.flipBoardTitle}>
+          <span class="bic"><Icon name="flip" /></span>
         </button>
       {/if}
-      {#if onhandover && !s.result && !replay}<button type="button" class="btn" onclick={onhandover}>{tr.handoverBtn}</button>{/if}
-      <button type="button" class="btn" class:danger={confirmLeave && !s.result && !replay} onclick={leaveClick}>
-        {confirmLeave && !s.result && !replay ? tr.confirmLeave : leaveLabel}
-      </button>
+      <button type="button" class="btn" aria-haspopup="dialog" onclick={() => (sheet = true)}>{tr.gameMenu}</button>
     </div>
   </div>
 
@@ -544,11 +549,30 @@
   </div>
 </div>
 
+{#if sheet}
+  <BottomSheet title={tr.gameMenuTitle} onclose={closeSheet}>
+    <div class="sheet-actions">
+      {#if onhandover && !s.result && !replay}
+        <button type="button" class="btn" onclick={() => { closeSheet(); onhandover?.(); }}>{tr.handoverBtn}</button>
+      {/if}
+      {#if !s.result && !replay}
+        <button type="button" class="btn" class:danger={confirmResign} onclick={resign}>
+          {confirmResign ? tr.confirmResign : tr.resign}
+        </button>
+      {/if}
+      <button type="button" class="btn" class:danger={confirmLeave && !s.result && !replay} onclick={leaveClick}>
+        {confirmLeave && !s.result && !replay ? tr.confirmLeave : leaveLabel}
+      </button>
+      {#if saved && !s.result && !replay}<p class="ab-hint">{tr.leaveSavedNote}</p>{/if}
+    </div>
+  </BottomSheet>
+{/if}
+
 <style>
   /* Mobil/Hochformat: Gegnerleiste, Brett, eigene Leiste, Status/Fähigkeit, eigene Chips, Knöpfe, Züge: alles im ersten Bildschirm */
   .game {
-    --oppH: 94px; --meH: 50px;
-    --bs: min(100vw, calc(100dvh - var(--bar) - var(--oppH) - var(--meH) - 190px));
+    --oppH: 94px; --meH: 94px;
+    --bs: min(100vw, calc(100dvh - var(--bar) - var(--oppH) - var(--meH) - 146px));
     display: grid; justify-content: center; align-content: start; gap: 6px; padding: 6px 0 14px;
     min-height: calc(100dvh - var(--bar));
     grid-template-columns: var(--bs);
@@ -561,7 +585,7 @@
   .a-opp, .a-me, .a-moves, .a-actions, .a-cards { padding: 0 8px; min-width: 0; }
   .a-cards { display: grid; gap: 6px; min-height: 0; }
   .own-full, .opp-flat { display: none; }
-  .own-chips { display: block; min-width: 0; }
+  .own-chips { display: none; min-width: 0; }
   .oc { flex: 1 0 100%; order: 9; min-width: 0; }
   .mirror-note { margin: 0; font-size: var(--fs-13); color: var(--muted); }
   .a-board { width: var(--bs); }
@@ -622,6 +646,9 @@
   }
   .btn:hover:not(:disabled) { background: var(--panel-2); }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.icon { flex: none; padding: 0 10px; }
+  .sheet-actions { display: grid; gap: 8px; }
+  .sheet-actions .btn { min-height: 44px; }
   .btn.sm { min-height: 30px; padding: 0 10px; font-size: var(--fs-13); flex: none; }
 
   .offer {
@@ -657,7 +684,7 @@
   /* Desktop & Querformat (>= 640px): Spalte aus Gegnerleiste, Brett, eigener Leiste; rechts Seitenspalte */
   @media (min-width: 640px) and (orientation: landscape) and (min-height: 520px) {
     .game {
-      --side: clamp(270px, 34vw, 400px); --oppH: 102px;
+      --side: clamp(270px, 34vw, 400px); --oppH: 102px; --meH: 102px;
       --bs: min(calc(100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - 20px), calc(100vw - var(--side) - 52px));
       gap: 10px 22px; padding: 16px; align-content: center;
       grid-template-columns: var(--bs) var(--side);
@@ -675,7 +702,6 @@
     .a-actions, .a-cards { flex: none; }
     .a-cards { display: block; max-height: 62%; overflow: auto; }
     .own-full { display: block; }
-    .own-chips { display: none; }
   }
   /* Sehr breite Monitore (ab 2200 px, z. B. 2560×1440): Seitenspalte wächst mit dem Brett */
   @media (min-width: 2200px) and (orientation: landscape) and (min-height: 1200px) {
@@ -697,7 +723,7 @@
     .a-side { grid-area: side; display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; overflow: auto; }
     .a-moves { flex: none; max-height: 72px; overflow: auto; }
     .a-actions, .a-cards { flex: none; }
-    .opp-flat { display: block; }
+    .opp-flat, .own-chips { display: block; }
     .oc { display: none; }
     .tx small { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .btn { min-height: 32px; font-size: var(--fs-13); padding: 0 8px; }
@@ -705,7 +731,6 @@
 
   /* Fokus-Modus: nur Brett, Spielerleisten, Karten-Chips, Zugliste; Fähigkeiten, Hinweise und Angebote bleiben bedienbar */
   .game.focus :is(.ctl, .opening, .mirror-note, .own-full) { display: none; }
-  .game.focus .own-chips { display: block; }
   .game.focus .a-cards { max-height: none; overflow: visible; }
   .focus-exit {
     position: fixed; top: 8px; right: 10px; z-index: 30; display: inline-flex; gap: 8px; align-items: center; min-height: 36px; padding: 0 12px;

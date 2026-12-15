@@ -113,7 +113,8 @@
   onhandover={app.screen === 'game' && app.room && mayHandover(matchView(app.game)) ? () => (app.handoverLink = createHandoverLink()) : undefined}
   onflip={app.screen === 'replay' || !app.game.me ? () => (app.flipped = !app.flipped) : undefined}
   onleave={app.screen === 'replay' ? leaveReplay : toMenu}
-  leaveLabel={app.game.start ? tr.leaveRoom : tr.menu}
+  leaveLabel={app.game.start ? tr.leaveRoom : tr.leaveGame}
+  saved={app.screen === 'game' && !app.game.start}
   onnewgame={app.screen === 'replay' ? undefined : !app.game.start || app.isHost ? () => restart(false) : undefined}
   onshowresult={app.screen === 'game' && app.hideResult ? () => (app.hideResult = false) : undefined}
   bind:this={app.gameView}

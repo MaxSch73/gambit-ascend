@@ -54,6 +54,26 @@ try {
     await square(page, 'e2').waitFor();
     assert.equal(await boardText(page), afterBot, 'Brett nach Fortsetzen verändert');
     console.log('ok Gesicherte Partie: neu laden und fortsetzen');
+
+    // Partie-Knöpfe: kein „Menü“, Chips unter der eigenen Leiste, Aufgeben und Verlassen nur im Sheet mit Bestätigung
+    assert.equal(await page.getByRole('button', { name: 'Menü', exact: true }).count(), 0, 'Knopf „Menü“ verlässt die Partie');
+    assert.equal(await page.getByRole('button', { name: 'Aufgeben' }).count(), 0, 'Aufgeben liegt noch außerhalb des Sheets');
+    assert.ok(await page.locator('.a-me .oc').count(), 'eigene Chips nicht unter der eigenen Spielerleiste');
+    const more = page.getByRole('button', { name: '⋯ Partie' });
+    await more.click();
+    const sheet = page.getByRole('dialog', { name: 'Partie' });
+    await sheet.getByRole('button', { name: 'Aufgeben' }).click();
+    await sheet.getByRole('button', { name: 'Wirklich aufgeben?' }).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await sheet.count(), 0, 'Escape schließt das Sheet nicht');
+    assert.ok(await more.evaluate((el) => el === document.activeElement), 'Fokus kehrt nicht zum Knopf zurück');
+    await more.click();
+    await sheet.getByText('Die Partie bleibt gesichert.').waitFor();
+    await sheet.getByRole('button', { name: 'Partie verlassen' }).click();
+    assert.equal(await square(page, 'e2').count(), 1, 'Verlassen ohne Bestätigung');
+    await sheet.getByRole('button', { name: 'Wirklich verlassen?' }).click();
+    await page.getByRole('button', { name: /^Partie fortsetzen/ }).waitFor();
+    console.log('ok Partie-Sheet: Aufgeben und Verlassen mit Bestätigung, Escape, Fokus');
     await ctx.close();
   }
 
@@ -168,6 +188,7 @@ try {
     await move(b, 'e7', 'e5');
     await a.waitForFunction(() => document.querySelector('.board [aria-label^="e5"]')?.getAttribute('aria-label')?.includes(','), null, { timeout: 10_000 });
 
+    await a.getByRole('button', { name: '⋯ Partie' }).click();
     await a.getByRole('button', { name: 'Auf anderem Gerät fortsetzen' }).click();
     await a.getByRole('alert').filter({ hasText: 'Jeder, der ihn öffnet' }).waitFor();
     const handover = await a.getByRole('textbox', { name: 'Übergabe-Link kopieren' }).inputValue();
