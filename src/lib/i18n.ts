@@ -130,6 +130,8 @@ const ACH_COPY: Record<Lang, Record<AchId, { name: string; desc: string }>> = {
     daily30: { name: 'One month', desc: 'Solved the daily puzzle thirty days in a row.' },
   },
 };
+export const campaignUnlockText = (n: number, lang: Lang) => t(lang).campaignUnlock.replace('{n}', String(n));
+export const campaignMoreText = (n: number, lang: Lang) => t(lang).campaignMore.replace('{n}', String(n));
 export const watchersText = (n: number, lang: Lang) => (n === 1 ? t(lang).watchersOne : `${n} ${t(lang).watchersMany}`);
 export const achCopy = (id: AchId, lang: Lang) => ACH_COPY[lang][id];
 export const champCopy = (k: 'k' | 'q', lang: Lang) => CHAMP_COPY[lang][k];
@@ -468,11 +470,16 @@ const DE = {
   campaignPlay: 'Spielen',
   campaignReplay: 'Nochmal',
   campaignLocked: 'Gesperrt',
+  campaignUnlock: 'Gewinne Kapitel {n}, um es freizuschalten.',
+  campaignMore: '+{n} weitere Kapitel',
   campaignNext: 'Nächstes Kapitel',
   campaignRetry: 'Kapitel nochmal',
   modeRankedTitle: 'Gewertet spielen',
   modeRankedDesc: 'Gegner mit ähnlicher Online-Wertung finden, das Ergebnis zählt für die Rangliste.',
   rankedNeedLogin: 'Für gewertete Partien brauchst du ein kostenloses Konto.',
+  rankedExplain1: 'Du spielst gegen einen angemeldeten Spieler mit ähnlicher Online-Wertung. Je länger die Suche dauert, desto weiter wird der Bereich.',
+  rankedExplain2: 'Das Ergebnis ändert deine Online-Wertung und die Rangliste.',
+  rankedExplain3: 'Jeder Zug wird signiert, damit beide Seiten das Ergebnis prüfen können. Macht niemand den ersten Zug, bricht die Partie nach 10 Minuten ohne Wertung ab.',
   rankedSearch: 'Gegner suchen',
   rankedSearching: 'Suche läuft …',
   leaderboardTitle: 'Rangliste',
@@ -987,11 +994,16 @@ const EN: Dict = {
   campaignPlay: 'Play',
   campaignReplay: 'Replay',
   campaignLocked: 'Locked',
+  campaignUnlock: 'Win chapter {n} to unlock it.',
+  campaignMore: '+{n} more chapters',
   campaignNext: 'Next chapter',
   campaignRetry: 'Retry chapter',
   modeRankedTitle: 'Play rated',
   modeRankedDesc: 'Find an opponent with a similar online score; the result counts for the leaderboard.',
   rankedNeedLogin: 'Rated games need a free account.',
+  rankedExplain1: 'You play a signed-in player with a similar online score. The longer the search takes, the wider the range gets.',
+  rankedExplain2: 'The result changes your online score and the leaderboard.',
+  rankedExplain3: 'Every move is signed so both sides can verify the result. If nobody makes a first move, the game is cancelled after 10 minutes without affecting anyone’s score.',
   rankedSearch: 'Find opponent',
   rankedSearching: 'Searching…',
   leaderboardTitle: 'Leaderboard',

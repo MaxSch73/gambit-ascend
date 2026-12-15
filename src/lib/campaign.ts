@@ -58,3 +58,9 @@ export const CHAPTERS: readonly Chapter[] = [
 
 export const sanitizeProgress = (x: unknown): number =>
   Number.isInteger(x) && (x as number) >= 0 ? Math.min(x as number, CHAPTERS.length) : 0;
+
+/** Welche Kapitel die Kampagne zeigt: die ersten open sind spielbar, next (Index) ist das nächste gesperrte, more der Rest dahinter. */
+export function visibleChapters(done: number, total: number): { open: number; next: number | null; more: number } {
+  const open = Math.min(Math.max(done, 0) + 1, total);
+  return { open, next: open < total ? open : null, more: Math.max(0, total - open - 1) };
+}

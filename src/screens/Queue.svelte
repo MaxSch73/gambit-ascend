@@ -12,6 +12,9 @@
 
 <section class="page">
   <h1>{tr.modeRankedTitle}</h1>
+  <ul class="explain">
+    <li>{tr.rankedExplain1}</li><li>{tr.rankedExplain2}</li><li>{tr.rankedExplain3}</li>
+  </ul>
   {#if !account.profile}
     <p class="muted">{tr.rankedNeedLogin}</p>
     <div class="page-actions">
@@ -19,7 +22,6 @@
       <button type="button" class="btn-primary" onclick={() => (app.showAccount = true)}>{tr.accSignIn}</button>
     </div>
   {:else}
-    <p class="muted">{tr.modeRankedDesc}</p>
     <p class="muted rating">{tr.onlineScore} <b class="tnum">{account.profile.rating}</b></p>
     <div class="cfg-panel">
       <div class="cfg-row">
@@ -77,6 +79,7 @@
   :global(html.no-motion) .dot { animation: none; }
   @keyframes pulse { 50% { opacity: .3; } }
   .muted { color: var(--muted); }
+  .explain { margin: 0; padding-left: 1.2em; color: var(--muted); display: grid; gap: 4px; }
   .rating { margin: -8px 0 0; }
   .subpick { display: grid; gap: 10px; }
   .neterr {

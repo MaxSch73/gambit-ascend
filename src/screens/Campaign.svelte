@@ -1,19 +1,20 @@
 <script lang="ts">
   import { prefs } from '../lib/prefs.svelte';
-  import { botLevelName, t } from '../lib/i18n';
+  import { botLevelName, campaignMoreText, campaignUnlockText, t } from '../lib/i18n';
   import { defaultBot } from '../lib/bots';
-  import { CHAPTERS } from '../lib/campaign';
+  import { CHAPTERS, visibleChapters } from '../lib/campaign';
   import { app } from '../lib/session.svelte';
   import { startCampaign } from '../lib/play.svelte';
 
   const tr = $derived(t(prefs.lang));
+  const vis = $derived(visibleChapters(app.campaignDone, CHAPTERS.length));
 </script>
 
 <section class="page">
   <h1>{tr.modeCampaignTitle}</h1>
   <p class="muted">{tr.modeCampaignDesc}</p>
   <ol class="chapters">
-    {#each CHAPTERS as ch, i}
+    {#each CHAPTERS.slice(0, vis.open) as ch, i}
       {@const locked = i > app.campaignDone}
       <li class:done={i < app.campaignDone} class:locked>
         <div>
@@ -27,6 +28,9 @@
       </li>
     {/each}
   </ol>
+  {#if vis.next !== null}
+    <p class="muted">{campaignUnlockText(vis.open, prefs.lang)}{#if vis.more > 0}{' '}{campaignMoreText(vis.more, prefs.lang)}{/if}</p>
+  {/if}
   <div class="page-actions">
     <button type="button" class="btn-ghost" onclick={() => (app.screen = 'home')}>{tr.back}</button>
   </div>

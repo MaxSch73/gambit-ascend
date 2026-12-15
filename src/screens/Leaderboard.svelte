@@ -17,6 +17,7 @@
     <p class="muted">{tr.loading}</p>
   {:else if app.board.length === 0}
     <p class="muted">{tr.leaderboardEmpty}</p>
+    <div><button type="button" class="btn-primary" onclick={() => (app.screen = 'queue')}>{tr.modeRankedTitle}</button></div>
   {:else}
     <div class="lb-wrap">
     <table class="lb tnum">
