@@ -1,16 +1,19 @@
-// Partie-Sitzung: jede Aktion auf die laufende Partie anwenden, für eigenen Zug, Zug des Gegners, nachgeholte Züge,
-// Takt der Uhr, Flagge und Partieende gleich (Uhr, Ergebnis, Remis-Angebot, Flagge an den Gegner).
-// Ohne Svelte (ADR 0002): Anzeige über den Port `view` (in der App `app`), Netz, Signatur und Bot über schmale Ports.
-// Aufrufer: play.svelte.ts (eigener Zug, Takt) und room.ts (Netz). Szenario-Tests mit zwei Räumen: tests/room.test.ts.
-import { play, type Action, type Color, type GameResult, type State } from '../core/chess.ts';
-import { clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, type TimeControlId, type TimedAction } from './clock.ts';
-import { cleanName } from './protocol.ts';
-import { decodeReplay, encodeReplay } from './replay.ts';
-import { BOTS, type BotId } from './bots.ts';
+// Partie-Sitzung: Partie-Start, jede Aktion (eigen, Gegner, Nachholen, Takt, Flagge), Gesicherte Partie und atomare
+// Abrechnung nach Partieende (Kampagne → Bot-Wertung → Erfolge → Einführung → Gesicherte Partie löschen).
+// Ohne Svelte (ADR 0002): Anzeige über den Port `view` (in der App `app`), Netz, Signatur, Bot und Speicher über schmale Ports.
+// Aufrufer: play.svelte.ts und room.ts. Tests: tests/match.test.ts und tests/room.test.ts.
+import { newGame, other, play, replayStates, type Action, type Color, type GameResult, type Loadout, type State } from '../core/chess.ts';
+import { gameFacts, updateAch, type AchId, type AchInput, type AchState } from './achievements.ts';
+import type { Glicko } from '../core/glicko.ts';
+import { BOT_RATING, rateVsBot } from './botRating.ts';
+import { botById, BOTS, type BotId } from './bots.ts';
 import { CHAPTERS } from './campaign.ts';
+import { clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, type TimeControlId, type TimedAction } from './clock.ts';
 import { forfeitPending, type MatchView } from './matchRules.ts';
-import type { MatchStart } from './protocol.ts';
-import { seatColor, type GameFormat } from './modes.ts';
+import { pairNames, seatColor, type GameFormat } from './modes.ts';
+import { cleanName, type MatchStart } from './protocol.ts';
+import { dayNumber } from './puzzles.ts';
+import { decodeReplay, encodeReplay, type ReplayData } from './replay.ts';
 import type { App } from './session.svelte.ts';
 import type * as Ranked from './ranked.svelte.ts';
 
@@ -18,6 +21,30 @@ import type * as Ranked from './ranked.svelte.ts';
 export type MatchPort = Pick<App,
   | 'game' | 'clock' | 'clockNow' | 'drawOffer' | 'disconnectedAt' | 'peerGone' | 'handedOver' | 'isHost'
   | 'reactions' | 'reactionTimers' | 'hideResult' | 'flipped' | 'screen'>;
+
+/** Port für Gerätespeicher und Partieende-Abrechnung (optional, damit reine Raum-Tests ohne Speicher auskommen). */
+export interface MatchPersist {
+  /** Gesicherte Partie ablegen oder löschen (`null` = löschen). */
+  writeSaved(saved: SavedGame | null): void;
+  /** Neue echte Partie gestartet: erhöht den Zähler und liefert den Stand *davor* (für den Puls in den ersten zwei Partien). */
+  recordGameStarted(): number;
+  /** Bisher gestartete Partien (für `resume`, ohne neu zu zählen). */
+  gamesStarted(): number;
+  /** Sieg in einem Kampagnen-Kapitel verbuchen; liefert den neuen Kapitelstand. */
+  recordCampaignWin(chapter: number): number;
+  /** Bot-Wertung lesen und speichern. */
+  readBotRating(): Glicko;
+  writeBotRating(next: Glicko): void;
+  /** Erfolge lesen und speichern. */
+  readAch(): AchState;
+  writeAch(next: AchState): void;
+  /** Aktueller Fortschritt (Grundkurs, Kampagne, Tagesserie) für die Erfolgsprüfung. */
+  progressInput(now: Date): Pick<AchInput, 'basicsDone' | 'campaignDone' | 'dailyStreak'>;
+  /** Einführungsschritt abhaken (erste Bot-Partie beendet / Kampagne gestartet). */
+  markStep(step: 'game' | 'campaign'): void;
+  /** Bot-Spruch nach Partieende (optional). */
+  onBotEnd?(botId: BotId, botColor: Color, botWon: boolean | null): void;
+}
 
 export interface MatchOpts {
   view: MatchPort;
@@ -28,6 +55,8 @@ export interface MatchOpts {
   ranked: Pick<typeof Ranked, 'log' | 'rankedOn'>;
   /** Bot-Suche abbrechen (Partieende, Aufgabe, neue Partie). */
   cancelBot(): void;
+  /** Speicher- und Abrechnungs-Adapter (fehlt in reinen Raum-Sync-Tests). */
+  persist?: MatchPersist;
 }
 
 export type Match = ReturnType<typeof createMatch>;
@@ -98,17 +127,116 @@ export function createMatch(o: MatchOpts) {
     v.clock = tc !== 'none' ? createClock(tc, now) : null;
   }
 
-  /** Online-Partie beginnen oder fortsetzen (Stand schon über play() geprüft). */
-  function start(start: MatchStart, state: State, actions: Action[], id: string, key: string, format: GameFormat = 'free', tc: TimeControlId = 'none') {
-    const me = seatColor(start.hostColor, v.isHost);
+  /** Gemeinsamer Start aller Spielarten: Bot abbrechen, Uhr/Status zurücksetzen, Puls bestimmen, Ansicht öffnen. */
+  function beginGame(
+    g: Game,
+    tc: TimeControlId,
+    opts: { screen?: 'game' | 'replay'; hideResult?: boolean; flipped: boolean; countStart: boolean; persistNow: boolean },
+    now = Date.now(),
+  ) {
     o.cancelBot();
-    v.hideResult = false;
-    reset(tc);
+    v.hideResult = opts.hideResult ?? false;
+    reset(tc, now);
+    const pulse = opts.screen === 'replay' ? false
+      : opts.countStart ? (o.persist ? o.persist.recordGameStarted() < 2 : false)
+      : (o.persist ? o.persist.gamesStarted() <= 2 : false);
+    v.game = { ...g, pulse };
+    v.flipped = opts.flipped;
+    v.screen = opts.screen ?? 'game';
+    if (opts.persistNow) persist(now);
+  }
+
+  /** Gesicherte Partie ablegen oder bei Partieende löschen (nur laufende lokale, Bot- oder Kampagnen-Partie). */
+  function persist(now = Date.now()) {
+    const g = v.game;
+    if (!o.persist || !g || g.start || g.id || v.screen !== 'game') return;
+    o.persist.writeSaved(save(now));
+  }
+
+  /** Atomare Abrechnung nach Partieende in fester Reihenfolge:
+   *  Kampagne → Bot-Wertung (+ Einführung) → Erfolge → eine einzige `v.game`-Zuweisung → Gesicherte Partie löschen. */
+  function settleEnded(now = Date.now()) {
+    const g = v.game;
+    const p = o.persist;
+    if (!g || !g.s.result || !p || v.screen !== 'game') return;
+    const res = g.s.result;
+
+    // 1. Kampagne zuerst, damit ein Sieg im letzten Kapitel den Erfolg `campaign` noch in derselben Partie auslöst
+    if (g.campaign !== undefined && res.winner === g.me) {
+      p.recordCampaignWin(g.campaign);
+    }
+
+    // 2. Bot-Wertung (einmalig, über `bot.delta` geschützt)
+    let bot = g.bot;
+    if (g.bot && g.me && g.bot.delta === undefined) {
+      const cur = p.readBotRating();
+      const oppElo = g.bot.id ? botById(g.bot.id).elo : BOT_RATING[g.bot.level];
+      const score = res.winner === null ? 0.5 : res.winner === g.me ? 1 : 0;
+      const next = rateVsBot(cur, oppElo, score);
+      p.writeBotRating(next);
+      p.markStep('game');
+      if (g.bot.id) p.onBotEnd?.(g.bot.id, other(g.me), res.winner === null ? null : res.winner !== g.me);
+      bot = { ...g.bot, delta: Math.round(next.rating) - Math.round(cur.rating) };
+    }
+
+    // 3. Erfolge (einmalig, über `ach` geschützt; liest den eben aktualisierten Kampagnenstand)
+    let ach: AchId[] | undefined = g.ach;
+    if (g.me && g.ach === undefined) {
+      const lo = g.s.loadout;
+      const states = replayStates(lo.w, lo.b, g.actions, g.s.c960?.n) ?? [newGame(lo.w, lo.b, g.s.c960?.n)];
+      const facts = gameFacts(states, g.actions, g.me);
+      const d = new Date(now);
+      const { next, fresh } = updateAch(p.readAch(), { game: facts, ...p.progressInput(d) }, dayNumber(d));
+      p.writeAch(next);
+      ach = fresh;
+    }
+
+    if (bot !== g.bot || ach !== g.ach) {
+      v.game = { ...g, ...(bot ? { bot } : {}), ...(ach !== undefined ? { ach } : {}) };
+    }
+
+    // 4. Gesicherte Partie löschen (Partie ist beendet)
+    if (!g.start && !g.id) p.writeSaved(null);
+  }
+
+  /** Online-Partie beginnen oder fortsetzen (Stand schon über play() geprüft). */
+  function start(start: MatchStart, state: State, actions: Action[], id: string, key: string, format: GameFormat = 'free', tc: TimeControlId = 'none', now = Date.now()) {
+    const me = seatColor(start.hostColor, v.isHost);
     // Gleiche Namen (z. B. beide „Spieler“ / „Player“) wären mehrdeutig: dann Farben zeigen.
     const names = start.w.name === start.b.name ? null : { w: start.w.name, b: start.b.name };
-    v.game = { s: state, names, me, start, actions, id, key, format, tc };
-    v.flipped = me === 'b';
-    v.screen = 'game';
+    beginGame({ s: state, names, me, start, actions, id, key, format, tc }, tc, { flipped: me === 'b', countStart: true, persistNow: false }, now);
+    if (state.result) settleEnded(now);
+  }
+
+  /** Lokale Partie an einem Gerät beginnen. */
+  function startLocal(wLo: Loadout, bLo: Loadout, format: GameFormat, tc: TimeControlId, n960?: number, now = Date.now()) {
+    beginGame({ s: newGame(wLo, bLo, n960), names: null, me: null, actions: [], format, tc }, tc, { flipped: false, countStart: true, persistNow: true }, now);
+  }
+
+  /** Bot- oder Kampagnen-Partie beginnen (`campaign` = Kapitelindex). */
+  function startBot(
+    wLo: Loadout, bLo: Loadout, humanColor: Color, id: BotId, playerName: string,
+    format: GameFormat, tc: TimeControlId, n960?: number, campaign?: number, now = Date.now(),
+  ) {
+    if (campaign !== undefined) o.persist?.markStep('campaign');
+    const bot = botById(id);
+    const names = pairNames(humanColor, playerName, bot.name);
+    beginGame(
+      { s: newGame(wLo, bLo, n960), names, me: humanColor, actions: [], format, tc, bot: { level: bot.level, id: bot.id }, ...(campaign !== undefined ? { campaign } : {}) },
+      tc,
+      { flipped: humanColor === 'b', countStart: true, persistNow: true },
+      now,
+    );
+  }
+
+  /** Geteiltes Replay schreibgeschützt öffnen (zählt nicht als neue Partie, überschreibt keine Gesicherte Partie). */
+  function openReplay(rep: ReplayData, now = Date.now()) {
+    beginGame(
+      { s: rep.states[rep.states.length - 1], names: rep.names, me: null, actions: rep.actions, format: 'free', tc: 'none' },
+      'none',
+      { screen: 'replay', hideResult: true, flipped: false, countStart: false, persistNow: false },
+      now,
+    );
   }
 
   function finish(result: GameResult, now = Date.now()) {
@@ -118,18 +246,21 @@ export function createMatch(o: MatchOpts) {
     v.drawOffer = 'none';
     if (v.clock) v.clock = clockStop(v.clock, now);
     v.game = { ...g, s: { ...g.s, result } };
+    settleEnded(now);
   }
 
   /** Eine geprüfte Aktion mit Uhr übernehmen; false, wenn der Ziehende schon auf Zeit verloren hatte. */
-  function settle(g: Game, a: Action, r: TimedAction): boolean {
+  function settle(g: Game, a: Action, r: TimedAction, now: number): boolean {
     v.clock = r.clock;
     if (r.flagged) {
-      finish(r.state.result!);
+      finish(r.state.result!, now);
       if (g.id) o.send.flag(g.id, r.flagged);
       return false;
     }
     v.drawOffer = 'none';
     v.game = { ...g, s: r.state, actions: [...g.actions, a] };
+    if (r.state.result) settleEnded(now);
+    else persist(now);
     return true;
   }
 
@@ -142,7 +273,7 @@ export function createMatch(o: MatchOpts) {
     if (a.t === 'resign') o.cancelBot();
     const ply = g.s.ply;
     const r = timedAction(g.s, n, a, v.clock, now);
-    if (!settle(g, a, r) || !g.id) return;
+    if (!settle(g, a, r, now) || !g.id) return;
     // Ohne bestätigten Gegner bleibt der Zug lokal; nach dem Wiederverbinden holt `catchup` ihn nach.
     const payload = r.ms !== undefined ? { ply, a, ms: r.ms } : { ply, a };
     void o.ranked.log(g).own(g.s, a).then((sig) => o.send.act(g.id!, sig ? { ...payload, sig } : payload));
@@ -152,7 +283,7 @@ export function createMatch(o: MatchOpts) {
   function remote(a: Action, next: State, ms?: number, now = Date.now()) {
     const g = v.game;
     if (!g || g.s.result) return;
-    settle(g, a, timedAction(g.s, next, a, v.clock, now, ms));
+    settle(g, a, timedAction(g.s, next, a, v.clock, now, ms), now);
   }
 
   /** Nachgeholte Züge (schon geprüft): jeder zählt wie ein Zug des Gegners, auch für die Uhr. */
@@ -160,7 +291,7 @@ export function createMatch(o: MatchOpts) {
     for (const a of actions) {
       const g = v.game;
       const n = g && !g.s.result ? play(g.s, a) : null;
-      if (!g || !n || !settle(g, a, timedAction(g.s, n, a, v.clock, now))) return;
+      if (!g || !n || !settle(g, a, timedAction(g.s, n, a, v.clock, now), now)) return;
     }
   }
 
@@ -215,16 +346,11 @@ export function createMatch(o: MatchOpts) {
     const p = parseSavedGame(raw);
     if (!p) return false;
     const g = p.game;
-    o.cancelBot();
-    v.hideResult = false;
-    reset(g.tc, now);
+    beginGame(g, g.tc, { flipped: g.me === 'b', countStart: false, persistNow: false }, now);
     // Die Uhr läuft ab dem ersten Zug (createClock) und steht bei der Seite am Zug.
     if (v.clock && p.ms) v.clock = { ...v.clock, ms: p.ms, active: g.s.turn, running: g.actions.length > 0, lastTick: now };
-    v.game = g;
-    v.flipped = g.me === 'b';
-    v.screen = 'game';
     return true;
   }
 
-  return { view, reset, start, finish, own, remote, catchup, remoteFlag, tick, save, resume };
+  return { view, reset, start, startLocal, startBot, openReplay, finish, own, remote, catchup, remoteFlag, tick, save, persist, resume };
 }

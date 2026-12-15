@@ -115,6 +115,7 @@
   onleave={app.screen === 'replay' ? leaveReplay : toMenu}
   leaveLabel={app.game.start ? tr.leaveRoom : tr.leaveGame}
   saved={app.screen === 'game' && !app.game.start}
+  pulse={!!app.game.pulse}
   onnewgame={app.screen === 'replay' ? undefined : !app.game.start || app.isHost ? () => restart(false) : undefined}
   onshowresult={app.screen === 'game' && app.hideResult ? () => (app.hideResult = false) : undefined}
   bind:this={app.gameView}

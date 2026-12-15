@@ -1,9 +1,8 @@
 // Lokale Partie, Bot, Offener Draft, Replay und die Zugabwicklung. Zustand: `app` (session.svelte.ts).
-import { untrack } from 'svelte';
 import { prefs } from './prefs.svelte';
-import { newGame, play, replayStates, sanitizeLoadout, other, type Action, type Color, type GameResult, type Kind, type Loadout, type State } from '../core/chess';
-import { cleanName, makeNonce, type MatchStart } from './protocol';
-import { applyDraftMove, botDraftMove, draftSeat, pairNames, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
+import { play, sanitizeLoadout, other, type Action, type Color, type Kind, type Loadout, type State } from '../core/chess';
+import { cleanName, makeNonce } from './protocol';
+import { applyDraftMove, botDraftMove, draftSeat, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
 import { type TimeControlId } from './clock';
 import { createMatch, parseSavedGame } from './match';
 import { createBotClient } from './botClient';
@@ -11,13 +10,11 @@ import { counter } from './telemetry';
 import { trackGame, type GameMode, type Live } from './counter';
 import { canSendEmote, emoteLabel, type EmoteId } from './emotes';
 import type { ReplayData } from './replay';
-import { BOT_RATING, rateVsBot } from './botRating';
 import { botById, botReaction, defaultBot, type BotId, type BotEvent } from './bots';
 import { CHAPTERS } from './campaign';
 import { humanThinkMs } from './ui';
-import { ACH_KEY, gameFacts, readAch, updateAch } from './achievements';
-import { progressInput, recordCampaignWin } from './progress';
-import { dayNumber } from './puzzles';
+import { ACH_KEY, readAch } from './achievements';
+import { progressInput, readGamesStarted, recordCampaignWin, recordGameStarted } from './progress';
 import { readJson, removeKey, writeJson, writeText } from './storage';
 import { markStep } from './onboarding.svelte';
 import { type DraftSession, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app } from './session.svelte';
@@ -33,13 +30,26 @@ let reactionSeq = 0;
 /** Bewertung der letzten Bot-Suche aus Sicht des Bots (für Sprüche nach groben Fehlern). */
 let botEval: number | null = null;
 
-/** Partie-Sitzung (match.ts) mit `app`; Netz und Wertung erst beim Aufruf auflösen (Importzyklus mit online/ranked). */
+/** Partie-Sitzung (match.ts) mit `app`; Netz, Wertung und Speicher über Ports (ADR 0002). */
 export const match = createMatch({
   view: app,
   send: { act: (id, p) => send.act(id, p), flag: (id, c) => send.flag(id, c) },
   canSend: () => canSend(),
   ranked: { log: (g) => log(g), rankedOn: (g) => rankedOn(g) },
   cancelBot,
+  persist: {
+    writeSaved: (saved) => { if (saved) writeJson(SAVED_KEY, saved); else removeKey(SAVED_KEY); },
+    recordGameStarted,
+    gamesStarted: readGamesStarted,
+    recordCampaignWin: (ch) => { const done = recordCampaignWin(ch, app.campaignDone); app.campaignDone = done; return done; },
+    readBotRating: () => app.botRating,
+    writeBotRating: (r) => { app.botRating = r; writeJson(BOT_ELO_KEY, r); },
+    readAch,
+    writeAch: (next) => { writeJson(ACH_KEY, next); },
+    progressInput: (now) => progressInput(app.campaignDone, now),
+    markStep,
+    onBotEnd: (botId, botColor, won) => botSays(botId, botColor, { kind: 'end', won }),
+  },
 });
 export const matchView = match.view;
 export const onact = (a: Action) => match.own(a);
@@ -116,9 +126,7 @@ export function replyDraw(accept: boolean) {
 
 export function startCampaign(idx: number) {
   const ch = CHAPTERS[idx];
-  markStep('campaign');
-  startBotGame(ch.me, ch.bot, 'w', defaultBot(ch.level).id, 'free', 'none', null);
-  app.game = { ...app.game!, campaign: idx };
+  startBotGame(ch.me, ch.bot, 'w', defaultBot(ch.level).id, 'free', 'none', null, idx);
 }
 
 // ---------- Lokal & Bot ----------
@@ -126,25 +134,13 @@ export function startCampaign(idx: number) {
 const roll960 = (): number | null => (app.c960 ? Math.floor(Math.random() * 960) : null);
 
 export function startLocalGame(wLo: Loadout, bLo: Loadout, format: GameFormat, tc: TimeControlId, n960 = roll960()) {
-  cancelBot();
-  app.hideResult = false;
-  match.reset(tc);
-  app.game = { s: newGame(wLo, bLo, n960 ?? undefined), names: null, me: null, actions: [], format, tc };
-  app.flipped = false;
-  app.screen = 'game';
+  match.startLocal(wLo, bLo, format, tc, n960 ?? undefined);
 }
 
-export function startBotGame(wLo: Loadout, bLo: Loadout, humanColor: Color, id: BotId, format: GameFormat, tc: TimeControlId, n960 = roll960()) {
-  cancelBot();
-  app.hideResult = false;
-  match.reset(tc);
-  const bot = botById(id);
-  const names = pairNames(humanColor, cleanName(app.name, app.tr.defaultPlayer), bot.name);
-  app.game = { s: newGame(wLo, bLo, n960 ?? undefined), names, me: humanColor, actions: [], format, tc, bot: { level: bot.level, id: bot.id } };
+export function startBotGame(wLo: Loadout, bLo: Loadout, humanColor: Color, id: BotId, format: GameFormat, tc: TimeControlId, n960 = roll960(), campaign?: number) {
   botEval = null;
-  setTimeout(() => botSays(bot.id, other(humanColor), { kind: 'start' }), 700);
-  app.flipped = humanColor === 'b';
-  app.screen = 'game';
+  match.startBot(wLo, bLo, humanColor, id, cleanName(app.name, app.tr.defaultPlayer), format, tc, n960 ?? undefined, campaign);
+  setTimeout(() => botSays(id, other(humanColor), { kind: 'start' }), 700);
 }
 
 export function beginLocalSetup() {
@@ -230,19 +226,7 @@ export const handleDraftPick = (slot: DraftSlot, kind: Kind | null) => handleDra
 
 // ---------- Replay ----------
 export function openReplay(rep: ReplayData) {
-  cancelBot();
-  app.hideResult = true;
-  match.reset('none');
-  app.game = {
-    s: rep.states[rep.states.length - 1],
-    names: rep.names,
-    me: null,
-    actions: rep.actions,
-    format: 'free',
-    tc: 'none',
-  };
-  app.flipped = false;
-  app.screen = 'replay';
+  match.openReplay(rep);
 }
 
 export function leaveReplay() {
@@ -286,22 +270,13 @@ export function restart(swap: boolean) {
 
 export function toMenu() {
   if (app.game?.start) return leave();
-  persistSaved(); // Restzeit beim Verlassen, nicht beim letzten Zug
+  match.persist(); // Restzeit beim Verlassen, nicht beim letzten Zug
   cancelBot();
   app.game = null;
   app.screen = 'home';
 }
 
 // ---------- Gesicherte Partie ----------
-/** Laufende lokale, Bot- oder Kampagnen-Partie als Gesicherte Partie festhalten; Partieende löscht sie. */
-function persistSaved() {
-  const g = app.game;
-  if (!g || g.start || g.id || app.screen !== 'game') return;
-  const saved = match.save();
-  if (saved) writeJson(SAVED_KEY, saved);
-  else removeKey(SAVED_KEY);
-}
-
 /** Gesicherte Partie für die Startseite; null = keine (auch bei kaputtem oder fremdem Inhalt). */
 export const readSavedGame = () => parseSavedGame(readJson(SAVED_KEY, null));
 
@@ -319,7 +294,7 @@ export function leaveDraft() {
   else app.screen = 'localSetup';
 }
 
-/** Effekte der Partie: Bot-Elo, Kampagne, Draft-Bot, Bot-Züge, Schachuhr. Einmal aus App.svelte aufrufen. */
+/** Effekte der Partie: Tageszähler, Seitenwechsel-Sicherung, Draft-Bot, Bot-Züge, Schachuhr. Einmal aus App.svelte aufrufen. */
 export function initPlayEffects() {
   // Anonyme Tageszähler: Start, Ende und Abbruch jeder Partie (counter.ts)
   let live: Live | null = null;
@@ -327,58 +302,23 @@ export function initPlayEffects() {
     const g = app.game;
     const mode: GameMode | null = !g || app.screen === 'replay' ? null
       : g.bot ? 'bot'
-      : g.start ? (app.ranked && (!app.ranked.gameId || app.ranked.gameId === g.id) ? 'ranked' : 'online')
+      : g.start ? (rankedOn(g) ? 'ranked' : 'online')
       : 'local';
     const r = trackGame(live, g && mode ? { mode, format: g.format, ply: g.s.ply, over: !!g.s.result } : null);
     live = r.live;
     for (const [event, key] of r.events) counter.send(event, key);
   });
 
-  // Bot-Elo: jede beendete Bot-Partie zählt genau einmal (delta markiert sie als gewertet)
+  // Gesicherte Partie beim Verbergen/Schließen der Seite festhalten (einmal registriert, ohne Reaktivität auf app.game)
   $effect(() => {
-    const g = app.game;
-    if (!g?.bot || !g.s.result || !g.me || g.bot.delta !== undefined) return;
-    const w = g.s.result.winner;
-    const cur = untrack(() => app.botRating);
-    const oppElo = g.bot.id ? botById(g.bot.id).elo : BOT_RATING[g.bot.level];
-    const r = rateVsBot(cur, oppElo, w === null ? 0.5 : w === g.me ? 1 : 0);
-    if (g.bot.id) untrack(() => botSays(g.bot!.id!, other(g.me!), { kind: 'end', won: w === null ? null : w !== g.me }));
-    app.botRating = r;
-    writeJson(BOT_ELO_KEY, app.botRating);
-    markStep('game');
-    app.game = { ...g, bot: { ...g.bot, delta: Math.round(r.rating) - Math.round(cur.rating) } };
-  });
-
-  // Gesicherte Partie: nach jedem Zug und beim Verbergen der Seite (Restzeit wie beim Zumachen)
-  $effect(() => {
-    persistSaved();
-    const hide = () => { if (document.visibilityState === 'hidden') persistSaved(); };
+    const hide = () => { if (document.visibilityState === 'hidden') match.persist(); };
+    const persistNow = () => match.persist();
     document.addEventListener('visibilitychange', hide);
-    addEventListener('pagehide', persistSaved);
+    addEventListener('pagehide', persistNow);
     return () => {
       document.removeEventListener('visibilitychange', hide);
-      removeEventListener('pagehide', persistSaved);
+      removeEventListener('pagehide', persistNow);
     };
-  });
-
-  // Erfolge: jede beendete Partie mit eigener Seite (Bot, online) wird genau einmal ausgewertet (ach markiert sie)
-  $effect(() => {
-    const g = app.game;
-    if (!g?.s.result || !g.me || g.ach !== undefined || app.screen !== 'game') return;
-    const lo = g.s.loadout;
-    const facts = gameFacts(replayStates(lo.w, lo.b, g.actions, g.s.c960?.n) ?? [newGame(lo.w, lo.b, g.s.c960?.n)], g.actions, g.me);
-    const { next, fresh } = updateAch(readAch(), { game: facts, ...progressInput(app.campaignDone) }, dayNumber(new Date()));
-    writeJson(ACH_KEY, next);
-    app.game = { ...g, ach: fresh };
-  });
-
-  // Kampagne: Sieg schaltet das nächste Kapitel frei
-  $effect(() => {
-    const g = app.game;
-    if (g?.campaign === undefined || !g.s.result || g.s.result.winner !== g.me) return;
-    const prev = untrack(() => app.campaignDone);
-    const done = recordCampaignWin(g.campaign, prev);
-    if (done !== prev) app.campaignDone = done;
   });
 
   // Bot macht im Offenen Draft automatisch nach ~350 ms seinen Bann/Pick

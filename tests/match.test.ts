@@ -1,16 +1,47 @@
-// Gesicherte Partie an der Partie-Sitzung (src/lib/match.ts): sichern, neu aufbauen, kaputte Daten. node --no-warnings tests/match.test.ts
+// Partie-Sitzung (src/lib/match.ts): Start, Gesicherte Partie, Puls-Zähler und atomare Abrechnung. node --no-warnings tests/match.test.ts
 import assert from 'node:assert/strict';
-import { newGame, type Action, type Loadout } from '../src/core/chess.ts';
+import { type Action, type Color, type Loadout } from '../src/core/chess.ts';
+import type { AchState } from '../src/lib/achievements.ts';
+import type { Glicko } from '../src/core/glicko.ts';
+import { sanitizeBotRating } from '../src/lib/botRating.ts';
+import { CHAPTERS } from '../src/lib/campaign.ts';
 import { clockRemaining } from '../src/lib/clock.ts';
+import { createMatch, type MatchPersist, type MatchPort, type SavedGame } from '../src/lib/match.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
-import { createMatch, type MatchPort } from '../src/lib/match.ts';
 
 const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
 const mv = (u: string): Action => ({ t: 'move', from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) });
 const W: Loadout = { evo: 'p', hero: 'n', champ: 'q' };
 const B: Loadout = { evo: 'b', hero: 'r', champ: 'k' };
 
-function session() {
+function makeStore() {
+  const s = {
+    saved: null as SavedGame | null,
+    saveCalls: 0,
+    gamesStarted: 0,
+    campaignDone: 0,
+    botRating: sanitizeBotRating(null) as Glicko,
+    ach: { earned: {}, used: [] } as AchState,
+    steps: [] as ('game' | 'campaign')[],
+    botEnds: [] as { botId: string; botColor: Color; botWon: boolean | null }[],
+  };
+  const persist: MatchPersist = {
+    writeSaved(saved) { s.saved = saved; s.saveCalls++; },
+    recordGameStarted() { return s.gamesStarted++; },
+    gamesStarted() { return s.gamesStarted; },
+    recordCampaignWin(ch) { s.campaignDone = Math.max(s.campaignDone, Math.min(ch + 1, CHAPTERS.length)); return s.campaignDone; },
+    readBotRating() { return s.botRating; },
+    writeBotRating(r) { s.botRating = r; },
+    readAch() { return s.ach; },
+    writeAch(next) { s.ach = next; },
+    progressInput() { return { basicsDone: false, campaignDone: s.campaignDone >= CHAPTERS.length, dailyStreak: 0 }; },
+    markStep(step) { s.steps.push(step); },
+    onBotEnd(botId, botColor, botWon) { s.botEnds.push({ botId, botColor, botWon }); },
+  };
+  return { s, persist };
+}
+
+function session(persist?: MatchPersist) {
   const v = {
     game: null, clock: null, clockNow: 0, drawOffer: 'none', disconnectedAt: null, peerGone: false, handedOver: false, isHost: false,
     reactions: {}, reactionTimers: {}, hideResult: false, flipped: false, screen: 'home',
@@ -18,14 +49,15 @@ function session() {
   const match = createMatch({
     view: v, send: { act() {}, flag() {} }, canSend: () => false, cancelBot() {},
     ranked: { log: () => NO_LOG, rankedOn: () => false },
+    persist,
   });
   return { v, match };
 }
-/** Bot-Partie wie startBotGame (play.svelte.ts): Mensch Schwarz gegen Pip, 5+0. */
-function botGame(t0: number) {
-  const a = session();
-  a.match.reset('5+0', t0);
-  a.v.game = { s: newGame(W, B), names: { w: 'Pip', b: 'Anna' }, me: 'b', actions: [], format: 'mirror', tc: '5+0', bot: { level: 1, id: 'pip' } };
+
+/** Bot-Partie über die echte Partie-Sitzung: Mensch Schwarz gegen Pip, 5+0. */
+function botGame(t0: number, persist?: MatchPersist) {
+  const a = session(persist);
+  a.match.startBot(W, B, 'b', 'pip', 'Anna', 'mirror', '5+0', undefined, undefined, t0);
   return a;
 }
 const roundtrip = (x: unknown) => JSON.parse(JSON.stringify(x));
@@ -35,15 +67,17 @@ const test = (name: string, fn: () => void) => { fn(); count++; console.log('ok 
 
 test('Bot-Partie sichern und neu aufbauen: gleiche Stellung, Karten, Restzeit, Uhr stand', () => {
   const t0 = 1_000_000;
-  const a = botGame(t0);
+  const store = makeStore();
+  const a = botGame(t0, store.persist);
   a.match.own(mv('e2e4'), t0 + 1_000);   // Bot (Weiß) zieht, Uhr startet
   a.match.own(mv('e7e5'), t0 + 21_000);  // Schwarz denkt 20 s
   a.match.own(mv('g1f3'), t0 + 26_000);  // Weiß denkt 5 s
+  assert.ok(store.s.saved, 'wird nach jedem Zug automatisch gesichert');
   const saved = roundtrip(a.match.save(t0 + 36_000)); // Schwarz denkt 10 s, dann wird die App zugemacht
   assert.ok(saved);
 
   const later = t0 + 3_600_000;
-  const b = session();
+  const b = session(store.persist);
   assert.equal(b.match.resume(saved, later), true);
   const g = b.v.game!;
   assert.deepEqual(g.s, a.v.game!.s);
@@ -65,8 +99,7 @@ test('Bot-Partie sichern und neu aufbauen: gleiche Stellung, Karten, Restzeit, U
 
 test('Lokale Partie ohne Uhr (Chess960) und Kampagnen-Partie bleiben erhalten', () => {
   const a = session();
-  a.match.reset('none', 0);
-  a.v.game = { s: newGame(W, B, 518), names: null, me: null, actions: [], format: 'free', tc: 'none' };
+  a.match.startLocal(W, B, 'free', 'none', 518, 0);
   a.match.own(mv('e2e4'));
   const b = session();
   assert.equal(b.match.resume(roundtrip(a.match.save()), 5), true);
@@ -75,8 +108,8 @@ test('Lokale Partie ohne Uhr (Chess960) und Kampagnen-Partie bleiben erhalten', 
   assert.equal(b.v.game!.names, null);
   assert.equal(b.v.flipped, false);
 
-  const c = botGame(0);
-  c.v.game = { ...c.v.game!, campaign: 2 };
+  const c = session();
+  c.match.startBot(W, B, 'w', 'pip', 'Anna', 'free', 'none', undefined, 2, 0);
   const d = session();
   assert.equal(d.match.resume(roundtrip(c.match.save(0)), 0), true);
   assert.equal(d.v.game!.campaign, 2);
@@ -105,13 +138,69 @@ test('Kaputte oder fremde Daten ergeben keine gesicherte Partie', () => {
 });
 
 test('Beendete, Online- und leere Partie wird nicht gesichert', () => {
-  const a = botGame(0);
+  const store = makeStore();
+  const a = botGame(0, store.persist);
+  assert.ok(store.s.saved);
   a.match.own({ t: 'resign', c: 'b' }, 10);
   assert.equal(a.match.save(20), null);
-  const o = botGame(0);
-  o.v.game = { ...o.v.game!, id: 'x', key: 'y', start: { w: { name: 'a', loadout: W }, b: { name: 'b', loadout: B }, hostColor: 'w' } };
+  assert.equal(store.s.saved, null, 'Partieende löscht die Gesicherte Partie');
+
+  const o = session();
+  o.match.start({ w: { name: 'a', loadout: W }, b: { name: 'b', loadout: B }, hostColor: 'w' }, a.v.game!.s, [], 'x', 'y');
   assert.equal(o.match.save(0), null);
   assert.equal(session().match.save(0), null);
+});
+
+test('Atomare Abrechnung: Sieg im letzten Kampagnen-Kapitel löst Kampagne, Bot-Wertung, Erfolge (inkl. campaign) und Löschen aus', () => {
+  const store = makeStore();
+  const lastChapter = CHAPTERS.length - 1;
+  store.s.campaignDone = lastChapter;
+  const a = session(store.persist);
+  a.match.startBot(W, B, 'w', 'pip', 'Anna', 'free', 'none', undefined, lastChapter, 1000);
+  assert.deepEqual(store.s.steps, ['campaign']);
+  assert.ok(store.s.saved);
+
+  // Schäfermatt durch Weiß (Mensch gewinnt letztes Kampagnen-Kapitel)
+  for (const m of ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7']) a.match.own(mv(m), 2000);
+
+  const g = a.v.game!;
+  assert.equal(g.s.result?.winner, 'w');
+  assert.equal(store.s.campaignDone, CHAPTERS.length, 'Kampagne wurde vor der Erfolgsprüfung aktualisiert');
+  assert.ok(g.ach?.includes('firstWin'), 'Erfolg firstWin vergeben');
+  assert.ok(g.ach?.includes('campaign'), 'Erfolg campaign sofort im Ergebnisdialog vergeben (kein Reihenfolge-Bug)');
+  assert.ok(g.bot?.delta !== undefined && g.bot.delta > 0, 'Bot-Wertung gestiegen');
+  assert.equal(store.s.botRating.games, 1);
+  assert.deepEqual(store.s.steps, ['campaign', 'game']);
+  assert.deepEqual(store.s.botEnds, [{ botId: 'pip', botColor: 'b', botWon: false }]);
+  assert.equal(store.s.saved, null, 'Gesicherte Partie nach Partieende gelöscht');
+});
+
+test('Puls-Zähler zählt nur echte gestartete Partien, nicht Fortsetzen einer Gesicherten Partie oder Replay', () => {
+  const store = makeStore();
+  const a = session(store.persist);
+
+  // Partie 1: Puls an, zweimaliges Fortsetzen verbraucht Partie 2 nicht
+  a.match.startLocal(W, B, 'free', 'none', undefined, 0);
+  assert.equal(a.v.game!.pulse, true);
+  assert.equal(store.s.gamesStarted, 1);
+  const snap = roundtrip(a.match.save(10));
+  a.match.resume(snap, 20);
+  a.match.resume(snap, 30);
+  assert.equal(a.v.game!.pulse, true);
+  assert.equal(store.s.gamesStarted, 1, 'Fortsetzen zählt nicht als neue Partie');
+
+  // Replay zählt nicht und hat keinen Puls
+  a.match.openReplay({ w: W, b: B, names: { w: 'A', b: 'B' }, actions: [], states: [a.v.game!.s] }, 40);
+  assert.equal(a.v.game!.pulse, false);
+  assert.equal(a.v.screen, 'replay');
+  assert.equal(store.s.gamesStarted, 1);
+
+  // Partie 2: Puls an; Partie 3: Puls aus
+  a.match.startLocal(W, B, 'free', 'none', undefined, 50);
+  assert.equal(a.v.game!.pulse, true);
+  a.match.startLocal(W, B, 'free', 'none', undefined, 60);
+  assert.equal(a.v.game!.pulse, false);
+  assert.equal(store.s.gamesStarted, 3);
 });
 
 console.log(`\n${count} Tests ok`);

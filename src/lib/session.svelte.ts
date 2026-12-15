@@ -35,6 +35,8 @@ export type GameSession = {
   campaign?: number;
   /** Nach Partieende: in dieser Partie neu erreichte Erfolge (gesetzt = schon ausgewertet). */
   ach?: AchId[];
+  /** Puls am Punkt „bereit“ in den ersten zwei gestarteten Partien des Geräts. */
+  pulse?: boolean;
 };
 export type DraftSession =
   | { mode: 'local'; state: DraftState; tc: TimeControlId }

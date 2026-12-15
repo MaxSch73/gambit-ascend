@@ -24,7 +24,6 @@
   import Icon from './lib/Icon.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
   import { legalActions, inCheck, newGame, replayStates, type State, type Action, type Color, type Kind } from './core/chess';
-  import { readText, writeText } from './lib/storage';
   import { abilityClick, abilityHint, deployTargets, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, resolvePremove, sameLoadout, selection } from './lib/ui';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
   import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
@@ -62,6 +61,7 @@
     forfeitSecs = null,
     analyze,
     bots = {},
+    pulse = false,
   }: {
     s: State;
     actions: Action[];
@@ -98,6 +98,8 @@
     analyze?: (states: State[]) => Promise<GameReview | null>;
     /** Bot-Persönlichkeit je Seite (Porträt und Elo in der Spielerleiste). */
     bots?: Partial<Record<Color, BotPersona>>;
+    /** Puls am Punkt „bereit“ in den ersten zwei gestarteten Partien. */
+    pulse?: boolean;
   } = $props();
 
   let sel = $state<number | null>(null);
@@ -312,12 +314,6 @@
     const to = analysisJump(rev, states, false);
     if (to !== null) selectPly(to); // sonst läuft die Bewertung noch: der Sprung folgt von allein
   }
-
-  // Der Puls am Punkt „bereit“ gilt nur für die ersten zwei Partien (Zähler pro Gerät).
-  const GAMES_KEY = 's27:games';
-  const gamesBefore = Number(readText(GAMES_KEY, '0')) || 0;
-  const pulse = !replay && gamesBefore < 2;
-  if (!replay) writeText(GAMES_KEY, String(gamesBefore + 1));
 
   $effect(() => { void s.ply; deployMark = null; });
   $effect(() => { if (sel !== null) deployMark = null; });
