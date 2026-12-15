@@ -7,7 +7,9 @@
   import { unlockAudio } from './lib/sound';
   import { decodeReplay } from './lib/replay';
   import { keysWithPrefix, readJson, removeKey, writeJson, writeText } from './lib/storage';
-  import { BUSY_SCREENS, MATCH_PREFIX, readPuzzleCount, app } from './lib/session.svelte';
+  import { BUSY_SCREENS, MATCH_PREFIX, app } from './lib/session.svelte';
+  import { syncProgress } from './lib/progress';
+  import { markStep } from './lib/onboarding.svelte';
   import { botClient, cancelBot, openReplay, initPlayEffects } from './lib/play.svelte';
   import { acceptHandover, closeNet, joinRoom, leave, initOnlineEffects } from './lib/online.svelte';
   import { initWatchEffects, leaveWatch, watch, watchRoom } from './lib/watch.svelte';
@@ -40,6 +42,9 @@
   const tr = $derived(t(prefs.lang));
   const preload = () => [loadPlay, loadLearn, loadPick, loadHandoff, loadDraft, loadLobby, loadRulesDrawer].forEach((l) => l().catch(() => {}));
   if (typeof requestIdleCallback === 'function') requestIdleCallback(preload, { timeout: 4000 }); else setTimeout(preload, 2000);
+
+  // Einmaliger Abgleich beim Start für ältere Gerätestände (Kartenkurs-Schritt und Fortschritts-Erfolge)
+  syncProgress({ campaignDone: app.campaignDone, onTutorialDone: () => markStep('tutorial') });
 
   const MATCH_TTL = 3 * 24 * 60 * 60 * 1000;
 
@@ -195,7 +200,6 @@
       }
       const next = r.kind === 'menu' ? r.page : 'home';
       if (next !== 'queue' && app.queueSince !== null) void cancelQueue(); // Zurück im Browser beendet die Suche wie der Knopf
-      app.puzzleSolved = readPuzzleCount();
       app.screen = next;
       if (r.kind === 'menu' && r.page === 'puzzles') app.puzzleMode = r.mode;
       if (next === 'leaderboard') void openLeaderboard();
@@ -273,7 +277,6 @@
         <PuzzleView
           mode={app.puzzleMode}
           onback={() => {
-            app.puzzleSolved = readPuzzleCount();
             app.screen = 'home';
           }}
         />

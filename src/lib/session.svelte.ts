@@ -12,10 +12,9 @@ import { makeNonce, type MatchStart } from './protocol';
 import { rollMirrorLoadout, type DraftState, type GameFormat } from './modes';
 import type { ClockState, TimeControlId } from './clock';
 import type { BotLevel } from './bot';
-import { PUZZLES } from './puzzles';
 import { sanitizeBotRating } from './botRating';
 import { BOTS, defaultBot, type BotId } from './bots';
-import { sanitizeProgress } from './campaign';
+import { readCampaignDone, readPuzzleCount } from './progress';
 import { readJson, readSession, readText } from './storage';
 import type { PuzzleMode } from './route';
 import type { AchId } from './achievements';
@@ -54,7 +53,6 @@ export type DraftSession =
     };
 
 export { MATCH_PREFIX, recKey } from './storage';
-export const CAMPAIGN_KEY = 's27:campaign';
 export const BOT_ELO_KEY = 's27:botElo';
 export const LAST_BOT_KEY = 's27:lastBot';
 /** Gesicherte Partie (match.ts, `SavedGame`): genau eine. */
@@ -63,16 +61,6 @@ export const SAVED_KEY = 's27:saved';
 export const readLastBot = (): BotId | null => BOTS.find((b) => b.id === readText(LAST_BOT_KEY, ''))?.id ?? null;
 export const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
 export const FORMATS: readonly GameFormat[] = ['mirror', 'draft', 'free'];
-const PUZZLE_IDS = new Set(PUZZLES.map((p) => p.id));
-
-/** Gelöste Rätsel-IDs (gegen die bekannten IDs geprüft). */
-export function readSolved(): string[] {
-  return readJson<string[]>('s27:puzzles', [], (raw) =>
-    Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && PUZZLE_IDS.has(x)) : [],
-  );
-}
-
-export const readPuzzleCount = (): number => readSolved().length;
 
 export type Screen =
   | 'home' | 'localSetup' | 'botSetup' | 'pickW' | 'handoff' | 'pickB' | 'draft' | 'lobby' | 'game' | 'replay'
@@ -117,7 +105,7 @@ export class App {
   rankFormat = $state<GameFormat>('mirror');
   board = $state<Profile[] | null>(null);
   boardError = $state(false);
-  campaignDone = $state(readJson(CAMPAIGN_KEY, 0, sanitizeProgress));
+  campaignDone = $state(readCampaignDone());
   name = $state(readText('s27:name', t(prefs.lang).defaultPlayer));
   loadout = $state<Loadout>(readJson('s27:loadout', DEFAULT_LOADOUT, sanitizeLoadout));
   loadoutB = $state<Loadout>({ evo: 'p', hero: 'r', champ: 'q' });

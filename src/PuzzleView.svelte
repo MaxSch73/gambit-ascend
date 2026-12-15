@@ -3,9 +3,12 @@
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { CHAMPS, EVOS, HEROES, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
-  import { BASICS_KEY, BASICS_TASKS, lessonStartingWith } from './lib/basics';
+  import { BASICS_TASKS, lessonStartingWith } from './lib/basics';
   import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, type CardSlot, type Puzzle } from './lib/puzzles';
-  import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, nextStreak, rushOrder } from './lib/rushPuzzles';
+  import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, rushOrder } from './lib/rushPuzzles';
+  import { readBasicsSolved, readDaily, readRushBest, readSolved, recordPuzzleSolved, recordRushBest, type Daily } from './lib/progress';
+  import { markStep } from './lib/onboarding.svelte';
+  import { app } from './lib/session.svelte';
   import { abilityClick, abilityHint, gameEvents, lastActionKind, puzzleTitle, selection } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
   import {
@@ -17,7 +20,6 @@
     t,
   } from './lib/i18n';
   import { play as sfx } from './lib/sound';
-  import { readJson, writeJson } from './lib/storage';
 
   type Mode = 'all' | 'tutorial' | 'daily' | 'rush' | 'basics';
   let { onback, mode: reqMode = 'all' }: { onback: () => void; mode?: Mode } = $props();
@@ -25,27 +27,13 @@
   // svelte-ignore state_referenced_locally
   const mode: Mode = reqMode === 'basics' && BASICS_TASKS.length === 0 ? 'all' : reqMode;
 
-  const STORAGE_KEY = mode === 'basics' ? BASICS_KEY : 's27:puzzles';
-  const VALID_IDS = new Set((mode === 'basics' ? BASICS_TASKS : PUZZLES).map((p) => p.id));
-
-  function loadSolved(): string[] {
-    return readJson<string[]>(STORAGE_KEY, [], (raw) =>
-      Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && VALID_IDS.has(x)) : [],
-    );
-  }
-
   const tutorialList = TUTORIAL_PUZZLES;
   const today = dayNumber(new Date());
   // svelte-ignore state_referenced_locally
   const list: Puzzle[] =
     mode === 'basics' ? [...BASICS_TASKS] : mode === 'tutorial' ? [...tutorialList] : mode === 'daily' ? [dailyPuzzle(new Date())] : mode === 'rush' ? rushOrder(POOL) : [...PUZZLES];
 
-  const DAILY_KEY = 's27:daily';
-  const RUSH_KEY = 's27:rushBest';
-  type Daily = { day: number; streak: number };
-  let daily = $state<Daily | null>(
-    readJson<Daily | null>(DAILY_KEY, null, (r: any) => (r && Number.isInteger(r.day) && Number.isInteger(r.streak) ? r : null)),
-  );
+  let daily = $state<Daily | null>(readDaily());
   const dailyDone = $derived(daily?.day === today);
   const streak = $derived(daily && daily.day >= today - 1 ? daily.streak : 0);
 
@@ -54,10 +42,10 @@
   let rushEnd = $state(0);
   let rushNow = $state(Date.now());
   let rushOver = $state(false);
-  let rushBest = $state(readJson<number>(RUSH_KEY, 0, (r) => (typeof r === 'number' && r >= 0 ? r : 0)));
+  let rushBest = $state(readRushBest());
   const rushLeft = $derived(Math.max(0, Math.ceil((rushEnd - rushNow) / 1000)));
 
-  let solvedIds = $state<string[]>(loadSolved());
+  let solvedIds = $state<string[]>(mode === 'basics' ? readBasicsSolved() : readSolved());
   const initialIndex = (() => {
     if (mode === 'daily' || mode === 'rush') return 0;
     const idx = list.findIndex((p) => !solvedIds.includes(p.id));
@@ -173,10 +161,7 @@
 
   function endRush() {
     rushOver = true;
-    if (rushScore > rushBest) {
-      rushBest = rushScore;
-      writeJson(RUSH_KEY, rushBest);
-    }
+    rushBest = recordRushBest(rushScore);
   }
 
   $effect(() => {
@@ -195,13 +180,13 @@
       replyTimer = setTimeout(() => !rushOver && nextPuzzle(), 450);
       return;
     }
-    if (mode === 'daily') {
-      daily = nextStreak(daily, today);
-      writeJson(DAILY_KEY, daily);
-    }
-    if (!VALID_IDS.has(id) || solvedIds.includes(id)) return;
-    solvedIds = [...solvedIds, id];
-    writeJson(STORAGE_KEY, solvedIds);
+    const res = recordPuzzleSolved(mode, id, {
+      campaignDone: app.campaignDone,
+      onSolvedCount: (n) => (app.puzzleSolved = n),
+      onTutorialDone: () => markStep('tutorial'),
+    });
+    solvedIds = res.solved;
+    daily = res.daily;
   }
 
   function handleAct(a: Action) {

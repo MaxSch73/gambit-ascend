@@ -1,8 +1,7 @@
 // Grundkurs für Totalanfänger: Lektionen mit Erklärung und interaktiven Aufgaben, nur Grundschach (keine Karten).
-// Jede Aufgabe ist ein ganz normales Puzzle (puzzles.ts): Der Spieler zieht, play() prüft über actionMatches die Lösung.
-// Fortschritt liegt getrennt von den Karten-Rätseln unter BASICS_KEY, damit deren Zähler unberührt bleiben.
+// Jede Aufgabe ist ein ganz normales Puzzle (puzzles.ts): Der Spieler zieht, play() prüft über sameAction die Lösung.
+// Fortschritt liegt getrennt von den Karten-Rätseln unter BASICS_KEY (lesen/schreiben in progress.ts).
 import type { Action, Kind, Loadout } from '../core/chess.ts';
-import { readJson } from './storage.ts';
 import { parseSq, type LocalizedText, type Puzzle, type PuzzleSetup } from './puzzles.ts';
 
 export const BASICS_KEY = 's27:basics';
@@ -320,11 +319,6 @@ export const BASICS: readonly BasicsLesson[] = LESSONS.map((l) => ({
 }));
 
 export const BASICS_TASKS: readonly Puzzle[] = BASICS.flatMap((l) => l.tasks);
-
-const IDS = new Set(BASICS_TASKS.map((p) => p.id));
-/** Gelöste Grundkurs-Aufgaben, gegen die bekannten ids geprüft (gespeicherte Werte sind fremde Eingaben). */
-export const readBasicsSolved = (): string[] =>
-  readJson<string[]>(BASICS_KEY, [], (raw) => (Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && IDS.has(x)) : []));
 
 /** Lektion einer Aufgabe, falls sie die erste ihrer Lektion ist (dann zeigt PuzzleView vorher die Erklärung). */
 export const lessonStartingWith = (id: string): BasicsLesson | undefined => BASICS.find((l) => l.tasks[0]?.id === id);

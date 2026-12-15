@@ -3,15 +3,13 @@
   // Die Spielstärke selbst wird oben auf der Startseite gefragt (Home.svelte).
   import { prefs } from '../lib/prefs.svelte';
   import { t } from '../lib/i18n';
-  import { TUTORIAL_PUZZLES } from '../lib/puzzles';
   import { BASICS_TASKS } from '../lib/basics';
-  import { readSolved } from '../lib/session.svelte';
   import type { Level } from '../lib/onboarding';
-  import { markStep, onb, skipOnboarding } from '../lib/onboarding.svelte';
+  import { onb, skipOnboarding } from '../lib/onboarding.svelte';
+
+  let { onfocusStep }: { onfocusStep?: (id: 'level' | 'game') => void } = $props();
 
   const tr = $derived(t(prefs.lang));
-  const solved = new Set(readSolved());
-  if (TUTORIAL_PUZZLES.every((p) => solved.has(p.id))) markStep('tutorial');
 
   const levelText = $derived<Record<Level, string>>({ neu: tr.levelNew, regeln: tr.levelRules, erfahren: tr.levelRegular });
   const learner = $derived(onb.level !== 'erfahren');
@@ -32,9 +30,7 @@
   const next = $derived(steps.findIndex((r) => !r.done));
 
   function focusStart(id: string) {
-    const el = id === 'level' ? document.querySelector<HTMLElement>('.ask button') : document.getElementById('start-bot');
-    el?.focus();
-    el?.scrollIntoView({ block: 'center' });
+    if (id === 'level' || id === 'game') onfocusStep?.(id);
   }
   const isNext = (r: Row) => r.step && steps.indexOf(r) === next;
   function go() {

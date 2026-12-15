@@ -1,9 +1,27 @@
-// Lernfortschritt: eine Zählweise, Reihenfolge und nächster Schritt. Aufruf: node --no-warnings tests/progress.test.ts
+// Lernfortschritt: eine Zählweise, Reihenfolge, Speichern und atomares Verbuchen. Aufruf: node --no-warnings tests/progress.test.ts
 import assert from 'node:assert/strict';
-import { learnProgress } from '../src/lib/progress.ts';
+import {
+  BASICS_KEY, CAMPAIGN_KEY, DAILY_KEY, GAMES_KEY, PUZZLES_KEY, RUSH_KEY,
+  dailyStatus, isTutorialComplete, isVeteran, learnProgress, nextStreak, progressInput,
+  readBasicsSolved, readCampaignDone, readDaily, readGamesStarted, readPuzzleCount, readRushBest, readSolved,
+  recordCampaignWin, recordGameStarted, recordPuzzleSolved, recordRushBest, syncProgress,
+} from '../src/lib/progress.ts';
+import { ACH_KEY, readAch } from '../src/lib/achievements.ts';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { PUZZLES, TUTORIAL_PUZZLES } from '../src/lib/puzzles.ts';
 import { CHAPTERS, visibleChapters } from '../src/lib/campaign.ts';
+
+function memStorage() {
+  const m = new Map<string, string>();
+  return {
+    get length() { return m.size; },
+    key: (i: number) => [...m.keys()][i] ?? null,
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => { m.set(k, String(v)); },
+    removeItem: (k: string) => { m.delete(k); },
+    clear: () => { m.clear(); },
+  } as Storage;
+}
 
 const fresh = learnProgress([], [], 0);
 assert.equal(fresh.tutorial.total, TUTORIAL_PUZZLES.length);
@@ -30,4 +48,93 @@ assert.deepEqual(visibleChapters(6, 8), { open: 7, next: 7, more: 0 });
 assert.deepEqual(visibleChapters(7, 8), { open: 8, next: null, more: 0 });
 assert.deepEqual(visibleChapters(8, 8), { open: 8, next: null, more: 0 }, 'alle gewonnen');
 assert.deepEqual(visibleChapters(-2, 8), { open: 1, next: 1, more: 6 });
+
+// Speicher-Stand-In (local-substitutable): Lesen, Bereinigen, atomares Verbuchen und Abgleich
+const prevLs = globalThis.localStorage;
+try {
+  globalThis.localStorage = memStorage();
+
+  // Kaputte oder fremde Werte werden beim Lesen bereinigt
+  localStorage.setItem(PUZZLES_KEY, JSON.stringify([PUZZLES[0].id, PUZZLES[0].id, 'fremd', 42]));
+  localStorage.setItem(BASICS_KEY, JSON.stringify(['fremd', BASICS_TASKS[0].id]));
+  localStorage.setItem(DAILY_KEY, JSON.stringify({ day: 'kaputt', streak: 3 }));
+  localStorage.setItem(RUSH_KEY, JSON.stringify(-5));
+  localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(999));
+  localStorage.setItem(GAMES_KEY, 'nan');
+
+  assert.deepEqual(readSolved(), [PUZZLES[0].id]);
+  assert.equal(readPuzzleCount(), 1);
+  assert.deepEqual(readBasicsSolved(), [BASICS_TASKS[0].id]);
+  assert.equal(readDaily(), null);
+  assert.equal(readRushBest(), 0);
+  assert.equal(readCampaignDone(), CHAPTERS.length, 'überzählige Kapitelzahl wird auf CHAPTERS.length gedeckelt');
+  assert.equal(readGamesStarted(), 0);
+
+  // Frischer Speicher für Durchlauf: Lösen → Zähler, Tagesserie, Kartenkurs-Schritt und Erfolge
+  localStorage.clear();
+  assert.equal(isVeteran(false), false);
+  assert.equal(isVeteran(true), true);
+
+  // Partiezähler zählt gestartete Partien und liefert den Stand davor
+  assert.equal(recordGameStarted(), 0);
+  assert.equal(recordGameStarted(), 1);
+  assert.equal(readGamesStarted(), 2);
+
+  // Rush-Rekord speichert nur Verbesserungen
+  assert.equal(recordRushBest(5), 5);
+  assert.equal(recordRushBest(3), 5);
+  assert.equal(recordRushBest(9), 9);
+
+  // Kartenkurs komplett lösen löst den Einführungsschritt atomar aus
+  let lastCount = 0;
+  let tutDone = 0;
+  for (const p of TUTORIAL_PUZZLES) {
+    recordPuzzleSolved('tutorial', p.id, {
+      onSolvedCount: (n) => (lastCount = n),
+      onTutorialDone: () => (tutDone += 1),
+    });
+  }
+  assert.equal(lastCount, TUTORIAL_PUZZLES.length);
+  assert.equal(tutDone, 1, 'Kartenkurs-Schritt genau beim letzten Rätsel erreicht');
+  assert.equal(isTutorialComplete(), true);
+  assert.equal(isVeteran(false), true);
+
+  // 3-Tage-Serie im Tagesrätsel vergibt den Erfolg daily3 atomar
+  const d1 = new Date('2026-12-10T12:00:00Z');
+  const d2 = new Date('2026-12-11T12:00:00Z');
+  const d3 = new Date('2026-12-12T12:00:00Z');
+  assert.equal(nextStreak(null, 10).streak, 1);
+  recordPuzzleSolved('daily', PUZZLES[0].id, { now: d1 });
+  recordPuzzleSolved('daily', PUZZLES[0].id, { now: d2 });
+  const day3 = recordPuzzleSolved('daily', PUZZLES[0].id, { now: d3 });
+  assert.equal(dailyStatus(d3).streak, 3);
+  assert.equal(dailyStatus(d3).open, false);
+  assert.ok(day3.freshAch.includes('daily3'));
+  assert.ok(readAch().earned.daily3 !== undefined);
+
+  // Grundkurs komplett → Erfolg basics
+  let basicsFresh: string[] = [];
+  for (const b of BASICS_TASKS) {
+    const r = recordPuzzleSolved('basics', b.id, { now: d3 });
+    basicsFresh.push(...r.freshAch);
+  }
+  assert.ok(basicsFresh.includes('basics'));
+  assert.equal(progressInput(0, d3).basicsDone, true);
+
+  // Kampagnen-Sieg bis zum letzten Kapitel
+  assert.equal(recordCampaignWin(CHAPTERS.length - 1, 0), CHAPTERS.length);
+  assert.equal(readCampaignDone(), CHAPTERS.length);
+
+  // Einmaliger Abgleich beim Start holt fehlende Fortschritts-Erfolge und Kartenkurs-Schritt für Altstände nach
+  localStorage.removeItem(ACH_KEY);
+  let syncedTut = 0;
+  const synced = syncProgress({ now: d3, onTutorialDone: () => (syncedTut += 1) });
+  assert.equal(syncedTut, 1);
+  assert.ok(synced.earned.basics !== undefined);
+  assert.ok(synced.earned.campaign !== undefined);
+  assert.ok(synced.earned.daily3 !== undefined);
+} finally {
+  globalThis.localStorage = prevLs;
+}
+
 console.log('progress ok');

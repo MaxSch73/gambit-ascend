@@ -60,6 +60,13 @@
     }),
   );
   let sheet = $state<Slot | null>(null);
+  let askEl = $state<HTMLElement | null>(null);
+  let startBtn = $state<HTMLElement | null>(null);
+  function focusOnboardingTarget(id: 'level' | 'game') {
+    const el = id === 'level' ? askEl?.querySelector<HTMLElement>('button') : startBtn;
+    el?.focus();
+    el?.scrollIntoView({ block: 'center' });
+  }
 
   // Erster Besuch: Spielstärke belegt den Gegner vor; bei „Neu“ folgt das Angebot Kartenkurs (nur in dieser Sitzung, Spielen geht trotzdem sofort)
   const levelText = $derived<Record<Level, string>>({ neu: tr.levelNew, regeln: tr.levelRules, erfahren: tr.levelRegular });
@@ -95,7 +102,7 @@
 
   <div class="start">
     {#if askLevel(onb)}
-      <div class="ask" role="group" aria-labelledby="ask-level">
+      <div class="ask" role="group" aria-labelledby="ask-level" bind:this={askEl}>
         <div class="ahead">
           <h2 class="lbl" id="ask-level">{tr.levelAsk}</h2>
           <button type="button" class="skip" onclick={skipLevel}>{tr.hubSkip}</button>
@@ -145,7 +152,7 @@
           {/each}
         </div>
       </div>
-      <button type="button" id="start-bot" class="btn" onclick={quickStartBot}>{tr.startMatch}</button>
+      <button type="button" id="start-bot" class="btn" bind:this={startBtn} onclick={quickStartBot}>{tr.startMatch}</button>
       <a class="btn-ghost more" href="#bot">{tr.homeMoreOptions}</a>
     </div>
 
@@ -160,7 +167,7 @@
 
   {#if hasAfter}
     <div class="after">
-      <OnboardingHub />
+      <OnboardingHub onfocusStep={focusOnboardingTarget} />
 
       {#if again.length || rematch}
         <div class="again">

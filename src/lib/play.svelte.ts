@@ -16,12 +16,11 @@ import { botById, botReaction, defaultBot, type BotId, type BotEvent } from './b
 import { CHAPTERS } from './campaign';
 import { humanThinkMs } from './ui';
 import { ACH_KEY, gameFacts, readAch, updateAch } from './achievements';
-import { readBasicsSolved, BASICS_TASKS } from './basics';
-import { dailyStatus } from './progress';
+import { progressInput, recordCampaignWin } from './progress';
 import { dayNumber } from './puzzles';
 import { readJson, removeKey, writeJson, writeText } from './storage';
 import { markStep } from './onboarding.svelte';
-import { type DraftSession, CAMPAIGN_KEY, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app } from './session.svelte';
+import { type DraftSession, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app } from './session.svelte';
 import { canSend, finishOnlineDraft, hostStart, leave, send } from './online.svelte';
 import { log, rankedOn } from './ranked.svelte';
 import { mayOfferDraw } from './matchRules';
@@ -368,7 +367,7 @@ export function initPlayEffects() {
     if (!g?.s.result || !g.me || g.ach !== undefined || app.screen !== 'game') return;
     const lo = g.s.loadout;
     const facts = gameFacts(replayStates(lo.w, lo.b, g.actions, g.s.c960?.n) ?? [newGame(lo.w, lo.b, g.s.c960?.n)], g.actions, g.me);
-    const { next, fresh } = updateAch(readAch(), { game: facts, ...progressInput() }, dayNumber(new Date()));
+    const { next, fresh } = updateAch(readAch(), { game: facts, ...progressInput(app.campaignDone) }, dayNumber(new Date()));
     writeJson(ACH_KEY, next);
     app.game = { ...g, ach: fresh };
   });
@@ -377,11 +376,9 @@ export function initPlayEffects() {
   $effect(() => {
     const g = app.game;
     if (g?.campaign === undefined || !g.s.result || g.s.result.winner !== g.me) return;
-    const done = Math.max(untrack(() => app.campaignDone), g.campaign + 1);
-    if (done !== untrack(() => app.campaignDone)) {
-      app.campaignDone = done;
-      writeJson(CAMPAIGN_KEY, done);
-    }
+    const prev = untrack(() => app.campaignDone);
+    const done = recordCampaignWin(g.campaign, prev);
+    if (done !== prev) app.campaignDone = done;
   });
 
   // Bot macht im Offenen Draft automatisch nach ~350 ms seinen Bann/Pick
@@ -450,14 +447,4 @@ export function initPlayEffects() {
     return () => clearInterval(id);
   });
 
-}
-
-/** Fortschritt für die Erfolge (Grundkurs, Kampagne, Tagesrätsel-Serie). */
-export function progressInput() {
-  const solved = new Set(readBasicsSolved());
-  return {
-    basicsDone: BASICS_TASKS.length > 0 && BASICS_TASKS.every((t) => solved.has(t.id)),
-    campaignDone: app.campaignDone >= CHAPTERS.length,
-    dailyStreak: dailyStatus().streak,
-  };
 }

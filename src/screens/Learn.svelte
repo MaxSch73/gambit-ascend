@@ -4,22 +4,13 @@
   import CardDiagram from '../lib/CardDiagram.svelte';
   import { champCopy, evoCopy, heroCopy, pieceName, t } from '../lib/i18n';
   import { sanitizeLoadout, type Kind } from '../core/chess';
-  import { learnProgress } from '../lib/progress';
-  import { readBasicsSolved } from '../lib/basics';
-  import { app, readSolved } from '../lib/session.svelte';
+  import { learnProgress, readBasicsSolved, readSolved } from '../lib/progress';
+  import { app } from '../lib/session.svelte';
   import { resetOnboarding } from '../lib/onboarding.svelte';
-  import { ACH_KEY, ACHIEVEMENTS, achOrder, readAch, updateAch } from '../lib/achievements';
+  import { ACHIEVEMENTS, achOrder, readAch } from '../lib/achievements';
   import { achCopy } from '../lib/i18n';
-  import { progressInput } from '../lib/play.svelte';
-  import { dayNumber } from '../lib/puzzles';
-  import { writeJson } from '../lib/storage';
 
-  // Fortschritts-Erfolge (Grundkurs, Kampagne, Serie) beim Öffnen nachtragen; Partie-Erfolge kommen beim Partieende
-  const ach = (() => {
-    const r = updateAch(readAch(), progressInput(), dayNumber(new Date()));
-    if (r.fresh.length) writeJson(ACH_KEY, r.next);
-    return r.next;
-  })();
+  const ach = readAch();
 
   const tr = $derived(t(prefs.lang));
   const lp = $derived(learnProgress(readSolved(), readBasicsSolved(), app.campaignDone));

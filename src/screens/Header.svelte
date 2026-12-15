@@ -6,7 +6,7 @@
   import Settings from './Settings.svelte';
   import { prefs, toggleSound } from '../lib/prefs.svelte';
   import { t, watchersText } from '../lib/i18n';
-  import { BUSY_SCREENS, app, readPuzzleCount } from '../lib/session.svelte';
+  import { BUSY_SCREENS, app } from '../lib/session.svelte';
   import { PUZZLES } from '../lib/puzzles';
   import { leaveReplay } from '../lib/play.svelte';
 
@@ -38,10 +38,7 @@
       class="logo"
       onclick={() => {
         if (app.screen === 'replay') leaveReplay();
-        else {
-          if (app.screen === 'puzzles') app.puzzleSolved = readPuzzleCount();
-          app.screen = 'home';
-        }
+        else app.screen = 'home';
       }}
     >
       {tr.brand} <em>Ascend</em>

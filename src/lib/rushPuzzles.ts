@@ -2,6 +2,7 @@
 import type { Action, Kind } from '../core/chess.ts';
 import { champCopy, evoCopy, heroCopy } from './i18n.ts';
 import { PUZZLES, dayNumber, type CardSlot, type Puzzle, type PuzzleSetup } from './puzzles.ts';
+import { nextStreak } from './progress.ts';
 import { GENERATED } from './rushPuzzles.data.ts';
 
 export interface GeneratedPuzzle {
@@ -39,18 +40,12 @@ function toPuzzle(g: GeneratedPuzzle, i: number): Puzzle {
 
 export const POOL: readonly Puzzle[] = [...PUZZLES, ...GENERATED.map(toPuzzle)];
 
-export { dayNumber };
+export { dayNumber, nextStreak };
 
 /** Tagesrätsel: für alle am selben Kalendertag dasselbe, gestreut über den Pool. */
 export function dailyPuzzle(d: Date, pool: readonly Puzzle[] = POOL): Puzzle {
   // 7919 ist prim: solange der Pool kein Vielfaches davon ist, kommt jedes Rätsel einmal pro Durchlauf
   return pool[(dayNumber(d) * 7919) % pool.length];
-}
-
-/** Serie: gestern gelöst → +1, heute schon gelöst → unverändert, sonst Neustart bei 1. */
-export function nextStreak(prev: { day: number; streak: number } | null, today: number): { day: number; streak: number } {
-  if (prev && prev.day === today) return prev;
-  return { day: today, streak: prev && prev.day === today - 1 ? prev.streak + 1 : 1 };
 }
 
 /** Zufällige Reihenfolge für Puzzle Rush (Fisher-Yates mit `rnd`). */
