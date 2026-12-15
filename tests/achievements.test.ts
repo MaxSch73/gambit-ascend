@@ -1,7 +1,7 @@
 // Erfolge: reine Ermittlung aus Partieverlauf und Fortschritt (src/lib/achievements.ts).
 import assert from 'node:assert/strict';
 import { createPosition, play, type Action, type Loadout, type State } from '../src/core/chess.ts';
-import { ALL_CARDS, gameFacts, sanitizeAch, updateAch, type AchState } from '../src/lib/achievements.ts';
+import { ACHIEVEMENTS, ALL_CARDS, achOrder, gameFacts, sanitizeAch, updateAch, type AchState } from '../src/lib/achievements.ts';
 
 let count = 0;
 const test = (name: string, fn: () => void) => { fn(); count++; console.log('ok', name); };
@@ -68,6 +68,12 @@ test('Gespeicherter Stand wird bereinigt', () => {
   const s = sanitizeAch({ earned: { basics: 3, hack: 1, mateRam: 'x' }, used: ['evo:r', 'evo:r', 'evo:q', 5] });
   assert.deepEqual(s, { earned: { basics: 3 }, used: ['evo:r'] });
   assert.deepEqual(sanitizeAch(null), EMPTY);
+});
+
+test('Anzeigereihenfolge: erreichte vor offenen, sonst in Listenreihenfolge', () => {
+  const order = achOrder({ earned: { campaign: 2, firstWin: 1 }, used: [] });
+  assert.deepEqual(order.slice(0, 2), ['firstWin', 'campaign']);
+  assert.deepEqual(order.slice(2), ACHIEVEMENTS.filter((id) => id !== 'firstWin' && id !== 'campaign'));
 });
 
 console.log(`\n${count} Tests ok`);

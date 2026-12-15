@@ -19,6 +19,12 @@ export const ALL_CARDS: readonly string[] = [
   ...Object.keys(CHAMPS).map((k) => 'champ:' + k),
 ];
 
+/** Anzeigereihenfolge: erreichte zuerst, dann offene, je in Listenreihenfolge. */
+export const achOrder = (a: AchState): AchId[] => [
+  ...ACHIEVEMENTS.filter((id) => a.earned[id] !== undefined),
+  ...ACHIEVEMENTS.filter((id) => a.earned[id] === undefined),
+];
+
 const IDS = new Set<string>(ACHIEVEMENTS);
 const CARDS = new Set(ALL_CARDS);
 
