@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {
   CHAMP_FIRST_PLY, CHAMPS, EVOS, HEROES,
-  cloneState, createPosition, newGame, play, legalActions, evolved, inCheck, isShielded, isFrozen, covers,
+  cloneState, createPosition, newGame, parseAction, play, replayStates, sameAction, legalActions, evolved, inCheck, isShielded, isFrozen, covers,
   type State, type Loadout, type Action,
 } from '../src/core/chess.ts';
 
@@ -882,7 +882,7 @@ test('Fähigkeit im Schach: Narrenmatt bleibt Matt', () => {
 test('Müll vom Netz wird abgelehnt (inkl. ungültiges hero.target & promo)', () => {
   const s = newGame({ ...NONE, hero: 'p' }, NONE);
   for (const bad of [
-    null, 1, 'x', {},
+    null, 1, 'x', {}, [],
     { t: 'move', from: -1, to: 3 },
     { t: 'move', from: 12, to: 99 },
     { t: 'move', from: sq('e2'), to: sq('e4'), promo: 'k' },
@@ -890,6 +890,29 @@ test('Müll vom Netz wird abgelehnt (inkl. ungültiges hero.target & promo)', ()
     { t: 'hero', from: sq('e2'), target: -1 },
     { t: 'move', from: 52, to: 36 },
   ]) assert.equal(play(s, bad), null, 'sollte abgelehnt werden: ' + JSON.stringify(bad));
+});
+
+test('parseAction, sameAction und replayStates bilden eine kanonische Aktions-Naht', () => {
+  // Extra-Felder fallen weg; promo: null und target: null werden wie fehlend behandelt (Zugprotokoll-Kompatibilität)
+  assert.deepEqual(parseAction({ t: 'move', from: 12, to: 28, promo: null, extra: 1 }), { t: 'move', from: 12, to: 28 });
+  assert.deepEqual(parseAction({ t: 'move', from: 48, to: 56, promo: 'q' }), { t: 'move', from: 48, to: 56, promo: 'q' });
+  assert.deepEqual(parseAction({ t: 'hero', from: 12, target: null, foo: 'bar' }), { t: 'hero', from: 12 });
+  assert.deepEqual(parseAction({ t: 'hero', from: 12, target: 28 }), { t: 'hero', from: 12, target: 28 });
+  assert.deepEqual(parseAction({ t: 'champ', from: 4, to: 6, extra: true }), { t: 'champ', from: 4, to: 6 });
+  assert.deepEqual(parseAction({ t: 'resign', c: 'w', extra: 2 }), { t: 'resign', c: 'w' });
+  for (const bad of [null, [], 'x', { t: 'move', from: 1.5, to: 2 }, { t: 'move', from: 1, to: 2, promo: 'k' }, { t: 'hero', from: 1, target: 'bad' }]) {
+    assert.equal(parseAction(bad), null, JSON.stringify(bad));
+  }
+
+  assert.equal(sameAction({ t: 'move', from: 12, to: 28 }, { t: 'move', from: 12, to: 28 }), true);
+  assert.equal(sameAction({ t: 'move', from: 12, to: 28 }, { t: 'move', from: 12, to: 20 }), false);
+  assert.equal(sameAction({ t: 'hero', from: 37, target: 58 }, { t: 'hero', from: 37, target: 58 }), true);
+  assert.equal(sameAction({ t: 'hero', from: 37, target: 58 }, { t: 'hero', from: 37 }), false);
+  assert.equal(sameAction({ t: 'champ', from: 4, to: 22 }, { t: 'champ', from: 4, to: 22 }), true);
+
+  const ok = replayStates(NONE, NONE, [{ t: 'move', from: sq('e2'), to: sq('e4') }, { t: 'move', from: sq('e7'), to: sq('e5') }]);
+  assert.equal(ok?.length, 3);
+  assert.equal(replayStates(NONE, NONE, [{ t: 'move', from: sq('e2'), to: sq('e4') }, { t: 'move', from: sq('e2'), to: sq('e4') }]), null);
 });
 
 test('cloneState: Immutabilität & Svelte-5-Proxy-Kompatibilität', () => {

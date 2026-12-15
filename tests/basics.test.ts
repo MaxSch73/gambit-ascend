@@ -1,8 +1,8 @@
 // Tests für den Grundkurs: node --no-warnings tests/basics.test.ts
 import assert from 'node:assert/strict';
-import { fileOf, inCheck, legalActions, other, play, type Action, type State } from '../src/core/chess.ts';
+import { fileOf, inCheck, legalActions, other, play, sameAction, type Action, type State } from '../src/core/chess.ts';
 import { BASICS, BASICS_KEY, BASICS_TASKS } from '../src/lib/basics.ts';
-import { PUZZLES, actionMatches, buildPuzzleState, parseSq } from '../src/lib/puzzles.ts';
+import { PUZZLES, buildPuzzleState, parseSq } from '../src/lib/puzzles.ts';
 
 let count = 0;
 const test = (name: string, fn: () => void) => {
@@ -93,7 +93,7 @@ test('Jede Aufgabe hat eine gültige, eindeutige Lösung (accept = Zielzüge der
     const legal = legalActions(s);
     const good = legal.filter((a) => GOALS[t.id](s, a, play(s, a)!));
     const accept = t.steps[0].accept;
-    for (const a of accept) assert.ok(legal.some((l) => actionMatches(l, a)), t.id + ': Lösung nicht legal ' + key(a));
+    for (const a of accept) assert.ok(legal.some((l) => sameAction(l, a)), t.id + ': Lösung nicht legal ' + key(a));
     assert.deepEqual(accept.map(key).sort(), good.map(key).sort(), t.id + ': accept = Zielzüge');
     assert.ok(play(s, accept[0]), t.id + ': play() nimmt die Lösung an');
   }

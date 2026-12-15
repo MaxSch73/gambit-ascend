@@ -2,6 +2,7 @@
 // Abgestimmt auf die ausbalancierten Gambit-Ascend-Regeln (ohne DOM, rein und deterministisch).
 import {
   play,
+  sameAction,
   sanitizeLoadout,
   type Action,
   type Color,
@@ -939,16 +940,6 @@ export function getPuzzle(id: string): Puzzle | undefined {
   return PUZZLES.find((p) => p.id === id);
 }
 
-/** Vergleicht zwei Aktionen strukturell (für Lösungsprüfung im Puzzle-Modus). */
-export function actionMatches(a: Action, b: Action): boolean {
-  if (a.t !== b.t) return false;
-  if (a.t === 'resign' && b.t === 'resign') return a.c === b.c;
-  if (a.t === 'move' && b.t === 'move') return a.from === b.from && a.to === b.to && (a.promo ?? null) === (b.promo ?? null);
-  if (a.t === 'hero' && b.t === 'hero') return a.from === b.from && (a.target ?? null) === (b.target ?? null);
-  if (a.t === 'champ' && b.t === 'champ') return a.from === b.from && a.to === b.to;
-  return false;
-}
-
 /** Ergebnis eines Lösungsversuchs, siehe `judgeStep`. */
 export type StepResult =
   /** Nicht die gesuchte Aktion (oder die Aufgabe ist schon fertig): Stellung bleibt. */
@@ -966,7 +957,7 @@ export type StepResult =
  */
 export function judgeStep(p: Puzzle, stepIdx: number, s: State, a: Action): StepResult {
   const step = p.steps[stepIdx];
-  if (!step || !step.accept.some((ok) => actionMatches(ok, a))) return { kind: 'wrong' };
+  if (!step || !step.accept.some((ok) => sameAction(ok, a))) return { kind: 'wrong' };
   const after = play(s, a);
   if (!after) return { kind: 'wrong' };
   if (step.reply) return { kind: 'reply', after, reply: step.reply };

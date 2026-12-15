@@ -1,6 +1,6 @@
 // Reine, lesende Helfer für die Oberfläche. Kein DOM, damit sie testbar bleiben.
 import {
-  EVOS, evolved, fileOf, heroTargets, inCheck, isFrozen, legalActions, newGame, other, play, rankOf,
+  EVOS, evolved, fileOf, heroTargets, inCheck, isFrozen, legalActions, other, rankOf,
   type Action, type Color, type Kind, type Loadout, type Piece, type State,
 } from '../core/chess.ts';
 import { champCopy, hintChampWaitText, hintKingOnlyText, t, type DictKey, type Lang } from './i18n.ts';
@@ -245,19 +245,6 @@ export function materialSummary(s: State): { captured: Record<Color, Kind[]>; di
 /** Beide Seiten haben dieselben Karten (Spiegelpartie): die Karten werden nur einmal gezeigt. */
 export function sameLoadout(a: Loadout, b: Loadout): boolean {
   return a.evo === b.evo && a.hero === b.hero && a.champ === b.champ;
-}
-
-/** Spielt alle Aktionen ab der Startstellung durch: `[Start, nach Aktion 1, ...]`. */
-export function replayStates(w: Loadout, b: Loadout, actions: Action[], n960?: number): State[] {
-  let cur = newGame(w, b, n960);
-  const out: State[] = [cur];
-  for (const a of actions) {
-    const next = play(cur, a);
-    if (!next) break;
-    out.push(next);
-    cur = next;
-  }
-  return out;
 }
 
 export interface CardStats { evoMoves: number; heroPly: number | null; champUses: number }

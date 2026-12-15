@@ -11,13 +11,13 @@ import {
   other,
   play,
   rankOf,
+  sameAction,
   type Action,
   type Color,
   type State,
 } from '../src/core/chess.ts';
 import {
   PUZZLES,
-  actionMatches,
   buildPuzzleState,
   getPuzzle,
   judgeStep,
@@ -327,22 +327,12 @@ test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', ()
   }
 });
 
-test('actionMatches & parseSq Hilfsfunktionen', () => {
+test('parseSq Hilfsfunktion', () => {
   assert.equal(parseSq('a1'), 0);
   assert.equal(parseSq('h8'), 63);
   assert.equal(parseSq('e5'), 36);
   assert.throws(() => parseSq('i1'));
   assert.throws(() => parseSq('a9'));
-
-  const m1: Action = { t: 'move', from: 36, to: 35 };
-  const m2: Action = { t: 'move', from: 36, to: 35 };
-  const m3: Action = { t: 'move', from: 36, to: 37 };
-  assert.equal(actionMatches(m1, m2), true);
-  assert.equal(actionMatches(m1, m3), false);
-  assert.equal(actionMatches({ t: 'hero', from: 35 }, { t: 'hero', from: 35 }), true);
-  assert.equal(actionMatches({ t: 'hero', from: 37, target: 58 }, { t: 'hero', from: 37, target: 58 }), true);
-  assert.equal(actionMatches({ t: 'hero', from: 37, target: 58 }, { t: 'hero', from: 37 }), false);
-  assert.equal(actionMatches({ t: 'champ', from: 4, to: 22 }, { t: 'champ', from: 4, to: 22 }), true);
 });
 
 // Eindeutigkeit über die echte Engine: Jeder Lösungsschritt akzeptiert genau die Züge, die das Ziel erreichen.
@@ -451,11 +441,11 @@ test('Jedes Rätsel (Liste, Tutorial, Grundkurs, Rush-Pool) ist über judgeStep 
 test('judgeStep: falsche Aktion bleibt ohne Folgen, Antwort vor dem nächsten Schritt, letzter Schritt löst', () => {
   const multi = PUZZLES.find((p) => p.steps.length > 1 && p.steps[0].reply)!;
   const s0 = buildPuzzleState(multi.setup);
-  const wrong = legalActions(s0).find((a) => !multi.steps[0].accept.some((ok) => actionMatches(ok, a)))!;
+  const wrong = legalActions(s0).find((a) => !multi.steps[0].accept.some((ok) => sameAction(ok, a)))!;
   assert.deepEqual(judgeStep(multi, 0, s0, wrong), { kind: 'wrong' });
   const r = judgeStep(multi, 0, s0, multi.steps[0].accept[0]);
   assert.equal(r.kind, 'reply');
-  assert.ok(r.kind === 'reply' && actionMatches(r.reply, multi.steps[0].reply!));
+  assert.ok(r.kind === 'reply' && sameAction(r.reply, multi.steps[0].reply!));
   assert.deepEqual(judgeStep(multi, multi.steps.length, s0, wrong), { kind: 'wrong' }, 'Schritt außerhalb der Aufgabe');
   const one = PUZZLES.find((p) => p.steps.length === 1)!;
   assert.equal(judgeStep(one, 0, buildPuzzleState(one.setup), one.steps[0].accept[0]).kind, 'solved');

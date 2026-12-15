@@ -1,15 +1,15 @@
 // Reine Protokoll-Helfer für Online-Partien: Commit-Reveal, Aktionsprüfung, Sitz-Nachweis, Nachholen, gespeicherte Partien.
 // Kein DOM, kein Netz-Transport, deterministisch testbar.
 import {
-  newGame,
   other,
+  parseAction,
   play,
+  replayStates,
   sanitizeLoadout,
   RESULT_REASONS,
   pos960,
   type Action,
   type Color,
-  type Kind,
   type Loadout,
   type ResultReason,
   type State,
@@ -40,7 +40,6 @@ export type RemoteActResult =
   | { ok: false; reason: string };
 
 const MAX_SYNC_ACTIONS = 2000;
-const PROMO_KINDS = new Set<Kind>(['q', 'r', 'b', 'n']);
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -215,44 +214,6 @@ function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null && !Array.isArray(x);
 }
 
-function parseSq(v: unknown): number | undefined {
-  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 64 ? v : undefined;
-}
-
-function normalizeAction(raw: unknown): Action | null {
-  if (!isRecord(raw)) return null;
-  if (raw.t === 'resign') {
-    return raw.c === 'w' || raw.c === 'b' ? { t: 'resign', c: raw.c } : null;
-  }
-  if (raw.t === 'move') {
-    const from = parseSq(raw.from);
-    const to = parseSq(raw.to);
-    if (from === undefined || to === undefined) return null;
-    if (raw.promo !== undefined) {
-      if (typeof raw.promo !== 'string' || !PROMO_KINDS.has(raw.promo as Kind)) return null;
-      return { t: 'move', from, to, promo: raw.promo as Kind };
-    }
-    return { t: 'move', from, to };
-  }
-  if (raw.t === 'hero') {
-    const from = parseSq(raw.from);
-    if (from === undefined) return null;
-    if (raw.target !== undefined) {
-      const target = parseSq(raw.target);
-      if (target === undefined) return null;
-      return { t: 'hero', from, target };
-    }
-    return { t: 'hero', from };
-  }
-  if (raw.t === 'champ') {
-    const from = parseSq(raw.from);
-    const to = parseSq(raw.to);
-    if (from === undefined || to === undefined) return null;
-    return { t: 'champ', from, to };
-  }
-  return null;
-}
-
 /**
  * Prüft eine vom Gegner empfangene Aktion streng gegen Farbe, Zugrecht, Ply und Spielregeln.
  * Verhindert fremdes Aufgeben sowie Züge außerhalb des gegnerischen Zugrechts.
@@ -263,7 +224,7 @@ export function validateRemoteAct(
   rawAct: unknown,
   remotePly: unknown,
 ): RemoteActResult {
-  const action = normalizeAction(rawAct);
+  const action = parseAction(rawAct);
   if (!action) return { ok: false, reason: 'invalid-action' };
   if (state.result) return { ok: false, reason: 'game-over' };
 
@@ -294,19 +255,16 @@ export function replaySync(rawStart: unknown, rawActions: unknown): SyncResult |
   const w: PlayerSide = { name: cleanName(rawStart.w.name), loadout: sanitizeLoadout(rawStart.w.loadout) };
   const b: PlayerSide = { name: cleanName(rawStart.b.name), loadout: sanitizeLoadout(rawStart.b.loadout) };
   const p960 = pos960(rawStart.p960);
-  let state = newGame(w.loadout, b.loadout, p960);
   const actions: Action[] = [];
-
   for (const raw of rawActions) {
-    const action = normalizeAction(raw);
+    const action = parseAction(raw);
     if (!action) return null;
-    const next = play(state, action);
-    if (!next) return null;
-    state = next;
     actions.push(action);
   }
+  const states = replayStates(w.loadout, b.loadout, actions, p960);
+  if (!states) return null;
 
-  return { w, b, hostColor: rawStart.hostColor, ...(p960 !== undefined ? { p960 } : {}), state, actions };
+  return { w, b, hostColor: rawStart.hostColor, ...(p960 !== undefined ? { p960 } : {}), state: states[states.length - 1], actions };
 }
 
 /**

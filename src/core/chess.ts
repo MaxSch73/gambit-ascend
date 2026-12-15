@@ -788,37 +788,47 @@ export function legalActions(s: State, tactical = false): Action[] {
   return out;
 }
 
-function sameAction(a: Action, b: Action): boolean {
+/** Struktureller Vergleich zweier Aktionen. */
+export function sameAction(a: Action, b: Action): boolean {
   if (a.t !== b.t) return false;
   if (a.t === 'resign' && b.t === 'resign') return a.c === b.c;
-  if (a.t === 'move' && b.t === 'move') return a.from === b.from && a.to === b.to && a.promo === b.promo;
-  if (a.t === 'hero' && b.t === 'hero') return a.from === b.from && a.target === b.target;
+  if (a.t === 'move' && b.t === 'move') return a.from === b.from && a.to === b.to && (a.promo ?? undefined) === (b.promo ?? undefined);
+  if (a.t === 'hero' && b.t === 'hero') return a.from === b.from && (a.target ?? undefined) === (b.target ?? undefined);
   if (a.t === 'champ' && b.t === 'champ') return a.from === b.from && a.to === b.to;
   return false;
 }
 
-const norm = (a: any): Action | null => {
-  const sq = (v: any) => (Number.isInteger(v) && v >= 0 && v < 64 ? v : undefined);
-  if (a?.t === 'resign' && (a.c === 'w' || a.c === 'b')) return { t: 'resign', c: a.c };
-  if (a?.t === 'move' && sq(a.from) !== undefined && sq(a.to) !== undefined) {
-    if (a.promo !== undefined) {
-      return a.promo === 'q' || a.promo === 'r' || a.promo === 'b' || a.promo === 'n'
-        ? { t: 'move', from: a.from, to: a.to, promo: a.promo }
-        : null;
-    }
-    return { t: 'move', from: a.from, to: a.to };
+/** Fremde Eingabe in eine saubere Aktion ohne Zusatzfelder überführen; null bei ungültiger Form. */
+export function parseAction(raw: unknown): Action | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const a = raw as Record<string, unknown>;
+  const sq = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 64 ? v : undefined);
+  if (a.t === 'resign' && (a.c === 'w' || a.c === 'b')) return { t: 'resign', c: a.c };
+  if (a.t === 'move') {
+    const from = sq(a.from), to = sq(a.to);
+    if (from === undefined || to === undefined) return null;
+    if (a.promo === undefined || a.promo === null) return { t: 'move', from, to };
+    return a.promo === 'q' || a.promo === 'r' || a.promo === 'b' || a.promo === 'n'
+      ? { t: 'move', from, to, promo: a.promo }
+      : null;
   }
-  if (a?.t === 'hero' && sq(a.from) !== undefined) {
-    if (a.target === undefined) return { t: 'hero', from: a.from };
-    return sq(a.target) !== undefined ? { t: 'hero', from: a.from, target: a.target } : null;
+  if (a.t === 'hero') {
+    const from = sq(a.from);
+    if (from === undefined) return null;
+    if (a.target === undefined || a.target === null) return { t: 'hero', from };
+    const target = sq(a.target);
+    return target !== undefined ? { t: 'hero', from, target } : null;
   }
-  if (a?.t === 'champ' && sq(a.from) !== undefined && sq(a.to) !== undefined) return { t: 'champ', from: a.from, to: a.to };
+  if (a.t === 'champ') {
+    const from = sq(a.from), to = sq(a.to);
+    return from !== undefined && to !== undefined ? { t: 'champ', from, to } : null;
+  }
   return null;
-};
+}
 
 /** Führt eine Aktion aus, wenn sie erlaubt ist; sonst null. Eingaben vom Netz landen hier. */
 export function play(s: State, raw: unknown): State | null {
-  const a = norm(raw);
+  const a = parseAction(raw);
   if (!a) return null;
   if (a.t === 'resign') {
     if (s.result) return null;
@@ -827,6 +837,19 @@ export function play(s: State, raw: unknown): State | null {
     return n;
   }
   return playKnown(s, a, legalActions(s))?.state ?? null;
+}
+
+/** Spielt alle Aktionen streng über `play()` ab der Startstellung durch: `[Start, nach Aktion 1, ...]`, oder null bei einer unzulässigen Aktion. */
+export function replayStates(w: Loadout, b: Loadout, actions: readonly Action[], n960?: number): State[] | null {
+  let cur = newGame(w, b, n960);
+  const out: State[] = [cur];
+  for (const a of actions) {
+    const next = play(cur, a);
+    if (!next) return null;
+    out.push(next);
+    cur = next;
+  }
+  return out;
 }
 
 /**

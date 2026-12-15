@@ -23,9 +23,9 @@
   import EmoteBar from './EmoteBar.svelte';
   import Icon from './lib/Icon.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
-  import { legalActions, inCheck, type State, type Action, type Color, type Kind } from './core/chess';
+  import { legalActions, inCheck, newGame, replayStates, type State, type Action, type Color, type Kind } from './core/chess';
   import { readText, writeText } from './lib/storage';
-  import { abilityClick, abilityHint, analysisJump, deployTargets, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, replayStates, resolvePremove, sameLoadout, selection } from './lib/ui';
+  import { abilityClick, abilityHint, analysisJump, deployTargets, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, resolvePremove, sameLoadout, selection } from './lib/ui';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
   import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
   import { play as sfx } from './lib/sound';
@@ -120,7 +120,7 @@
   /** Hat der Nutzer in dieser Auswertung schon selbst einen Zug gewählt? Dann springt die Analyse nicht mehr von allein. */
   let navigated = false;
 
-  const states = $derived(replayStates(s.loadout.w, s.loadout.b, actions, s.c960?.n));
+  const states = $derived(replayStates(s.loadout.w, s.loadout.b, actions, s.c960?.n) ?? [newGame(s.loadout.w, s.loadout.b, s.c960?.n)]);
   const activePly = $derived(viewPly === null ? s.history.length : Math.min(viewPly, s.history.length));
   const viewingHistory = $derived(viewPly !== null && viewPly < s.history.length);
   const display = $derived(viewingHistory && states[activePly] ? states[activePly] : s);

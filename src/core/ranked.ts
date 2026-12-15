@@ -7,7 +7,7 @@
 // wer dem Server einen anderen Zug meldet als dem Gegner, hat zwei Signaturen für denselben Halbzug
 // erzeugt und verliert ebenfalls. So kann ein Verlierer die Wertung nicht mehr verhindern.
 
-import { newGame, play, other, type Action, type Color, type Loadout } from './chess.ts';
+import { newGame, play, other, parseAction, type Action, type Color, type Loadout } from './chess.ts';
 import { getTimeControl, isTimeControlId, timeoutResult } from '../lib/clock.ts';
 
 export type RecordKind = 'act' | 'draw';
@@ -29,7 +29,6 @@ export function recordText(match: string, r: Pick<RankedRecord, 'ply' | 'kind' |
   return `ga1|${match}|${r.ply}|${r.kind}|${r.by}|${r.kind === 'act' && r.action ? actionKey(r.action) : ''}`;
 }
 
-const sqOk = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 64;
 const colorOk = (c: unknown): c is Color => c === 'w' || c === 'b';
 
 /** Eintrag aus dem Netz in eine gültige Form bringen oder verwerfen. Ob der Zug legal ist, entscheidet `play()`. */
@@ -40,20 +39,8 @@ export function parseRecord(raw: unknown): RankedRecord | null {
   if (!colorOk(r.by) || typeof r.sig !== 'string' || r.sig.length > 200) return null;
   const ply = r.ply as number;
   if (r.kind === 'draw') return { ply, kind: 'draw', by: r.by, sig: r.sig };
-  if (r.kind !== 'act' || !r.action || typeof r.action !== 'object') return null;
-  const a = r.action as Record<string, unknown>;
-  let action: Action | null = null;
-  if (a.t === 'move' && sqOk(a.from) && sqOk(a.to)) {
-    if (a.promo === undefined || a.promo === null) action = { t: 'move', from: a.from, to: a.to };
-    else if (a.promo === 'n' || a.promo === 'b' || a.promo === 'r' || a.promo === 'q') action = { t: 'move', from: a.from, to: a.to, promo: a.promo };
-  } else if (a.t === 'hero' && sqOk(a.from)) {
-    if (a.target === undefined || a.target === null) action = { t: 'hero', from: a.from };
-    else if (sqOk(a.target)) action = { t: 'hero', from: a.from, target: a.target };
-  } else if (a.t === 'champ' && sqOk(a.from) && sqOk(a.to)) {
-    action = { t: 'champ', from: a.from, to: a.to };
-  } else if (a.t === 'resign' && colorOk(a.c)) {
-    action = { t: 'resign', c: a.c };
-  }
+  if (r.kind !== 'act') return null;
+  const action = parseAction(r.action);
   return action ? { ply, kind: 'act', by: r.by, action, sig: r.sig } : null;
 }
 

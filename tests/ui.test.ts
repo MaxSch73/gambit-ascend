@@ -2,12 +2,12 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import {
-  CHAMP_FIRST_PLY, EVOS, createPosition, newGame, play, legalActions,
+  CHAMP_FIRST_PLY, EVOS, createPosition, newGame, play, replayStates, legalActions,
   type Action, type Loadout, type State,
 } from '../src/core/chess.ts';
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
-  isEvoMove, abilityPreview, abilityHint, materialSummary, replayStates, lastActionKind,
+  isEvoMove, abilityPreview, abilityHint, materialSummary, lastActionKind,
   squareAt, drawColor, toggleDrawing, previewDrawings, cardStats, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, docTitle, puzzleTitle, cardEvents, turningPlies, stepTurning, analysisJump, evalLabel, deployTargets, type Drawing,
 } from '../src/lib/ui.ts';
 
@@ -380,7 +380,7 @@ test('replayStates und lastActionKind für Partieverlauf', () => {
     { t: 'move', from: sq('d7'), to: sq('d5') },
     { t: 'hero', from: sq('e4') },
   ];
-  const states = replayStates(w, NONE, actions);
+  const states = replayStates(w, NONE, actions)!;
   assert.equal(states.length, 4);
   assert.equal(lastActionKind(states[0]), null);
   assert.equal(lastActionKind(states[1]), 'move');
@@ -484,7 +484,7 @@ test('Karten-Auswertung zählt Held, Champion und Evolutionszüge je Seite', () 
   const lo = { evo: 'p' as const, hero: 'b' as const, champ: 'k' as const };
   const s0 = newGame(lo, lo);
   const acts = legalActions(s0).filter((x) => x.t === 'move').slice(0, 1);
-  const states = replayStates(lo, lo, acts);
+  const states = replayStates(lo, lo, acts)!;
   const st = cardStats(states, acts);
   assert.equal(st.w.heroPly, null);
   assert.equal(st.w.champUses + st.b.champUses, 0);
@@ -620,7 +620,7 @@ test('cardEvents: Held, Champion und Evolution je Aktion', () => {
   const acts: Action[] = [
     { t: 'move', from: sq('e2'), to: sq('e4') },
   ];
-  const st = replayStates(w, NONE, acts);
+  const st = replayStates(w, NONE, acts)!;
   assert.deepEqual(cardEvents(st, acts), [null]);
   // Held und Champion kommen aus der Aktionsart; Evolution über isEvoMove
   const fake: Action[] = [{ t: 'hero', from: 0 }, { t: 'champ', from: 0, to: 1 }, { t: 'resign', c: 'w' }];

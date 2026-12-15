@@ -2,14 +2,13 @@
 //   node --no-warnings tests/chess960.test.ts   (PERFT_DEPTH=4 für den langen Lauf)
 import assert from 'node:assert/strict';
 import {
-  backRank960, createPosition, legalActions, newGame, play, playKnown, pos960, searchStep,
+  backRank960, createPosition, legalActions, newGame, play, playKnown, pos960, replayStates, searchStep,
   type Action, type Color, type Kind, type Loadout, type State,
 } from '../src/core/chess.ts';
 import { decodeReplay, encodeReplay, fen960 as startFen, formatS27Pgn } from '../src/lib/replay.ts';
 import { replaySync } from '../src/lib/protocol.ts';
 import { makeWatchPayload, readWatchPayload } from '../src/lib/watch.ts';
 import { seed960 } from '../src/lib/modes.ts';
-import { replayStates } from '../src/lib/ui.ts';
 
 let count = 0;
 const test = (name: string, fn: () => void) => { fn(); count++; console.log('ok', name); };
@@ -218,7 +217,7 @@ test('Weitergabe: Replay-Link, PGN, Online-Sync, Zuschauer und Seed tragen die S
   assert.equal(replaySync({ ...start, p960: 518 }, actions), null, '518 = normale Partie, Züge passen nicht');
   const view = readWatchPayload(JSON.parse(JSON.stringify(makeWatchPayload({ s, actions, names: null, tc: 'none', format: 'free' }, null))))!;
   assert.equal(view.state.c960?.n, 0);
-  assert.equal(replayStates(NONE, NONE, actions, 0).length, 3);
+  assert.equal(replayStates(NONE, NONE, actions, 0)?.length, 3);
   const a = seed960('x'.repeat(32), 'y'.repeat(32));
   assert.equal(a, seed960('y'.repeat(32), 'x'.repeat(32)), 'Reihenfolge der Nonces egal');
   assert.ok(Number.isInteger(a) && a >= 0 && a < 960);

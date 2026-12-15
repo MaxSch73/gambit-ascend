@@ -7,9 +7,9 @@
   import { achCopy, botLevelName, champCopy, evoCopy, formatName, formatResultReason, heroCopy, t, timeControlName, winsText } from '../lib/i18n';
   import { abandonRemaining, clockRemaining } from '../lib/clock';
   import { botById } from '../lib/bots';
-  import { other } from '../core/chess';
+  import { newGame, other, replayStates } from '../core/chess';
   import { CHAPTERS } from '../lib/campaign';
-  import { cardStats, replayStates } from '../lib/ui';
+  import { cardStats } from '../lib/ui';
   import { app } from '../lib/session.svelte';
   import { botClient, sendEmote, offerDraw, replyDraw, restart, toMenu, onact, leaveReplay, matchView } from '../lib/play.svelte';
   import { forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
@@ -58,7 +58,7 @@
       const g = app.game;
       if (!g?.s.result) return null;
       const lo = g.s.loadout;
-      return { lo, st: cardStats(replayStates(lo.w, lo.b, g.actions, g.s.c960?.n), g.actions) };
+      return { lo, st: cardStats(replayStates(lo.w, lo.b, g.actions, g.s.c960?.n) ?? [newGame(lo.w, lo.b, g.s.c960?.n)], g.actions) };
     });
     const forfeitSecs = $derived.by<number | null>(() => {
       if (!app.game || !forfeitPending(matchView(app.game))) return null;

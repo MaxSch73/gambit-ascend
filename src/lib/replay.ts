@@ -3,8 +3,8 @@
 import {
   backRank960,
   newGame,
-  play,
   pos960,
+  replayStates,
   sanitizeLoadout,
   type Action,
   type Color,
@@ -249,20 +249,14 @@ export function decodeReplay(hashOrToken: string): ReplayData | null {
   if (!Array.isArray(parsed.actions) || parsed.actions.length > MAX_REPLAY_ACTIONS) return null;
 
   if (parsed.p960 !== undefined && pos960(parsed.p960) === undefined) return null;
-  const initial = newGame(w, b, pos960(parsed.p960));
-  const states: State[] = [initial];
   const actions: Action[] = [];
-  let cur = initial;
-
   for (const rawAct of parsed.actions) {
     const action = unpackAction(rawAct);
     if (!action) return null;
-    const next = play(cur, action);
-    if (!next) return null;
     actions.push(action);
-    states.push(next);
-    cur = next;
   }
+  const states = replayStates(w, b, actions, pos960(parsed.p960));
+  if (!states) return null;
 
   return { w, b, names, actions, states };
 }
@@ -335,12 +329,7 @@ export function formatS27Pgn(data: {
     `[Result "${result}"]`,
   ];
 
-  const states = [newGame(data.w, data.b, n960)];
-  for (const a of data.actions) {
-    const next = play(states[states.length - 1], a);
-    if (!next) break;
-    states.push(next);
-  }
+  const states = replayStates(data.w, data.b, data.actions, n960) ?? [newGame(data.w, data.b, n960)];
   const moves = pgnMovetext(states, data.actions.slice(0, states.length - 1));
   const movetext = moves ? `${moves} ${result}` : result;
 

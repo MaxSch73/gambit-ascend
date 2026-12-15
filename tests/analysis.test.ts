@@ -1,12 +1,11 @@
 // Tests für SAN/PGN (src/lib/san.ts), Eröffnungsnamen (src/lib/openings.ts) und Partieanalyse (src/lib/review.ts).
 // node --no-warnings tests/analysis.test.ts
 import assert from 'node:assert/strict';
-import { createPosition, newGame, play, type Action, type Kind, type Loadout, type State } from '../src/core/chess.ts';
+import { createPosition, newGame, play, replayStates, type Action, type Kind, type Loadout, type State } from '../src/core/chess.ts';
 import { displaySan, pgnMovetext, pgnToken, sanList } from '../src/lib/san.ts';
 import { detectOpening } from '../src/lib/openings.ts';
 import { classify, reviewGame, winChance } from '../src/lib/review.ts';
 import { formatS27Pgn } from '../src/lib/replay.ts';
-import { replayStates } from '../src/lib/ui.ts';
 
 let count = 0;
 const test = (name: string, fn: () => void) => {
@@ -20,7 +19,7 @@ const NONE: Loadout = { evo: null, hero: null, champ: null };
 
 function game(w: Loadout, b: Loadout, actions: Action[]): State[] {
   const states = replayStates(w, b, actions);
-  assert.equal(states.length, actions.length + 1, 'alle Aktionen müssen erlaubt sein');
+  assert.ok(states && states.length === actions.length + 1, 'alle Aktionen müssen erlaubt sein');
   return states;
 }
 

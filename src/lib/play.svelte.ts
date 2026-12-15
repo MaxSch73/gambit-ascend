@@ -1,7 +1,7 @@
 // Lokale Partie, Bot, Offener Draft, Replay und die Zugabwicklung. Zustand: `app` (session.svelte.ts).
 import { untrack } from 'svelte';
 import { prefs } from './prefs.svelte';
-import { newGame, play, sanitizeLoadout, other, type Action, type Color, type GameResult, type Kind, type Loadout, type State } from '../core/chess';
+import { newGame, play, replayStates, sanitizeLoadout, other, type Action, type Color, type GameResult, type Kind, type Loadout, type State } from '../core/chess';
 import { cleanName, makeNonce, type MatchStart } from './protocol';
 import { applyDraftMove, botDraftMove, draftSeat, pairNames, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
 import { type TimeControlId } from './clock';
@@ -14,7 +14,7 @@ import type { ReplayData } from './replay';
 import { BOT_RATING, rateVsBot } from './botRating';
 import { botById, botReaction, defaultBot, type BotId, type BotEvent } from './bots';
 import { CHAPTERS } from './campaign';
-import { humanThinkMs, replayStates } from './ui';
+import { humanThinkMs } from './ui';
 import { ACH_KEY, gameFacts, readAch, updateAch } from './achievements';
 import { readBasicsSolved, BASICS_TASKS } from './basics';
 import { dailyStatus } from './progress';
@@ -367,7 +367,7 @@ export function initPlayEffects() {
     const g = app.game;
     if (!g?.s.result || !g.me || g.ach !== undefined || app.screen !== 'game') return;
     const lo = g.s.loadout;
-    const facts = gameFacts(replayStates(lo.w, lo.b, g.actions, g.s.c960?.n), g.actions, g.me);
+    const facts = gameFacts(replayStates(lo.w, lo.b, g.actions, g.s.c960?.n) ?? [newGame(lo.w, lo.b, g.s.c960?.n)], g.actions, g.me);
     const { next, fresh } = updateAch(readAch(), { game: facts, ...progressInput() }, dayNumber(new Date()));
     writeJson(ACH_KEY, next);
     app.game = { ...g, ach: fresh };
