@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { ratingText } from '../lib/botRating';
-  import { isProvisional } from '../core/glicko';
+  import { botRatingText } from '../lib/botRating';
   import Picker from '../Picker.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { botLevelName, formatDesc, formatName, t, timeControlName } from '../lib/i18n';
@@ -18,7 +17,7 @@
 <section class="page" class:wide={app.botFormat === 'free'}>
   <h1>{tr.modeBotTitle}</h1>
   <p class="muted">{tr.modeBotDesc}</p>
-  <p class="muted rating">{tr.botElo} <b class="tnum">{ratingText(app.botRating)}</b>{#if isProvisional(app.botRating)} <small>({tr.ratingProvisional})</small>{/if}</p>
+  <p class="muted rating">{tr.botElo} <b class="tnum" title={tr.ratingProvisional}>{botRatingText(app.botRating, tr.ratingProvisionalWord)}</b></p>
 
   <div class="cfg-panel">
     <div class="cfg-two">
@@ -115,17 +114,16 @@
   h2 { font: 400 var(--fs-18)/1.2 var(--display); margin: 0; }
   .muted { color: var(--muted); }
   .rating { margin: -8px 0 0; }
-  .rating small { font-size: var(--fs-13); }
   .cfg-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .bot-row { grid-column: 1 / -1; }
   .bots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .bot-card {
     display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-s); text-align: left;
-    border: 1px solid var(--line); background: var(--table); color: var(--ink); cursor: pointer; min-width: 0;
+    border: 2px solid var(--line); background: var(--table); color: var(--ink); cursor: pointer; min-width: 0;
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .bot-card:hover { background: var(--panel-2); border-color: var(--muted); }
-  .bot-card.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .bot-card.on { border-color: var(--evo); background: var(--panel-2); }
   .bot-txt { display: grid; gap: 1px; min-width: 0; }
   .bot-txt b { font-size: var(--fs-15); }
   .bot-txt small { font-size: var(--fs-12); color: var(--muted); overflow-wrap: anywhere; line-height: 1.3; }

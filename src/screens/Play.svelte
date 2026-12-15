@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ratingText } from '../lib/botRating';
+  import { botRatingText } from '../lib/botRating';
+  import { signedDelta } from '../lib/ratingText';
   import Game, { type ClockView, type DrawControl, type EmoteControl } from '../Game.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import FeedbackLink from '../lib/FeedbackLink.svelte';
@@ -136,10 +137,10 @@
     <h2 id="result-h" tabindex="-1" {@attach focusResult}>{app.game.s.result.winner ? winsText(app.game.s.result.winner === 'w' ? app.gameNames.w : app.gameNames.b, prefs.lang) : tr.draw}</h2>
     <p>{formatResultReason(app.game.s.result, prefs.lang)}</p>
     {#if app.game.bot?.delta !== undefined}
-      <p class="elo-line tnum">{tr.botElo} <b>{ratingText(app.botRating)}</b> <span class:up={app.game.bot.delta > 0} class:down={app.game.bot.delta < 0}>({app.game.bot.delta > 0 ? '+' : ''}{app.game.bot.delta})</span></p>
+      <p class="elo-line tnum">{tr.botElo} <b>{botRatingText(app.botRating, tr.ratingProvisionalWord)}</b> <span class:up={app.game.bot.delta > 0} class:down={app.game.bot.delta < 0}>({signedDelta(app.game.bot.delta)})</span></p>
     {/if}
     {#if app.ratingChange && app.ratingChange.match === app.ranked?.id && app.ranked?.gameId === app.game.id}
-      <p class="elo-line tnum">{tr.rankedChange} <b>{app.ratingChange.rating}</b> <span class:up={app.ratingChange.delta > 0} class:down={app.ratingChange.delta < 0}>({app.ratingChange.delta > 0 ? '+' : ''}{app.ratingChange.delta})</span></p>
+      <p class="elo-line tnum">{tr.rankedChange} <b>{app.ratingChange.rating}</b> <span class:up={app.ratingChange.delta > 0} class:down={app.ratingChange.delta < 0}>({signedDelta(app.ratingChange.delta)})</span></p>
     {/if}
     {#if resultCards}
       {@const { lo, st } = resultCards}

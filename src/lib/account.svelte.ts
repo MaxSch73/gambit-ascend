@@ -2,6 +2,7 @@
 // Die Bibliothek wird erst beim ersten Gebrauch geladen, damit Offline-Spieler sie nie herunterladen.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PROVISIONAL_RD } from '../core/glicko.ts';
+import { formatRating } from './ratingText.ts';
 import type { Action, Color, Loadout } from '../core/chess.ts';
 import { parseRecord, parseSeatKeys, type RankedRecord, type SeatKeys } from '../core/ranked.ts';
 import { accountErrorKey, type AccountErrorKey } from './accountError.ts';
@@ -41,7 +42,7 @@ async function sb(): Promise<SupabaseClient> {
 }
 
 /** Wertung als Text, mit „?“ solange vorläufig. */
-export const ratingLabel = (p: Pick<Profile, 'rating' | 'rd'>) => `${p.rating}${p.rd !== undefined && p.rd > PROVISIONAL_RD ? '?' : ''}`;
+export const ratingLabel = (p: Pick<Profile, 'rating' | 'rd'>, word?: string) => formatRating(p.rating, p.rd !== undefined && p.rd > PROVISIONAL_RD, word);
 
 const PROFILE_COLS = 'id, name, rating, rd, games, wins, draws, losses';
 

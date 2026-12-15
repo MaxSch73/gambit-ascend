@@ -84,7 +84,7 @@
           {#if recommended === b.id}<em>{tr.homeRecommended}</em>{/if}
           <BotPortrait bot={b} size={44} />
           <span class="nm">{b.name}</span>
-          <span class="elo">{b.elo} Elo</span>
+          <span class="elo">{b.elo}</span>
         </button>
       {/each}
     </div>
@@ -116,6 +116,7 @@
         </div>
       </div>
       <button type="button" id="start-bot" class="btn" onclick={quickStartBot}>{tr.startMatch}</button>
+      <a class="btn-ghost more" href="#bot">{tr.homeMoreOptions}</a>
     </div>
 
     <div class="alt">
@@ -124,9 +125,7 @@
         <a class="li" href="#online"><b>{tr.modeOnlineTitle}</b><small>{tr.modeOnlineDesc}</small></a>
         <a class="li" href="#local"><b>{tr.modeLocalTitle}</b><small>{tr.modeLocalDesc}</small></a>
         {#if onlineEnabled}<a class="li" href="#ranked"><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>{/if}
-      </div>
-      <p class="opts"><a href="#bot">{tr.homeMoreOptions}</a></p>
-    </div>
+      </div>    </div>
   </div>
 
   {#if hasAfter}
@@ -238,9 +237,8 @@
   }
   .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--evo-edge); }
   .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--evo-edge); }
+  .more { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: var(--fs-14); font-weight: 500; color: var(--muted); }
   .opt { max-width: 760px; margin: 10px auto 0; text-align: left; }
-  .opts { margin: 4px 0 0; font-size: var(--fs-14); }
-  .opts a { color: var(--muted); display: inline-flex; align-items: center; min-height: 44px; }
   .again { margin: 0 0 18px; text-align: left; }
   .rowc { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
   .mini {
@@ -286,7 +284,6 @@
   .legal { margin: 30px 0 0; font-size: var(--fs-13); color: var(--muted); text-align: center; }
   .legal a { color: inherit; display: inline-block; padding: 6px 4px; margin-left: 2px; }
   @media (pointer: coarse) { .legal a { padding: 12px 4px; } }
-  .opts a { display: inline-block; padding: 8px 0; }
   /* Einspaltig: Einführung bzw. Weiterspielen mit Luft unter den Spielarten */
   @media (max-width: 899px) { .after { margin-top: 36px; } }
   @media (min-width: 900px) {
@@ -303,10 +300,21 @@
     .time { width: 100%; max-width: 340px; flex-direction: column; align-items: stretch; gap: 4px; }
     .time div { gap: 4px; justify-content: space-between; }
     .time button { padding: 0 9px; flex: 1; }
-    .startrow .btn { width: 100%; max-width: 340px; padding: 13px 40px; }
+    .startrow :is(.btn, .more) { width: 100%; max-width: 340px; }
+    .startrow .btn { padding: 13px 40px; }
     .loadout, .alt { max-width: 340px; }
     .loadout { margin-bottom: 14px; }
     .slots { gap: 6px; }
     .slot { min-height: 56px; }
+  }
+  /* Niedrige Bildschirme: kompakte Bot-Kacheln, damit der Start ohne Scrollen sichtbar bleibt */
+  @media (max-height: 699px) {
+    .bot { grid-template-columns: auto 1fr; justify-items: start; align-items: center; column-gap: 8px; padding: 6px 8px; }
+    .bot :global(svg), .bot :global(img) { grid-row: 1 / 3; width: 32px; height: 32px; }
+    .bot .nm, .bot .elo { text-align: left; }
+    .bot em { top: -8px; left: 6px; }
+    .style { margin-bottom: 6px; min-height: 0; }
+    h1 { margin: 0 auto 6px; }
+    .btn { padding-block: 10px; }
   }
 </style>

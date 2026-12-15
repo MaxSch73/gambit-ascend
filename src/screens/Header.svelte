@@ -105,7 +105,7 @@
     {#if rulesHere}<button type="button" class="tool" onclick={() => (app.showRules = true)}>{tr.rules}</button>{/if}
     {#if onlineEnabled}
       <button type="button" class="tool acct" onclick={() => (app.showAccount = true)}>
-        {#if account.profile}<span class="lbl">{account.profile.name}</span> <b class="tnum">{ratingLabel(account.profile)}</b>{:else}{tr.accSignIn}{/if}
+        {#if account.profile}<span class="lbl">{account.profile.name}</span> <b class="tnum" title={tr.ratingProvisional}>{ratingLabel(account.profile)}</b>{:else}{tr.accSignIn}{/if}
       </button>
     {/if}
   </div>

@@ -1,4 +1,5 @@
 // Lokale Bot-Wertung auf Glicko-2 (src/core/glicko.ts). Speicherschlüssel `s27:botElo` bleibt (BOT_ELO_KEY).
+import { formatRating } from './ratingText.ts';
 import type { BotLevel } from './bot.ts';
 import { fromLegacy, isProvisional, newPlayer, update, type Glicko } from '../core/glicko.ts';
 
@@ -16,8 +17,8 @@ export function sanitizeBotRating(x: unknown): Glicko {
   return fromLegacy({ rating: Math.round(o.rating!), games: o.games! });
 }
 
-/** Anzeige: gerundet, bei vorläufiger Wertung mit „?“. */
-export const ratingText = (p: Glicko) => `${Math.round(p.rating)}${isProvisional(p) ? '?' : ''}`;
+/** Anzeige: gerundet; vorläufig knapp mit „?“, mit `word` ausgeschrieben. */
+export const botRatingText = (p: Glicko, word?: string) => formatRating(Math.round(p.rating), isProvisional(p), word);
 
 /** Neue Bot-Wertung nach einer Partie gegen einen Bot mit fester Wertung. */
 export const rateVsBot = (p: Glicko, botRating: number, score: number): Glicko => update(p, [{ rating: botRating, rd: BOT_RD, score }]);

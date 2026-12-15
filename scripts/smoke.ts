@@ -87,6 +87,22 @@ try {
     await ctx.close();
   }
 
+  // Kleinstes Handy 360x640: Startknopf ohne Scrollen sichtbar, kein horizontaler Überlauf, keine „Elo“-Beschriftung bei Bots
+  {
+    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+    const page = watch(await ctx.newPage(), 'small-home');
+    await page.goto(base);
+    const start = page.getByRole('button', { name: 'Partie starten' });
+    await start.waitFor();
+    await page.waitForTimeout(1200); // Auftrittsanimation
+    const box = await start.boundingBox();
+    assert.ok(box && box.y >= 0 && box.y + box.height <= 640, 'Startknopf bei 360x640 nicht sichtbar');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'horizontaler Überlauf bei 360x640');
+    assert.equal(await page.getByRole('radio', { name: /Elo/ }).count(), 0, 'Bot-Kachel nennt noch „Elo“');
+    console.log('ok Kleinstes Handy: Start sichtbar, kein Überlauf');
+    await ctx.close();
+  }
+
   // Online in zwei Tabs: Gastgeber öffnet Raum, Gast tritt per Link bei, Weiß zieht, Schwarz sieht den Zug
   {
     const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });

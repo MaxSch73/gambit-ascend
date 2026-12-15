@@ -79,8 +79,12 @@ _Avoid_: Elo, Rating, Ranking
 Spielstärke aus Partien gegen Bots, nur auf dem eigenen Gerät.
 _Avoid_: Bot-Elo, Elo
 
+**Bot-Stärke**:
+Feste Zahl je Bot auf derselben Skala wie die Bot-Wertung, in der Oberfläche ohne Einheit („Pip · 390“).
+_Avoid_: Elo
+
 **Vorläufige Wertung**:
-Wertung, die noch zu unsicher ist; erscheint mit „?“ und nicht in der Rangliste.
+Wertung, die noch zu unsicher ist; erscheint in knappen Anzeigen mit „?“, wo Platz ist ausgeschrieben als „vorläufig“, und nicht in der Rangliste.
 
 ## Lernen
 
