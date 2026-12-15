@@ -97,10 +97,11 @@ try {
     const link = await host.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
     const guest = watch(await ctx.newPage(), 'guest');
     await guest.goto(link);
-    const start = host.getByRole('button', { name: 'Als Weiß starten' });
+    await host.getByRole('radio', { name: 'Weiß' }).click(); // Voreinstellung ist Zufall
+    const start = host.getByRole('button', { name: 'Partie starten' });
     await start.waitFor();
     await host.waitForFunction(() => {
-      const b = [...document.querySelectorAll('button')].find((x) => x.textContent?.trim() === 'Als Weiß starten');
+      const b = [...document.querySelectorAll('button')].find((x) => x.textContent?.trim() === 'Partie starten');
       return b && !(b as HTMLButtonElement).disabled;
     }, null, { timeout: 15_000 });
     await start.click();
@@ -137,9 +138,10 @@ try {
     const link = await a.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
     const b = watch(await ctx.newPage(), 'ho-b');
     await b.goto(link);
-    const start = a.getByRole('button', { name: 'Als Weiß starten' });
+    await a.getByRole('radio', { name: 'Weiß' }).click();
+    const start = a.getByRole('button', { name: 'Partie starten' });
     await a.waitForFunction(() => {
-      const x = [...document.querySelectorAll('button')].find((y) => y.textContent?.trim() === 'Als Weiß starten');
+      const x = [...document.querySelectorAll('button')].find((y) => y.textContent?.trim() === 'Partie starten');
       return x && !(x as HTMLButtonElement).disabled;
     }, null, { timeout: 15_000 });
     await start.click();

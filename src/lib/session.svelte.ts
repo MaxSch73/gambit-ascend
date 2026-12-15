@@ -137,6 +137,7 @@ export class App {
   lastBot = $state<BotId | null>(readLastBot());
   botId = $state<BotId>(this.lastBot ?? defaultBot(2).id);
   botColorPref = $state<'w' | 'b' | 'random'>('w');
+  hostColorPref = $state<'w' | 'b' | 'random'>('random');
   botFormat = $state<GameFormat>('mirror');
   botTc = $state<TimeControlId>('none');
   onlineFormat = $state<GameFormat>(this.ranked ? (this.ranked.format as GameFormat) : 'mirror');

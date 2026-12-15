@@ -7,6 +7,7 @@
   import { TIME_CONTROLS } from '../lib/clock';
   import { FORMATS, app } from '../lib/session.svelte';
   import { hostStart, leave, copy, share } from '../lib/online.svelte';
+  import { resolveHostColor } from '../lib/matchRules';
   import StartPos from './StartPos.svelte';
 
   const tr = $derived(t(prefs.lang));
@@ -18,6 +19,18 @@
 
 <section class="pick">
   <h1 class="sr">{tr.room} {app.room}</h1>
+  <p class="lobbystate">
+    <span class="conn {app.conn}"><i></i>{app.connText}</span>
+    <span class="muted">
+      {#if app.conn === 'ready'}
+        {app.isHost ? tr.lobbyReadyHost : app.onlineFormat === 'free' ? tr.lobbyReadyGuestFree : tr.lobbyReadyGuest}
+      {:else if app.conn === 'waiting' && !app.ranked}
+        {app.isHost ? tr.lobbyWaitHint : ''}{app.isHost && app.netKind === 'p2p' ? ' ' + tr.lobbyWaitP2p : ''}
+      {/if}
+      {#if app.netKind === 'local'} · {tr.lobbyLocalTest}{/if}
+    </span>
+  </p>
+
   {#if app.ranked}
   <div class="roombox ranked-box">
     <div class="rc">
@@ -26,12 +39,9 @@
     </div>
     <span class="muted">{app.ranked.color === 'w' ? tr.rankedYouWhite : tr.rankedYouBlack}</span>
   </div>
-  {:else}
-  <div class="roombox">
-    <div class="rc">
-      <span class="muted">{tr.room}</span>
-      <div class="code">{app.room}</div>
-    </div>
+  {:else if app.isHost}
+  <details class="invite" open={!app.peerConnected}>
+    <summary><span class="code">{app.room}</span> · {tr.copyLink}</summary>
     <div class="share">
       <input class="linkin" readonly value={app.link} bind:this={app.linkEl} onfocus={(e) => e.currentTarget.select()} aria-label={tr.inviteLinkAria} />
       <div class="row tight">
@@ -52,20 +62,8 @@
         </span>
       </label>
     </div>
-  </div>
+  </details>
   {/if}
-
-  <p class="lobbystate">
-    <span class="conn {app.conn}"><i></i>{app.connText}</span>
-    <span class="muted">
-      {#if app.conn === 'ready'}
-        {app.isHost ? tr.lobbyReadyHost : tr.lobbyReadyGuest}
-      {:else if app.conn === 'waiting' && !app.ranked}
-        {tr.lobbyWaitHint}{app.netKind === 'p2p' ? ' ' + tr.lobbyWaitP2p : ''}
-      {/if}
-      {#if app.netKind === 'local'} · {tr.lobbyLocalTest}{/if}
-    </span>
-  </p>
 
   {#if app.netError}
     <p class="neterr" role="alert">{app.netError}</p>
@@ -114,6 +112,16 @@
         <span class="cfg-val tnum">{timeControlName(app.onlineTc, prefs.lang)}</span>
       {/if}
     </div>
+    {#if app.isHost}
+      <div class="cfg-row">
+        <span class="cfg-lbl">{tr.botColorLabel}</span>
+        <div class="pills" role="radiogroup" aria-label={tr.botColorLabel}>
+          {#each [['w', tr.white], ['random', tr.colorRandom], ['b', tr.black]] as [id, label]}
+            <button type="button" class="pill" role="radio" aria-checked={app.hostColorPref === id} class:on={app.hostColorPref === id} onclick={() => (app.hostColorPref = id as 'w' | 'b' | 'random')}>{label}</button>
+          {/each}
+        </div>
+      </div>
+    {/if}
     {#if !app.ranked}<StartPos readonly={!app.isHost} />{/if}
   </div>
 
@@ -123,36 +131,23 @@
     <Picker bind:loadout={app.loadout} />
   {:else}
     <div class="fmt-note">
-      <b>{formatName(app.onlineFormat, prefs.lang)}</b>
       <p class="muted">{formatDesc(app.onlineFormat, prefs.lang)}</p>
     </div>
   {/if}
 
   <div class="page-actions lobby-actions">
-    <button type="button" class="btn-ghost leave-bar" class:host={app.isHost} onclick={leave}>{tr.leave}</button>
+    <button type="button" class="btn-ghost" onclick={leave}>{tr.leave}</button>
     {#if app.isHost}
-      <div class="start-pair">
-        <button
-          type="button"
-          class="btn-primary"
-          disabled={!app.peerConnected || (app.onlineFormat !== 'draft' && !app.peerCommit) || app.peerGone || app.starting}
-          onclick={() => hostStart('w')}
-        >
-          {app.starting ? tr.starting : tr.startWhite}
-        </button>
-        <button
-          type="button"
-          class="btn-primary"
-          disabled={!app.peerConnected || (app.onlineFormat !== 'draft' && !app.peerCommit) || app.peerGone || app.starting}
-          onclick={() => hostStart('b')}
-        >
-          {app.starting ? tr.starting : tr.startBlack}
-        </button>
-      </div>
+      <button
+        type="button"
+        class="btn-primary"
+        disabled={!app.peerConnected || (app.onlineFormat !== 'draft' && !app.peerCommit) || app.peerGone || app.starting}
+        onclick={() => hostStart(resolveHostColor(app.hostColorPref, Math.random()))}
+      >
+        {app.starting ? tr.starting : tr.startMatch}
+      </button>
     {/if}
   </div>
-  <!-- Handy, Gastgeber: „Verlassen“ unter der klebenden Leiste, damit sie nur eine Zeile hoch ist (sonst verdeckt sie die Einstellungen) -->
-  {#if app.isHost}<button type="button" class="btn-ghost leave-below" onclick={leave}>{tr.leave}</button>{/if}
 </section>
 
 <style>
@@ -188,7 +183,13 @@
   .row.tight { margin-top: 0; gap: 8px; }
   .ib { display: inline-flex; align-items: center; gap: 8px; }
   .ico { display: inline-block; width: 16px; height: 16px; flex: none; }
-  .lobbystate { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 14px 0 4px; font-size: var(--fs-14); }
+  .lobbystate { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 12px; font-size: var(--fs-14); }
+  .lobbystate .conn { font-size: var(--fs-22); font-weight: 600; }
+  .lobbystate .conn i { width: 12px; height: 12px; }
+  .invite { padding: 10px 14px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--line); }
+  .invite summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; }
+  .invite summary .code { font-size: var(--fs-22); }
+  .invite .share { margin-top: 10px; }
   .neterr {
     margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.4;
     background: rgb(216 67 47 / .12); border: 1px solid var(--danger); color: var(--danger-ink);
@@ -199,16 +200,6 @@
   .conn.waiting i, .conn.connecting i { background: var(--evo); }
   .conn.lost i { background: var(--danger); }
   .lobby-actions { justify-content: space-between; }
-  .start-pair { display: flex; gap: 8px; flex-wrap: wrap; }
-  .leave-below { display: none; }
-  @media (max-width: 640px) {
-    /* Drei Knöpfe passen bei 375 px nicht in eine Zeile: in der Leiste nur das Startpaar, „Verlassen“ darunter */
-    .leave-bar.host { display: none; }
-    .leave-below { display: block; margin-top: 12px; }
-    .lobby-actions { align-items: stretch; }
-    .start-pair { flex: 1; flex-wrap: nowrap; gap: 8px; min-width: 0; }
-    .start-pair .btn-primary { flex: 1 1 0; min-width: 0; padding: 0 8px; font-size: var(--fs-15); white-space: nowrap; }
-  }
   .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: var(--fs-13); }
   .wrow { display: flex; gap: 8px; flex-wrap: wrap; }
   .wrow input { flex: 1 1 200px; }

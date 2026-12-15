@@ -1,6 +1,6 @@
 // Regeln einer laufenden Partie (src/lib/matchRules.ts). node --no-warnings tests/matchRules.test.ts
 import assert from 'node:assert/strict';
-import { forfeitPending, mayHandover, mayOfferDraw, type MatchView } from '../src/lib/matchRules.ts';
+import { forfeitPending, mayHandover, resolveHostColor, mayOfferDraw, type MatchView } from '../src/lib/matchRules.ts';
 
 const base: MatchView = { over: false, online: true, bot: false, ranked: false, myTurn: false, peerGone: false, disconnectedAt: null, canSend: true, handedOver: false, drawPending: false };
 const m = (x: Partial<MatchView>): MatchView => ({ ...base, ...x });
@@ -35,6 +35,13 @@ test('Remis anbieten: lokal immer, gegen den Bot nie, online nur verbunden und o
   assert.equal(mayOfferDraw(m({ peerGone: true })), false);
   assert.equal(mayOfferDraw(m({ drawPending: true })), false);
   assert.equal(mayOfferDraw(m({ over: true })), false);
+});
+
+test('Farbwahl des Gastgebers: feste Farbe bleibt, Zufall würfelt nach dem Wurf', () => {
+  assert.equal(resolveHostColor('w', 0.99), 'w');
+  assert.equal(resolveHostColor('b', 0), 'b');
+  assert.equal(resolveHostColor('random', 0.1), 'w');
+  assert.equal(resolveHostColor('random', 0.5), 'b');
 });
 
 console.log(`\n${count} Partie-Regeln bestanden.`);

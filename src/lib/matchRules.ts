@@ -40,3 +40,8 @@ export function mayHandover(m: MatchView): boolean {
 export function mayOfferDraw(m: MatchView): boolean {
   return !m.over && !m.bot && !m.drawPending && (!m.online || (m.canSend && !m.peerGone));
 }
+
+/** Farbe des Gastgebers beim Start einer Online-Partie; „Zufall“ würfelt der Gastgeber (rnd in [0, 1)), der Gast bekommt die andere. */
+export function resolveHostColor(pref: 'w' | 'b' | 'random', rnd: number): 'w' | 'b' {
+  return pref === 'random' ? (rnd < 0.5 ? 'w' : 'b') : pref;
+}

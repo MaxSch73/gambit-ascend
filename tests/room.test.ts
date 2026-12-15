@@ -9,6 +9,7 @@ import { recKey, writeJson } from '../src/lib/storage.ts';
 import { createClock } from '../src/lib/clock.ts';
 import { connect, type Net } from '../src/net.ts';
 import { createRoom, currentRecord, resetRoomView, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
+import { resolveHostColor } from '../src/lib/matchRules.ts';
 import { createMatch, type MatchPort } from '../src/lib/match.ts';
 
 // ---------- Umgebung: lokales Netz und Speicher wie im Browser mit ?net=local ----------
@@ -127,6 +128,18 @@ await test('Freie Wahl: beide beginnen dieselbe Partie mit demselben Schlüssel 
   assert.deepEqual(A.v.game!.start!.w.loadout, L1);
   assert.deepEqual(A.v.game!.start!.b.loadout, L2);
   A.room.close(); B.room.close();
+});
+
+await test('Zufallsfarbe: der Gastgeber würfelt, der Gast bekommt die andere Farbe', async () => {
+  for (const [rnd, host, guest] of [[0.1, 'w', 'b'], [0.9, 'b', 'w']] as const) {
+    const { A, B } = await lobby();
+    A.room.hostStart(resolveHostColor('random', rnd));
+    await until(() => A.v.game && B.v.game, 'Partie begonnen');
+    assert.equal(A.v.game!.me, host);
+    assert.equal(B.v.game!.me, guest);
+    assert.deepEqual(A.v.game!.start, B.v.game!.start);
+    A.room.close(); B.room.close();
+  }
 });
 
 await test('Freie Wahl: nach dem Klick geänderte Karten des Gasts zählen nicht (eingefrorenes Commitment)', async () => {

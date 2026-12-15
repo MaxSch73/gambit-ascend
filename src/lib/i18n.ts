@@ -568,6 +568,7 @@ const DE = {
   shareText: 'Spiel eine Partie Gambit Ascend mit mir',
   lobbyReadyHost: 'Wähle deine Karten und starte die Partie.',
   lobbyReadyGuest: 'Der Gastgeber startet die Partie.',
+  lobbyReadyGuestFree: 'Wähle deine Karten. Dann startet der Gastgeber die Partie.',
   lobbyWaitHint: 'Schick deinem Gegner den Link.',
   lobbyWaitP2p: 'Die Partie läuft direkt zwischen euren Geräten.',
   lobbyLocalTest: 'Testmodus im selben Browser',
@@ -575,8 +576,6 @@ const DE = {
   sealedHint: 'Dein Gegner sieht deine Karten erst, wenn die Partie beginnt.',
   leave: 'Verlassen',
   starting: 'Startet …',
-  startWhite: 'Als Weiß starten',
-  startBlack: 'Als Schwarz starten',
 
   // Netzfehler
   errConnProblem: 'Die Verbindung zum Raum klappt nicht. Prüf dein Internet oder erstelle einen neuen Raum.',
@@ -1092,6 +1091,7 @@ const EN: Dict = {
   shareText: 'Play a game of Gambit Ascend with me',
   lobbyReadyHost: 'Pick your cards and start the game.',
   lobbyReadyGuest: 'The host starts the game.',
+  lobbyReadyGuestFree: 'Pick your cards. Then the host starts the game.',
   lobbyWaitHint: 'Send your opponent the link.',
   lobbyWaitP2p: 'The game runs directly between your two devices.',
   lobbyLocalTest: 'Same-browser test mode',
@@ -1099,8 +1099,6 @@ const EN: Dict = {
   sealedHint: 'Your opponent sees your cards only when the game starts.',
   leave: 'Leave',
   starting: 'Starting…',
-  startWhite: 'Start as White',
-  startBlack: 'Start as Black',
 
   // Net errors
   errConnProblem: 'Can’t connect to the room. Check your internet or create a new room.',
