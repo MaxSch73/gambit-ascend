@@ -16,11 +16,17 @@
   const firstMove = CHAMP_FIRST_PLY / 2 + 1;
   const tr = $derived(t(prefs.lang));
   let sheet: HTMLDivElement | undefined = $state();
+  let top = $state(0);
 
+  // Der Drawer beginnt unter der Kopfzeile; sie ist abgedunkelt und inert, ihre Knöpfe bleiben unberührt
   $effect(() => {
+    const head = document.querySelector<HTMLElement>('header.top');
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    top = head ? Math.round(head.getBoundingClientRect().bottom) : 0;
+    if (head) head.inert = true;
     sheet?.focus();
     return () => {
+      if (head) head.inert = false;
       if (opener && opener.isConnected) opener.focus();
     };
   });
@@ -72,20 +78,32 @@
 </script>
 
 <div class="back" role="presentation" onclick={onclose}></div>
-<div class="sheet" bind:this={sheet} tabindex="-1" role="dialog" aria-modal="true" aria-label={tr.rules} onkeydown={onKey}>
+<div class="sheet" style:--top="{top}px" bind:this={sheet} tabindex="-1" role="dialog" aria-modal="true" aria-label={tr.rules} onkeydown={onKey}>
   <header>
     <h2>{tr.rules}</h2>
     <button type="button" class="x" aria-label={tr.close} onclick={onclose}><Icon name="close" /></button>
   </header>
 
   <section>
+    <h3>{tr.rulesHeadBasics}</h3>
     <p>{tr.rulesIntro}</p>
+    <p>{tr.rulesPick}</p>
+  </section>
+
+  <section>
+    <h3>{tr.rulesHeadCards}</h3>
     <ul class="slots">
       <li><b class="evo">{tr.slotEvo}</b> {tr.rulesEvoDesc}</li>
       <li><b class="hero">{tr.slotHero}</b> {tr.rulesHeroDesc}</li>
       <li><b class="champ">{tr.slotChamp}</b> {rulesChampDescText(firstMove, prefs.lang)}</li>
     </ul>
-    <p class="muted">{tr.rulesNote}</p>
+    <p>{tr.rulesTip}</p>
+  </section>
+
+  <section>
+    <h3>{tr.rulesHeadLimits}</h3>
+    <p>{tr.rulesNote}</p>
+    <p>{tr.evoHeroConflict}</p>
   </section>
 
   <section>
@@ -95,7 +113,6 @@
         <div><dt>{formatName(f, prefs.lang)}</dt><dd>{formatDesc(f, prefs.lang)}</dd></div>
       {/each}
     </dl>
-    <p class="muted">{tr.evoHeroConflict}</p>
   </section>
 
   <section>
@@ -145,19 +162,18 @@
 </div>
 
 <style>
-  .back { position: fixed; inset: 0; background: rgb(0 0 0 / .55); z-index: 20; }
+  .back { position: fixed; inset: 0; background: rgb(0 0 0 / .55); z-index: 35; }
   .sheet {
-    position: fixed; z-index: 21; top: 0; right: 0; bottom: 0; width: min(560px, 100vw);
+    position: fixed; z-index: 36; top: var(--top, 0); right: 0; bottom: 0; width: min(560px, 100vw);
     background: var(--table); border-left: 1px solid var(--line); overflow: auto; outline: none;
     padding: 0 22px 32px; animation: slide-in 180ms var(--ease);
   }
   @keyframes slide-in { from { transform: translateX(24px); opacity: 0; } }
-  header { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 0 10px; background: var(--table); border-bottom: 1px solid var(--line); z-index: 2; }
+  .sheet > header { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 0 10px; background: var(--table); border-bottom: 1px solid var(--line); z-index: 2; }
   h2 { margin: 0; font: 400 var(--fs-26)/1.2 var(--display); }
   h3 { font: 400 var(--fs-18)/1.2 var(--display); margin: 0 0 10px; }
   section { padding: 18px 0 4px; }
   p { margin: 0 0 10px; line-height: 1.5; }
-  .muted { color: var(--muted); font-size: var(--fs-14); }
   .x { width: 36px; height: 36px; padding: 9px; border: 1px solid var(--line); background: transparent; border-radius: var(--r-s); cursor: pointer; color: var(--ink); }
   .x:hover { background: var(--panel); }
   .slots { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
@@ -201,7 +217,7 @@
   .sw { width: 12px; height: 12px; border-radius: 2px; background: conic-gradient(var(--sq-light) 0 25%, var(--sq-dark) 0 50%, var(--sq-light) 0 75%, var(--sq-dark) 0); box-shadow: 0 0 0 1px rgb(0 0 0 / .4); }
 
   @media (max-width: 640px) {
-    .sheet { top: auto; left: 0; width: 100vw; max-height: 88dvh; border-left: 0; border-top: 1px solid var(--line); border-radius: 10px 10px 0 0; padding: 0 16px 28px; animation-name: slide-up; }
+    .sheet { top: auto; left: 0; width: 100vw; max-height: min(88dvh, calc(100dvh - var(--top, 0px))); border-left: 0; border-top: 1px solid var(--line); border-radius: 10px 10px 0 0; padding: 0 16px 28px; animation-name: slide-up; }
     @keyframes slide-up { from { transform: translateY(32px); opacity: 0; } }
   }
   @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }

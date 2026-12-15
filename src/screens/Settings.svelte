@@ -1,8 +1,9 @@
 <script lang="ts">
   // Einstellungen: Desktop im Aufklappmenü der Kopfzeile, mobil als Seite #settings (dieselbe Komponente).
   import {
-    prefs, PIECE_SETS, THEMES, setBoard, setLang, setPieces, toggleCardText, toggleFigurines, toggleFocus, toggleMotion, toggleSound, toggleVibrate,
+    prefs, PIECE_SETS, THEMES, setBoard, setLang, setPieces, toggleCardText, toggleFigurines, toggleFocus, toggleMotion, toggleSound, toggleVibrate, pieceSet,
   } from '../lib/prefs.svelte';
+  import { pieceUrl } from '../lib/pieces';
   import { t, themeName, type Lang, type ThemeId } from '../lib/i18n';
 
   let { inMenu = false }: { inMenu?: boolean } = $props();
@@ -29,16 +30,21 @@
         <option value="de">Deutsch</option><option value="en">English</option>
       </select>
     </label>
-    <label>{tr.settingsBoard}
-      <select value={prefs.board} onchange={(e) => setBoard(e.currentTarget.value as ThemeId)}>
-        {#each THEMES as th}<option value={th.id}>{themeName(th.id, prefs.lang)}</option>{/each}
-      </select>
-    </label>
-    <label>{tr.settingsPieces}
-      <select value={prefs.pieces} onchange={(e) => setPieces(e.currentTarget.value as typeof prefs.pieces)}>
-        {#each PIECE_SETS as p}<option value={p.id}>{p.name}</option>{/each}
-      </select>
-    </label>
+  </div>
+  <!-- Brett und Figurensatz als Vorschau-Kacheln: Radiogruppe, Pfeiltasten über src/lib/roving.ts -->
+  <div class="pick" role="radiogroup" aria-label={tr.settingsBoard}>
+    {#each THEMES as th}
+      <button type="button" role="radio" aria-checked={prefs.board === th.id} class:on={prefs.board === th.id} onclick={() => setBoard(th.id)}>
+        <i class="sw" data-board={th.id}></i><span>{themeName(th.id, prefs.lang)}</span>
+      </button>
+    {/each}
+  </div>
+  <div class="pick" role="radiogroup" aria-label={tr.settingsPieces}>
+    {#each PIECE_SETS as p}
+      <button type="button" role="radio" aria-checked={pieceSet() === p.id} class:on={pieceSet() === p.id} onclick={() => setPieces(p.id)}>
+        <img src={pieceUrl('w', 'n', p.id)} alt="" /><span>{p.name}</span>
+      </button>
+    {/each}
   </div>
   <ul class="switches">
     {#each switches as [label, on, toggle]}
@@ -56,6 +62,15 @@
   select {
     min-height: 44px; padding: 0 12px; border-radius: var(--r-m); border: 2px solid var(--line); background: var(--table); color: var(--ink); font: inherit; font-size: var(--fs-15);
   }
+  .pick { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pick button {
+    display: grid; justify-items: center; gap: 4px; min-width: 64px; min-height: 44px; padding: 8px 10px; border-radius: var(--r-m);
+    border: 2px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-13); cursor: pointer;
+  }
+  .pick button.on { border-color: var(--evo-hi); background: var(--panel); }
+  .pick button:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
+  .pick .sw { width: 40px; height: 40px; border-radius: var(--r-s); background: conic-gradient(var(--sq-light) 0 25%, var(--sq-dark) 0 50%, var(--sq-light) 0 75%, var(--sq-dark) 0); }
+  .pick img { width: 40px; height: 40px; }
   .switches { list-style: none; margin: 0; padding: 0; display: grid; }
   .switches label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: var(--fs-15); cursor: pointer; }
   input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--evo); flex: none; margin: 0; }

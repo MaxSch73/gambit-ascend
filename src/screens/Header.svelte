@@ -14,6 +14,8 @@
   const busy = $derived(BUSY_SCREENS.includes(app.screen));
   const scr = $derived(app.screen);
   const curPlay = $derived(scr === 'localSetup' || scr === 'botSetup' || scr === 'online' || scr === 'queue');
+  // „Regeln“ nur dort, wo man sie braucht: in Partie und Kartenwahl; sonst über Lernen
+  const rulesHere = $derived(['game', 'replay', 'pickW', 'pickB', 'draft'].includes(scr));
   const curLearn = $derived(scr === 'learn' || scr === 'campaign');
 
   // Mobil führt das Zahnrad nicht in ein Menü, sondern die Tab-Leiste („Mehr“) auf die Seite #settings
@@ -96,15 +98,11 @@
       <NavMenu label={tr.settingsTitle} align="right" plain>
         {#snippet trigger()}<span class="ico"><Icon name="settings" /></span><span class="lbl">{tr.settingsTitle}</span>{/snippet}
         <Settings inMenu />
-      </NavMenu>
-    {/if}
-    {#if !mobile || busy}
-      <NavMenu label={tr.navMore} align="right" plain>
-        {#snippet trigger()}<span class="ico"><Icon name="more" /></span><span class="lbl">{tr.navMore}</span>{/snippet}
+        <a href="#settings"><b>{tr.navAllSettings}</b></a>
         <FeedbackLink />
       </NavMenu>
     {/if}
-    <button type="button" class="tool" onclick={() => (app.showRules = true)}>{tr.rules}</button>
+    {#if rulesHere}<button type="button" class="tool" onclick={() => (app.showRules = true)}>{tr.rules}</button>{/if}
     {#if onlineEnabled}
       <button type="button" class="tool acct" onclick={() => (app.showAccount = true)}>
         {#if account.profile}<span class="lbl">{account.profile.name}</span> <b class="tnum">{ratingLabel(account.profile)}</b>{:else}{tr.accSignIn}{/if}
