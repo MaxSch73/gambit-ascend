@@ -10,6 +10,7 @@ import { writeSession } from './storage';
 import { accountErrorKey } from './accountError';
 import { app } from './session.svelte';
 import { openRoom, hostStart } from './online.svelte';
+import { singleFlight } from './singleFlight';
 // ---------- Gewertete Partie: Zugprotokoll (src/lib/rankedLog.ts) ----------
 export const rankedOn = (g: typeof app.game) => !!app.ranked?.key && !app.ranked.done && !!g?.id && g.id === app.ranked.gameId;
 
@@ -73,7 +74,8 @@ export async function cancelQueue() {
   await leaveQueue().catch(() => {});
 }
 
-export async function enterRanked(id: string) {
+/** Partie aus der Warteschlange betreten. Läuft je Partie nur einmal gleichzeitig (Takt der Warteschlange, siehe singleFlight.ts). */
+export const enterRanked = singleFlight((id: string) => id, async (id: string) => {
   const m = await loadMatch(id);
   if (!m) return;
   app.queueSince = null;
@@ -85,7 +87,7 @@ export async function enterRanked(id: string) {
   app.c960 = false; // gewertet nur mit normaler Aufstellung (Server spielt mit newGame ohne 960 nach)
   // Weiß eröffnet den Raum und startet die Partie automatisch
   await openRoom(m.room, m.color === 'w');
-}
+});
 
 // ---------- Gerätewechsel (#34) ----------
 // Neues Gerät: neuen Schlüssel registrieren (gilt ab dem nächsten Halbzug), im Raum per `rtake` beweisen, dass man ihn
@@ -100,8 +102,8 @@ export async function refreshOngoing() {
   app.ongoing = id && !(r?.id === id && r.key && !r.done) ? id : null;
 }
 
-/** Laufende Partie auf diesem Gerät fortsetzen. */
-export async function continueRanked() {
+/** Laufende Partie auf diesem Gerät fortsetzen. Ein Doppelklick darf nicht zweimal den Schlüssel wechseln. */
+export const continueRanked = singleFlight(() => 'continue', async () => {
   const id = app.ongoing;
   if (!id) return;
   const m = await loadMatch(id);
@@ -114,7 +116,7 @@ export async function continueRanked() {
   app.onlineTc = m.tc as TimeControlId;
   app.c960 = false;
   await openRoom(m.room, m.color === 'w');
-}
+});
 
 /** Nachricht `rtake`: beweist mit dem neuen Schlüssel den Sitz (`game`: Partie-ID, sobald dieses Gerät sie hat). */
 export async function makeRTake() {

@@ -3,7 +3,7 @@
   export type IconName =
     | 'diamond' | 'crown' | 'shield' | 'lock' | 'dots' | 'chevron'
     | 'sound' | 'mute' | 'close' | 'link' | 'share'
-    | 'play' | 'puzzle' | 'learn' | 'more' | 'settings' | 'prev' | 'next' | 'first' | 'last' | 'flip' | 'eye' | 'info' | 'swap' | 'check';
+    | 'play' | 'puzzle' | 'learn' | 'more' | 'settings' | 'prev' | 'next' | 'first' | 'last' | 'flip' | 'eye' | 'info' | 'swap' | 'check' | 'user';
 </script>
 
 <script lang="ts">
@@ -65,6 +65,9 @@
     <path class="line thin" d="M3 5.5h10M10.6 3.2 13 5.5l-2.4 2.3M13 10.5H3M5.4 8.2 3 10.5l2.4 2.3" />
   {:else if name === 'check'}
     <path class="line thin" d="M3.2 8.4 6.4 11.6 12.8 4.6" />
+  {:else if name === 'user'}
+    <circle class="line thin" cx="8" cy="5.4" r="2.6" />
+    <path class="line thin" d="M2.8 13.6c.7-2.6 2.8-4 5.2-4s4.5 1.4 5.2 4" />
   {/if}
 </svg>
 

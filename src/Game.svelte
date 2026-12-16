@@ -15,9 +15,11 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Board from './Board.svelte';
   import PlayerStrip from './PlayerStrip.svelte';
   import CardRail from './CardRail.svelte';
+  import AbilityBar from './AbilityBar.svelte';
   import type { BotPersona } from './lib/bots';
   import MoveList from './MoveList.svelte';
   import EmoteBar from './EmoteBar.svelte';
@@ -25,9 +27,9 @@
   import BottomSheet from './lib/BottomSheet.svelte';
   import { legalActions, inCheck, newGame, replayStates, type State, type Action, type Color, type Kind } from './core/chess';
   import { abilityClick, abilityHint, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, resolvePremove, sameLoadout, selection } from './lib/ui';
-  import { deployTargets } from './lib/cards';
+  import { deployPlan } from './lib/cards';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
-  import { champCopy, forfeitCountdownText, heroCopy, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
+  import { forfeitCountdownText, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
   import { play as sfx } from './lib/sound';
   import { encodeReplay, formatS27Pgn, REPLAY_HASH_PREFIX } from './lib/replay';
   import Analysis from './Analysis.svelte';
@@ -160,6 +162,9 @@
   // Spiegelpartie: beide Seiten haben dieselben Karten, also jede Karte nur einmal zeigen
   const mirror = $derived(sameLoadout(s.loadout.w, s.loadout.b));
   const check = $derived(!display.result && inCheck(display, display.turn));
+  /** Wessen Fähigkeiten unter dem Brett stehen: online die eigenen, zu zweit am Gerät die der Seite am Zug. */
+  const actor = $derived<Color>(me ?? (viewingHistory || s.result || replay ? bottom : s.turn));
+  const barLegal = $derived(canAct && !viewingHistory && actor === s.turn ? legal : undefined);
 
   const tr = $derived(t(prefs.lang));
   const hintMsg = $derived(!viewingHistory && canAct && sel !== null && !abil ? abilityHint(display, sel, legal, prefs.lang) : null);
@@ -317,16 +322,27 @@
   }
 
   $effect(() => { void s.ply; deployMark = null; });
-  $effect(() => { if (sel !== null) deployMark = null; });
+  // Nach „Einsetzen“ mit mehreren Figuren: Antippen einer markierten Figur startet die Fähigkeit gleich mit (Absicht ist klar)
+  $effect(() => {
+    if (sel === null) return;
+    const m = untrack(() => deployMark);
+    deployMark = null;
+    if (!m || !m.squares.includes(sel)) return;
+    const from = sel;
+    const acts = untrack(() => legal).filter((a) => a.t === m.slot && a.from === from);
+    if (acts.length) untrack(() => useAbility(acts, m.slot));
+  });
 
-  /** „Einsetzen“ im Karten-Sheet: eine Figur direkt wählen, mehrere markieren. */
+  /** „Einsetzen“ in der Leiste: eine mögliche Figur wird gewählt und die Fähigkeit gestartet, mehrere werden markiert. */
   function deploy(c: Color, slot: 'hero' | 'champ') {
-    const d = deployTargets(display, c, slot, viewingHistory ? undefined : legal);
     abil = null;
-    if (!d) return;
-    if (d.direct) { deployMark = null; sel = d.squares[0]; return; }
-    sel = null;
-    deployMark = { slot, squares: d.squares, kind: d.kind };
+    if (viewingHistory) return;
+    const plan = deployPlan(display, c, slot, legal);
+    if (!plan) return;
+    if ('mark' in plan) { sel = null; deployMark = { slot, squares: plan.mark, kind: plan.kind }; return; }
+    deployMark = null;
+    sel = plan.from;
+    useAbility(plan.acts, slot);
   }
 
   function useAbility(list: Action[], kind: 'hero' | 'champ') {
@@ -435,8 +451,26 @@
       reaction={reactions[bottom] ?? null}
       thinking={botThinking && s.turn === bottom}
     >
-      <div class="oc"><CardRail variant="chips" s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} legal={canAct && !viewingHistory ? legal : undefined} onspot={(x) => (spot = x)} onuse={canAct && !viewingHistory ? (slot) => deploy(bottom, slot) : undefined} {pulse} /></div>
     </PlayerStrip>
+  </div>
+  <div class="a-abil">
+    <AbilityBar
+      s={display}
+      c={actor}
+      name={mirror ? tr.bothSides : names[actor]}
+      legal={barLegal}
+      canAct={!!barLegal}
+      {abil}
+      heroHere={heroHere.length > 0}
+      champHere={champHere.length > 0}
+      {aimText}
+      {pulse}
+      onuse={(slot) => deploy(actor, slot)}
+      onhere={(slot) => useAbility(slot === 'hero' ? heroHere : champHere, slot)}
+      oncancel={() => (abil = null)}
+      onspot={(x) => (spot = x)}
+      onhover={(x) => (hoverAbil = x)}
+    />
   </div>
 
   <div class="a-side">
@@ -461,42 +495,6 @@
           <span class="tnum">{moveOfText(activePly, s.history.length, prefs.lang)}</span>
           <button type="button" class="hist-live" onclick={() => (viewPly = null)}>{tr.toLive}</button>
         </div>
-      {:else if abil}
-        <p class="hint" class:hero={abil === 'hero'} class:champ={abil === 'champ'}>
-          <span class="aim-msg">{aimText}</span>
-          <button type="button" class="txt" onclick={() => (abil = null)}>{tr.cancel} <kbd>Esc</kbd></button>
-        </p>
-      {:else if selKind && (heroHere.length || champHere.length)}
-        {#if heroHere.length}
-          {@const h = heroCopy(selKind, prefs.lang)!}
-          <button
-            type="button"
-            class="ab hero"
-            onclick={() => useAbility(heroHere, 'hero')}
-            onmouseenter={() => (hoverAbil = 'hero')}
-            onmouseleave={() => (hoverAbil = null)}
-            onfocus={() => (hoverAbil = 'hero')}
-            onblur={() => (hoverAbil = null)}
-          >
-            <span class="ic"><Icon name="diamond" /></span>
-            <span class="tx"><b>{h.name}</b><small>{h.text}</small></span>
-          </button>
-        {/if}
-        {#if champHere.length}
-          {@const c = champCopy(selKind as 'k' | 'q', prefs.lang)}
-          <button
-            type="button"
-            class="ab champ"
-            onclick={() => useAbility(champHere, 'champ')}
-            onmouseenter={() => (hoverAbil = 'champ')}
-            onmouseleave={() => (hoverAbil = null)}
-            onfocus={() => (hoverAbil = 'champ')}
-            onblur={() => (hoverAbil = null)}
-          >
-            <span class="ic"><Icon name="crown" /></span>
-            <span class="tx"><b>{c.name}</b><small>{c.text} {c.cost}</small></span>
-          </button>
-        {/if}
       {:else}
         <p class="status" class:check>{check ? tr.checkPrefix : ''}{status}</p>
         {#if hintMsg}<p class="ab-hint">{hintMsg}</p>{:else if deployMark}<p class="ab-hint">{tapMarkedText(deployMark.kind, prefs.lang)}</p>{/if}
@@ -556,7 +554,6 @@
 
   <div class="a-cards">
     <div class="own-full"><CardRail s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} /></div>
-    <div class="own-chips"><CardRail variant="chips" s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} legal={canAct && !viewingHistory ? legal : undefined} onspot={(x) => (spot = x)} onuse={canAct && !viewingHistory ? (slot) => deploy(bottom, slot) : undefined} {pulse} /></div>
     {#if mirror}<p class="mirror-note">{tr.bothSidesHint}</p>
     {:else}<div class="opp-flat"><CardRail variant="chips" s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>{/if}
   </div>
@@ -585,21 +582,20 @@
 <style>
   /* Mobil/Hochformat: Gegnerleiste, Brett, eigene Leiste, Status/Fähigkeit, eigene Chips, Knöpfe, Züge: alles im ersten Bildschirm */
   .game {
-    --oppH: 94px; --meH: 94px;
-    --bs: min(100vw, calc(100dvh - var(--bar) - var(--oppH) - var(--meH) - 146px));
+    --oppH: 94px; --meH: 48px; --abH: 56px;
+    --bs: min(100vw, calc(100dvh - var(--bar) - var(--oppH) - var(--meH) - var(--abH) - 152px));
     display: grid; justify-content: center; align-content: start; gap: 6px; padding: 6px 0 14px;
     min-height: calc(100dvh - var(--bar));
     grid-template-columns: var(--bs);
-    grid-template-areas: 'opp' 'board' 'me' 'actions' 'cards' 'moves';
+    grid-template-areas: 'opp' 'board' 'me' 'abil' 'actions' 'cards' 'moves';
   }
   .game.mirror { --oppH: 50px; }
   .a-opp { grid-area: opp; } .a-moves { grid-area: moves; } .a-board { grid-area: board; }
-  .a-me { grid-area: me; } .a-actions { grid-area: actions; } .a-cards { grid-area: cards; }
+  .a-me { grid-area: me; } .a-abil { grid-area: abil; min-width: 0; } .a-actions { grid-area: actions; } .a-cards { grid-area: cards; }
   .a-side { display: contents; }
-  .a-opp, .a-me, .a-moves, .a-actions, .a-cards { padding: 0 8px; min-width: 0; }
+  .a-opp, .a-me, .a-abil, .a-moves, .a-actions, .a-cards { padding: 0 8px; min-width: 0; }
   .a-cards { display: grid; gap: 6px; min-height: 0; }
   .own-full, .opp-flat { display: none; }
-  .own-chips { display: none; min-width: 0; }
   .oc { flex: 1 0 100%; order: 9; min-width: 0; }
   .mirror-note { margin: 0; font-size: var(--fs-13); color: var(--muted); }
   .a-board { width: var(--bs); }
@@ -627,32 +623,7 @@
   }
   .hist-live:hover { opacity: .92; }
 
-  .hint {
-    margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 8px 10px; border-radius: var(--r-s); border: 1px solid; font-size: var(--fs-14); line-height: 1.35;
-  }
-  .hint.hero { border-color: var(--hero-hi); background: rgb(var(--hero-rgb) / .12); }
-  .hint.champ { border-color: var(--champ-hi); background: rgb(var(--champ-rgb) / .14); }
-  .aim-msg { min-width: 0; }
-  .txt {
-    border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 0;
-    font-size: var(--fs-13); white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 4px;
-  }
-  .txt:hover { color: var(--ink); }
   kbd { font: 500 var(--fs-12) var(--ui); border: 1px solid var(--line); border-radius: var(--r-xs); padding: 1px 4px; }
-
-  .ab {
-    display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
-    padding: 8px 10px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--line); cursor: pointer;
-    transition: background-color var(--dur-s) var(--ease);
-  }
-  .ab:hover { background: var(--panel-2); }
-  .ab .ic { width: 14px; height: 14px; margin-top: 3px; flex: none; }
-  .ab.hero { border-color: color-mix(in srgb, var(--hero-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .ab.hero .ic { color: var(--hero-hi); }
-  .ab.champ { border-color: color-mix(in srgb, var(--champ-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .ab.champ .ic { color: var(--champ-hi); }
-  .tx { display: grid; gap: 1px; min-width: 0; }
-  .tx b { font-weight: 600; font-size: var(--fs-15); line-height: 1.25; }
-  .tx small { color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
 
   /* Gleiche Familie wie .btn-ghost.btn-sm und .btn-primary (app.css), nur flacher für die enge Seitenspalte; auf Touch 44 px */
   .btn {
@@ -691,25 +662,21 @@
   .btn.danger { border-color: var(--danger); color: var(--danger-ink); }
   .bic { width: 14px; height: 14px; display: block; flex: none; }
 
-  @media (max-width: 639px), (orientation: portrait), (max-height: 519px) {
-    .hint kbd { display: none; }
-    .ab { padding: 7px 9px; }
-    .tx small { font-size: var(--fs-13); }
-  }
 
   /* Desktop & Querformat (>= 640px): Spalte aus Gegnerleiste, Brett, eigener Leiste; rechts Seitenspalte */
   @media (min-width: 640px) and (orientation: landscape) and (min-height: 520px) {
     .game {
-      --side: clamp(270px, 34vw, 400px); --oppH: 102px; --meH: 102px;
-      --bs: min(calc(100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - 20px), calc(100vw - var(--side) - 52px));
+      --side: clamp(270px, 34vw, 400px); --oppH: 102px; --meH: 50px; --abH: 60px;
+      --bs: min(calc(100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - var(--abH) - 30px), calc(100vw - var(--side) - 52px));
       gap: 10px 22px; padding: 16px; align-content: center;
       grid-template-columns: var(--bs) var(--side);
-      grid-template-rows: auto auto auto;
-      grid-template-areas: 'opp side' 'board side' 'me side';
-      height: calc(var(--bs) + var(--oppH) + var(--meH) + 52px); min-height: 0;
+      grid-template-rows: auto auto auto auto;
+      grid-template-areas: 'opp side' 'board side' 'me side' 'abil side';
+      height: calc(var(--bs) + var(--oppH) + var(--meH) + var(--abH) + 62px); min-height: 0;
     }
+    .a-me { margin-bottom: -4px; } /* Leiste und Fähigkeiten gehören zusammen */
     .game.mirror { --oppH: 50px; }
-    .a-opp, .a-me, .a-moves, .a-actions, .a-cards { padding: 0; }
+    .a-opp, .a-me, .a-abil, .a-moves, .a-actions, .a-cards { padding: 0; }
     .a-side { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
     /* Eröffnungszeile und Zugliste teilen sich die Höhe: die Liste nimmt den Rest, damit die Zugnavigation unten sichtbar bleibt */
     .a-moves { flex: 1 1 0; min-height: 48px; display: flex; flex-direction: column; overflow: hidden; }
@@ -727,21 +694,20 @@
   /* Sehr flaches Querformat (z. B. 844×390): Brett volle Höhe, Leisten und Chips beider Seiten in der Seitenspalte */
   @media (min-width: 640px) and (orientation: landscape) and (max-height: 519px) {
     .game {
-      --side: clamp(270px, 40vw, 420px); --oppH: 50px; --meH: 50px;
+      --side: clamp(270px, 40vw, 420px); --oppH: 50px; --meH: 50px; --abH: 50px;
       --bs: min(calc(100dvh - var(--bar) - 16px), calc(100vw - var(--side) - 40px));
       gap: 6px 14px; padding: 8px 12px; align-content: center;
       grid-template-columns: var(--bs) var(--side);
-      grid-template-rows: auto minmax(0, 1fr) auto;
-      grid-template-areas: 'board opp' 'board side' 'board me';
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      grid-template-areas: 'board opp' 'board side' 'board me' 'board abil';
       height: calc(var(--bs) + 16px); min-height: 0;
     }
-    .a-opp, .a-me, .a-moves, .a-actions, .a-cards { padding: 0; }
+    .a-opp, .a-me, .a-abil, .a-moves, .a-actions, .a-cards { padding: 0; }
     .a-side { grid-area: side; display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; overflow: auto; }
     .a-moves { flex: none; max-height: 72px; overflow: auto; }
     .a-actions, .a-cards { flex: none; }
-    .opp-flat, .own-chips { display: block; }
+    .opp-flat { display: block; }
     .oc { display: none; }
-    .tx small { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .btn { min-height: 32px; font-size: var(--fs-13); padding: 0 8px; }
   }
 

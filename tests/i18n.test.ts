@@ -392,4 +392,15 @@ test('Ladung im Singular bei 1 (Befund K9: „1 Ladungen“)', () => {
   assert.equal(evoProgressText(0, 2, 3, 'en'), '0 of 2 evolved · 3 charges');
 });
 
+// Englisch darf nicht versehentlich den deutschen Text tragen (z. B. stand „Kartenkurs“ als Titel im englischen Kartenkurs).
+// Erlaubt sind nur Namen und Wörter, die in beiden Sprachen gleich sind.
+test('EN-Texte sind übersetzt (gleich wie DE nur bei Namen und gleichen Wörtern)', () => {
+  const same = new Set(['brand', 'title', 'hubOptional', 'homeChampPlural', 'formatLabel', 'startPos960', 'modeRushTitle', 'rushTitle', 'rushStart',
+    'slotEvo', 'slotChamp', 'settingVibrate', 'anaCardChamp', 'anaCardEvo']);
+  const de = DICT.de as Record<string, string>, en = DICT.en as Record<string, string>;
+  const bad = Object.keys(de).filter((k) => !same.has(k) && de[k] === en[k] && /[a-zäöüß]{4,}/i.test(de[k]));
+  assert.deepEqual(bad, []);
+  assert.equal(DICT.en.tutorialTitle, 'Card course');
+});
+
 console.log(count + ' i18n-Tests bestanden');

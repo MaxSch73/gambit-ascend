@@ -1,20 +1,25 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Board from './Board.svelte';
+  import AbilityBar from './AbilityBar.svelte';
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
-  import { inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
+  import { evolved, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
   import { BASICS_TASKS, lessonStartingWith } from './lib/basics';
   import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, type CardSlot, type Puzzle } from './lib/puzzles';
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, rushOrder } from './lib/rushPuzzles';
   import { readBasicsSolved, readDaily, readRushBest, readSolved, recordPuzzleSolved, recordRushBest, type Daily } from './lib/progress';
-  import { cardInfo } from './lib/cards';
+  import { cardInfo, deployPlan, deployTargets, type CardSlot as Slot } from './lib/cards';
+  import { COACH_STEPS, cardUsed, coachPhase, coachRows, coachText } from './lib/coach';
   import { markStep } from './lib/onboarding.svelte';
   import { app } from './lib/session.svelte';
   import { abilityClick, abilityHint, gameEvents, lastActionKind, puzzleTitle, selection } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
   import {
+    pieceName,
     puzzleProgressText,
     t,
+    tapMarkedText,
   } from './lib/i18n';
   import { play as sfx } from './lib/sound';
 
@@ -61,6 +66,10 @@
   let hoverAbil = $state<'hero' | 'champ' | null>(null);
   let showHint = $state(false);
   let feedback = $state<'idle' | 'wrong' | 'replying' | 'solved'>('idle');
+  /** Eigene, angenommene Aktionen dieser Aufgabe (Kartenkurs: ist die Karte schon benutzt?). */
+  let mine = $state<Action[]>([]);
+  let deployMark = $state<{ slot: 'hero' | 'champ'; squares: number[]; kind: Kind } | null>(null);
+  let spot = $state<{ slot: Slot; squares: number[] } | null>(null);
   let replyTimer: ReturnType<typeof setTimeout> | undefined;
 
   const tr = $derived(t(prefs.lang));
@@ -118,6 +127,9 @@
     hoverAbil = null;
     showHint = false;
     feedback = 'idle';
+    mine = [];
+    deployMark = null;
+    spot = null;
   }
 
   function resetCurrent() {
@@ -196,6 +208,7 @@
     }
 
     const next = r.after;
+    mine = [...mine, a];
     gameEvents(s, next).forEach((e, i) => sfx(e, i * 0.08));
     s = next;
     sel = null;
@@ -243,6 +256,46 @@
   }
 
   const activeMeta = $derived(cardMeta(puzzle.slot, puzzle.kind));
+
+  // ---------- Fähigkeiten unter dem Brett (wie in der Partie) ----------
+  const side = $derived(puzzle.setup.turn);
+  $effect(() => { void s; deployMark = null; });
+  // Nach „Einsetzen“ mit mehreren Figuren: Antippen einer markierten Figur startet die Fähigkeit gleich mit
+  $effect(() => {
+    if (sel === null) return;
+    const m = untrack(() => deployMark);
+    deployMark = null;
+    if (!m || !m.squares.includes(sel)) return;
+    const from = sel;
+    const acts = untrack(() => legal).filter((x) => x.t === m.slot && x.from === from);
+    if (acts.length) untrack(() => useAbility(acts, m.slot));
+  });
+  function deploy(slot: 'hero' | 'champ') {
+    abil = null;
+    if (!canAct) return;
+    const plan = deployPlan(s, side, slot, legal);
+    if (!plan) return;
+    if ('mark' in plan) { sel = null; deployMark = { slot, squares: plan.mark, kind: plan.kind }; return; }
+    sel = plan.from;
+    useAbility(plan.acts, slot);
+  }
+
+  // ---------- Kartenkurs: Schritt-Anleitung (src/lib/coach.ts) ----------
+  const coachOn = $derived(mode === 'tutorial' && !intro && !puzzle.generic);
+  const cardPiece = $derived(pieceName(puzzle.kind, prefs.lang));
+  /** Figuren, mit denen die Karte jetzt geht: Evolution nur entwickelte, Held/Champion nur mit möglicher Aktion. */
+  const cardSquares = $derived.by(() => {
+    if (puzzle.slot === 'evo') return s.board.flatMap((p, i) => (p && p.c === side && p.k === puzzle.kind && evolved(s, p) ? [i] : []));
+    return deployTargets(s, side, puzzle.slot, legal)?.squares ?? [];
+  });
+  const phase = $derived(coachPhase(puzzle.slot, {
+    selIsCardPiece: sel !== null && cardSquares.includes(sel),
+    aiming: abil !== null,
+    used: cardUsed(puzzle.slot, mine, stepIdx > 0),
+  }));
+  const coach = $derived(coachRows(puzzle.slot, phase, feedback === 'solved'));
+  // Am Anfang die richtige Figur auf dem Brett hervorheben, bis sie gewählt ist
+  const boardSpot = $derived(spot ?? deployMark ?? (coachOn && canAct && phase === 0 && cardSquares.length ? { slot: puzzle.slot, squares: cardSquares } : null));
 </script>
 
 <svelte:window onkeydown={onWindowKey} />
@@ -313,7 +366,54 @@
         {evoMoves}
         {preview}
         {lastKind}
+        spot={boardSpot}
       />
+      {#if intro && (mode === 'tutorial' || mode === 'basics')}
+        <!-- Einführung groß und mittig über dem Brett, nicht klein in der Seitenspalte -->
+        <div class="intro-ov">
+          {#if mode === 'basics'}
+            {@const lesson = lessonStartingWith(puzzle.id)}
+            {#if lesson}
+              <div class="intro-card" role="dialog" aria-modal="false" aria-labelledby="intro-h">
+                <span class="intro-step tnum">{tr.basicsTitle} · {tr.tutorialStep} {activeIdx + 1} / {list.length}</span>
+                <h2 id="intro-h">{lesson.title[prefs.lang]}</h2>
+                <p class="intro-text">{lesson.intro[prefs.lang]}</p>
+                <button type="button" class="btn primary big" onclick={() => (intro = false)}>{tr.tutorialTry} <span class="bic"><Icon name="next" /></span></button>
+              </div>
+            {/if}
+          {:else}
+            <div class="intro-card {puzzle.slot}" role="dialog" aria-modal="false" aria-labelledby="intro-h">
+              <span class="intro-step tnum">{tr.tutorialOf.replace('{n}', String(activeIdx + 1)).replace('{total}', String(list.length))}</span>
+              <div class="intro-prog" aria-hidden="true">{#each list as p, i}<i class:d={solvedIds.includes(p.id)} class:c={i === activeIdx}></i>{/each}</div>
+              <div class="intro-diagram"><CardDiagram slot={puzzle.slot} kind={puzzle.kind} color={puzzle.setup.turn} size={132} /></div>
+              <h2 id="intro-h">{activeMeta.name}</h2>
+              <p class="intro-sub"><span class="ic"><Icon name={slotIcon(puzzle.slot)} /></span>{slotLabel(puzzle.slot)} · {cardPiece}</p>
+              <p class="intro-text">{activeMeta.text}</p>
+              <button type="button" class="btn primary big" onclick={() => (intro = false)}>{tr.tutorialTry} <span class="bic"><Icon name="next" /></span></button>
+            </div>
+          {/if}
+        </div>
+      {/if}
+      {#if !intro && !(mode === 'rush' && (rushEnd === 0 || rushOver))}
+        <div class="abar">
+          <AbilityBar
+            {s}
+            c={side}
+            name={side === 'w' ? tr.white : tr.black}
+            {legal}
+            {canAct}
+            {abil}
+            heroHere={canAct && heroHere.length > 0}
+            champHere={canAct && champHere.length > 0}
+            {aimText}
+            onuse={deploy}
+            onhere={(slot) => useAbility(slot === 'hero' ? heroHere : champHere, slot)}
+            oncancel={() => (abil = null)}
+            onspot={(x) => (spot = x)}
+            onhover={(x) => (hoverAbil = x)}
+          />
+        </div>
+      {/if}
     </div>
 
     <aside class="side">
@@ -328,28 +428,8 @@
           {/if}
           <button type="button" class="btn primary next-btn" onclick={startRush}>{rushOver ? tr.rushAgain : tr.rushStart}</button>
         </div>
-      {:else if intro && mode === 'basics'}
-        {@const lesson = lessonStartingWith(puzzle.id)}
-        {#if lesson}
-          <div class="card-box mode-box">
-            <span class="slot-row"><span class="slot-name">{tr.basicsTitle}</span><span class="card-sub tnum">{tr.tutorialStep} {activeIdx + 1} / {list.length}</span></span>
-            <h2>{lesson.title[prefs.lang]}</h2>
-            <p class="card-rule">{lesson.intro[prefs.lang]}</p>
-            <button type="button" class="btn primary next-btn" onclick={() => (intro = false)}>{tr.tutorialTry}</button>
-          </div>
-        {/if}
-      {:else if intro}
-        <div class="card-box {puzzle.slot} mode-box">
-          <span class="slot-row">
-            <span class="ic"><Icon name={slotIcon(puzzle.slot)} /></span>
-            <span class="slot-name">{slotLabel(puzzle.slot)}</span>
-            <span class="card-sub tnum">{tr.tutorialStep} {activeIdx + 1} / {list.length}</span>
-          </span>
-          <div class="intro-diagram"><CardDiagram slot={puzzle.slot} kind={puzzle.kind} color={puzzle.setup.turn} size={140} /></div>
-          <h2>{activeMeta.name}</h2>
-          <p class="card-rule">{activeMeta.text}</p>
-          <button type="button" class="btn primary next-btn" onclick={() => (intro = false)}>{tr.tutorialTry}</button>
-        </div>
+      {:else if intro && (mode === 'tutorial' || mode === 'basics')}
+        <!-- Einführung liegt über dem Brett -->
       {:else if puzzle.generic}
         <div class="card-box">
           <h2>{shownTitle}</h2>
@@ -374,50 +454,30 @@
             <h2>{shownTitle}</h2>
           </div>
         </div>
-        <p class="prompt">{puzzle.prompt[prefs.lang]}</p>
+        {#if coachOn}<span class="task-lbl">{tr.coachTask}</span>{/if}
+        <p class="prompt" class:big={coachOn}>{puzzle.prompt[prefs.lang]}</p>
+        {#if coachOn}
+          <div class="coach">
+            <span class="task-lbl">{tr.coachTitle}</span>
+            <ol>
+              {#each COACH_STEPS[puzzle.slot] as key, i}
+                {@const r = coach.rows[i]}
+                <li class:done={r.done} class:active={r.active} aria-current={r.active ? 'step' : undefined}>
+                  <span class="num" aria-hidden="true">{#if r.done}<Icon name="check" />{:else}{i + 1}{/if}</span>
+                  <span>{coachText(tr[key], activeMeta.name, cardPiece)}</span>
+                </li>
+              {/each}
+            </ol>
+            {#if coach.finishing}<p class="coach-fin" role="status">{tr.coachFinish}</p>{/if}
+          </div>
+        {/if}
         <p class="card-rule">{activeMeta.text}</p>
       </div>
       {/if}
 
       <div class="abil">
-        {#if abil}
-          <p class="aim" class:hero={abil === 'hero'} class:champ={abil === 'champ'}>
-            <span class="aim-msg">{aimText}</span>
-            <button type="button" class="txt" onclick={() => (abil = null)}>
-              {tr.cancel} <kbd>Esc</kbd>
-            </button>
-          </p>
-        {:else if canAct && selKind && (heroHere.length || champHere.length)}
-          {#if heroHere.length}
-            {@const h = cardInfo('hero', selKind, prefs.lang)}
-            <button
-              type="button"
-              class="ab hero"
-              onclick={() => useAbility(heroHere, 'hero')}
-              onmouseenter={() => (hoverAbil = 'hero')}
-              onmouseleave={() => (hoverAbil = null)}
-              onfocus={() => (hoverAbil = 'hero')}
-              onblur={() => (hoverAbil = null)}
-            >
-              <span class="ic"><Icon name="diamond" /></span>
-              <span class="tx"><b>{h.name}</b><small>{h.text}</small></span>
-            </button>
-          {/if}
-          {#if champHere.length}
-            {@const c = cardInfo('champ', selKind, prefs.lang)}
-            <button
-              type="button"
-              class="ab champ"
-              onclick={() => useAbility(champHere, 'champ')}
-              onmouseenter={() => (hoverAbil = 'champ')}
-              onmouseleave={() => (hoverAbil = null)}
-              onfocus={() => (hoverAbil = 'champ')}
-              onblur={() => (hoverAbil = null)}
-            >
-              <span class="ic"><Icon name="crown" /></span>
-              <span class="tx"><b>{c.name}</b><small>{c.text} {c.cost}</small></span>
-            </button>
-          {/if}
+        {#if deployMark}
+          <p class="ab-hint" role="status">{tapMarkedText(deployMark.kind, prefs.lang)}</p>
         {:else if hintMsg}
           <p class="ab-hint" role="status">{hintMsg}</p>
         {:else if check && canAct}
@@ -543,7 +603,56 @@
     display: grid; gap: 14px; justify-content: center;
     grid-template-columns: var(--bs);
   }
-  .board-col { width: var(--bs); }
+  .board-col { width: var(--bs); position: relative; display: grid; gap: 8px; align-content: start; }
+  .abar { min-width: 0; }
+
+  /* Einführung einer Karte: groß über dem Brett */
+  .intro-ov {
+    position: absolute; inset: 0 0 auto 0; aspect-ratio: 1; display: grid; place-items: center; padding: 16px; box-sizing: border-box; z-index: 5;
+    background: rgb(var(--black-rgb) / .55); backdrop-filter: blur(3px); border-radius: var(--r-s); overflow: auto;
+  }
+  .intro-card {
+    --c: var(--line); --hi: var(--ink);
+    width: min(440px, 100%); box-sizing: border-box; display: grid; gap: 10px; justify-items: center; text-align: center;
+    padding: 22px 24px 24px; border-radius: var(--r-l); background: var(--panel); border: 2px solid var(--c);
+    box-shadow: 0 18px 48px rgb(var(--black-rgb) / .5); animation: intro-in var(--dur-l) var(--ease) both;
+  }
+  .intro-card.evo { --c: var(--evo); --hi: var(--evo-hi); }
+  .intro-card.hero { --c: var(--hero); --hi: var(--hero-hi); }
+  .intro-card.champ { --c: var(--champ); --hi: var(--champ-hi); }
+  @keyframes intro-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+  :global(.no-motion) .intro-card { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .intro-card { animation: none; } }
+  .intro-step { font-size: var(--fs-13); color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+  .intro-prog { display: flex; gap: 4px; width: 100%; max-width: 260px; }
+  .intro-prog i { flex: 1; height: 5px; border-radius: var(--r-pill); background: var(--line); }
+  .intro-prog i.d { background: color-mix(in srgb, var(--hi) 55%, var(--line)); }
+  .intro-prog i.c { background: var(--hi); }
+  .intro-diagram { padding: 4px 0; }
+  .intro-card h2 { margin: 0; font: 400 var(--fs-26)/1.15 var(--display); }
+  .intro-sub { margin: -4px 0 0; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-14); font-weight: 600; color: var(--hi); }
+  .intro-sub .ic { width: 13px; height: 13px; }
+  .intro-text { margin: 0; font-size: var(--fs-16); line-height: 1.5; color: var(--ink-2); max-width: 36ch; }
+  .btn.big { min-height: 48px; padding: 0 26px; font-size: var(--fs-16); margin-top: 4px; }
+
+  /* Kartenkurs: Aufgabe und Schritte */
+  .task-lbl { font: 700 var(--fs-12) var(--ui); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .prompt.big { font-size: var(--fs-16); line-height: 1.5; }
+  .coach { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-m); background: rgb(var(--black-rgb) / .18); border: 1px solid var(--line); }
+  .coach ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .coach li { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-14); line-height: 1.42; color: var(--muted); transition: color var(--dur-s) var(--ease); }
+  .coach li.active { color: var(--ink); font-weight: 600; }
+  .coach li.done { color: var(--muted); }
+  .num {
+    flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; box-sizing: border-box;
+    border: 1.5px solid var(--line); font: 700 var(--fs-12) var(--ui); color: var(--muted);
+  }
+  .num :global(svg) { width: 13px; height: 13px; }
+  .coach li.active .num { border-color: var(--evo-hi); background: var(--evo); color: var(--on-evo); }
+  .card-box.hero .coach li.active .num { border-color: var(--hero-hi); background: var(--hero); color: var(--on-mech); }
+  .card-box.champ .coach li.active .num { border-color: var(--champ-hi); background: var(--champ); color: var(--on-mech); }
+  .coach li.done .num { border-color: var(--ok); background: var(--ok); color: var(--on-ok); }
+  .coach-fin { margin: 0; font-size: var(--fs-14); font-weight: 600; color: var(--ok); }
   .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
   .card-box {
@@ -577,32 +686,6 @@
   }
 
   .abil { display: grid; gap: 6px; min-width: 0; }
-  .aim {
-    margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 8px 10px; border-radius: var(--r-s); border: 1px solid; font-size: var(--fs-14); line-height: 1.35;
-  }
-  .aim.hero { border-color: var(--hero-hi); background: rgb(var(--hero-rgb) / .12); }
-  .aim.champ { border-color: var(--champ-hi); background: rgb(var(--champ-rgb) / .14); }
-  .aim-msg { min-width: 0; }
-  .txt {
-    border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 0;
-    font-size: var(--fs-13); white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 4px;
-  }
-  .txt:hover { color: var(--ink); }
-  kbd { font: 500 var(--fs-12) var(--ui); border: 1px solid var(--line); border-radius: var(--r-xs); padding: 1px 4px; }
-
-  .ab {
-    display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
-    padding: 8px 10px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--line); cursor: pointer;
-    transition: background-color var(--dur-s) var(--ease);
-  }
-  .ab:hover { background: var(--panel-2); }
-  .ab .ic { width: 14px; height: 14px; margin-top: 3px; flex: none; }
-  .ab.hero { border-color: color-mix(in srgb, var(--hero-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .ab.hero .ic { color: var(--hero-hi); }
-  .ab.champ { border-color: color-mix(in srgb, var(--champ-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .ab.champ .ic { color: var(--champ-hi); }
-  .tx { display: grid; gap: 1px; min-width: 0; }
-  .tx b { font-weight: 600; font-size: var(--fs-15); line-height: 1.25; }
-  .tx small { color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
   .ab-hint { margin: 0; color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
   .status-check { margin: 0; color: var(--danger-ink); font-size: var(--fs-14); font-weight: 600; }
 
@@ -646,7 +729,7 @@
   @media (min-width: 780px) {
     .workspace {
       --side: clamp(300px, 36vw, 370px);
-      --bs: min(calc(100dvh - var(--bar) - 150px), calc(100vw - var(--side) - 56px), 900px);
+      --bs: min(calc(100dvh - var(--bar) - 214px), calc(100vw - var(--side) - 56px), 900px); /* darunter die Fähigkeiten-Leiste */
       grid-template-columns: var(--bs) var(--side);
       gap: 18px;
       align-items: start;
@@ -662,12 +745,12 @@
   @media (max-width: 480px) {
     .pz-page { padding: 10px 10px 20px; }
     .workspace { --bs: 100%; }
-    .aim kbd { display: none; }
     /* Chips umbrechen statt abzuschneiden; Brett randlos in voller Breite */
     .strip { flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; }
     .pill { flex: 0 1 auto; min-width: 0; min-height: 30px; padding: 0 8px; }
     .pill .pn { overflow: hidden; text-overflow: ellipsis; }
     .board-col { margin-inline: -24px; width: auto; } /* main 14 px + pz-page 10 px */
+    .abar { padding-inline: 10px; }
     .ctl .btn { padding: 0 8px; }
     .strip { order: 1; }
   }
