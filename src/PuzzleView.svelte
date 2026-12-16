@@ -268,7 +268,8 @@
     if (!m || !m.squares.includes(sel)) return;
     const from = sel;
     const acts = untrack(() => legal).filter((x) => x.t === m.slot && x.from === from);
-    if (acts.length) untrack(() => useAbility(acts, m.slot));
+    // Held ohne Ziel nicht sofort auslösen: nur wählen, erst der Knopf „Einsetzen“ spielt ihn
+    if (acts.length && !('act' in abilityClick(acts, m.slot, null))) untrack(() => useAbility(acts, m.slot));
   });
   function deploy(slot: 'hero' | 'champ') {
     abil = null;
@@ -277,7 +278,7 @@
     if (!plan) return;
     if ('mark' in plan) { sel = null; deployMark = { slot, squares: plan.mark, kind: plan.kind }; return; }
     sel = plan.from;
-    useAbility(plan.acts, slot);
+    if (!('act' in abilityClick(plan.acts, slot, null))) useAbility(plan.acts, slot); // Held ohne Ziel: erst der zweite Klick spielt ihn
   }
 
   // ---------- Kartenkurs: Schritt-Anleitung (src/lib/coach.ts) ----------

@@ -99,7 +99,7 @@ Kleinkram: totes CSS in `Lobby.svelte` (`.fmt-note b`), `Game.svelte` und `Puzzl
 
 ### Offen (nicht in dieser Runde)
 
-- Hauptbundle 434 kB (144 kB gzip); Bildschirme wie Analyse, Statistik und Kampagne ließen sich per `import()` nachladen.
+- Hauptbundle groß (Größe: `npm run build`); Bildschirme wie Analyse, Statistik und Kampagne ließen sich per `import()` nachladen.
 - Einige Abhängigkeiten eine Nebenversion hinter dem Stand (`npm outdated`), `npm audit --omit=dev` ohne Befund.
 - `AccountPanel.svelte` ist nur im Browser prüfbar (Supabase nötig); die Logik dahinter steckt in `accountForm.ts` und ist getestet.
 - Einsetzen mit mehreren möglichen Figuren (Markieren, dann Figur wählen) ist per Unit-Test und im Browser geprüft, nicht im Smoke-Test.

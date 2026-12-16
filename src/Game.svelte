@@ -330,7 +330,8 @@
     if (!m || !m.squares.includes(sel)) return;
     const from = sel;
     const acts = untrack(() => legal).filter((a) => a.t === m.slot && a.from === from);
-    if (acts.length) untrack(() => useAbility(acts, m.slot));
+    // Held ohne Ziel nicht sofort auslösen: nur wählen, erst der Knopf „Einsetzen“ spielt ihn
+    if (acts.length && !('act' in abilityClick(acts, m.slot, null))) untrack(() => useAbility(acts, m.slot));
   });
 
   /** „Einsetzen“ in der Leiste: eine mögliche Figur wird gewählt und die Fähigkeit gestartet, mehrere werden markiert. */
@@ -342,7 +343,7 @@
     if ('mark' in plan) { sel = null; deployMark = { slot, squares: plan.mark, kind: plan.kind }; return; }
     deployMark = null;
     sel = plan.from;
-    useAbility(plan.acts, slot);
+    if (!('act' in abilityClick(plan.acts, slot, null))) useAbility(plan.acts, slot); // Held ohne Ziel: erst der zweite Klick spielt ihn
   }
 
   function useAbility(list: Action[], kind: 'hero' | 'champ') {

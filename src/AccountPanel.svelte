@@ -115,7 +115,6 @@
   });
   /** Tab bleibt im Fenster (aria-modal). */
   function trap(e: KeyboardEvent) {
-    if (e.key === 'Escape') { onclose(); return; }
     if (e.key !== 'Tab' || !panel) return;
     const els = [...panel.querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href], iframe')].filter((x) => x.offsetParent !== null);
     if (!els.length) return;
@@ -159,6 +158,8 @@
     void run(() => withCaptcha((tok) => resetPassword(email.trim(), tok)), tr.accResetSent);
   }
 </script>
+
+<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
 
 <div class="backdrop" role="presentation" onclick={onclose}></div>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
