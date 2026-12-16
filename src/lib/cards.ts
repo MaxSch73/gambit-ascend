@@ -204,3 +204,33 @@ export function railCards(s: State, c: Color, lang: Lang, legal?: readonly Actio
 
   return out;
 }
+
+/** Zustand eines Fähigkeits-Knopfs in der Leiste unter dem Brett (AbilityBar.svelte).
+ *  armed: Zielwahl läuft; here: die gewählte Figur kann sie jetzt; ready: einsetzbar (Figur wird dann gewählt bzw. markiert);
+ *  used: Held verbraucht; wait: gerade nicht möglich (Abklingzeit, kein Ziel, Gegner am Zug). */
+export type AbilityState = 'armed' | 'here' | 'ready' | 'used' | 'wait';
+
+export function abilityState(
+  card: Pick<RailCard, 'slot' | 'canDeploy' | 'off'>,
+  o: { abil: AbilKind | null; heroHere: boolean; champHere: boolean; canAct: boolean },
+): AbilityState {
+  if (card.slot === 'evo') return 'wait';
+  if (o.canAct && o.abil === card.slot) return 'armed';
+  if (o.canAct && (card.slot === 'hero' ? o.heroHere : o.champHere)) return 'here';
+  if (o.canAct && card.canDeploy) return 'ready';
+  return card.off ? 'used' : 'wait';
+}
+
+/** Ein Klick auf „Einsetzen“: bei genau einer Figur die passenden Aktionen dieser Figur (für abilityClick), sonst die Felder zum Markieren. */
+export function deployPlan(
+  s: State,
+  c: Color,
+  slot: AbilKind,
+  legal: readonly Action[],
+): { from: number; acts: Action[] } | { mark: number[]; kind: Kind } | null {
+  const d = deployTargets(s, c, slot, legal);
+  if (!d) return null;
+  if (!d.direct) return { mark: d.squares, kind: d.kind };
+  const from = d.squares[0];
+  return { from, acts: legal.filter((a) => a.t === slot && a.from === from) };
+}

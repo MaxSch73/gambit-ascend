@@ -3,6 +3,7 @@
 // ranked.svelte.ts (Warteschlange, Gerätewechsel) mit rankedLog.ts (Zugprotokoll: signierte Züge); Bildschirme in src/screens/.
 
 import type { AccountErrorKey } from './accountError';
+import type { AccMode } from './accountForm';
 import type { Profile, RankedMatch } from './account.svelte';
 import type { RankedRecord, SeatKeys } from '../core/ranked';
 import { prefs } from './prefs.svelte';
@@ -87,6 +88,10 @@ function readRanked(): RankedState | null {
 export class App {
   screen = $state<Screen>('home');
   showAccount = $state(false);
+  /** Reiter beim Öffnen des Konto-Fensters; null = nach Gerät (accountForm.ts, defaultAccMode). */
+  accountMode = $state<AccMode | null>(null);
+  /** Konto-Fenster öffnen, optional direkt auf „Registrieren“ bzw. „Anmelden“. */
+  openAccount = (mode: AccMode | null = null) => { this.accountMode = mode; this.showAccount = true; };
   showRules = $state(false);
   ranked = $state<RankedState | null>(readRanked());
   /** Laufende gewertete Partie des angemeldeten Spielers (Server-ID) oder null, siehe `refreshOngoing`. */

@@ -1,36 +1,69 @@
 <script lang="ts">
-  import { account, ratingLabel, type AccResult, deleteAccount, downloadMyData, rename, resetPassword, signIn, signInGoogle, signOut, signUp } from './lib/account.svelte';
+  import { untrack } from 'svelte';
+  import {
+    account, accountStartMode, ratingLabel, type AccResult, deleteAccount, downloadMyData, rename, resendConfirm, resetPassword,
+    signIn, signInGoogle, signOut, signUp,
+  } from './lib/account.svelte';
   import { prefs } from './lib/prefs.svelte';
-  import { t } from './lib/i18n';
+  import { DICT, t } from './lib/i18n';
   import { accountErrorKey } from './lib/accountError';
+  import { checkAccountForm, suggestName, NAME_MAX, PW_MIN, type AccField, type AccMode } from './lib/accountForm';
+  import { app } from './lib/session.svelte';
+  import Icon from './lib/Icon.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
 
   const tr = $derived(t(prefs.lang));
-  let mode = $state<'in' | 'up'>('in');
+  // Einstieg gibt den Reiter vor (z. B. „Konto erstellen“), sonst nach Gerät: wer hier noch nie ein Konto hatte, registriert sich meist
+  let mode = $state<AccMode>(untrack(() => app.accountMode) ?? accountStartMode());
   let email = $state('');
   let password = $state('');
-  let name = $state('');
+  let showPw = $state(false);
+  let name = $state(suggestName(untrack(() => app.name), [DICT.de.defaultPlayer, DICT.en.defaultPlayer]));
   let msg = $state<string | null>(null);
   let busy = $state(false);
+  /** Nach erfolgreicher Registrierung ohne Sitzung: Hinweis auf die Bestätigungsmail statt Formular. */
+  let sentTo = $state<string | null>(null);
   let newName = $state('');
   let confirmDelete = $state(false);
-  // Profil kann nach dem Öffnen nachladen (Login im selben Fenster)
+  let tried = $state(false);
+  let touched = $state<Partial<Record<AccField, boolean>>>({});
+  let wasSignedIn = untrack(() => !!account.profile);
+  let welcome = $state(false);
+
+  // Profil kann nach dem Öffnen nachladen (Login im selben Fenster). Nur bei neuem Profilnamen vorbelegen,
+  // nicht bei jeder Eingabe: sonst ließe sich das Feld nicht leeren (es sprang auf den alten Namen zurück).
   $effect(() => {
     const n = account.profile?.name;
-    if (n && !newName) newName = n;
+    if (n) untrack(() => (newName = n));
+  });
+  // Gerade angemeldet bzw. registriert: kurz begrüßen
+  $effect(() => {
+    if (account.profile && !wasSignedIn) { welcome = true; wasSignedIn = true; msg = null; sentTo = null; }
   });
 
-  async function run(fn: () => Promise<AccResult>, okMsg: string | null = null) {
+  const problems = $derived(checkAccountForm(mode, { name, email, password }));
+  const show = (f: AccField) => ((tried || touched[f]) && problems[f] ? tr[problems[f]!] : null);
+  const nameErr = $derived(show('name'));
+  const emailErr = $derived(show('email'));
+  const pwErr = $derived(show('password'));
+  /** Letzter Fehler vom Server: bei „Konto gibt es schon“ direkt zur Anmeldung anbieten. */
+  let lastErr = $state<AccResult | 'thrown'>(null);
+
+  async function run(fn: () => Promise<AccResult>, okMsg: string | null = null): Promise<AccResult | 'thrown'> {
     busy = true;
     msg = null;
+    let err: AccResult | 'thrown' = null;
     try {
-      const err = await fn();
+      err = await fn();
       msg = err === 'confirm' ? tr.accConfirmMail : err ? tr[err] : okMsg;
     } catch (e) {
+      err = 'thrown';
       msg = tr[accountErrorKey(e)];
     }
     busy = false;
+    lastErr = err;
+    return err;
   }
 
   // Captcha (Cloudflare Turnstile) nur, wenn ein Site-Key eingetragen ist; Einrichtung in docs/ONLINE.md
@@ -45,9 +78,10 @@
   $effect(() => {
     const box = captchaBox;
     if (!SITEKEY || !box) return;
+    const lang = prefs.lang;
     const show = () => {
       widget = ts()!.render(box, {
-        sitekey: SITEKEY, theme: 'dark', language: prefs.lang,
+        sitekey: SITEKEY, theme: 'dark', language: lang,
         callback: (tok: string) => (captcha = tok), 'expired-callback': () => (captcha = undefined),
       });
     };
@@ -72,21 +106,68 @@
   }
   const needCaptcha = $derived(!!SITEKEY && !captcha);
 
-  function submit(e: SubmitEvent) {
+  let panel = $state<HTMLDivElement | null>(null);
+  // Fokus ins Fenster, beim Schließen zurück zum Auslöser
+  $effect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    queueMicrotask(() => panel?.querySelector<HTMLElement>('input, [role="tab"][aria-selected="true"], button:not(.x)')?.focus());
+    return () => prev?.focus?.();
+  });
+  /** Tab bleibt im Fenster (aria-modal). */
+  function trap(e: KeyboardEvent) {
+    if (e.key === 'Escape') { onclose(); return; }
+    if (e.key !== 'Tab' || !panel) return;
+    const els = [...panel.querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href], iframe')].filter((x) => x.offsetParent !== null);
+    if (!els.length) return;
+    const first = els[0], last = els[els.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
+  function switchMode(m: AccMode) {
+    mode = m;
+    msg = null;
+    lastErr = null;
+    tried = false;
+    touched = {};
+  }
+
+  async function submit(e: SubmitEvent) {
     e.preventDefault();
-    if (mode === 'up') void run(() => withCaptcha((tok) => signUp(email.trim(), password, name.trim(), tok)));
-    else void run(() => withCaptcha((tok) => signIn(email.trim(), password, tok)));
+    tried = true;
+    if (Object.keys(problems).length) {
+      const f = (['name', 'email', 'password'] as AccField[]).find((k) => problems[k]);
+      document.getElementById(`field-${f}`)?.focus();
+      return;
+    }
+    if (mode === 'up') {
+      const addr = email.trim();
+      const r = await run(() => withCaptcha((tok) => signUp(addr, password, name.trim(), tok)));
+      if (r === 'confirm') { sentTo = addr; msg = null; password = ''; }
+    } else {
+      await run(() => withCaptcha((tok) => signIn(email.trim(), password, tok)));
+    }
+  }
+
+  function forgot() {
+    touched = { ...touched, email: true };
+    if (problems.email) {
+      msg = tr.accForgotNeedMail;
+      document.getElementById('field-email')?.focus();
+      return;
+    }
+    void run(() => withCaptcha((tok) => resetPassword(email.trim(), tok)), tr.accResetSent);
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
-
 <div class="backdrop" role="presentation" onclick={onclose}></div>
-<div class="panel" role="dialog" aria-modal="true" aria-label={tr.accTitle}>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="panel" role="dialog" aria-modal="true" aria-labelledby="acc-h" bind:this={panel} onkeydown={trap} tabindex="-1">
   <button type="button" class="x" aria-label={tr.close} onclick={onclose}>×</button>
   {#if account.profile}
     {@const p = account.profile}
-    <h2>{p.name}</h2>
+    {#if welcome}<p class="welcome" role="status">{tr.accWelcome.replace('{name}', p.name)}</p>{/if}
+    <h2 id="acc-h">{p.name}</h2>
     <p class="muted">{account.email}</p>
     <div class="stats tnum">
       <div><b title={tr.ratingProvisional}>{ratingLabel(p, tr.ratingProvisionalWord)}</b><small>{tr.onlineScore}</small></div>
@@ -94,10 +175,10 @@
       <div><b>{p.wins} / {p.draws} / {p.losses}</b><small>{tr.accWdl}</small></div>
     </div>
     <form class="row" onsubmit={(e) => { e.preventDefault(); void run(() => rename(newName.trim()), tr.accSaved); }}>
-      <input bind:value={newName} minlength="2" maxlength="20" aria-label={tr.yourName} />
+      <input bind:value={newName} minlength="2" maxlength={NAME_MAX} aria-label={tr.yourName} />
       <button type="submit" class="ghost" disabled={busy || newName.trim().length < 2}>{tr.accRename}</button>
     </form>
-    <button type="button" class="ghost" onclick={() => void signOut()}>{tr.accSignOut}</button>
+    <button type="button" class="ghost" onclick={() => void run(async () => (await signOut(), null))}>{tr.accSignOut}</button>
     <button type="button" class="ghost" disabled={busy} onclick={() => void run(downloadMyData)}>{tr.accExport}</button>
     {#if confirmDelete}
       <p class="muted">{tr.accDeleteAsk}</p>
@@ -108,30 +189,70 @@
     {:else}
       <button type="button" class="txt" onclick={() => (confirmDelete = true)}>{tr.accDelete}</button>
     {/if}
+  {:else if sentTo}
+    <!-- Registrierung angenommen, Konto wartet auf die Bestätigung per Mail -->
+    <div class="sent">
+      <span class="sent-ic" aria-hidden="true"><Icon name="check" /></span>
+      <h2 id="acc-h">{tr.accMailTitle}</h2>
+      <p>{tr.accMailSent.replace('{email}', sentTo)}</p>
+      <p class="muted">{tr.accMailSpam}</p>
+    </div>
+    <button type="button" class="ghost" disabled={busy || needCaptcha} onclick={() => void run(() => withCaptcha((tok) => resendConfirm(sentTo!, tok)), tr.accResent)}>{tr.accResend}</button>
+    {#if SITEKEY}<div class="captcha" bind:this={captchaBox}></div>{/if}
+    <button type="button" class="txt" onclick={() => { sentTo = null; switchMode('in'); }}>{tr.accBackToSignIn}</button>
   {:else}
-    <h2>{mode === 'in' ? tr.accSignIn : tr.accSignUp}</h2>
-    <p class="muted">{tr.accWhy}</p>
+    <div class="tabs" role="tablist" aria-label={tr.accTabsAria}>
+      <button type="button" role="tab" id="tab-up" aria-selected={mode === 'up'} aria-controls="acc-form" onclick={() => switchMode('up')}>{tr.accSignUp}</button>
+      <button type="button" role="tab" id="tab-in" aria-selected={mode === 'in'} aria-controls="acc-form" onclick={() => switchMode('in')}>{tr.accSignIn}</button>
+    </div>
+    <h2 id="acc-h">{mode === 'up' ? tr.accUpTitle : tr.accInTitle}</h2>
+    {#if mode === 'up'}
+      <ul class="perks">
+        <li><span class="pi"><Icon name="check" /></span>{tr.accPerk1}</li>
+        <li><span class="pi"><Icon name="check" /></span>{tr.accPerk2}</li>
+        <li><span class="pi"><Icon name="check" /></span>{tr.accPerk3}</li>
+      </ul>
+    {:else}
+      <p class="muted">{tr.accWhy}</p>
+    {/if}
     {#if GOOGLE}
       <button type="button" class="google" disabled={busy} onclick={() => void run(signInGoogle)}>{tr.accGoogle}</button>
       <div class="or"><span>{tr.accOr}</span></div>
     {/if}
-    <form onsubmit={submit}>
+    <div id="acc-form" role="tabpanel" aria-labelledby={mode === 'up' ? 'tab-up' : 'tab-in'}>
+    <form onsubmit={submit} novalidate>
       {#if mode === 'up'}
-        <label>{tr.yourName}<input bind:value={name} required minlength="2" maxlength="20" autocomplete="nickname" /></label>
+        <label for="field-name">{tr.yourName}</label>
+        <input id="field-name" bind:value={name} maxlength={NAME_MAX} autocomplete="nickname" aria-invalid={!!nameErr} aria-describedby="acc-name-d"
+          onblur={() => (touched = { ...touched, name: true })} />
+        <small id="acc-name-d" class:err={!!nameErr}>{nameErr ?? tr.accNameHint}</small>
       {/if}
-      <label>{tr.accEmail}<input type="email" bind:value={email} required autocomplete="email" /></label>
-      <label>{tr.accPassword}<input type="password" bind:value={password} required minlength="6" autocomplete={mode === 'up' ? 'new-password' : 'current-password'} /></label>
-      {#if SITEKEY}<div class="captcha" bind:this={captchaBox}></div>{/if}
-      <button type="submit" class="primary" disabled={busy || needCaptcha}>{mode === 'in' ? tr.accSignIn : tr.accSignUp}</button>
-    </form>
-    <div class="links">
-      <button type="button" class="txt" onclick={() => { mode = mode === 'in' ? 'up' : 'in'; msg = null; }}>
-        {mode === 'in' ? tr.accToSignUp : tr.accToSignIn}
-      </button>
+      <label for="field-email">{tr.accEmail}</label>
+      <input id="field-email" type="email" bind:value={email} autocomplete="email" inputmode="email" aria-invalid={!!emailErr} aria-describedby={emailErr ? 'acc-email-d' : undefined}
+        onblur={() => (touched = { ...touched, email: !!email })} />
+      {#if emailErr}<small id="acc-email-d" class="err">{emailErr}</small>{/if}
+      <label for="field-password">{tr.accPassword}</label>
+      <div class="pw">
+        <input id="field-password" type={showPw ? 'text' : 'password'} bind:value={password} minlength={mode === 'up' ? PW_MIN : undefined}
+          autocomplete={mode === 'up' ? 'new-password' : 'current-password'} aria-invalid={!!pwErr} aria-describedby={mode === 'up' || pwErr ? 'acc-pw-d' : undefined}
+          onblur={() => (touched = { ...touched, password: !!password })} />
+        <button type="button" class="eye" class:on={showPw} aria-pressed={showPw} aria-label={tr.accShowPw} title={showPw ? tr.accHidePw : tr.accShowPw} onclick={() => (showPw = !showPw)}>
+          <Icon name="eye" />
+        </button>
+      </div>
+      {#if pwErr}<small id="acc-pw-d" class="err">{pwErr}</small>
+      {:else if mode === 'up'}<small id="acc-pw-d" class:ok={password.length >= PW_MIN}>{tr.accPwHint}</small>{/if}
       {#if mode === 'in'}
-        <button type="button" class="txt" disabled={!email.includes('@') || busy || needCaptcha} onclick={() => void run(() => withCaptcha((tok) => resetPassword(email.trim(), tok)), tr.accResetSent)}>{tr.accForgot}</button>
+        <button type="button" class="txt forgot" disabled={busy || needCaptcha} onclick={forgot}>{tr.accForgot}</button>
       {/if}
+      {#if SITEKEY}<div class="captcha" bind:this={captchaBox}></div>{/if}
+      <button type="submit" class="primary" disabled={busy || needCaptcha}>{mode === 'in' ? tr.accSignIn : tr.accCreate}</button>
+    </form>
     </div>
+    {#if lastErr === 'accErrExists' && mode === 'up'}
+      <button type="button" class="ghost" onclick={() => switchMode('in')}>{tr.accBackToSignIn}</button>
+    {/if}
+    {#if mode === 'up'}<p class="note">{tr.accNoNeed}</p>{/if}
   {/if}
   {#if msg}<p class="msg" role="status">{msg}</p>{/if}
 </div>
@@ -140,31 +261,70 @@
   .backdrop { position: fixed; inset: 0; background: rgb(var(--black-rgb) / .5); z-index: 40; }
   .panel {
     position: fixed; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: min(400px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto;
-    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-m); padding: 22px; display: grid; gap: 12px;
+    width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); padding: 22px; display: grid; gap: 12px;
   }
+  .panel:focus { outline: none; }
   h2 { margin: 0; font: 400 var(--fs-22)/1.2 var(--display); }
   .muted { color: var(--muted); margin: 0; font-size: var(--fs-14); }
-  .x { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: var(--muted); font-size: var(--fs-22); cursor: pointer; }
-  form { display: grid; gap: 10px; }
+  .x {
+    position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; display: grid; place-items: center;
+    background: none; border: 0; border-radius: var(--r-pill); color: var(--muted); font-size: var(--fs-22); cursor: pointer; padding: 0;
+  }
+  .x:hover { color: var(--ink); background: var(--panel-2); }
+  /* Reiter Registrieren | Anmelden: gleichwertig sichtbar statt kleinem Link unter dem Formular */
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-right: 40px; border-radius: var(--r-pill); background: var(--table, var(--panel-2)); border: 1px solid var(--line); }
+  .tabs button { min-height: 40px; border: 0; border-radius: var(--r-pill); background: none; color: var(--muted); font: 600 var(--fs-14) var(--ui); padding: 0 12px; }
+  .tabs button[aria-selected='true'] { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .tabs button:hover { color: var(--ink); }
+  .perks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-14); }
+  .perks li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.35; }
+  .pi { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--evo-hi); }
+  form { display: grid; gap: 4px; }
   form.row { display: flex; gap: 8px; }
   form.row input { flex: 1; min-width: 0; }
-  label { display: grid; gap: 4px; font-size: var(--fs-13); color: var(--muted); }
-  input { background: var(--table, var(--panel-2)); border: 1px solid var(--line); border-radius: var(--r-s); padding: 9px 11px; font-size: var(--fs-15); color: var(--ink); }
+  label { font-size: var(--fs-13); color: var(--muted); margin-top: 6px; }
+  label:first-child { margin-top: 0; }
+  input {
+    background: var(--table, var(--panel-2)); border: 1px solid var(--line); border-radius: var(--r-s); padding: 11px 12px; min-height: 44px; box-sizing: border-box;
+    font-size: var(--fs-16); color: var(--ink); width: 100%;
+  }
+  input:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 1px; }
+  input[aria-invalid='true'] { border-color: var(--danger); }
+  small { font-size: var(--fs-12); color: var(--muted); line-height: 1.35; }
+  small.err { color: var(--danger-ink); }
+  small.ok { color: var(--ok); }
+  .pw { position: relative; }
+  .pw input { padding-right: 48px; }
+  .eye { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 42px; height: 40px; display: grid; place-items: center; padding: 10px; background: none; border: 0; color: var(--muted); }
+  .eye:hover { color: var(--ink); }
+  .eye.on { color: var(--evo-hi); }
   button { cursor: pointer; border-radius: var(--r-s); padding: 9px 14px; font-size: var(--fs-15); }
-  .primary { background: var(--ink); color: var(--table); border: 0; font-weight: 600; }
-  .ghost { background: none; border: 1px solid var(--line); color: var(--ink); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .primary {
+    margin-top: 10px; min-height: 48px; border: 0; border-radius: var(--r-pill); font: 700 var(--fs-16) var(--ui);
+    background: var(--evo); color: var(--on-evo); box-shadow: 0 3px 0 var(--evo-edge);
+  }
+  .primary:hover:not(:disabled) { filter: brightness(1.05); }
+  .ghost { min-height: 44px; background: none; border: 1px solid var(--line); color: var(--ink); border-radius: var(--r-pill); }
+  .ghost:hover:not(:disabled) { background: var(--panel-2); }
   .danger { background: none; border: 1px solid var(--danger); color: var(--danger-ink); font-weight: 600; }
   div.row { display: flex; gap: 8px; }
-  .google { background: var(--on-mech); color: var(--ink-dark); border: 1px solid var(--line); font-weight: 600; }
+  .google { min-height: 44px; background: var(--on-mech); color: var(--ink-dark); border: 1px solid var(--line); font-weight: 600; border-radius: var(--r-pill); }
   .or { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-12); }
   .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
-  .links { display: flex; justify-content: space-between; gap: 8px; }
-  .txt { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font-size: var(--fs-13); }
+  .txt { background: none; border: 0; padding: 6px 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-size: var(--fs-13); justify-self: start; }
+  .txt:hover:not(:disabled) { color: var(--ink); }
+  .forgot { margin-top: 2px; }
+  .note { margin: 0; font-size: var(--fs-13); color: var(--muted); text-align: center; }
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .stats div { display: grid; text-align: center; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-s); }
   .stats b { font-size: var(--fs-18); }
   .stats small { color: var(--muted); font-size: var(--fs-12); }
   .captcha { min-height: 65px; }
   .msg { margin: 0; font-size: var(--fs-14); color: var(--ink); background: var(--panel-2); padding: 8px 10px; border-radius: var(--r-s); }
+  .welcome { margin: 0 40px 0 0; font-weight: 600; color: var(--evo-hi); }
+  .sent { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 8px 0 4px; }
+  .sent p { margin: 0; line-height: 1.45; }
+  .sent-ic { width: 44px; height: 44px; padding: 11px; box-sizing: border-box; border-radius: 50%; background: var(--ok); color: var(--on-ok); }
 </style>

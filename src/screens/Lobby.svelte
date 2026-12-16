@@ -168,7 +168,6 @@
     margin-top: 14px; padding: 14px 16px; border-radius: var(--r-s);
     background: var(--panel); border: 1px solid var(--line); border-color: color-mix(in srgb, var(--muted) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--muted) 10%, transparent), color-mix(in srgb, var(--muted) 10%, transparent));
   }
-  .fmt-note b { font-size: var(--fs-16); font-weight: 600; }
   .fmt-note p { margin: 4px 0 0; font-size: var(--fs-14); }
   .roombox {
     display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;

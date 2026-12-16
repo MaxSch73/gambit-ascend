@@ -7,7 +7,8 @@ import type { Action, Color, Loadout } from '../core/chess.ts';
 import { parseRecord, parseSeatKeys, type RankedRecord, type SeatKeys } from '../core/ranked.ts';
 import { accountErrorKey, type AccountErrorKey } from './accountError.ts';
 import { needsAccountCheck } from './route.ts';
-import { keysWithPrefix } from './storage.ts';
+import { keysWithPrefix, readText, writeText } from './storage.ts';
+import { HAD_ACCOUNT_KEY, defaultAccMode, type AccMode } from './accountForm.ts';
 
 const URL_ = globalThis.URL; // `URL` ist unten die Projektadresse
 
@@ -58,6 +59,7 @@ async function loadIsAdmin(): Promise<boolean> {
 }
 
 async function setUser(u: { id: string; email?: string } | null | undefined) {
+  if (u) writeText(HAD_ACCOUNT_KEY, '1'); // Konto-Fenster öffnet danach mit „Anmelden“ (accountForm.ts)
   account.userId = u?.id ?? null;
   account.email = u?.email ?? null;
   account.profile = u ? await loadProfile(u.id) : null;
@@ -93,6 +95,15 @@ export async function signUp(email: string, password: string, name: string, capt
   if (error) return accountErrorKey(error);
   return data.session ? null : 'confirm';
 }
+
+/** Bestätigungsmail der Registrierung noch einmal schicken. */
+export async function resendConfirm(email: string, captchaToken?: string): Promise<AccResult> {
+  const { error } = await (await sb()).auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirect(), captchaToken } });
+  return error ? accountErrorKey(error) : null;
+}
+
+/** Reiter, mit dem das Konto-Fenster öffnet, wenn kein Einstieg einen vorgibt. */
+export const accountStartMode = (): AccMode => defaultAccMode(readText(HAD_ACCOUNT_KEY, '') === '1', keysWithPrefix('sb-').length > 0);
 
 export async function signIn(email: string, password: string, captchaToken?: string): Promise<AccResult> {
   const { error } = await (await sb()).auth.signInWithPassword({ email, password, options: { captchaToken } });

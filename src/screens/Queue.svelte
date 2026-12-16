@@ -19,7 +19,8 @@
     <p class="muted">{tr.rankedNeedLogin}</p>
     <div class="page-actions">
       <button type="button" class="btn-ghost" onclick={() => (app.screen = 'home')}>{tr.back}</button>
-      <button type="button" class="btn-primary" onclick={() => (app.showAccount = true)}>{tr.accSignIn}</button>
+      <button type="button" class="btn-ghost" onclick={() => app.openAccount('in')}>{tr.accSignIn}</button>
+      <button type="button" class="btn-primary" onclick={() => app.openAccount('up')}>{tr.accCreate}</button>
     </div>
   {:else}
     <p class="muted rating">{tr.onlineScore} <b class="tnum">{account.profile.rating}</b></p>

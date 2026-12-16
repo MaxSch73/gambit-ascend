@@ -4,7 +4,7 @@ Stand 13.12.2026. Geprüft: alle Bildschirme aus `src/screens/` samt Partie (`sr
 
 Ältere Berichte liegen in `.impeccable/audit/` und `.impeccable/critique/` (nicht im Repo). Was dort noch offen war, steht unten mit der alten Nummer (z. B. „Home F12“).
 
-Status: **behoben** (mit Ort der Änderung) oder **abgelehnt** (mit Begründung). Offen ist nichts; ein neuer Befund kommt mit Nummer hierher.
+Status: **behoben** (mit Ort der Änderung) oder **abgelehnt** (mit Begründung). Offenes steht am Ende des jeweiligen Abschnitts; ein neuer Befund kommt mit Nummer hierher.
 
 ## Technisches Audit
 
@@ -74,3 +74,32 @@ Fuzz-Schleifen über die übrigen Module, jede vorher mit einem absichtlich eing
 Ergebnis: kein neuer Fehler aus den Fuzz-Schleifen. F2 und F3 kamen danach beim Architektur-Umbau heraus (docs/ARCHITEKTUR-KANDIDATEN.md, Kandidaten 6 und 7): F2 deckt die Fuzz-Schleife nicht ab, weil sie nur gültige Slots würfelte; F3 braucht eine Uhr im Raum, die der Raum-Fuzz nicht hatte.
 
 Bewusst kein Fehler: `flag` nimmt eine Zeitüberschreitung auch für die Seite an, deren Uhr gerade ruht, solange ihr weniger als die P2P-Toleranz (4 s) bleibt. Das hält beide Geräte im Wettlauf zwischen letztem Zug und Flagge einig; ohne die Toleranz sähe eine Seite Zeitverlust, die andere eine laufende Partie.
+
+## Audit 16.12.2026 (Technik, Registrierung, Fähigkeiten, Kartenkurs)
+
+Ausgangslage: `tsc` (beide Konfigurationen), `svelte-check` und `npm test` grün, Build ok. Danach Code gelesen (Konto, Warteschlange, Partie, Rätsel) und im Browser bei 1440×900, 375×812 und 360×640 geprüft.
+
+### Fehler
+
+| # | Fehler | Ursache | Regressionstest |
+|---|---|---|---|
+| F6 | Gewertete Partie konnte ungewertet enden: dauerte das Laden der Partie länger als ein Takt der Warteschlange (2 s), lief `enterRanked` für dieselbe Partie ein zweites Mal und registrierte einen zweiten Signaturschlüssel. `register_key` behält per `coalesce` den ersten, die Züge waren dann mit dem falschen Schlüssel signiert. | `poll_queue` liefert bis zu 2 Minuten dieselbe Partie-ID, `enterRanked`/`continueRanked` hatten keine Sperre gegen Wiedereintritt. Jetzt über `singleFlight` (`src/lib/singleFlight.ts`) je Partie-ID genau ein Ablauf. | `tests/singleFlight.test.ts` |
+| F7 | Englische Oberfläche nannte den Kartenkurs „Kartenkurs“. | Fehlende Übersetzung in `i18n.ts`. Jetzt „Card course“; neuer Test: jeder EN-Text unterscheidet sich vom DE-Text (Ausnahmen nur für Marke, Zahlen und gleiche Wörter). | `tests/i18n.test.ts` |
+| F8 | Registrieren: Feldfehler (Name zu kurz, Passwort zu kurz, E-Mail ungültig) kamen erst als Serverfehler nach dem Absenden, ohne Bezug zum Feld; „Passwort vergessen“ war ohne E-Mail stumm gesperrt; Bestätigungsmail konnte nicht erneut geschickt werden. | Keine Prüfung im Client. Jetzt `checkAccountForm` (`src/lib/accountForm.ts`) mit Meldung am Feld, `resendConfirm` in `account.svelte.ts`. | `tests/accountForm.test.ts` |
+
+Kleinkram: totes CSS in `Lobby.svelte` (`.fmt-note b`), `Game.svelte` und `PuzzleView.svelte` (alte Fähigkeitsknöpfe) entfernt.
+
+### Oberfläche
+
+| # | P | Befund | Status |
+|---|---|---|---|
+| U1 | P1 | Registrierung kaum auffindbar: ohne Konto nur ein kleiner Text „Anmelden“ im Kopf, Panel startet im Anmelden-Modus, Vorteile eines Kontos stehen nirgends. | **behoben**: Kopf und Tab-Leiste zeigen eine Pille „Konto erstellen“ (bzw. „Anmelden“, wenn auf dem Gerät schon ein Konto war, `accountStartMode`). Panel mit Reitern Registrieren/Anmelden, drei Vorteilen, Namensvorschlag aus dem lokalen Namen, Passwort anzeigen, Erfolgsseite „Schau in dein Postfach“ mit „Erneut senden“, Fokusfalle und Escape (`AccountPanel.svelte`). Warteschlange ohne Konto: „Konto erstellen“ als Hauptknopf. |
+| U2 | P1 | Fähigkeiten einsetzen stand rechts in der Seitenspalte und sah aus wie eine Infobox; auf dem Handy als kleine Chips unter dem eigenen Namen. | **behoben**: `AbilityBar.svelte` direkt unter dem Brett (Desktop und Handy): Evolution als Ladungsanzeige, Held und Champion als große Knöpfe „Seher einsetzen“. Ein Klick wählt die Figur und startet die Zielwahl; bei mehreren möglichen Figuren werden sie markiert (`deployPlan`/`abilityState` in `cards.ts`). Kartentexte über den Info-Knopf. |
+| U3 | P1 | Kartenkurs: Einführung und Aufgabe klein rechts oben, keine Anleitung, was zu tun ist. | **behoben**: Einführung als Karte über dem Brett mit großem „Ausprobieren“, Fortschrittspunkte; danach „Deine Aufgabe“ mit drei nummerierten Schritten, die sich beim Spielen abhaken (`src/lib/coach.ts`), Kartenfiguren am Brett hervorgehoben, dieselbe Fähigkeiten-Leiste wie in der Partie. |
+
+### Offen (nicht in dieser Runde)
+
+- Hauptbundle 434 kB (144 kB gzip); Bildschirme wie Analyse, Statistik und Kampagne ließen sich per `import()` nachladen.
+- Einige Abhängigkeiten eine Nebenversion hinter dem Stand (`npm outdated`), `npm audit --omit=dev` ohne Befund.
+- `AccountPanel.svelte` ist nur im Browser prüfbar (Supabase nötig); die Logik dahinter steckt in `accountForm.ts` und ist getestet.
+- Einsetzen mit mehreren möglichen Figuren (Markieren, dann Figur wählen) ist per Unit-Test und im Browser geprüft, nicht im Smoke-Test.

@@ -55,10 +55,16 @@ try {
     assert.equal(await boardText(page), afterBot, 'Brett nach Fortsetzen verändert');
     console.log('ok Gesicherte Partie: neu laden und fortsetzen');
 
-    // Partie-Knöpfe: kein „Menü“, Chips unter der eigenen Leiste, Aufgeben und Verlassen nur im Sheet mit Bestätigung
+    // Partie-Knöpfe: kein „Menü“, Fähigkeiten-Leiste direkt unter Brett und eigener Leiste, Aufgeben und Verlassen nur im Sheet mit Bestätigung
     assert.equal(await page.getByRole('button', { name: 'Menü', exact: true }).count(), 0, 'Knopf „Menü“ verlässt die Partie');
     assert.equal(await page.getByRole('button', { name: 'Aufgeben' }).count(), 0, 'Aufgeben liegt noch außerhalb des Sheets');
-    assert.ok(await page.locator('.a-me .oc').count(), 'eigene Chips nicht unter der eigenen Spielerleiste');
+    {
+      const bar = page.getByRole('group', { name: /^Deine Fähigkeiten/ });
+      const [barBox, meBox, boardBox] = [await bar.boundingBox(), await page.locator('.a-me').boundingBox(), await page.locator('.board').boundingBox()];
+      assert.ok(barBox && meBox && boardBox, 'Fähigkeiten-Leiste fehlt');
+      assert.ok(barBox.y >= meBox.y + meBox.height - 1 && barBox.y - (meBox.y + meBox.height) < 24, 'Fähigkeiten-Leiste nicht direkt unter der eigenen Spielerleiste');
+      assert.ok(Math.abs(barBox.x - boardBox.x) < 2 && Math.abs(barBox.width - boardBox.width) < 2, 'Fähigkeiten-Leiste nicht so breit wie das Brett');
+    }
     const more = page.getByRole('button', { name: '⋯ Partie' });
     await more.click();
     const sheet = page.getByRole('dialog', { name: 'Partie' });
@@ -132,16 +138,16 @@ try {
     assert.equal(await page.getByRole('group', { name: 'Wie gut kennst du Schach?' }).count(), 0, 'Frage erscheint beim zweiten Besuch wieder');
     console.log('ok Erster Besuch: Spielstärke gefragt, Gegner vorbelegt, danach weg');
 
-    // Partie bei 360 px: Brett randlos, eigene Chips einzeilig, Gegnerkarten als Icon-Zeile, kein Überlauf
+    // Partie bei 360 px: Brett randlos, Fähigkeiten-Leiste flach und sichtbar, Gegnerkarten als Icon-Zeile, kein Überlauf
     await start.click();
     await square(page, 'e2').waitFor();
     assert.ok(((await page.locator('.board').boundingBox())?.width ?? 0) >= 355, 'Brett bei 360 px nicht in voller Breite');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'horizontaler Überlauf in der Partie bei 360 px');
-    const chips = await page.locator('.a-me .chip').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-    assert.ok(chips.length && chips.every((h) => h <= 46), 'eigene Chips nicht einzeilig: ' + chips);
+    const tiles = await page.locator('.a-abil .tile').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+    assert.ok(tiles.length === 3 && tiles.every((r) => r.height <= 56 && r.bottom <= 640), 'Fähigkeiten-Leiste bei 360x640 nicht flach im ersten Bildschirm: ' + JSON.stringify(tiles));
     await page.locator('.a-opp .icons').click();
     await page.getByRole('dialog').waitFor();
-    console.log('ok Partie bei 360 px: Brett randlos, Chips einzeilig, Gegnerkarten als Icon-Zeile');
+    console.log('ok Partie bei 360 px: Brett randlos, Fähigkeiten-Leiste sichtbar, Gegnerkarten als Icon-Zeile');
     await ctx.close();
   }
 
