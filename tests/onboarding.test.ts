@@ -1,6 +1,6 @@
 // Tests der Einführung (reine Funktionen): node --no-warnings tests/onboarding.test.ts
 import assert from 'node:assert/strict';
-import { FIRST_GAME, isReturning, legacyReturning } from '../src/lib/onboarding.ts';
+import { FIRST_GAME, isReturning, legacyReturning, showFirstGameEnd } from '../src/lib/onboarding.ts';
 import { BOTS } from '../src/lib/bots.ts';
 import { dailyStatus } from '../src/lib/progress.ts';
 
@@ -24,6 +24,14 @@ check('Kaputte oder fremde Werte: neu', () => {
 check('Erste Partie: Pip, Veteran, Seher, Monarch', () => {
   assert.ok(BOTS.some((b) => b.id === FIRST_GAME.bot));
   assert.deepEqual(FIRST_GAME, { bot: 'pip', loadout: { evo: 'p', hero: 'b', champ: 'k' } });
+});
+check('Bildschirm nach der ersten Partie: nur nach der ersten, nur gegen Bot, nicht in der Kampagne', () => {
+  const bot = { gamesStarted: 1, bot: true };
+  assert.equal(showFirstGameEnd(bot), true);
+  assert.equal(showFirstGameEnd({ ...bot, gamesStarted: 2 }), false);
+  assert.equal(showFirstGameEnd({ ...bot, gamesStarted: 0 }), false);
+  assert.equal(showFirstGameEnd({ ...bot, bot: false }), false);
+  assert.equal(showFirstGameEnd({ ...bot, campaign: 0 }), false);
 });
 check('Tagesrätsel: ohne Speicher offen, Serie 0', () => {
   assert.deepEqual(dailyStatus(new Date(2026, 11, 2)), { open: true, streak: 0 });

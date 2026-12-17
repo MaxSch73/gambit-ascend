@@ -18,3 +18,7 @@ export function legacyReturning(raw: unknown): boolean {
 /** Wiederkehrend ab der ersten begonnenen Partie (auch abgebrochen), als Veteran oder mit altem Stand. */
 export const isReturning = (x: { gamesStarted: number; veteran: boolean; stored: unknown }): boolean =>
   x.gamesStarted > 0 || x.veteran || legacyReturning(x.stored);
+
+/** Bildschirm nach der Partie: nur nach der ersten begonnenen Partie des Geräts (`gamesStarted` = 1), gegen einen Bot, nicht in der Kampagne. */
+export const showFirstGameEnd = (x: { gamesStarted: number; bot: boolean; campaign?: number }): boolean =>
+  x.gamesStarted === 1 && x.bot && x.campaign === undefined;
