@@ -2,7 +2,7 @@
 // Jede Aufgabe ist ein ganz normales Puzzle (puzzles.ts): Der Spieler zieht, play() prüft über sameAction die Lösung.
 // Fortschritt liegt getrennt von den Karten-Rätseln unter BASICS_KEY (lesen/schreiben in progress.ts).
 import type { Action, Kind, Loadout } from '../core/chess.ts';
-import { parseSq, type LocalizedText, type Puzzle, type PuzzleSetup } from './puzzles.ts';
+import { parseSq, type LocalizedText, type Puzzle, type PuzzleSetup, type PuzzleStep } from './puzzles.ts';
 
 export const BASICS_KEY = 's27:basics';
 
@@ -37,6 +37,9 @@ const mv = (s: string): Action => {
 };
 
 /** Aufgabe ohne Kartenbezug (generic blendet die Kartenbox aus; slot/kind sind nur Platzhalter). */
+/** Fehlzug mit Grund: Zug als "e2e3", dann Erklärung de/en. */
+const wr = (m: string, de: string, en: string): NonNullable<PuzzleStep['wrong']>[number] => ({ action: mv(m), why: { de, en } });
+
 const task = (
   id: string,
   title: LocalizedText,
@@ -45,6 +48,7 @@ const task = (
   success: LocalizedText,
   setup: PuzzleSetup,
   accept: string[],
+  wrong: NonNullable<PuzzleStep['wrong']> = [],
 ): Puzzle => ({
   id,
   slot: 'evo',
@@ -54,7 +58,7 @@ const task = (
   hint,
   success,
   setup,
-  steps: [{ accept: accept.map(mv) }],
+  steps: [{ accept: accept.map(mv), ...(wrong.length ? { wrong } : {}) }],
   generic: true,
 });
 
@@ -75,6 +79,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Bauern ziehen nur vorwärts und schlagen schräg.', en: 'Correct. Pawns only move forward and capture diagonally.' },
         pos('Kg1 Pe2 ke8'),
         ['e2e4'],
+        [
+          wr('e2e3', 'Ein Feld ist erlaubt, aber nicht das Ziel: Aus der Grundstellung darf der Bauer zwei Felder ziehen, also nach e4.', 'One square is allowed, but it is not the goal: from its start square the pawn may move two squares, to e4.'),
+          wr('g1g2', 'Das ist ein Zug mit dem König. Die Aufgabe verlangt den Bauern auf e2.', 'That moves the king. The task needs the pawn on e2.'),
+        ],
       ),
       task(
         'knight',
@@ -84,6 +92,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Der Springer ist die einzige Figur, die über andere springt.', en: 'Correct. The knight is the only piece that jumps over others.' },
         pos('Ke1 Ng1 ke8'),
         ['g1f3'],
+        [
+          wr('g1h3', 'Auch h3 ist ein Springersprung, aber das Ziel ist f3: ein Feld nach links, zwei nach oben.', 'h3 is a knight jump too, but the goal is f3: one square left, two up.'),
+          wr('e1e2', 'Das ist ein Zug mit dem König. Bewege den Springer auf g1.', 'That moves the king. Move the knight on g1.'),
+        ],
       ),
       task(
         'bishop',
@@ -93,6 +105,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Ein Läufer bleibt immer auf Feldern einer Farbe.', en: 'Correct. A bishop always stays on squares of one colour.' },
         pos('Ke1 Bc1 ke8'),
         ['c1h6'],
+        [
+          wr('c1g5', 'Die Richtung stimmt, aber g5 ist ein Feld zu kurz: Das Ziel h6 liegt am Ende der Diagonale.', 'The direction is right, but g5 is one square short: the goal h6 is at the end of the diagonal.'),
+          wr('e1e2', 'Das ist ein Zug mit dem König. Bewege den Läufer auf c1.', 'That moves the king. Move the bishop on c1.'),
+        ],
       ),
       task(
         'rook',
@@ -102,6 +118,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Der Turm läuft nie schräg.', en: 'Correct. The rook never moves diagonally.' },
         pos('Ke1 Ra1 ke8'),
         ['a1a5'],
+        [
+          wr('a1a4', 'Die Richtung stimmt, aber a4 ist ein Feld zu kurz: Das Ziel ist a5.', 'The direction is right, but a4 is one square short: the goal is a5.'),
+          wr('a1b1', 'Waagerecht darf der Turm auch, aber das Ziel a5 liegt senkrecht über ihm.', 'The rook may move sideways too, but the goal a5 is straight above it.'),
+        ],
       ),
       task(
         'queen',
@@ -111,6 +131,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Die Dame ist die stärkste Figur.', en: 'Correct. The queen is the strongest piece.' },
         pos('Ke1 Qd1 ke8'),
         ['d1h5'],
+        [
+          wr('d1d5', 'Gerade nach oben darf die Dame auch, aber h5 liegt diagonal: e2, f3, g4, h5.', 'The queen may go straight up too, but h5 is on the diagonal: e2, f3, g4, h5.'),
+          wr('d1g4', 'Die Richtung stimmt, aber g4 ist ein Feld zu kurz: Das Ziel ist h5.', 'The direction is right, but g4 is one square short: the goal is h5.'),
+        ],
       ),
       task(
         'king',
@@ -120,6 +144,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Den König musst du schützen: Wird er matt, ist die Partie verloren.', en: 'Correct. You must protect your king: if it is mated, the game is lost.' },
         pos('Ke4 kh8'),
         ['e4d5'],
+        [
+          wr('e4d4', 'd4 ist erlaubt, aber nicht das Ziel: Der König soll ein Feld schräg nach oben links ziehen, nicht zur Seite.', 'd4 is allowed but not the goal: the king should move one square diagonally up and to the left, not sideways.'),
+          wr('e4e5', 'Ein Feld gerade nach oben darf der König auch, aber das Ziel d5 liegt schräg nach oben links.', 'The king may go one square straight up too, but the goal d5 is diagonally up and to the left.'),
+        ],
       ),
     ],
   },
@@ -139,6 +167,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Der Turm nimmt den Platz des Läufers ein.', en: 'Correct. The rook takes the bishop’s square.' },
         pos('Kg1 Rd1 kg8 bd6'),
         ['d1d6'],
+        [
+          wr('d1d5', 'Du stehst direkt vor dem Läufer, hast ihn aber nicht geschlagen. Geschlagen wird nur durch einen Zug auf sein Feld d6.', 'You stop right in front of the bishop without capturing it. You only capture by moving onto its square, d6.'),
+          wr('d1d3', 'Das ist ein normaler Turmzug ohne Schlag. Schlagen heißt: auf das Feld des Läufers ziehen, also d6.', 'That is an ordinary rook move without a capture. To capture, move onto the bishop’s square, d6.'),
+        ],
       ),
       task(
         'pawn',
@@ -148,6 +180,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Geradeaus blockiert ein Bauer den anderen, schlagen geht nur schräg.', en: 'Correct. Straight ahead pawns block each other; capturing only works diagonally.' },
         pos('Kg1 Pe4 ke8 pd5 pe5'),
         ['e4d5'],
+        [
+          wr('g1g2', 'Das ist ein Zug mit dem König. Schlag mit dem Bauern auf e4: schräg nach d5.', 'That moves the king. Capture with the pawn on e4: diagonally to d5.'),
+          wr('g1f2', 'Das ist ein Zug mit dem König. Schlag mit dem Bauern auf e4: schräg nach d5.', 'That moves the king. Capture with the pawn on e4: diagonally to d5.'),
+        ],
       ),
     ],
   },
@@ -167,6 +203,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Der König ist angegriffen und muss reagieren.', en: 'Correct. The king is attacked and has to respond.' },
         pos('Kg1 Ra1 ke8'),
         ['a1a8', 'a1e1'],
+        [
+          wr('a1a7', 'Auf a7 greift der Turm die 7. Reihe an, der König steht aber auf e8. Dein Turm muss auf die e-Linie oder die 8. Reihe.', 'On a7 the rook attacks the 7th rank, but the king is on e8. Your rook must reach the e-file or the 8th rank.'),
+          wr('a1d1', 'Der Turm auf d1 steht weder auf der e-Linie noch auf der 8. Reihe, er greift den König nicht an.', 'A rook on d1 is neither on the e-file nor on the 8th rank, so it does not attack the king.'),
+        ],
       ),
       task(
         'escape',
@@ -204,6 +244,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Matt. Die eigenen Bauern nehmen dem König alle Fluchtfelder.', en: 'Checkmate. The king’s own pawns take away all its escape squares.' },
         pos('Kg1 Pf2 Pg2 Ph2 Ra1 kg8 pf7 pg7 ph7'),
         ['a1a8'],
+        [
+          wr('a1a7', 'Auf a7 gibt der Turm kein Schach, der König hat noch Fluchtfelder. Matt gibt nur die 8. Reihe.', 'On a7 the rook gives no check and the king still has squares. Only the 8th rank gives mate.'),
+          wr('a1c1', 'Der Turm auf c1 bedroht den König nicht. Zieh ihn auf die 8. Reihe.', 'A rook on c1 does not threaten the king. Move it to the 8th rank.'),
+        ],
       ),
       task(
         'queen',
@@ -213,6 +257,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Matt. König und Dame zusammen sind unschlagbar.', en: 'Checkmate. King and queen together are unbeatable.' },
         pos('Kf7 Qe6 kh8'),
         ['e6h6', 'e6h3'],
+        [
+          wr('e6g6', 'Das wäre Patt: Der König hätte keinen Zug mehr, stünde aber nicht im Schach. Matt gibt die Dame auf der h-Linie.', 'That would be stalemate: the king would have no move but would not be in check. Mate comes from the queen on the h-file.'),
+          wr('e6e8', 'Auf e8 gibt die Dame Schach, aber der König entkommt nach h7. Das ist noch kein Matt.', 'On e8 the queen gives check, but the king escapes to h7. That is not mate yet.'),
+        ],
       ),
     ],
   },
@@ -232,6 +280,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Matt statt Patt. Prüf immer: Gebe ich Schach?', en: 'Mate instead of stalemate. Always check: am I giving check?' },
         pos('Kf7 Qe6 kh8'),
         ['e6h6', 'e6h3'],
+        [
+          wr('e6g6', 'Genau diese Falle ist gemeint: Auf g6 wäre es Patt, der König hätte keinen Zug und stünde nicht im Schach.', 'This is the trap: on g6 it would be stalemate, the king would have no move and not be in check.'),
+          wr('e6e8', 'Auf e8 gibt die Dame Schach, aber der König entkommt nach h7. Das ist noch kein Matt.', 'On e8 the queen gives check, but the king escapes to h7. That is not mate yet.'),
+        ],
       ),
     ],
   },
@@ -251,6 +303,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Der König steht sicher, der Turm ist im Spiel.', en: 'Correct. The king is safe and the rook is in play.' },
         pos('Ke1 Ra1 Rh1 ke8', { castle: { w: { k: true, q: true }, b: { k: false, q: false } } }),
         ['e1g1'],
+        [
+          wr('e1f1', 'Der König zieht nur ein Feld. Bei der Rochade zieht er zwei Felder, nach g1.', 'The king moves just one square. In castling it moves two squares, to g1.'),
+          wr('h1g1', 'Das ist nur ein Turmzug. Die Rochade beginnt mit dem König: zwei Felder nach g1.', 'That is just a rook move. Castling starts with the king: two squares to g1.'),
+        ],
       ),
       task(
         'long',
@@ -260,6 +316,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Auch hier zieht der König zwei Felder und der Turm daneben.', en: 'Correct. Again the king moves two squares and the rook lands next to it.' },
         pos('Ke1 Ra1 ke8', { castle: { w: { k: false, q: true }, b: { k: false, q: false } } }),
         ['e1c1'],
+        [
+          wr('e1d1', 'Der König zieht nur ein Feld. Bei der Rochade zieht er zwei Felder, nach c1.', 'The king moves just one square. In castling it moves two squares, to c1.'),
+          wr('a1d1', 'Das ist nur ein Turmzug. Die Rochade beginnt mit dem König: zwei Felder nach c1.', 'That is just a rook move. Castling starts with the king: two squares to c1.'),
+        ],
       ),
     ],
   },
@@ -279,6 +339,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Dein Bauer landet auf d6, der schwarze Bauer auf d5 verschwindet.', en: 'Correct. Your pawn lands on d6 and the black pawn on d5 disappears.' },
         pos('Kg1 Pe5 ke8 pd5', { ep: parseSq('d6') }),
         ['e5d6'],
+        [
+          wr('e5e6', 'Geradeaus zieht der Bauer ohne zu schlagen. En passant geht schräg, auf das Feld d6 hinter dem schwarzen Bauern.', 'Straight ahead the pawn just moves. En passant goes diagonally, onto d6 behind the black pawn.'),
+          wr('g1g2', 'Das ist ein Zug mit dem König. Schlag mit dem Bauern auf e5 en passant nach d6, und zwar sofort.', 'That moves the king. Capture en passant with the pawn on e5, to d6, and do it right now.'),
+        ],
       ),
     ],
   },
@@ -298,6 +362,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Aus einem Bauern wurde die stärkste Figur.', en: 'Correct. A pawn became the strongest piece.' },
         pos('Kg1 Pa7 kh6'),
         ['a7a8q'],
+        [
+          wr('a7a8r', 'Das ist zwar eine Umwandlung, aber in einen Turm. Gesucht ist die Dame.', 'That is a promotion, but to a rook. The task asks for the queen.'),
+          wr('a7a8n', 'Das ist zwar eine Umwandlung, aber in einen Springer. Gesucht ist die Dame.', 'That is a promotion, but to a knight. The task asks for the queen.'),
+        ],
       ),
       task(
         'knight',
@@ -307,6 +375,10 @@ const LESSONS: BasicsLesson[] = [
         { de: 'Richtig. Manchmal ist der Springer die bessere Wahl.', en: 'Correct. Sometimes the knight is the better choice.' },
         pos('Ka1 Pe7 kg7'),
         ['e7e8n'],
+        [
+          wr('e7e8q', 'Die Dame auf e8 gibt kein Schach: Sie greift g7 nicht an. Nur ein Springer auf e8 tut das.', 'A queen on e8 gives no check: it does not attack g7. Only a knight on e8 does.'),
+          wr('e7e8r', 'Der Turm auf e8 gibt kein Schach: Er greift g7 nicht an. Nur ein Springer auf e8 tut das.', 'A rook on e8 gives no check: it does not attack g7. Only a knight on e8 does.'),
+        ],
       ),
     ],
   },
@@ -320,5 +392,5 @@ export const BASICS: readonly BasicsLesson[] = LESSONS.map((l) => ({
 
 export const BASICS_TASKS: readonly Puzzle[] = BASICS.flatMap((l) => l.tasks);
 
-/** Lektion einer Aufgabe, falls sie die erste ihrer Lektion ist (dann zeigt PuzzleView vorher die Erklärung). */
-export const lessonStartingWith = (id: string): BasicsLesson | undefined => BASICS.find((l) => l.tasks[0]?.id === id);
+/** Lektion, zu der eine Aufgabe gehört. */
+export const lessonOf = (id: string): BasicsLesson | undefined => BASICS.find((l) => l.tasks.some((t) => t.id === id));

@@ -4,6 +4,10 @@
 import assert from 'node:assert/strict';
 import { chromium, type Page } from 'playwright';
 import { preview } from 'vite';
+import { BASICS_TASKS } from '../src/lib/basics.ts';
+import { legalActions, sameAction, sqName } from '../src/core/chess.ts';
+import { buildPuzzleState } from '../src/lib/puzzles.ts';
+import { dailyPuzzle } from '../src/lib/rushPuzzles.ts';
 
 const outDir = process.argv[2] ?? 'dist';
 const server = await preview({ build: { outDir }, preview: { port: 4299, strictPort: true, open: false }, logLevel: 'warn' });
@@ -295,11 +299,70 @@ try {
     await page.waitForURL(/#puzzles\/basics/);
     await page.waitForFunction(() => document.title === 'Grundkurs – Gambit Ascend' && document.activeElement?.tagName === 'H1');
     console.log('ok Dokumenttitel folgt der Route, Fokus auf der Überschrift');
-    await page.getByRole('button', { name: 'Ausprobieren' }).click();
+    assert.equal(await page.getByRole('button', { name: 'Ausprobieren' }).count(), 0, 'Grundkurs: kein Ausprobieren-Knopf');
     await square(page, 'e2').waitFor();
     await move(page, 'e2', 'e4');
     await page.waitForFunction(() => (localStorage.getItem('s27:basics') ?? '').includes('basics-pieces-pawn'), null, { timeout: 10_000 });
     console.log('ok Grundkurs: Aufgabe gelöst und gespeichert');
+    // Kartenkurs: Aufgabe startet sofort, Brett ist bedienbar
+    await page.goto(base + '#puzzles/tutorial');
+    await page.locator('.board.can').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Ausprobieren' }).count(), 0, 'Kartenkurs: kein Ausprobieren-Knopf');
+    console.log('ok Kartenkurs: Aufgabe sofort bedienbar, kein Ausprobieren');
+    // Fertiger Grundkurs öffnet auf dem Abschluss; „Nochmal von vorn“ startet bei Aufgabe 1 und lässt den Fortschritt stehen
+    const all = JSON.stringify(BASICS_TASKS.map((t) => t.id));
+    await page.evaluate((v) => localStorage.setItem('s27:basics', v), all);
+    await page.goto(base + '#puzzles/basics');
+    await page.reload();
+    await page.getByRole('heading', { name: 'Grundkurs geschafft' }).waitFor();
+    assert.equal(await page.locator('.board').count(), 0, 'Abschluss zeigt kein Brett');
+    assert.equal(await page.locator('.done-box a.btn.primary').count(), 1, 'genau ein nächster Schritt');
+    await page.getByRole('button', { name: 'Nochmal von vorn' }).click();
+    await page.locator('.board.can').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('s27:basics')), all, 'Fortschritt bleibt erhalten');
+    console.log('ok Grundkurs: Abschluss statt Aufgabe 1, Nochmal von vorn behält den Fortschritt');
+    await ctx.close();
+  }
+
+  // Falscher Zug: Feld blinkt rot; Grundkurs nennt den Grund, Tägliches Rätsel den allgemeinen Satz, Rush nur das Aufblinken
+  {
+    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
+    const page = watch(await ctx.newPage(), 'wrong');
+    await page.goto(base);
+    const kingId = 'basics-pieces-king';
+    await page.evaluate((v) => localStorage.setItem('s27:basics', v), JSON.stringify(BASICS_TASKS.filter((t) => t.id !== kingId).map((t) => t.id)));
+    await page.goto(base + '#puzzles/basics');
+    await page.reload();
+    await move(page, 'e4', 'd4');
+    await page.locator('.sq.flash').waitFor({ timeout: 2000 });
+    await page.locator('.fb.wrong').filter({ hasText: 'd4' }).waitFor();
+    console.log('ok Grundkurs: König d4 statt d5 blinkt rot und nennt den Grund');
+
+    const daily = dailyPuzzle(new Date());
+    const st = buildPuzzleState(daily.setup);
+    const bad = legalActions(st).find((a) => a.t === 'move' && !daily.steps[0].accept.some((ok) => sameAction(ok, a)));
+    assert.ok(bad && bad.t === 'move');
+    await page.goto(base + '#puzzles/daily');
+    await move(page, sqName(bad.from), sqName(bad.to));
+    await page.locator('.sq.flash').waitFor({ timeout: 2000 });
+    await page.locator('.fb.wrong').filter({ hasText: 'zurückgenommen' }).waitFor();
+    console.log('ok Tägliches Rätsel: falscher Zug blinkt rot, allgemeiner Satz');
+
+    await page.goto(base + '#puzzles/rush');
+    await page.getByRole('button', { name: 'Start' }).click();
+    let flashed = false;
+    for (let i = 0; i < 12 && !flashed; i++) {
+      const own = page.locator('.board .sq.own').first();
+      await own.waitFor();
+      await own.click();
+      const tgt = page.locator('.board .sq.move, .board .sq.cap').first();
+      if (await tgt.count()) await tgt.click();
+      flashed = await page.locator('.sq.flash').waitFor({ timeout: 700 }).then(() => true, () => false);
+      if (!flashed) await page.keyboard.press('Escape');
+    }
+    assert.ok(flashed, 'Rush: kein Aufblinken');
+    assert.equal(await page.locator('.fb.wrong').count(), 0, 'Rush: kein Erklärkasten');
+    console.log('ok Rush: falscher Zug blinkt rot, kein Erklärkasten');
     await ctx.close();
   }
 

@@ -6,10 +6,10 @@
   import CardText from './lib/CardText.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { evolved, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
-  import { BASICS_TASKS, lessonStartingWith } from './lib/basics';
-  import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, type CardSlot, type Puzzle } from './lib/puzzles';
+  import { BASICS_TASKS, lessonOf } from './lib/basics';
+  import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, type CardSlot, type LocalizedText, type Puzzle } from './lib/puzzles';
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, rushOrder } from './lib/rushPuzzles';
-  import { readBasicsSolved, readDaily, readRushBest, readSolved, recordPuzzleSolved, recordRushBest, type Daily } from './lib/progress';
+  import { learnProgress, nextTask, readBasicsSolved, readDaily, readRushBest, readSolved, recordPuzzleSolved, recordRushBest, type Daily } from './lib/progress';
   import { cardInfo, deployPlan, deployTargets, type CardSlot as Slot } from './lib/cards';
   import { COACH_STEPS, cardUsed, coachPhase, coachRows, coachText } from './lib/coach';
   import { app } from './lib/session.svelte';
@@ -54,10 +54,11 @@
     return idx >= 0 ? idx : 0;
   })();
 
-  // Tutorial: Karte vor jeder Aufgabe erklären; Grundkurs: Erklärung vor der ersten Aufgabe jeder Lektion
-  const introFor = (p: Puzzle) => mode === 'tutorial' || (mode === 'basics' && !!lessonStartingWith(p.id));
+  const isCourse = mode === 'basics' || mode === 'tutorial';
+  // Fertiger Kurs öffnet auf dem Abschluss, nicht bei Aufgabe 1
   // svelte-ignore state_referenced_locally
-  let intro = $state(introFor(list[initialIndex]));
+  let finished = $state(isCourse && list.every((p) => solvedIds.includes(p.id)));
+  let replay = $state(false);
   let activeIdx = $state(initialIndex);
   let s = $state<State>(buildPuzzleState(list[initialIndex].setup));
   let stepIdx = $state(0);
@@ -70,17 +71,22 @@
   let mine = $state<Action[]>([]);
   let deployMark = $state<{ slot: 'hero' | 'champ'; squares: number[]; kind: Kind } | null>(null);
   let spot = $state<{ slot: Slot; squares: number[] } | null>(null);
+  /** Grund des letzten Fehlzugs (falls an der Aufgabe hinterlegt) und das Feld, das dabei rot blinkt. */
+  let wrongWhy = $state<LocalizedText | null>(null);
+  let flashSq = $state<number | null>(null);
   let replyTimer: ReturnType<typeof setTimeout> | undefined;
+  let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
   const tr = $derived(t(prefs.lang));
   const puzzle = $derived(list[activeIdx]);
   const isSolvedEver = $derived(solvedIds.includes(puzzle.id));
   const solvedInList = $derived(list.filter((p) => solvedIds.includes(p.id)).length);
   const allSolved = $derived(solvedInList >= list.length);
+  const lesson = $derived(mode === 'basics' ? lessonOf(puzzle.id) : undefined);
   const flipped = $derived(puzzle.setup.turn === 'b');
 
   const legal = $derived(legalActions(s));
-  const canAct = $derived(feedback !== 'replying' && feedback !== 'solved' && !intro && !rushOver && !(mode === 'rush' && (rushEnd === 0 || feedback === 'wrong')));
+  const canAct = $derived(feedback !== 'replying' && feedback !== 'solved' && !rushOver && !(mode === 'rush' && (rushEnd === 0 || feedback === 'wrong')));
   // Auswahl, Evolutionsfelder, Vorschau und Zieltext: gemeinsam mit der Partie (selection in src/lib/ui.ts)
   const pick = $derived(selection(s, legal, sel, abil, hoverAbil));
   const { heroHere, champHere, selKind, evoMoves, preview } = $derived(pick);
@@ -114,13 +120,15 @@
     if (sel !== null && feedback === 'wrong') feedback = 'idle';
   });
 
-  $effect(() => () => clearTimeout(replyTimer));
+  $effect(() => () => { clearTimeout(replyTimer); clearTimeout(flashTimer); });
 
   function loadPuzzle(idx: number) {
     clearTimeout(replyTimer);
     activeIdx = idx;
+    finished = false;
+    wrongWhy = null;
+    flashSq = null;
     s = buildPuzzleState(list[idx].setup);
-    intro = introFor(list[idx]);
     stepIdx = 0;
     sel = null;
     abil = null;
@@ -141,13 +149,25 @@
       loadPuzzle((activeIdx + 1) % list.length);
       return;
     }
-    const nextUnsolved = list.findIndex((p, i) => i > activeIdx && !solvedIds.includes(p.id));
-    if (nextUnsolved >= 0) {
-      loadPuzzle(nextUnsolved);
-      return;
-    }
-    loadPuzzle((activeIdx + 1) % list.length);
+    const nxt = nextTask(list.map((p) => p.id), solvedIds, activeIdx, !isCourse ? 'loop' : replay ? 'replay' : 'course');
+    if (nxt === 'done') finished = true;
+    else loadPuzzle(nxt);
   }
+
+  function restartCourse() {
+    replay = true;
+    loadPuzzle(0);
+  }
+
+  // Nächster Schritt des Lernpfads (Grundkurs, Kartenkurs, Kampagne, Tägliches Rätsel) aus dem Lernfortschritt
+  const nextStep = $derived.by(() => {
+    if (!finished) return null;
+    const n = learnProgress(readSolved(), readBasicsSolved(), app.campaignDone).next;
+    if (n === 'basics') return { href: '#puzzles/basics', title: tr.modeBasicsTitle, desc: tr.modeBasicsDesc };
+    if (n === 'tutorial') return { href: '#puzzles/tutorial', title: tr.modeTutorialTitle, desc: tr.modeTutorialDesc };
+    if (n === 'campaign') return { href: '#campaign', title: tr.modeCampaignTitle, desc: tr.modeCampaignDesc };
+    return { href: '#puzzles/daily', title: tr.dailyTitle, desc: tr.modeDailyDesc };
+  });
 
   function startRush() {
     rushScore = 0;
@@ -195,6 +215,10 @@
       abil = null;
       hoverAbil = null;
       feedback = 'wrong';
+      wrongWhy = r.why ?? null;
+      flashSq = a.t === 'move' || a.t === 'champ' ? a.to : a.t === 'hero' ? (a.target ?? a.from) : null;
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => (flashSq = null), 700);
       if (mode === 'rush') {
         rushLives -= 1;
         if (rushLives <= 0) endRush();
@@ -281,7 +305,7 @@
   }
 
   // ---------- Kartenkurs: Schritt-Anleitung (src/lib/coach.ts) ----------
-  const coachOn = $derived(mode === 'tutorial' && !intro && !puzzle.generic);
+  const coachOn = $derived(mode === 'tutorial' && !puzzle.generic);
   const cardPiece = $derived(pieceName(puzzle.kind, prefs.lang));
   /** Figuren, mit denen die Karte jetzt geht: Evolution nur entwickelte, Held/Champion nur mit möglicher Aktion. */
   const cardSquares = $derived.by(() => {
@@ -353,6 +377,20 @@
   </nav>
   {/if}
 
+  {#if finished && nextStep}
+    <!-- Abschluss: genau ein nächster Schritt, Wiederholen nur bewusst -->
+    <section class="card-box done-box" aria-labelledby="done-h">
+      <h2 id="done-h">{mode === 'basics' ? tr.courseDoneBasics : tr.courseDoneTutorial}</h2>
+      <p class="prompt tnum">{tr.courseDoneCount.replace('{n}', String(solvedInList)).replace('{total}', String(list.length))}</p>
+      <div class="done-next">
+        <span class="task-lbl">{tr.courseNext}</span>
+        <a class="btn primary next-btn" href={nextStep.href}><span>{nextStep.title}</span><span class="bic"><Icon name="next" /></span></a>
+        <p class="card-rule">{nextStep.desc}</p>
+      </div>
+      <button type="button" class="btn" onclick={restartCourse}>{tr.courseAgain}</button>
+      <p class="card-rule">{tr.courseAgainNote}</p>
+    </section>
+  {:else}
   <div class="workspace">
     <div class="board-col">
       <Board
@@ -367,34 +405,9 @@
         {preview}
         {lastKind}
         spot={boardSpot}
+        flash={flashSq}
       />
-      {#if intro && (mode === 'tutorial' || mode === 'basics')}
-        <!-- Einführung groß und mittig über dem Brett, nicht klein in der Seitenspalte -->
-        <div class="intro-ov">
-          {#if mode === 'basics'}
-            {@const lesson = lessonStartingWith(puzzle.id)}
-            {#if lesson}
-              <div class="intro-card" role="dialog" aria-modal="false" aria-labelledby="intro-h">
-                <span class="intro-step tnum">{tr.basicsTitle} · {tr.tutorialStep} {activeIdx + 1} / {list.length}</span>
-                <h2 id="intro-h">{lesson.title[prefs.lang]}</h2>
-                <p class="intro-text">{lesson.intro[prefs.lang]}</p>
-                <button type="button" class="btn primary big" onclick={() => (intro = false)}>{tr.tutorialTry} <span class="bic"><Icon name="next" /></span></button>
-              </div>
-            {/if}
-          {:else}
-            <div class="intro-card {puzzle.slot}" role="dialog" aria-modal="false" aria-labelledby="intro-h">
-              <span class="intro-step tnum">{tr.tutorialOf.replace('{n}', String(activeIdx + 1)).replace('{total}', String(list.length))}</span>
-              <div class="intro-prog" aria-hidden="true">{#each list as p, i}<i class:d={solvedIds.includes(p.id)} class:c={i === activeIdx}></i>{/each}</div>
-              <div class="intro-diagram"><CardDiagram slot={puzzle.slot} kind={puzzle.kind} color={puzzle.setup.turn} size={132} /></div>
-              <h2 id="intro-h">{activeMeta.name}</h2>
-              <p class="intro-sub"><span class="ic"><Icon name={slotIcon(puzzle.slot)} /></span>{slotLabel(puzzle.slot)} · {cardPiece}</p>
-              <p class="intro-text"><CardText card={activeMeta} /></p>
-              <button type="button" class="btn primary big" onclick={() => (intro = false)}>{tr.tutorialTry} <span class="bic"><Icon name="next" /></span></button>
-            </div>
-          {/if}
-        </div>
-      {/if}
-      {#if !intro && !(mode === 'rush' && (rushEnd === 0 || rushOver))}
+      {#if !(mode === 'rush' && (rushEnd === 0 || rushOver))}
         <div class="abar">
           <AbilityBar
             {s}
@@ -428,11 +441,13 @@
           {/if}
           <button type="button" class="btn primary next-btn" onclick={startRush}>{rushOver ? tr.rushAgain : tr.rushStart}</button>
         </div>
-      {:else if intro && (mode === 'tutorial' || mode === 'basics')}
-        <!-- Einführung liegt über dem Brett -->
       {:else if puzzle.generic}
         <div class="card-box">
-          <h2>{shownTitle}</h2>
+          {#if lesson}
+            <h2>{lesson.title[prefs.lang]}</h2>
+            <p class="card-rule">{lesson.intro[prefs.lang]}</p>
+          {/if}
+          <h3 class="task-lbl">{shownTitle}</h3>
           <p class="prompt">{puzzle.prompt[prefs.lang]}</p>
         </div>
       {:else}
@@ -490,8 +505,8 @@
       {/if}
       <!-- Dauerhafte Live-Region: frisch eingefügte role=status-Knoten sagen viele Screenreader nicht an -->
       <div class="fb-live" aria-live="polite">
-      {#if feedback === 'wrong'}
-        <p class="fb wrong">{tr.puzzleWrong}</p>
+      {#if feedback === 'wrong' && mode !== 'rush'}
+        <p class="fb wrong">{#if wrongWhy}<b>{tr.puzzleWrongWhy}</b> {wrongWhy[prefs.lang]}{:else}{tr.puzzleWrong}{/if}</p>
       {:else if feedback === 'solved'}
         <div class="fb ok">
           <div class="ok-head">
@@ -547,6 +562,7 @@
       {/if}
     </aside>
   </div>
+  {/if}
 </div>
 
 <style>
@@ -557,9 +573,11 @@
   .rush-lives { display: inline-flex; gap: 6px; }
   .rush-lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--evo); }
   .rush-lives i.lost { background: var(--line); }
+  .done-box { display: grid; gap: 12px; justify-items: start; max-width: 520px; margin: 0 auto; padding: 24px; }
+  .done-box h2 { margin: 0; font: 400 var(--fs-26)/1.15 var(--display); }
+  .done-next { display: grid; gap: 8px; justify-items: start; }
   .mode-box { display: grid; gap: 10px; justify-items: start; }
   .mode-box h2 { margin: 0; }
-  .intro-diagram { justify-self: center; padding: 6px 0; }
   .big-num { margin: 0; font: 400 3rem/1 var(--display); }
   .pz-page {
     max-width: 1360px; margin: 0 auto; padding: 12px 14px 24px;
@@ -606,34 +624,6 @@
   .board-col { width: var(--bs); position: relative; display: grid; gap: 8px; align-content: start; }
   .abar { min-width: 0; }
 
-  /* Einführung einer Karte: groß über dem Brett */
-  .intro-ov {
-    position: absolute; inset: 0 0 auto 0; aspect-ratio: 1; display: grid; place-items: center; padding: 16px; box-sizing: border-box; z-index: 5;
-    background: rgb(var(--black-rgb) / .55); backdrop-filter: blur(3px); border-radius: var(--r-s); overflow: auto;
-  }
-  .intro-card {
-    --c: var(--line); --hi: var(--ink);
-    width: min(440px, 100%); box-sizing: border-box; display: grid; gap: 10px; justify-items: center; text-align: center;
-    padding: 22px 24px 24px; border-radius: var(--r-l); background: var(--panel); border: 2px solid var(--c);
-    box-shadow: 0 18px 48px rgb(var(--black-rgb) / .5); animation: intro-in var(--dur-l) var(--ease) both;
-  }
-  .intro-card.evo { --c: var(--evo); --hi: var(--evo-hi); }
-  .intro-card.hero { --c: var(--hero); --hi: var(--hero-hi); }
-  .intro-card.champ { --c: var(--champ); --hi: var(--champ-hi); }
-  @keyframes intro-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
-  :global(.no-motion) .intro-card { animation: none; }
-  @media (prefers-reduced-motion: reduce) { .intro-card { animation: none; } }
-  .intro-step { font-size: var(--fs-13); color: var(--muted); font-weight: 600; letter-spacing: .02em; }
-  .intro-prog { display: flex; gap: 4px; width: 100%; max-width: 260px; }
-  .intro-prog i { flex: 1; height: 5px; border-radius: var(--r-pill); background: var(--line); }
-  .intro-prog i.d { background: color-mix(in srgb, var(--hi) 55%, var(--line)); }
-  .intro-prog i.c { background: var(--hi); }
-  .intro-diagram { padding: 4px 0; }
-  .intro-card h2 { margin: 0; font: 400 var(--fs-26)/1.15 var(--display); }
-  .intro-sub { margin: -4px 0 0; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-14); font-weight: 600; color: var(--hi); }
-  .intro-sub .ic { width: 13px; height: 13px; }
-  .intro-text { margin: 0; font-size: var(--fs-16); line-height: 1.5; color: var(--ink-2); max-width: 36ch; }
-  .btn.big { min-height: 48px; padding: 0 26px; font-size: var(--fs-16); margin-top: 4px; }
 
   /* Kartenkurs: Aufgabe und Schritte */
   .task-lbl { font: 700 var(--fs-12) var(--ui); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
@@ -690,7 +680,7 @@
   .status-check { margin: 0; color: var(--danger-ink); font-size: var(--fs-14); font-weight: 600; }
 
   .fb { margin: 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.45; }
-  .fb.wrong {
+  .fb.wrong { font-size: var(--fs-16); line-height: 1.5; padding: 12px 14px;
     border: 1px solid rgb(var(--danger-rgb) / .5); background: rgb(var(--danger-rgb) / .1); color: var(--danger-ink);
   }
   .fb.ok {

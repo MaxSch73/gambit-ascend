@@ -1,6 +1,7 @@
 // Lernfortschritt: eine Zählweise, Reihenfolge, Speichern und atomares Verbuchen. Aufruf: node --no-warnings tests/progress.test.ts
 import assert from 'node:assert/strict';
 import {
+  nextTask,
   BASICS_KEY, CAMPAIGN_KEY, DAILY_KEY, GAMES_KEY, PUZZLES_KEY, RUSH_KEY,
   dailyStatus, isTutorialComplete, isVeteran, learnProgress, nextStreak, progressInput,
   readBasicsSolved, readCampaignDone, readDaily, readGamesStarted, readPuzzleCount, readRushBest, readSolved,
@@ -135,6 +136,20 @@ try {
   assert.ok(synced.earned.daily3 !== undefined);
 } finally {
   globalThis.localStorage = prevLs;
+}
+
+// Nächste Aufgabe oder Abschluss
+{
+  const ids = ['a', 'b', 'c'];
+  assert.equal(nextTask(ids, ['a', 'b', 'c'], 2, 'course'), 'done', 'letzte gelöst: Abschluss');
+  assert.equal(nextTask(ids, ['b', 'c'], 2, 'course'), 0, 'Lücke vorn: dorthin springen');
+  assert.equal(nextTask(ids, ['a'], 0, 'course'), 1, 'nächste ungelöste danach');
+  assert.equal(nextTask(ids, ['a', 'b'], 0, 'course'), 2, 'gelöste überspringen');
+  assert.equal(nextTask(ids, ['b', 'c'], 0, 'course'), 0, 'einzige offene (übersprungen): bleibt');
+  assert.equal(nextTask(ids, [], 0, 'replay'), 1, 'Wiederholung: der Reihe nach');
+  assert.equal(nextTask(ids, ['a', 'b', 'c'], 2, 'replay'), 'done', 'Wiederholung endet im Abschluss');
+  assert.equal(nextTask(ids, ['a', 'b', 'c'], 2, 'loop'), 0, 'Alle Rätsel: rundum, kein Abschluss');
+  assert.equal(nextTask(ids, ['a', 'b'], 0, 'loop'), 2, 'Alle Rätsel: ungelöste zuerst');
 }
 
 console.log('progress ok');

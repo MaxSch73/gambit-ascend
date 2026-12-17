@@ -171,3 +171,18 @@ export function learnProgress(solved: readonly string[], basicsSolved: readonly 
   const next = order.find(([, c]) => c.total > 0 && c.done < c.total)?.[0] ?? null;
   return { basics, tutorial, campaign, puzzles, next } as { basics: Count; tutorial: Count; campaign: Count; puzzles: Count; next: LearnId | null };
 }
+
+/**
+ * Wie es nach einer Aufgabe weitergeht. 'course' (Grundkurs, Kartenkurs): nächste ungelöste Aufgabe, sonst eine Lücke davor,
+ * sonst `done`. 'replay': stur der Reihe nach, am Ende `done`. 'loop' (Alle Rätsel): ungelöste danach, sonst die nächste, rundum.
+ */
+export function nextTask(ids: readonly string[], solved: readonly string[], current: number, how: 'course' | 'replay' | 'loop'): number | 'done' {
+  const open = (i: number) => !solved.includes(ids[i]);
+  if (how === 'replay') return current + 1 < ids.length ? current + 1 : 'done';
+  const after = ids.findIndex((_, i) => i > current && open(i));
+  if (after >= 0) return after;
+  if (how === 'loop') return (current + 1) % ids.length;
+  const before = ids.findIndex((_, i) => i < current && open(i));
+  if (before >= 0) return before;
+  return open(current) ? current : 'done';
+}
