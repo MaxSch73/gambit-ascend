@@ -91,6 +91,7 @@ test('railCards: Evolution (Ladung, entwickelt, weg), Held (bereit/verbraucht), 
   assert.equal(cards[0].off, false);
   assert.equal(cards[0].short, '0/4');
   assert.deepEqual(cards[0].seg, { n: 0, of: 4 });
+  assert.deepEqual(cards[0].bar, { n: 0, of: 4 });
   assert.ok(cards[0].hint);
   assert.equal(cards[0].canDeploy, false);
 
@@ -98,12 +99,14 @@ test('railCards: Evolution (Ladung, entwickelt, weg), Held (bereit/verbraucht), 
   assert.equal(cards[1].slot, 'hero');
   assert.equal(cards[1].on, true);
   assert.equal(cards[1].canDeploy, true);
+  assert.deepEqual(cards[1].bar, { n: 1, of: 1 });
   assert.equal(railCards(s, 'w', 'de')[1].canDeploy, false, 'ohne Zugliste kein Einsetzen-Knopf');
 
   // Champion: 8 Züge Wartezeit, schmaler tiny-Wert nur Zahl
   assert.equal(cards[2].slot, 'champ');
   assert.equal(cards[2].on, false);
   assert.equal(cards[2].tiny, '8');
+  assert.deepEqual(cards[2].bar, { n: 0, of: 8 }, 'erste Freischaltung: 8 Züge');
   assert.equal(cards[2].canDeploy, false);
 
   // Champion 1 Zug vor Freischaltung („bald“)
@@ -125,6 +128,10 @@ test('railCards: Evolution (Ladung, entwickelt, weg), Held (bereit/verbraucht), 
   assert.equal(rc[0].off, true, 'keine Springer mehr auf dem Brett');
   assert.equal(rc[1].off, true, 'Held verbraucht');
   assert.match(rc[2].status, /king/i, 'Königin-Einschränkung im Status');
+  assert.deepEqual(rc[1].bar, { n: 0, of: 1 }, 'Held verbraucht');
+  assert.deepEqual(rc[2].bar, { n: 12, of: 12 }, 'Champion bereit');
+  qPos.champReady.w = CHAMP_FIRST_PLY + 8;
+  assert.deepEqual(railCards(qPos, 'w', 'en')[2].bar, { n: 8, of: 12 }, 'Abklingzeit: 4 von 12 Zügen warten');
   assert.equal(rc[2].canDeploy, true);
 
   // spotSquares findet eigene Figuren dieser Art

@@ -164,6 +164,8 @@
   const check = $derived(!display.result && inCheck(display, display.turn));
   /** Wessen Fähigkeiten unter dem Brett stehen: online die eigenen, zu zweit am Gerät die der Seite am Zug. */
   const actor = $derived<Color>(me ?? (viewingHistory || s.result || replay ? bottom : s.turn));
+  /** Seite der Kartenspalte: eigene Seite; in der Spiegelpartie die ziehende, damit „Einsetzen“ ihre Karten trifft. */
+  const railC = $derived<Color>(mirror ? actor : bottom);
   const barLegal = $derived(canAct && !viewingHistory && actor === s.turn ? legal : undefined);
 
   const tr = $derived(t(prefs.lang));
@@ -556,7 +558,7 @@
   </div>
 
   <div class="a-cards">
-    <div class="own-full"><CardRail s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} /></div>
+    <div class="own-full"><CardRail s={display} c={railC} name={mirror ? tr.bothSides : names[bottom]} legal={barLegal} onuse={barLegal && actor === railC ? (slot) => deploy(actor, slot) : undefined} onspot={(x) => (spot = x)} /></div>
     {#if mirror}<p class="mirror-note">{tr.bothSidesHint}</p>
     {:else}<div class="opp-flat"><CardRail variant="chips" s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>{/if}
   </div>
@@ -704,7 +706,9 @@
     }
     .game:not(.focus) .a-side { display: contents; }
     .game:not(.focus) .a-right { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
-    .game:not(.focus) .a-cards { max-height: none; min-height: 0; }
+    .game:not(.focus) .a-cards { max-height: none; min-height: 0; align-content: start; overflow: auto; }
+    .game:not(.focus) .opp-flat { display: block; opacity: .9; } /* Gegnerkarten kleiner unter den eigenen */
+    .game:not(.focus) .oc { display: none; }
   }
   @media (min-width: 2200px) and (orientation: landscape) and (min-height: 1200px) {
     .game:not(.focus) { --lcol: 420px; }

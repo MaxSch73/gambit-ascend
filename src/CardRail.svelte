@@ -68,7 +68,15 @@
           <p class="tx"><CardText {card} /></p>
         {/if}
         <p class="st tnum" title={card.hint}>{card.status}</p>
-        {#if variant === 'chips' && card.slot !== 'evo' && canUse(card)}
+        {#if variant === 'full'}
+          <!-- Desktop-Kartenspalte (nur ab 1100 px sichtbar): Zustandsbalken und „Einsetzen“ über denselben Weg wie die Fähigkeitenleiste -->
+          <div class="gauge" role="progressbar" aria-label={card.status} aria-valuemin={0} aria-valuemax={card.bar.of} aria-valuenow={card.bar.n}>
+            <i style:width="{(100 * card.bar.n) / card.bar.of}%"></i>
+          </div>
+          {#if card.slot !== 'evo'}
+            <button type="button" class="use big" class:lit={canUse(card)} disabled={!canUse(card)} onclick={() => { spot(null); onuse!(card.slot as 'hero' | 'champ'); }}>{tr.deploy}</button>
+          {/if}
+        {:else if card.slot !== 'evo' && canUse(card)}
           <button type="button" class="use" onclick={() => { open = false; spot(null); onuse!(card.slot as 'hero' | 'champ'); }}>{tr.deploy}</button>
         {/if}
       </li>
@@ -198,6 +206,7 @@
   .use { justify-self: start; min-height: 44px; padding: 0 16px; border-radius: var(--r-m); border: 2px solid var(--c, var(--line)); background: transparent; color: var(--ink); font: 600 var(--fs-14)/1 var(--ui); cursor: pointer; }
   .card.hero .use { --c: var(--hero); } .card.champ .use { --c: var(--champ); }
   .use:hover { background: var(--panel-2); }
+  .gauge, .use.big { display: none; }
   .pt.pulse { display: inline-block; animation: pt-pulse var(--dur-loop) ease-in-out infinite; }
   @keyframes pt-pulse { 50% { transform: scale(1.5); opacity: .6; } }
   .icons, .ti { display: none; }
@@ -256,6 +265,25 @@
     .nm { font-size: var(--fs-15); }
     .tx { font-size: var(--fs-13); line-height: 1.34; }
     .st { font-size: var(--fs-12); }
+  }
+
+  /* Desktop-Kartenspalte (ab 1100 px, wie die drei Spalten in Game.svelte): großes Bild, gekürzter Text, Zustandsbalken, „Einsetzen“ */
+  @media (min-width: 1100px) and (orientation: landscape) and (min-height: 520px) {
+    .rail .card { gap: 6px; padding: 10px 12px 12px; }
+    .rail .ptile { width: 64px; height: 64px; }
+    .rail .ptile img { width: 54px; height: 54px; }
+    .rail .nm { font-size: var(--fs-16); }
+    .rail .top { display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 10px; }
+    .rail .top .ic, .rail .top .ptile { grid-row: 1 / 3; }
+    .rail .top .nm { grid-column: 3; align-self: end; }
+    .rail .top .meta { grid-column: 3; margin-left: 0; align-self: start; white-space: normal; }
+    .rail .tx { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+    .rail .gauge { display: block; height: 8px; border-radius: var(--r-pill); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+    .rail .gauge i { display: block; height: 100%; border-radius: inherit; background: var(--muted); transition: width var(--dur-m) var(--ease); }
+    .rail .card.evo .gauge i { background: var(--evo-hi); } .rail .card.hero .gauge i { background: var(--hero-hi); } .rail .card.champ .gauge i { background: var(--champ-hi); }
+    .rail .use.big { display: block; justify-self: stretch; min-height: 40px; }
+    .rail .use.big:disabled { opacity: .45; cursor: not-allowed; }
+    .rail .use.big.lit { background: var(--c); color: var(--on-mech); box-shadow: 0 0 14px 2px color-mix(in srgb, var(--c) 70%, transparent); }
   }
 
   /* Hochformat/Tablet: Karten nebeneinander, wenn Platz ist */
