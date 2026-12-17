@@ -48,6 +48,8 @@ export interface RailCard extends CardInfo {
   short: string;
   tiny?: string;
   seg?: { n: number; of: number };
+  /** Zustandsbalken: n von of Schritten bis „bereit“ (Evolution: Ladung, Held: 1 = unbenutzt, Champion: abgewartete Züge). */
+  bar: { n: number; of: number };
   /** Darf diese Karte in der aktuellen Stellung direkt eingesetzt werden? */
   canDeploy: boolean;
 }
@@ -163,6 +165,7 @@ export function railCards(s: State, c: Color, lang: Lang, legal?: readonly Actio
       off: mine.length === 0,
       short: mine.length === 0 ? tr.chipGone : evCount > 0 ? tr.chipActive : `${maxCharge}/${need}`,
       seg: { n: maxCharge, of: need },
+      bar: { n: evCount > 0 ? need : maxCharge, of: need },
       canDeploy: false,
     });
   }
@@ -176,6 +179,7 @@ export function railCards(s: State, c: Color, lang: Lang, legal?: readonly Actio
       on: !used,
       off: used,
       short: used ? tr.chipUsed : tr.chipReady,
+      bar: { n: used ? 0 : 1, of: 1 },
       canDeploy: !!legal && !!deployTargets(s, c, 'hero', legal),
     });
   }
@@ -190,11 +194,13 @@ export function railCards(s: State, c: Color, lang: Lang, legal?: readonly Actio
       if (left > 0) status += kingOnlySuffixText(left, lang);
     }
     const soon = !s.result && champUnlockingSoon(s, c);
+    const total = s.ply < CHAMP_FIRST_PLY ? CHAMP_FIRST_PLY / 2 : CHAMPS[k].cooldown;
     out.push({
       ...info,
       status: soon ? `${status} · ${tr.champSoon}` : status,
       on: !wait || soon,
       off: false,
+      bar: { n: Math.max(0, total - wait), of: total },
       short: !wait ? tr.chipReady : soon ? tr.chipSoon : chipWaitText(wait, lang),
       // tiny: unter 400 px bleibt neben dem Namen nur die Zahl
       tiny: !wait ? tr.chipReady : soon ? tr.chipSoon : String(wait),
