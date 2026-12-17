@@ -23,6 +23,7 @@
     mover = null,
     premove = null,
     hint = null,
+    flash = null,
   }: {
     s: State;
     legal: Action[];
@@ -43,6 +44,8 @@
     premove?: { from: number; to: number } | null;
     /** Pfeil der Analyse (beste Alternative); gleiche Felder = Kreis. */
     hint?: Drawing | null;
+    /** Feld, das kurz rot blinkt (abgelehnter Zug im Rätsel). */
+    flash?: number | null;
   } = $props();
   const me = $derived(mover ?? s.turn);
 
@@ -401,7 +404,7 @@
         class:last={isLast && lastKind !== 'hero' && lastKind !== 'champ'}
         class:last-hero={isLast && lastKind === 'hero'}
         class:last-champ={isLast && lastKind === 'champ'}
-        class:sel={sel === sq} class:check={checkSq === sq}
+        class:sel={sel === sq} class:check={checkSq === sq} class:flash={flash === sq}
         class:own={canAct && s.board[sq]?.c === me}
         class:pre={premove !== null && (premove.from === sq || premove.to === sq)}
         class:move={target && !isCapture(sq)} class:cap={target && isCapture(sq)}
@@ -521,6 +524,8 @@
   .board.can .sq.own { cursor: grab; }
   .board.can .sq:is(.move, .cap, .t-hero, .t-champ) { cursor: pointer; }
   .sq.pre { background-image: linear-gradient(rgb(var(--premove-rgb) / .38), rgb(var(--premove-rgb) / .38)) !important; }
+  .sq.flash { animation: sq-flash var(--dur-xl, .7s) var(--ease) 1; }
+  @keyframes sq-flash { 0%, 55% { box-shadow: inset 0 0 0 100px rgb(var(--danger-rgb) / .6); } 100% { box-shadow: inset 0 0 0 100px rgb(var(--danger-rgb) / 0); } }
   .sq.last { background-image: linear-gradient(var(--mk-last), var(--mk-last)); }
   .sq.last-hero { background-image: linear-gradient(var(--mk-last-hero, rgb(var(--hero-rgb) / .32)), var(--mk-last-hero, rgb(var(--hero-rgb) / .32))); }
   .sq.last-champ { background-image: linear-gradient(var(--mk-last-champ, rgb(var(--champ-rgb) / .32)), var(--mk-last-champ, rgb(var(--champ-rgb) / .32))); }
@@ -622,9 +627,11 @@
   @media (prefers-reduced-motion: reduce) {
     .board { transition: none; }
     .fx-layer, .sq.check::before { animation: none; }
+    .sq.flash { animation: none; box-shadow: inset 0 0 0 100px rgb(var(--danger-rgb) / .5); } /* nur Endbild, PuzzleView nimmt es nach kurzer Zeit zurück */
     .pc.mated > :global(.pv) { animation-duration: 0s; animation-delay: 0s; }
   }
   :global(.no-motion) .board { transition: none; }
+  :global(.no-motion) .sq.flash { animation: none; box-shadow: inset 0 0 0 100px rgb(var(--danger-rgb) / .5); }
   :global(.no-motion) .fx-layer, :global(.no-motion) .sq.check::before { animation: none; }
   :global(.no-motion) .pc.mated > :global(.pv) { animation-duration: 0s; animation-delay: 0s; }
 </style>

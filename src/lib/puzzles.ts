@@ -45,6 +45,8 @@ export interface PuzzleSetup {
 export interface PuzzleStep {
   accept: Action[];
   reply?: Action;
+  /** Naheliegende Fehlzüge mit Grund (optional): Aktion und zweisprachige Erklärung, warum sie hier nicht passt. */
+  wrong?: { action: Action; why: LocalizedText }[];
 }
 
 export interface Puzzle {
@@ -943,7 +945,7 @@ export function getPuzzle(id: string): Puzzle | undefined {
 /** Ergebnis eines Lösungsversuchs, siehe `judgeStep`. */
 export type StepResult =
   /** Nicht die gesuchte Aktion (oder die Aufgabe ist schon fertig): Stellung bleibt. */
-  | { kind: 'wrong' }
+  | { kind: 'wrong'; why?: LocalizedText }
   /** Richtig, der Gegner antwortet noch: nach `reply` geht es mit dem nächsten Schritt weiter. */
   | { kind: 'reply'; after: State; reply: Action }
   /** Richtig, gleich der nächste eigene Schritt (ohne Gegnerantwort). */
@@ -957,7 +959,10 @@ export type StepResult =
  */
 export function judgeStep(p: Puzzle, stepIdx: number, s: State, a: Action): StepResult {
   const step = p.steps[stepIdx];
-  if (!step || !step.accept.some((ok) => sameAction(ok, a))) return { kind: 'wrong' };
+  if (!step || !step.accept.some((ok) => sameAction(ok, a))) {
+    const why = step?.wrong?.find((w) => sameAction(w.action, a))?.why;
+    return why ? { kind: 'wrong', why } : { kind: 'wrong' };
+  }
   const after = play(s, a);
   if (!after) return { kind: 'wrong' };
   if (step.reply) return { kind: 'reply', after, reply: step.reply };

@@ -6,7 +6,7 @@
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { evolved, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
   import { BASICS_TASKS, lessonOf } from './lib/basics';
-  import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, type CardSlot, type Puzzle } from './lib/puzzles';
+  import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, type CardSlot, type LocalizedText, type Puzzle } from './lib/puzzles';
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, rushOrder } from './lib/rushPuzzles';
   import { learnProgress, nextTask, readBasicsSolved, readDaily, readRushBest, readSolved, recordPuzzleSolved, recordRushBest, type Daily } from './lib/progress';
   import { cardInfo, deployPlan, deployTargets, type CardSlot as Slot } from './lib/cards';
@@ -71,7 +71,11 @@
   let mine = $state<Action[]>([]);
   let deployMark = $state<{ slot: 'hero' | 'champ'; squares: number[]; kind: Kind } | null>(null);
   let spot = $state<{ slot: Slot; squares: number[] } | null>(null);
+  /** Grund des letzten Fehlzugs (falls an der Aufgabe hinterlegt) und das Feld, das dabei rot blinkt. */
+  let wrongWhy = $state<LocalizedText | null>(null);
+  let flashSq = $state<number | null>(null);
   let replyTimer: ReturnType<typeof setTimeout> | undefined;
+  let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
   const tr = $derived(t(prefs.lang));
   const puzzle = $derived(list[activeIdx]);
@@ -116,12 +120,14 @@
     if (sel !== null && feedback === 'wrong') feedback = 'idle';
   });
 
-  $effect(() => () => clearTimeout(replyTimer));
+  $effect(() => () => { clearTimeout(replyTimer); clearTimeout(flashTimer); });
 
   function loadPuzzle(idx: number) {
     clearTimeout(replyTimer);
     activeIdx = idx;
     finished = false;
+    wrongWhy = null;
+    flashSq = null;
     s = buildPuzzleState(list[idx].setup);
     stepIdx = 0;
     sel = null;
@@ -210,6 +216,10 @@
       abil = null;
       hoverAbil = null;
       feedback = 'wrong';
+      wrongWhy = r.why ?? null;
+      flashSq = a.t === 'move' || a.t === 'champ' ? a.to : a.t === 'hero' ? (a.target ?? a.from) : null;
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => (flashSq = null), 700);
       if (mode === 'rush') {
         rushLives -= 1;
         if (rushLives <= 0) endRush();
@@ -396,6 +406,7 @@
         {preview}
         {lastKind}
         spot={boardSpot}
+        flash={flashSq}
       />
       {#if !(mode === 'rush' && (rushEnd === 0 || rushOver))}
         <div class="abar">
@@ -495,8 +506,8 @@
       {/if}
       <!-- Dauerhafte Live-Region: frisch eingefügte role=status-Knoten sagen viele Screenreader nicht an -->
       <div class="fb-live" aria-live="polite">
-      {#if feedback === 'wrong'}
-        <p class="fb wrong">{tr.puzzleWrong}</p>
+      {#if feedback === 'wrong' && mode !== 'rush'}
+        <p class="fb wrong">{#if wrongWhy}<b>{tr.puzzleWrongWhy}</b> {wrongWhy[prefs.lang]}{:else}{tr.puzzleWrong}{/if}</p>
       {:else if feedback === 'solved'}
         <div class="fb ok">
           <div class="ok-head">
@@ -670,7 +681,7 @@
   .status-check { margin: 0; color: var(--danger-ink); font-size: var(--fs-14); font-weight: 600; }
 
   .fb { margin: 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.45; }
-  .fb.wrong {
+  .fb.wrong { font-size: var(--fs-16); line-height: 1.5; padding: 12px 14px;
     border: 1px solid rgb(var(--danger-rgb) / .5); background: rgb(var(--danger-rgb) / .1); color: var(--danger-ink);
   }
   .fb.ok {

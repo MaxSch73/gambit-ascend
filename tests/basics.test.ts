@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { fileOf, inCheck, legalActions, other, play, sameAction, type Action, type State } from '../src/core/chess.ts';
 import { BASICS, BASICS_KEY, BASICS_TASKS } from '../src/lib/basics.ts';
-import { PUZZLES, buildPuzzleState, parseSq } from '../src/lib/puzzles.ts';
+import { PUZZLES, buildPuzzleState, judgeStep, parseSq } from '../src/lib/puzzles.ts';
 
 let count = 0;
 const test = (name: string, fn: () => void) => {
@@ -111,6 +111,34 @@ test('Besonderheiten: Matt endet die Partie, Patt-Falle existiert, en passant nu
   const cs = buildPuzzleState(BASICS_TASKS.find((t) => t.id === 'basics-castle-short')!.setup);
   const rc = play(cs, BASICS_TASKS.find((t) => t.id === 'basics-castle-short')!.steps[0].accept[0])!;
   assert.equal(rc.board[parseSq('f1')]?.k, 'r', 'Turm springt neben den König');
+});
+
+test('Fehlzug-Gründe: jeder hinterlegte Fehlzug ist legal, wird als falsch bewertet und liefert seinen Grund', () => {
+  let n = 0;
+  for (const t of [...BASICS_TASKS, ...PUZZLES]) {
+    t.steps.forEach((step, i) => {
+      const s = buildPuzzleState(t.setup); // Gründe gibt es nur für Einschritt-Aufgaben (Grundkurs), dort ist Schritt 0 die Ausgangsstellung
+      for (const w of step.wrong ?? []) {
+        assert.equal(i, 0, t.id + ': Fehlzug-Gründe nur im ersten Schritt');
+        assert.ok(legalActions(s).some((a) => sameAction(a, w.action)), t.id + ': Fehlzug nicht legal');
+        assert.ok(!step.accept.some((a) => sameAction(a, w.action)), t.id + ': Fehlzug ist zugleich Lösung');
+        const r = judgeStep(t, i, s, w.action);
+        assert.equal(r.kind, 'wrong', t.id);
+        assert.deepEqual(r.kind === 'wrong' && r.why, w.why, t.id + ': Grund fehlt');
+        assert.ok(w.why.de.trim().length >= 10 && w.why.en.trim().length >= 10, t.id + ': Grund de/en');
+        n++;
+      }
+    });
+  }
+  assert.ok(n >= 20, 'Gründe vorhanden: ' + n);
+  // Playtest-Fall: König d4 statt d5
+  const king = BASICS_TASKS.find((t) => t.id === 'basics-pieces-king')!;
+  const r = judgeStep(king, 0, buildPuzzleState(king.setup), { t: 'move', from: parseSq('e4'), to: parseSq('d4') });
+  assert.ok(r.kind === 'wrong' && r.why?.de.includes('d4'));
+  // Fehlzug ohne hinterlegten Grund: falsch, aber ohne Grund
+  const rook = BASICS_TASKS.find((t) => t.id === 'basics-pieces-rook')!;
+  const other = judgeStep(rook, 0, buildPuzzleState(rook.setup), { t: 'move', from: parseSq('a1'), to: parseSq('a2') });
+  assert.deepEqual(other, { kind: 'wrong' });
 });
 
 console.log('ALLE ' + count + ' Grundkurs-Tests bestanden.');
