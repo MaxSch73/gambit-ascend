@@ -214,7 +214,7 @@
                 <span class="body">
                   <span class="top">
                     <b class="name">{o.name}</b>
-                    <span class="meta tnum">{o.meta}</span>
+                    <span class="meta tnum" title={sl.id === 'evo' ? tr.chargeRule : undefined}>{o.meta}</span>
                     {#if banned}
                       <span class="tag tag-ban">{tr.draftBannedBadge}</span>
                     {:else if conflict}

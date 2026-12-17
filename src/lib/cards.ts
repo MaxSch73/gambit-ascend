@@ -156,7 +156,9 @@ export function railCards(s: State, c: Color, lang: Lang, legal?: readonly Actio
       mine.length === 0 ? tr.evoNoneLeft
       : evCount > 0 ? evoProgressText(evCount, mine.length, need, lang)
       : evoChargeShortText(maxCharge, need, lang);
-    const hint = evCount === 0 && mine.length ? evoChargingText(maxCharge, need, lang) : undefined;
+    const hint = mine.length
+      ? [evCount === 0 ? evoChargingText(maxCharge, need, lang) : tr.evolvedRule, tr.chargeRule].join('. ')
+      : undefined;
     out.push({
       ...info,
       status,

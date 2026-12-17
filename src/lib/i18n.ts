@@ -222,6 +222,9 @@ export function formatResultReason(r: GameResult, lang: Lang): string {
 
 // ---------- UI-Wörterbuch ----------
 
+// Ladungsregel, einzige Formulierung; Quelle der Wahrheit ist `perform` in chess.ts (Test: tests/cards.test.ts).
+const CHARGE_DE = 'Ladung ist der Fortschritt einer Figur bis zu ihrer Evolution. Nur Figuren der Art mit der Evolution laden, höchstens +1 pro Zug: bei einem Zug auf ein noch nicht besuchtes Feld in der gegnerischen Hälfte, bei einem Schlag oder bei einem Schach. Ein Zug in der eigenen Hälfte ohne Schlag oder Schach lädt nicht.';
+const CHARGE_EN = 'Charge is a piece’s progress toward its Evolution. Only pieces of the Evolution’s type charge, by at most +1 per move: for a move to a not yet visited square in the enemy half, a capture or a check. A move in your own half without a capture or check does not charge.';
 const DE = {
   brand: 'Gambit',
   title: 'Gambit Ascend',
@@ -690,9 +693,12 @@ const DE = {
   slotEvo: 'Evolution',
   slotHero: 'Held',
   slotChamp: 'Champion',
-  slotEvoRule: 'Wirkt immer. Lädt sich um 1 auf, wenn die Figur auf ein neues Feld in der gegnerischen Hälfte zieht, schlägt oder Schach gibt.',
+  slotEvoRule: `Wirkt immer. ${CHARGE_DE}`,
   slotHeroRule: 'Einmal pro Partie, statt eines Zugs.',
   drawback: 'Nachteil',
+  chargeRule: CHARGE_DE,
+  evolvedRule: 'Entwickelt heißt: Die Figur hat genug Ladung, ihre Evolution gilt jetzt.',
+  glossaryHeading: 'Begriffe',
   cardFullRule: 'Volle Regel',
   cardFullRuleAll: 'Volle Regeln zeigen',
   cardGistOnly: 'Nur Kurzsätze zeigen',
@@ -748,12 +754,12 @@ const DE = {
   rulesHeadCards: 'Die drei Karten',
   rulesHeadLimits: 'Einschränkungen',
   navAllSettings: 'Alle Einstellungen',
-  rulesEvoDesc: 'wirkt immer, für alle eigenen Figuren dieser Art. Jede Figur lädt sich einzeln auf: +1, wenn sie auf ein neues Feld in der gegnerischen Hälfte zieht, schlägt oder Schach gibt.',
+  rulesEvoDesc: `wirkt immer, für alle eigenen Figuren dieser Art. Jede lädt einzeln. ${CHARGE_DE}`,
   rulesHeroDesc: 'einmal pro Partie setzt eine Figur dieser Art statt eines Zugs ihre Fähigkeit ein.',
   rulesNote: 'Keine Fähigkeit darf direkt matt setzen oder den eigenen König im Schach lassen. Steht dein König im Schach, ist der Monarch die einzige Fähigkeit, die du einsetzen darfst.',
   rulesTip: 'Tipp eine Figur an: Ist ihre Fähigkeit bereit, erscheint neben dem Brett ein Knopf dafür.',
   legendHeading: 'Zeichen auf dem Brett',
-  legendEvoCharge: 'Ladung: +1 für einen Zug auf ein neues Feld in der gegnerischen Hälfte, einen Schlag oder ein Schach.',
+  legendEvoCharge: 'Ladungsanzeige: Fortschritt bis zur Evolution, Regel unter „Begriffe“.',
   legendEvoFull: 'Goldener Rahmen: Evolution voll, die Figur hat ihre zusätzlichen Züge.',
   legendHero: 'Blaue Raute: Heldenfähigkeit noch nicht eingesetzt.',
   legendChampWait: 'Krone mit Zahl: so viele eigene Züge, bis der Champion bereit ist.',
@@ -1274,9 +1280,12 @@ const EN: Dict = {
   slotEvo: 'Evolution',
   slotHero: 'Hero',
   slotChamp: 'Champion',
-  slotEvoRule: 'Always on. Charges by 1 when the piece moves to a new square in the enemy half, captures or gives check.',
+  slotEvoRule: `Always on. ${CHARGE_EN}`,
   slotHeroRule: 'Once per game, instead of a move.',
   drawback: 'Drawback',
+  chargeRule: CHARGE_EN,
+  evolvedRule: 'Evolved means the piece has enough charge, so its Evolution is now active.',
+  glossaryHeading: 'Glossary',
   cardFullRule: 'Full rule',
   cardFullRuleAll: 'Show full rules',
   cardGistOnly: 'Show short lines only',
@@ -1332,12 +1341,12 @@ const EN: Dict = {
   rulesHeadCards: 'The three cards',
   rulesHeadLimits: 'Limits',
   navAllSettings: 'All settings',
-  rulesEvoDesc: 'always on, for all your pieces of that type. Each piece charges on its own: +1 when it moves to a new square in the enemy half, captures or gives check.',
+  rulesEvoDesc: `always on, for all your pieces of that type. Each charges on its own. ${CHARGE_EN}`,
   rulesHeroDesc: 'once per game, a piece of that type uses its ability instead of moving.',
   rulesNote: 'No ability may give checkmate directly or leave your own King in check. While your King is in check, Monarch is the only ability you may use.',
   rulesTip: 'Tap a piece: if its ability is ready, a button for it appears next to the board.',
   legendHeading: 'Board indicators',
-  legendEvoCharge: 'Combat charge: +1 for a move to a new square in the enemy half, a capture or a check.',
+  legendEvoCharge: 'Charge indicator: progress toward the Evolution, rule under “Glossary”.',
   legendEvoFull: 'Gold ring: Evolution complete, the piece has its extra moves.',
   legendHero: 'Blue diamond: Hero ability not used yet.',
   legendChampWait: 'Crown with number: your own turns left until the Champion is ready.',
@@ -1524,6 +1533,19 @@ export const rulesChampDescText = (firstMove: number, lang: Lang) =>
 
 export const evoMetaText = (piece: string, need: number, lang: Lang) =>
   lang === 'de' ? `${piece} · ${need} ${need === 1 ? 'Ladung' : 'Ladungen'}` : `${piece} · ${need} ${need === 1 ? 'charge' : 'charges'}`;
+
+/** Begriffe für das Glossar der Regeln (Wortlaut nach GLOSSARY.md). */
+export const glossaryTerms = (lang: Lang): { term: string; text: string }[] => {
+  const tr = t(lang);
+  const de = lang === 'de';
+  return [
+    { term: tr.slotEvo, text: de ? 'Karte, die eine Figur durch Ladung dauerhaft verwandelt.' : 'Card that permanently transforms a piece through charge.' },
+    { term: tr.slotHero, text: de ? 'Karte mit einer Fähigkeit, die du aktiv einsetzt, einmal pro Partie.' : 'Card with an ability you trigger yourself, once per game.' },
+    { term: tr.slotChamp, text: de ? 'Karte für König oder Dame, frühestens ab einem festen Zug einsetzbar, danach mit Abklingzeit.' : 'Card for the king or queen, usable from a fixed move on, then with a cooldown.' },
+    { term: de ? 'Ladung' : 'Charge', text: tr.chargeRule },
+    { term: de ? 'Entwickelt' : 'Evolved', text: tr.evolvedRule },
+  ];
+};
 
 export const heroMetaText = (piece: string) => `${piece} · 1×`;
 

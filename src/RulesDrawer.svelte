@@ -7,7 +7,7 @@
   import { pieceUrl } from './lib/pieces';
   import { prefs, THEMES, PIECE_SETS, pieceSet, setPieces, setBoard, setLang, toggleMotion, toggleSound, toggleVibrate, toggleFigurines } from './lib/prefs.svelte';
   const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
-  import { formatDesc, formatName, rulesChampDescText, t, themeName } from './lib/i18n';
+  import { formatDesc, formatName, glossaryTerms, rulesChampDescText, t, themeName } from './lib/i18n';
   import type { GameFormat } from './lib/modes';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -98,6 +98,15 @@
       <li><b class="champ">{tr.slotChamp}</b> {rulesChampDescText(firstMove, prefs.lang)}</li>
     </ul>
     <p>{tr.rulesTip}</p>
+  </section>
+
+  <section>
+    <h3>{tr.glossaryHeading}</h3>
+    <dl class="formats">
+      {#each glossaryTerms(prefs.lang) as g}
+        <div><dt>{g.term}</dt><dd>{g.text}</dd></div>
+      {/each}
+    </dl>
   </section>
 
   <section>

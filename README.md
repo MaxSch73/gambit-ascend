@@ -14,7 +14,7 @@ Normales Schach: Schachmatt gewinnt, Patt ist Remis, mit Rochade, en passant und
 
 | Slot | Art | Wie |
 |---|---|---|
-| Evolution | passiv | gilt für alle eigenen Figuren einer Art (Bauer, Springer, Läufer, Turm). Jede lädt sich durch ihre eigenen Züge auf, Schlagen zählt doppelt. Ist sie voll, leuchtet sie golden. |
+| Evolution | passiv | gilt für alle eigenen Figuren einer Art (Bauer, Springer, Läufer, Turm). Jede lädt sich durch ihre eigenen Züge auf (Regel: Glossar in den Regeln der App). Ist sie voll, leuchtet sie golden. |
 | Held | aktiv | einmal pro Partie setzt eine Figur dieser Art statt eines Zugs ihre Fähigkeit ein. |
 | Champion | aktiv | König oder Dame. Fähigkeit statt eines Zugs, erst ab einem festen Zug, danach mit Abklingzeit, dafür mit Nachteil. |
 

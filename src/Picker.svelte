@@ -79,7 +79,7 @@
               <div class="opt card">
                 <CardDiagram slot={sl.id} kind={o.kind} {color} size={56} />
                 <span class="body">
-                  <span class="top"><b>{o.name}</b><span class="meta tnum">{o.meta}</span></span>
+                  <span class="top"><b>{o.name}</b><span class="meta tnum" title={sl.id === 'evo' ? tr.chargeRule : undefined}>{o.meta}</span></span>
                   <span class="text"><CardText card={o} /></span>
                 </span>
               </div>
@@ -95,7 +95,7 @@
               >
                 <CardDiagram slot={sl.id} kind={o.kind} {color} size={56} />
                 <span class="body">
-                  <span class="top"><b>{o.name}</b><span class="meta tnum">{o.meta}</span></span>
+                  <span class="top"><b>{o.name}</b><span class="meta tnum" title={sl.id === 'evo' ? tr.chargeRule : undefined}>{o.meta}</span></span>
                   <span class="text">{showFull ? o.text : o.gist}</span>
                   {#if showFull && o.cost}<span class="cost"><b>{tr.drawback}</b> {o.cost}</span>{/if}
                 </span>
