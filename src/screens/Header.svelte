@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { account, accountStartMode, onlineEnabled, ratingLabel } from '../lib/account.svelte';
+  import { account, onlineEnabled, ratingLabel } from '../lib/account.svelte';
   import Icon from '../lib/Icon.svelte';
   import FeedbackLink from '../lib/FeedbackLink.svelte';
   import NavMenu from '../lib/NavMenu.svelte';
+  import LearnLinks from '../lib/LearnLinks.svelte';
   import Settings from './Settings.svelte';
   import { prefs, toggleSound } from '../lib/prefs.svelte';
   import { t, watchersText } from '../lib/i18n';
   import { app } from '../lib/session.svelte';
   import { isBusyScreen } from '../lib/route';
-  import { PUZZLES } from '../lib/puzzles';
   import { leaveReplay } from '../lib/play.svelte';
 
   const tr = $derived(t(prefs.lang));
@@ -17,7 +17,7 @@
   const curPlay = $derived(scr === 'localSetup' || scr === 'botSetup' || scr === 'online' || scr === 'queue');
   // „Regeln“ nur dort, wo man sie braucht: in Partie und Kartenwahl; sonst über Lernen
   const rulesHere = $derived(['game', 'replay', 'pickW', 'pickB', 'draft'].includes(scr));
-  const curLearn = $derived(scr === 'learn' || scr === 'campaign');
+  const curLearn = $derived(scr === 'learn' || scr === 'campaign' || scr === 'puzzles');
 
   // Mobil führt das Zahnrad nicht in ein Menü, sondern die Tab-Leiste („Mehr“) auf die Seite #settings
   let mobile = $state(false);
@@ -56,12 +56,9 @@
           <a href="#ranked" aria-current={scr === 'queue' ? 'page' : undefined}><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>
         {/if}
       </NavMenu>
-      <NavMenu label={tr.navPuzzles} cur={scr === 'puzzles'} color="var(--hero-hi)">
-        <a href="#puzzles"><b>{tr.modePuzzlesTitle}</b><small>{tr.modePuzzlesDesc}</small><i class="tnum">{app.puzzleSolved} / {PUZZLES.length}</i></a>
-        <a href="#puzzles/daily"><b>{tr.modeDailyTitle}</b><small>{tr.modeDailyDesc}</small></a>
-        <a href="#puzzles/rush"><b>{tr.modeRushTitle}</b><small>{tr.modeRushDesc}</small></a>
+      <NavMenu label={tr.navLearn} cur={curLearn} color="var(--champ-hi)">
+        <LearnLinks />
       </NavMenu>
-      <a class="lk" class:cur={curLearn} style="--g: var(--champ-hi)" href="#learn" aria-current={scr === 'learn' ? 'page' : undefined}>{tr.navLearn}</a>
       {#if onlineEnabled}
         <a class="lk" class:cur={scr === 'leaderboard'} style="--g: var(--ok)" href="#leaderboard" aria-current={scr === 'leaderboard' ? 'page' : undefined}>{tr.leaderboardTitle}</a>
       {/if}
@@ -107,10 +104,9 @@
           <span class="lbl">{account.profile.name}</span> <b class="tnum" title={tr.ratingProvisional}>{ratingLabel(account.profile)}</b>
         </button>
       {:else if account.ready}
-        <!-- Ohne Konto: auffällige Pille; wer hier noch nie ein Konto hatte, sieht „Konto erstellen“ statt „Anmelden“ -->
-        {@const up = accountStartMode() === 'up'}
-        <button type="button" class="tool acct cta" onclick={() => app.openAccount()}>
-          <span class="ico"><Icon name="user" /></span><span class="cta-t">{up ? tr.accCreate : tr.accSignIn}</span>
+        <!-- Ohne Konto immer „Anmelden“ (ruhig); Registrieren liegt im Konto-Fenster -->
+        <button type="button" class="tool acct" onclick={() => app.openAccount('in')}>
+          <span class="ico"><Icon name="user" /></span>{tr.accSignIn}
         </button>
       {/if}
     {/if}
@@ -141,8 +137,6 @@
   .tool:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
   .acct { border: 2px solid var(--line); color: var(--ink); }
   .acct b { margin-left: 2px; }
-  .acct.cta { border-color: var(--evo); color: var(--evo-hi); font-weight: 600; padding: 0 14px 0 10px; }
-  .acct.cta:hover { background: color-mix(in srgb, var(--evo) 16%, transparent); color: var(--ink); }
   .ico { display: inline-block; width: 18px; height: 18px; flex: none; }
   .tools :global(.nm-btn) { font-size: var(--fs-14); }
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); color: var(--ink); white-space: nowrap; margin-right: 6px; }
@@ -173,6 +167,5 @@
     .top { padding: 0 6px 0 12px; }
     .logo { font-size: var(--fs-18); margin-right: 2px; }
     .tool, .tools :global(.nm-btn) { padding: 0 6px; }
-    .acct.cta { padding: 0 10px; }
   }
 </style>

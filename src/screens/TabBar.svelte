@@ -1,9 +1,10 @@
 <script lang="ts">
-  // Mobile Tab-Leiste unten: Spielen, Rätsel, Lernen, Mehr. Desktop zeigt sie nicht (CSS), die Kopfzeile übernimmt.
-  import { account, accountStartMode, onlineEnabled } from '../lib/account.svelte';
+  // Mobile Tab-Leiste unten: Spielen, Lernen, Mehr. Desktop zeigt sie nicht (CSS), die Kopfzeile übernimmt.
+  import { account, onlineEnabled } from '../lib/account.svelte';
   import Icon, { type IconName } from '../lib/Icon.svelte';
   import FeedbackLink from '../lib/FeedbackLink.svelte';
   import NavMenu from '../lib/NavMenu.svelte';
+  import LearnLinks from '../lib/LearnLinks.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { t } from '../lib/i18n';
   import { app } from '../lib/session.svelte';
@@ -12,9 +13,8 @@
   const scr = $derived(app.screen);
   const tabs = $derived<{ href: string; icon: IconName; label: string; cur: boolean }[]>([
     { href: '#', icon: 'play', label: tr.navPlay, cur: scr === 'home' || scr === 'localSetup' || scr === 'botSetup' || scr === 'online' || scr === 'queue' },
-    { href: '#puzzles', icon: 'puzzle', label: tr.navPuzzles, cur: scr === 'puzzles' },
-    { href: '#learn', icon: 'learn', label: tr.navLearn, cur: scr === 'learn' || scr === 'campaign' },
   ]);
+  const learnCur = $derived(scr === 'learn' || scr === 'campaign' || scr === 'puzzles');
   const moreCur = $derived(scr === 'settings' || scr === 'leaderboard' || scr === 'stats');
 </script>
 
@@ -22,6 +22,10 @@
   {#each tabs as tab}
     <a href={tab.href} aria-current={tab.cur ? 'page' : undefined}><span class="ico"><Icon name={tab.icon} /></span>{tab.label}</a>
   {/each}
+  <NavMenu label={tr.navLearn} cur={learnCur} plain>
+    {#snippet trigger()}<span class="ico"><Icon name="learn" /></span>{tr.navLearn}{/snippet}
+    <LearnLinks />
+  </NavMenu>
   <NavMenu label={tr.navMore} cur={moreCur} plain>
     {#snippet trigger()}<span class="ico"><Icon name="more" /></span>{tr.navMore}{/snippet}
     {#if onlineEnabled}<a href="#leaderboard"><b>{tr.leaderboardTitle}</b></a>{/if}
@@ -29,7 +33,7 @@
     <a href="#settings"><b>{tr.settingsTitle}</b></a>
     <!-- Regeln und Konto sind Aktionen, keine Seiten: als Link-Attrappe mit Rolle Button wäre falsch, daher echte Tasten unten -->
     <button type="button" class="m" onclick={() => (app.showRules = true)}>{tr.rules}</button>
-    {#if onlineEnabled}<button type="button" class="m" onclick={() => app.openAccount()}>{account.profile ? tr.accTitle : accountStartMode() === 'up' ? tr.accCreate : tr.accSignIn}</button>{/if}
+    {#if onlineEnabled}<button type="button" class="m" onclick={() => app.openAccount(account.profile ? null : 'in')}>{account.profile ? tr.accTitle : tr.accSignIn}</button>{/if}
     <FeedbackLink />
     <a href={tr.privacyUrl}><small>{tr.privacy}</small></a>
     <a href={tr.imprintUrl}><small>{tr.imprint}</small></a>
