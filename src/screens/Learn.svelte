@@ -8,6 +8,7 @@
   import { app } from '../lib/session.svelte';
   import { ACHIEVEMENTS, achOrder, readAch } from '../lib/achievements';
   import { achCopy } from '../lib/i18n';
+  import CardText from '../lib/CardText.svelte';
 
   const ach = readAch();
 
@@ -52,7 +53,7 @@
       {#each hand as c}
         <article class="card {c.slot}">
           <CardDiagram slot={c.slot} kind={c.kind} color="w" size={48} />
-          <div class="body"><span class="kind">{c.label} · {pieceName(c.kind, prefs.lang)}</span><h3>{c.name}</h3><p>{c.text}</p>{#if c.cost}<p class="cost">{c.cost}</p>{/if}</div>
+          <div class="body"><span class="kind">{c.label} · {pieceName(c.kind, prefs.lang)}</span><h3>{c.name}</h3><p><CardText card={c} /></p></div>
         </article>
       {/each}
     </div>

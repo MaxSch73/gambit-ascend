@@ -19,6 +19,7 @@
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon from './lib/Icon.svelte';
 
+  let showFull = $state(false);
   let {
     draft,
     myColor,
@@ -186,6 +187,7 @@
             {/if}
           </header>
           <p class="rule">{sl.rule}</p>
+          <button type="button" class="btn-ghost btn-sm" aria-pressed={showFull} onclick={() => (showFull = !showFull)}>{showFull ? tr.cardGistOnly : tr.cardFullRuleAll}</button>
 
           <div class="opts">
             {#each sl.opts as o}
@@ -212,7 +214,7 @@
                 <span class="body">
                   <span class="top">
                     <b class="name">{o.name}</b>
-                    <span class="meta tnum">{o.meta}</span>
+                    <span class="meta tnum" title={sl.id === 'evo' ? tr.chargeRule : undefined}>{o.meta}</span>
                     {#if banned}
                       <span class="tag tag-ban">{tr.draftBannedBadge}</span>
                     {:else if conflict}
@@ -224,8 +226,8 @@
                       </span>
                     {/if}
                   </span>
-                  <span class="text">{o.text}</span>
-                  {#if o.cost}<span class="cost"><b>{tr.drawback}</b> {o.cost}</span>{/if}
+                  <span class="text">{showFull ? o.text : o.gist}</span>
+                  {#if showFull && o.cost}<span class="cost"><b>{tr.drawback}</b> {o.cost}</span>{/if}
                 </span>
               </button>
             {/each}

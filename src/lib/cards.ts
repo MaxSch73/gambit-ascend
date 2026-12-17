@@ -28,6 +28,8 @@ export interface CardInfo {
   name: string;
   meta: string;
   shortMeta: string;
+  /** Kurzsatz: was die Karte bringt (volle Regel in `text`). */
+  gist: string;
   text: string;
   cost?: string;
 }
@@ -68,21 +70,21 @@ export function cardInfo(slot: CardSlot, kind: Kind, lang: Lang): CardInfo {
     const copy = evoCopy(kind, lang)!;
     return {
       slot, kind, label: tr.slotEvo, icon: SLOT_ICONS.evo, name: copy.name,
-      meta: evoMetaText(piece, need, lang), shortMeta: `${piece} · ${need}`, text: copy.text,
+      meta: evoMetaText(piece, need, lang), shortMeta: `${piece} · ${need}`, gist: EVOS[kind]!.gist[lang], text: copy.text,
     };
   }
   if (slot === 'hero') {
     const copy = heroCopy(kind, lang)!;
     return {
       slot, kind, label: tr.slotHero, icon: SLOT_ICONS.hero, name: copy.name,
-      meta: heroMetaText(piece), shortMeta: `${piece} · 1×`, text: copy.text,
+      meta: heroMetaText(piece), shortMeta: `${piece} · 1×`, gist: HEROES[kind]!.gist[lang], text: copy.text,
     };
   }
   const cd = CHAMPS[kind as 'k' | 'q'].cooldown;
   const copy = champCopy(kind as 'k' | 'q', lang);
   return {
     slot, kind, label: tr.slotChamp, icon: SLOT_ICONS.champ, name: copy.name,
-    meta: champMetaText(piece, cd, lang), shortMeta: `${piece} · ${cd}`, text: copy.text, cost: copy.cost,
+    meta: champMetaText(piece, cd, lang), shortMeta: `${piece} · ${cd}`, gist: CHAMPS[kind as 'k' | 'q'].gist[lang], text: copy.text, cost: copy.cost,
   };
 }
 
@@ -154,7 +156,9 @@ export function railCards(s: State, c: Color, lang: Lang, legal?: readonly Actio
       mine.length === 0 ? tr.evoNoneLeft
       : evCount > 0 ? evoProgressText(evCount, mine.length, need, lang)
       : evoChargeShortText(maxCharge, need, lang);
-    const hint = evCount === 0 && mine.length ? evoChargingText(maxCharge, need, lang) : undefined;
+    const hint = mine.length
+      ? [evCount === 0 ? evoChargingText(maxCharge, need, lang) : tr.evolvedRule, tr.chargeRule].join('. ')
+      : undefined;
     out.push({
       ...info,
       status,

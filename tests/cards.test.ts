@@ -1,6 +1,8 @@
 // Kartenkatalog und Laufzeit-Kartenstatus (src/lib/cards.ts). node --no-warnings tests/cards.test.ts
 import assert from 'node:assert/strict';
 import { CHAMP_FIRST_PLY, createPosition, legalActions, newGame, type Loadout, type State } from '../src/core/chess.ts';
+import { DICT, glossaryTerms } from '../src/lib/i18n.ts';
+import { play } from '../src/core/chess.ts';
 import { cardCatalog, cardInfo, cardName, deployTargets, loadoutCards, railCards, slotIcon, spotSquares } from '../src/lib/cards.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -26,6 +28,47 @@ test('Kartenkatalog: alle 3 Slots, Icons, Metadaten und Champion-Nachteile in DE
   }
   assert.equal(cardName('champ', 'q', 'en'), 'Empress');
   assert.equal(cardInfo('evo', 'p', 'de').shortMeta, 'Bauer · 1');
+});
+
+test('Jede Karte hat einen nicht leeren Kurzsatz in DE und EN, kürzer als die volle Regel', () => {
+  for (const lang of ['de', 'en'] as const) {
+    for (const slot of cardCatalog(lang)) for (const c of slot.opts) {
+      assert.ok(c.gist.trim().length > 10, `${lang} ${slot.id} ${c.kind} ohne Kurzsatz`);
+      assert.notEqual(c.gist, c.text);
+    }
+  }
+});
+
+test('Ladungsregel: Text und Logik stimmen überein (Zug in eigener Hälfte lädt nicht, Schlag, Schach, +1 pro Zug, nur Evolutions-Figur)', () => {
+  const mv = (s: State, f: string, t: string) => play(s, { t: 'move', from: sq(f), to: sq(t) })!;
+  const mk = (extra: { sq: number; c: 'w' | 'b'; k: 'p' | 'n' | 'r' | 'k'; charge?: number }[], evo: 'n' | 'r' | null = 'n') => createPosition({
+    pieces: [{ sq: sq('a1'), c: 'w', k: 'k' }, { sq: sq('h8'), c: 'b', k: 'k' }, ...extra],
+    loadout: { w: { ...NONE, evo } },
+  });
+  const w = (n: string, k: 'n' | 'r' | 'p', c: 'w' | 'b' = 'w') => ({ sq: sq(n), c, k });
+  // Ruhiger Zug in der eigenen Hälfte: keine Ladung
+  assert.equal(mv(mk([w('c3', 'n')]), 'c3', 'e2').board[sq('e2')]!.charge, 0);
+  // Schlag in der eigenen Hälfte: +1
+  assert.equal(mv(mk([w('c3', 'n'), w('e2', 'p', 'b')]), 'c3', 'e2').board[sq('e2')]!.charge, 1);
+  // Schach aus der eigenen Hälfte: +1 (Springer e2 -> Schach auf g1? Schwarzer König auf g3 wird von e2 angegriffen)
+  const chk = createPosition({ pieces: [{ sq: sq('a1'), c: 'w', k: 'k' }, { sq: sq('g3'), c: 'b', k: 'k' }, w('c3', 'n')], loadout: { w: { ...NONE, evo: 'n' } } });
+  assert.equal(mv(chk, 'c3', 'e2').board[sq('e2')]!.charge, 1);
+  // Neues Feld in der gegnerischen Hälfte: +1; Schlag und Schach zugleich: weiterhin nur +1
+  assert.equal(mv(mk([w('c3', 'n')]), 'c3', 'd5').board[sq('d5')]!.charge, 1);
+  const both = createPosition({ pieces: [{ sq: sq('a1'), c: 'w', k: 'k' }, { sq: sq('f6'), c: 'b', k: 'k' }, w('c3', 'n'), w('d5', 'p', 'b')], loadout: { w: { ...NONE, evo: 'n' } } });
+  const bn = mv(both, 'c3', 'd5').board[sq('d5')]!;
+  assert.equal(bn.charge, 1, 'Feindhälfte + Schlag + Schach zusammen: höchstens +1');
+  // Nur die Figur mit der Evolution lädt
+  assert.equal(mv(mk([w('c3', 'n'), w('a2', 'r')], 'r'), 'c3', 'd5').board[sq('d5')]!.charge, 0);
+  // Der Text nennt genau diese Bestandteile
+  const de = DICT.de.chargeRule, en = DICT.en.chargeRule;
+  for (const re of [/Evolution/, /höchstens \+1 pro Zug/, /noch nicht besuchtes Feld in der gegnerischen Hälfte/, /Schlag/, /Schach/, /eigenen Hälfte ohne Schlag oder Schach lädt nicht/]) assert.match(de, re);
+  for (const re of [/Evolution/, /at most \+1 per move/, /not yet visited square in the enemy half/, /capture/, /check/, /own half without a capture or check does not charge/]) assert.match(en, re);
+  for (const lang of ['de', 'en'] as const) {
+    const g = glossaryTerms(lang);
+    assert.equal(g.length, 5);
+    assert.ok(g.every((x) => x.term.length > 2 && x.text.length > 10));
+  }
 });
 
 test('loadoutCards liefert nur gesetzte Karten inkl. Champion-Nachteil (Spiegelpartie-Fix)', () => {
