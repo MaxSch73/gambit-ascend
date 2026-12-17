@@ -16,7 +16,7 @@ import { humanThinkMs } from './ui';
 import { ACH_KEY, readAch } from './achievements';
 import { progressInput, readGamesStarted, recordCampaignWin, recordGameStarted } from './progress';
 import { readJson, removeKey, writeJson, writeText } from './storage';
-import { markStep } from './onboarding.svelte';
+import { FIRST_GAME } from './onboarding';
 import { type DraftSession, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app } from './session.svelte';
 import { canSend, finishOnlineDraft, hostStart, leave, send } from './online.svelte';
 import { log, rankedOn } from './ranked.svelte';
@@ -47,7 +47,6 @@ export const match = createMatch({
     readAch,
     writeAch: (next) => { writeJson(ACH_KEY, next); },
     progressInput: (now) => progressInput(app.campaignDone, now),
-    markStep,
     onBotEnd: (botId, botColor, won) => botSays(botId, botColor, { kind: 'end', won }),
   },
 });
@@ -180,6 +179,11 @@ function startFreeBotGame(humanColor: Color) {
   const myLo = sanitizeLoadout(app.loadout);
   const botLo = rollMirrorLoadout(makeNonce());
   startBotGame(humanColor === 'w' ? myLo : botLo, humanColor === 'b' ? myLo : botLo, humanColor, app.botId, 'free', app.botTc);
+}
+
+/** Einführung: „Erste Partie“ gegen den festen Bot, Weiß, ohne Uhr, mit den festen Karten (onboarding.ts). */
+export function startFirstGame() {
+  startBotGame(FIRST_GAME.loadout, rollMirrorLoadout(makeNonce()), 'w', FIRST_GAME.bot, 'free', 'none', null);
 }
 
 /** Startseite: zwei Klicks bis zur Partie (Bot wählen, starten). Karten aus der Standardauswahl, Farbe und Zeit wie eingestellt. */

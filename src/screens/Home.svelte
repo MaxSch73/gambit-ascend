@@ -1,12 +1,11 @@
 <script lang="ts">
-  // Startseite: Gegner, Karten, Bedenkzeit, Start, andere Spielarten. Daneben bzw. darunter Einführung (Neue) bzw. Weiterspielen (Wiederkehrende).
+  // Startseite: Gegner, Karten, Bedenkzeit, Start, andere Spielarten. Neue sehen stattdessen nur die „Erste Partie“ (Einführung), Wiederkehrende zusätzlich Weiterspielen.
   // Die Karten stehen sichtbar über dem Startknopf; Antippen öffnet die Wahl als Blatt am angetippten Platz.
   import Picker from '../Picker.svelte';
   import BottomSheet from '../lib/BottomSheet.svelte';
   import CardDiagram from '../lib/CardDiagram.svelte';
   import Icon, { type IconName } from '../lib/Icon.svelte';
   import BotPortrait from '../lib/BotPortrait.svelte';
-  import OnboardingHub from './OnboardingHub.svelte';
   import { onlineEnabled } from '../lib/account.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { formatName, t, timeControlName } from '../lib/i18n';
@@ -15,29 +14,24 @@
   import { BOTS, botById } from '../lib/bots';
   import { CHAPTERS } from '../lib/campaign';
   import { TIME_CONTROLS } from '../lib/clock';
-  import { LEVELS, LEVEL_BOT, askLevel, type Level } from '../lib/onboarding';
-  import { onb, setLevel, skipOnboarding } from '../lib/onboarding.svelte';
-  import { tick } from 'svelte';
+  import { readReturning, skipOnboarding } from '../lib/onboarding.svelte';
   import { dailyStatus } from '../lib/progress';
   import { app } from '../lib/session.svelte';
-  import { continueSaved, quickStartBot, readSavedGame } from '../lib/play.svelte';
+  import { continueSaved, quickStartBot, readSavedGame, startFirstGame } from '../lib/play.svelte';
   import { continueRanked } from '../lib/ranked.svelte';
 
   const tr = $derived(t(prefs.lang));
-  const returning = $derived(onb.skipped || onb.done);
-  const recommended = $derived(!returning && onb.level ? LEVEL_BOT[onb.level] : null);
+  let returning = $state(readReturning());
   const times = TIME_CONTROLS.filter((c) => ['none', '5+0', '10+0', '15+10'].includes(c.id));
 
   const daily = dailyStatus();
   const again = $derived(
-    returning
-      ? [
-          daily.open && { href: '#puzzles/daily', tag: tr.modeDailyTitle, title: tr.againDailyOpen, sub: daily.streak > 0 ? tr.dailyStreak + ' ' + daily.streak : '' },
-          app.campaignDone > 0 && app.campaignDone < CHAPTERS.length && {
-            href: '#campaign', tag: tr.modeCampaignTitle, title: tr.againChapter + ' ' + (app.campaignDone + 1), sub: app.campaignDone + ' / ' + CHAPTERS.length,
-          },
-        ].filter((c) => !!c)
-      : [],
+    [
+      daily.open && { href: '#puzzles/daily', tag: tr.modeDailyTitle, title: tr.againDailyOpen, sub: daily.streak > 0 ? tr.dailyStreak + ' ' + daily.streak : '' },
+      app.campaignDone > 0 && app.campaignDone < CHAPTERS.length && {
+        href: '#campaign', tag: tr.modeCampaignTitle, title: tr.againChapter + ' ' + (app.campaignDone + 1), sub: app.campaignDone + ' / ' + CHAPTERS.length,
+      },
+    ].filter((c) => !!c),
   );
   // Gesicherte Partie: Gegner, Zugzahl, Format; kein automatischer Sprung hinein
   const saved = readSavedGame()?.game;
@@ -48,8 +42,8 @@
   const savedSub = $derived(
     !saved ? '' : [tr.savedMove + ' ' + (Math.floor(saved.s.ply / 2) + 1), formatName(saved.format, prefs.lang), timeControlName(saved.tc, prefs.lang)].join(' · '),
   );
-  const rematch = $derived(returning && app.lastBot ? botById(app.lastBot) : null);
-  const hasAfter = $derived(!onb.skipped || again.length > 0 || !!rematch);
+  const rematch = $derived(app.lastBot ? botById(app.lastBot) : null);
+  const hasAfter = $derived(again.length > 0 || !!rematch);
 
   const slots = $derived(
     CARD_SLOTS.map((id) => {
@@ -59,138 +53,114 @@
     }),
   );
   let sheet = $state<CardSlot | null>(null);
-  let askEl = $state<HTMLElement | null>(null);
-  let startBtn = $state<HTMLElement | null>(null);
-  function focusOnboardingTarget(id: 'level' | 'game') {
-    const el = id === 'level' ? askEl?.querySelector<HTMLElement>('button') : startBtn;
-    el?.focus();
-    el?.scrollIntoView({ block: 'center' });
-  }
-
-  // Erster Besuch: Spielstärke belegt den Gegner vor; bei „Neu“ folgt das Angebot Kartenkurs (nur in dieser Sitzung, Spielen geht trotzdem sofort)
-  const levelText = $derived<Record<Level, string>>({ neu: tr.levelNew, regeln: tr.levelRules, erfahren: tr.levelRegular });
-  let course = $state(false);
-  async function pickLevel(l: Level) {
-    setLevel(l);
-    app.botId = LEVEL_BOT[l]; // nur Vorauswahl, der Gegner bleibt frei wählbar
-    course = l === 'neu';
-    await tick(); // die Frage ist weg: Fokus nicht verlieren
-    (document.querySelector<HTMLElement>('.course a') ?? document.querySelector<HTMLElement>('.bot[aria-checked="true"]'))?.focus();
-  }
-  async function skipLevel() {
+  function knowGame() {
     skipOnboarding();
-    await tick();
-    document.querySelector<HTMLElement>('.bot[aria-checked="true"]')?.focus();
+    returning = true;
   }
 </script>
 
-<section class="home" class:two={hasAfter}>
+<section class="home" class:two={returning && hasAfter}>
   <!-- Satzzeichen mit dem Wort zusammen (nowrap), sonst beginnt eine Zeile mit dem Komma -->
   <h1>{tr.homeH1Before}<span class="nw"><em class="evo">{tr.homeEvoPlural}</em>{tr.homeH1Mid.trimEnd()}</span>{tr.homeH1Mid.slice(tr.homeH1Mid.trimEnd().length)}<em class="hero">{tr.homeHeroPlural}</em>{tr.homeH1And}<span class="nw"><em class="champ">{tr.homeChampPlural}</em>{tr.homeH1After}</span></h1>
 
-  {#if saved}
-    <div class="opt">
-      <button type="button" class="mini" onclick={continueSaved}><span>{tr.continueSaved}</span><b>{savedVs}</b><small>{savedSub}</small></button>
-    </div>
-  {/if}
-  {#if app.ongoing}
-    <div class="opt">
-      <button type="button" class="mini" onclick={continueRanked}><span>{tr.modeRankedTitle}</span><b>{tr.continueRanked}</b><small>{tr.continueRankedSub}</small></button>
-    </div>
-  {/if}
-
-  <div class="start">
-    {#if askLevel(onb)}
-      <div class="ask" role="group" aria-labelledby="ask-level" bind:this={askEl}>
-        <div class="ahead">
-          <h2 class="lbl" id="ask-level">{tr.levelAsk}</h2>
-          <button type="button" class="skip" onclick={skipLevel}>{tr.hubSkip}</button>
-        </div>
-        <div class="lvls">
-          {#each LEVELS as l}<button type="button" onclick={() => pickLevel(l)}>{levelText[l]}</button>{/each}
-        </div>
+  {#if !returning}
+    <p class="lead">{tr.firstLead}</p>
+    <button type="button" id="first-game" class="btn big" onclick={startFirstGame}>{tr.firstGame}</button>
+    <p class="links">
+      <a href="#puzzles/basics">{tr.firstBasics}</a>
+      <button type="button" class="link" onclick={knowGame}>{tr.firstKnow}</button>
+    </p>
+  {:else}
+    {#if saved}
+      <div class="opt">
+        <button type="button" class="mini" onclick={continueSaved}><span>{tr.continueSaved}</span><b>{savedVs}</b><small>{savedSub}</small></button>
       </div>
-    {:else if course}
-      <p class="course">{tr.levelCourse} <a href="#puzzles/tutorial">{tr.modeTutorialTitle} →</a></p>
     {/if}
-    <h2 class="h2">{tr.homeChooseBot}</h2>
-    <div class="bots" role="radiogroup" aria-label={tr.homeChooseBot}>
-      {#each BOTS as b, i (b.id)}
-        <button type="button" class="bot" style="--i:{i}" role="radio" aria-checked={app.botId === b.id} onclick={() => (app.botId = b.id)}>
-          {#if recommended === b.id}<em>{tr.homeRecommended}</em>{/if}
-          <BotPortrait bot={b} size={44} />
-          <span class="nm">{b.name}</span>
-          <span class="elo">{b.elo}</span>
-        </button>
-      {/each}
-    </div>
-    <p class="style">{botById(app.botId).style[prefs.lang]}</p>
-
-    <div class="loadout" role="group" aria-labelledby="home-cards">
-      <div class="lhead">
-        <span class="lbl" id="home-cards">{tr.homeCards}</span>
-        <button type="button" class="edit" onclick={() => (sheet = 'evo')}>{tr.homeCardsEdit}</button>
+    {#if app.ongoing}
+      <div class="opt">
+        <button type="button" class="mini" onclick={continueRanked}><span>{tr.modeRankedTitle}</span><b>{tr.continueRanked}</b><small>{tr.continueRankedSub}</small></button>
       </div>
-      <div class="slots">
-        {#each slots as s (s.id)}
-          <button type="button" class="slot {s.id}" class:empty={!s.k} aria-label="{s.title}: {s.name ?? tr.emptySlot}" onclick={() => (sheet = s.id)}>
-            {#if s.k}<span class="dg" aria-hidden="true"><CardDiagram slot={s.id} kind={s.k} size={32} /></span>{/if}
-            <span class="st"><span class="ic"><Icon name={s.icon} /></span>{s.title}</span>
-            <b>{s.name ?? tr.emptySlot}</b>
+    {/if}
+
+    <div class="start">
+      <h2 class="h2">{tr.homeChooseBot}</h2>
+      <div class="bots" role="radiogroup" aria-label={tr.homeChooseBot}>
+        {#each BOTS as b, i (b.id)}
+          <button type="button" class="bot" style="--i:{i}" role="radio" aria-checked={app.botId === b.id} onclick={() => (app.botId = b.id)}>
+            <BotPortrait bot={b} size={44} />
+            <span class="nm">{b.name}</span>
+            <span class="elo">{b.elo}</span>
           </button>
         {/each}
       </div>
-    </div>
+      <p class="style">{botById(app.botId).style[prefs.lang]}</p>
 
-    <div class="startrow">
-      <div class="time" role="radiogroup" aria-label={tr.timeControlLabel}>
-        <span aria-hidden="true">{tr.timeControlLabel}</span>
-        <div>
-          {#each times as c}
-            <button type="button" role="radio" class="tnum" aria-checked={app.botTc === c.id} onclick={() => (app.botTc = c.id)}>{timeControlName(c.id, prefs.lang)}</button>
+      <div class="loadout" role="group" aria-labelledby="home-cards">
+        <div class="lhead">
+          <span class="lbl" id="home-cards">{tr.homeCards}</span>
+          <button type="button" class="edit" onclick={() => (sheet = 'evo')}>{tr.homeCardsEdit}</button>
+        </div>
+        <div class="slots">
+          {#each slots as s (s.id)}
+            <button type="button" class="slot {s.id}" class:empty={!s.k} aria-label="{s.title}: {s.name ?? tr.emptySlot}" onclick={() => (sheet = s.id)}>
+              {#if s.k}<span class="dg" aria-hidden="true"><CardDiagram slot={s.id} kind={s.k} size={32} /></span>{/if}
+              <span class="st"><span class="ic"><Icon name={s.icon} /></span>{s.title}</span>
+              <b>{s.name ?? tr.emptySlot}</b>
+            </button>
           {/each}
         </div>
       </div>
-      <button type="button" id="start-bot" class="btn" bind:this={startBtn} onclick={quickStartBot}>{tr.startMatch}</button>
-      <a class="btn-ghost more" href="#bot">{tr.homeMoreOptions}</a>
-    </div>
 
-    <div class="alt">
-      <h2 class="lbl">{tr.homeOther}</h2>
-      <div class="list">
-        <a class="li" href="#online"><b>{tr.modeOnlineTitle}</b><small>{tr.modeOnlineDesc}</small></a>
-        <a class="li" href="#local"><b>{tr.modeLocalTitle}</b><small>{tr.modeLocalDesc}</small></a>
-        {#if onlineEnabled}<a class="li" href="#ranked"><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>{/if}
-      </div>    </div>
-  </div>
-
-  {#if hasAfter}
-    <div class="after">
-      <OnboardingHub onfocusStep={focusOnboardingTarget} />
-
-      {#if again.length || rematch}
-        <div class="again">
-          <h2 class="h2">{tr.homeAgain}</h2>
-          <div class="rowc">
-            {#each again as c}
-              <a class="mini" href={c.href}><span>{c.tag}</span><b>{c.title}</b><small>{c.sub}</small></a>
+      <div class="startrow">
+        <div class="time" role="radiogroup" aria-label={tr.timeControlLabel}>
+          <span aria-hidden="true">{tr.timeControlLabel}</span>
+          <div>
+            {#each times as c}
+              <button type="button" role="radio" class="tnum" aria-checked={app.botTc === c.id} onclick={() => (app.botTc = c.id)}>{timeControlName(c.id, prefs.lang)}</button>
             {/each}
-            {#if rematch}
-              <button type="button" class="mini" onclick={() => { app.botId = rematch.id; quickStartBot(); }}>
-                <span>{tr.againRematch}</span><b>{tr.againRematchVs} {rematch.name}</b><small>{tr.againLast}</small>
-              </button>
-            {/if}
           </div>
         </div>
-      {/if}
-    </div>
-  {/if}
+        <button type="button" id="start-bot" class="btn" onclick={quickStartBot}>{tr.startMatch}</button>
+        <a class="btn-ghost more" href="#bot">{tr.homeMoreOptions}</a>
+      </div>
 
-  {#if sheet}
-    <BottomSheet title={tr.homeCardsName} onclose={() => (sheet = null)}>
-      <label class="nameb">{tr.yourName} <input bind:value={app.name} maxlength="20" /></label>
-      <Picker bind:loadout={app.loadout} color="w" start={sheet} />
-    </BottomSheet>
+      <div class="alt">
+        <h2 class="lbl">{tr.homeOther}</h2>
+        <div class="list">
+          <a class="li" href="#online"><b>{tr.modeOnlineTitle}</b><small>{tr.modeOnlineDesc}</small></a>
+          <a class="li" href="#local"><b>{tr.modeLocalTitle}</b><small>{tr.modeLocalDesc}</small></a>
+          {#if onlineEnabled}<a class="li" href="#ranked"><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>{/if}
+        </div>
+      </div>
+    </div>
+
+    {#if hasAfter}
+      <div class="after">
+        {#if again.length || rematch}
+          <div class="again">
+            <h2 class="h2">{tr.homeAgain}</h2>
+            <div class="rowc">
+              {#each again as c}
+                <a class="mini" href={c.href}><span>{c.tag}</span><b>{c.title}</b><small>{c.sub}</small></a>
+              {/each}
+              {#if rematch}
+                <button type="button" class="mini" onclick={() => { app.botId = rematch.id; quickStartBot(); }}>
+                  <span>{tr.againRematch}</span><b>{tr.againRematchVs} {rematch.name}</b><small>{tr.againLast}</small>
+                </button>
+              {/if}
+            </div>
+          </div>
+        {/if}
+      </div>
+    {/if}
+
+    {#if sheet}
+      <BottomSheet title={tr.homeCardsName} onclose={() => (sheet = null)}>
+        <label class="nameb">{tr.yourName} <input bind:value={app.name} maxlength="20" /></label>
+        <Picker bind:loadout={app.loadout} color="w" start={sheet} />
+      </BottomSheet>
+    {/if}
+
   {/if}
 
   <p class="legal">
@@ -201,12 +171,10 @@
 
 <style>
   .home { max-width: 1000px; margin: 0 auto; text-align: center; }
-  /* Breit: Start links, Einführung bzw. Nochmal rechts. Ohne zweiten Block bleibt eine Spalte. */
+  /* Breit: Start links, Nochmal rechts. Ohne zweiten Block bleibt eine Spalte. */
   .home.two { max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 48px; }
   .home.two > :is(h1, .opt, .legal) { grid-column: 1 / -1; }
   .after { text-align: left; }
-  .after :global(.hub) { margin: 0 auto 18px; max-width: none; }
-  .after :global(.steps) { grid-template-columns: 1fr; }
   h1 { font: 400 clamp(1.75rem, 3vw, 2.5rem)/1.1 var(--display); margin: 18px auto 22px; max-width: 22em; letter-spacing: -.01em; }
   h1 em { font-style: normal; }
   .nw { white-space: nowrap; }
@@ -214,21 +182,6 @@
   h1 .hero { color: var(--hero-hi); }
   h1 .champ { color: var(--champ-hi); }
   .h2 { font: 400 var(--fs-22)/1.2 var(--display); margin: 0 0 12px; }
-  .ask { max-width: 520px; margin: 0 auto 18px; text-align: left; }
-  .ahead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .ask .lbl { font: 600 var(--fs-16) var(--ui); color: var(--ink); }
-  .lvls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .lvls button {
-    min-height: 44px; padding: 6px 10px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--ink);
-    font: 600 var(--fs-14) var(--ui); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-m) var(--ease);
-  }
-  .lvls button:hover { background: var(--panel-2); }
-  .skip { all: unset; cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; font-size: var(--fs-14); color: var(--muted); }
-  .skip:hover { color: var(--ink); }
-  .skip:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; border-radius: var(--r-s); }
-  .course { max-width: 520px; margin: 0 auto 18px; padding: 10px 14px; border-radius: var(--r-m); background: var(--panel); font-size: var(--fs-14); }
-  .course a { color: var(--evo-hi); font-weight: 600; text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; }
-  .course a:hover { color: var(--ink); }
   .bots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 auto 8px; max-width: 860px; }
   .two .bots { grid-template-columns: repeat(3, 1fr); max-width: 520px; }
   .bot {
@@ -237,7 +190,6 @@
   }
   .bot:hover { background: var(--panel-2); }
   .bot[aria-checked='true'] { border-color: var(--evo); background: var(--panel-2); }
-  .bot em { position: absolute; top: -9px; font: 700 var(--fs-12) var(--ui); font-style: normal; padding: 2px 9px; border-radius: var(--r-pill); background: var(--evo); color: var(--on-evo); white-space: nowrap; }
   .nm { font-weight: 700; }
   .elo { font: 500 var(--fs-12) var(--mono); color: var(--muted); }
   .style { color: var(--muted); font-size: var(--fs-14); margin: 0 0 18px; min-height: 1.4em; }
@@ -289,6 +241,13 @@
   .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--evo-edge); }
   .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--evo-edge); }
   .more { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: var(--fs-14); font-weight: 500; color: var(--muted); }
+  /* Einführung: ruhige Startseite für Neue */
+  .lead { max-width: 30em; margin: 0 auto 28px; font-size: var(--fs-18); line-height: 1.45; color: var(--muted); }
+  .btn.big { font-size: var(--fs-22); padding: 20px 64px; }
+  .links { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 18px 0 0; }
+  .links :is(a, .link) { all: unset; cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; font-size: var(--fs-14); color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+  .links :is(a, .link):hover { color: var(--ink); }
+  .links :is(a, .link):focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; border-radius: var(--r-s); }
   .opt { max-width: 760px; margin: 10px auto 0; text-align: left; }
   .again { margin: 0 0 18px; text-align: left; }
   .rowc { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
@@ -303,7 +262,7 @@
   .mini small { color: var(--muted); font-size: var(--fs-13); }
   .mini span { font: 700 var(--fs-12) var(--ui); color: var(--evo-hi); }
   /* Auftritt der Startseite: Blöcke steigen nacheinander auf, Bots einzeln */
-  .home :is(h1, .h2, .style, .loadout, .startrow, .alt, .opt, .again) { animation: rise var(--dur-xl) var(--ease) backwards; }
+  .home :is(h1, .h2, .style, .loadout, .startrow, .alt, .opt, .again, .lead, .links) { animation: rise var(--dur-xl) var(--ease) backwards; }
   .home .h2 { animation-delay: .08s; }
   .home .style { animation-delay: .22s; }
   .home .loadout { animation-delay: .24s; }
@@ -335,7 +294,7 @@
   .legal { margin: 30px 0 0; font-size: var(--fs-13); color: var(--muted); text-align: center; }
   .legal a { color: inherit; display: inline-block; padding: 6px 4px; margin-left: 2px; }
   @media (pointer: coarse) { .legal a { padding: 12px 4px; } }
-  /* Einspaltig: Einführung bzw. Weiterspielen mit Luft unter den Spielarten */
+  /* Einspaltig: Weiterspielen mit Luft unter den Spielarten */
   @media (max-width: 899px) { .after { margin-top: 36px; } }
   @media (min-width: 900px) {
     .home.two { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
@@ -353,9 +312,7 @@
     .time button { padding: 0 9px; flex: 1; }
     .startrow :is(.btn, .more) { width: 100%; max-width: 340px; }
     .startrow .btn { padding: 13px 40px; }
-    .loadout, .alt, .ask, .course { max-width: 340px; }
-    .lvls { gap: 6px; }
-    .lvls button { padding: 6px 4px; font-size: var(--fs-13); }
+    .loadout, .alt { max-width: 340px; }
     .loadout { margin-bottom: 14px; }
     .slots { gap: 6px; }
     .slot { min-height: 56px; }
@@ -365,10 +322,7 @@
     .bot { grid-template-columns: auto 1fr; justify-items: start; align-items: center; column-gap: 8px; padding: 6px 8px; }
     .bot :global(svg), .bot :global(img) { grid-row: 1 / 3; width: 32px; height: 32px; }
     .bot .nm, .bot .elo { text-align: left; }
-    .bot em { top: -8px; left: 6px; }
     .style { margin-bottom: 6px; min-height: 0; }
-    .ask { margin-bottom: 8px; }
-    .ask + .h2 { display: none; } /* die Frage steht schon über den Gegnern */
     h1 { margin: 0 auto 6px; }
     .btn { padding-block: 10px; }
   }

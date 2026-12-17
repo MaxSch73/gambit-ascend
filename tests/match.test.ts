@@ -22,7 +22,6 @@ function makeStore() {
     campaignDone: 0,
     botRating: sanitizeBotRating(null) as Glicko,
     ach: { earned: {}, used: [] } as AchState,
-    steps: [] as ('game' | 'campaign')[],
     botEnds: [] as { botId: string; botColor: Color; botWon: boolean | null }[],
   };
   const persist: MatchPersist = {
@@ -35,7 +34,6 @@ function makeStore() {
     readAch() { return s.ach; },
     writeAch(next) { s.ach = next; },
     progressInput() { return { basicsDone: false, campaignDone: s.campaignDone >= CHAPTERS.length, dailyStreak: 0 }; },
-    markStep(step) { s.steps.push(step); },
     onBotEnd(botId, botColor, botWon) { s.botEnds.push({ botId, botColor, botWon }); },
   };
   return { s, persist };
@@ -157,7 +155,6 @@ test('Atomare Abrechnung: Sieg im letzten Kampagnen-Kapitel löst Kampagne, Bot-
   store.s.campaignDone = lastChapter;
   const a = session(store.persist);
   a.match.startBot(W, B, 'w', 'pip', 'Anna', 'free', 'none', undefined, lastChapter, 1000);
-  assert.deepEqual(store.s.steps, ['campaign']);
   assert.ok(store.s.saved);
 
   // Schäfermatt durch Weiß (Mensch gewinnt letztes Kampagnen-Kapitel)
@@ -170,7 +167,6 @@ test('Atomare Abrechnung: Sieg im letzten Kampagnen-Kapitel löst Kampagne, Bot-
   assert.ok(g.ach?.includes('campaign'), 'Erfolg campaign sofort im Ergebnisdialog vergeben (kein Reihenfolge-Bug)');
   assert.ok(g.bot?.delta !== undefined && g.bot.delta > 0, 'Bot-Wertung gestiegen');
   assert.equal(store.s.botRating.games, 1);
-  assert.deepEqual(store.s.steps, ['campaign', 'game']);
   assert.deepEqual(store.s.botEnds, [{ botId: 'pip', botColor: 'b', botWon: false }]);
   assert.equal(store.s.saved, null, 'Gesicherte Partie nach Partieende gelöscht');
 });
