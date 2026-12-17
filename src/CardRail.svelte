@@ -7,6 +7,9 @@
   import Icon from './lib/Icon.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
   import CardText from './lib/CardText.svelte';
+  import { COACH_STEPS, coachText } from './lib/coach';
+  import { hintDue } from './lib/onboarding';
+  import { hints } from './lib/onboarding.svelte';
 
   let {
     s,
@@ -18,6 +21,8 @@
     pulse = false,
     row = false,
     variant = 'full',
+    hints: showHints = false,
+    onhint,
   }: {
     s: State;
     c: Color;
@@ -34,11 +39,24 @@
     row?: boolean;
     /** full: Karten mit Text (Seitenspalte); chips: kompakte Chips, Details im Blatt. */
     variant?: 'full' | 'chips';
+    /** Einführung: Hinweiskasten, sobald eine Karte zum ersten Mal einsetzbar ist (nur eigene Seite im Spiel). */
+    hints?: boolean;
+    /** Die Figuren der Hinweiskarte leuchten auf dem Brett (null = kein Hinweis). */
+    onhint?: (spot: { slot: CardSlot; squares: number[] } | null) => void;
   } = $props();
   let open = $state(false);
 
   const tr = $derived(t(prefs.lang));
   const cards = $derived(railCards(s, c, prefs.lang, onuse ? legal : undefined));
+  // Einmal fällig, bleibt der Hinweis, bis die Karte eingesetzt ist (auch wenn sie zwischendurch nicht bereit ist)
+  let latched = $state<CardSlot[]>([]);
+  $effect(() => {
+    if (!showHints || variant !== 'full') return;
+    const due = cards.filter((x) => hintDue(hints.seen, x.slot, x.slot === 'evo' ? x.on : x.canDeploy)).map((x) => x.slot);
+    if (due.some((x) => !latched.includes(x))) latched = [...new Set([...latched, ...due])];
+  });
+  const hint = $derived(showHints && variant === 'full' ? cards.find((x) => latched.includes(x.slot) && !hints.seen.includes(x.slot)) ?? null : null);
+  $effect(() => { onhint?.(hint ? { slot: hint.slot, squares: spotSquares(s, c, hint.kind) } : null); });
   const canUse = (card: RailCard) => !!onuse && card.canDeploy;
 
   function spot(card: RailCard | null) {
@@ -53,7 +71,7 @@
   <ul role="listbox" aria-label="{tr.cardsHeading}: {name}">
     {#each cards as card (card.slot)}
       <li
-        class="card {card.slot}" class:on={card.on} class:off={card.off} tabindex="0"
+        class="card {card.slot}" class:on={card.on} class:off={card.off} class:hinted={hint?.slot === card.slot} tabindex="0"
         role="option" aria-selected="false"
         onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
         onfocus={() => spot(card)} onblur={() => spot(null)}
@@ -64,8 +82,13 @@
           <b class="nm">{card.name}</b>
           <span class="meta">{card.label} · {pieceName(card.kind, prefs.lang)}</span>
         </div>
-        {#if prefs.cardText || variant === 'chips'}
+        {#if prefs.cardText || variant === 'chips' || hint?.slot === card.slot}
           <div class="tx"><CardText {card} /></div>
+        {/if}
+        {#if hint?.slot === card.slot}
+          <!-- Einführung: erster Einsatz dieser Karte, die drei Schritte des Kartenkurses; die Figur leuchtet auf dem Brett -->
+          <p class="hl">{tr.hintTitle}</p>
+          <ol class="steps">{#each COACH_STEPS[card.slot] as key}<li>{coachText(tr[key], card.name, pieceName(card.kind, prefs.lang))}</li>{/each}</ol>
         {/if}
         <p class="st tnum" title={card.hint}>{card.status}</p>
         {#if variant === 'full'}
@@ -143,6 +166,11 @@
 
 <style>
   .rail { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 5px; min-width: 0; min-height: 0; }
+  .card.hinted { border-width: 2px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--hc) 35%, transparent); }
+  .card.evo { --hc: var(--evo-hi); } .card.hero { --hc: var(--hero-hi); } .card.champ { --hc: var(--champ-hi); }
+  .card.hinted { border-color: var(--hc); }
+  .hl { margin: 0; font: 600 var(--fs-12)/1.2 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--hc); }
+  .steps { margin: 0; padding-left: 1.3em; display: grid; gap: 2px; font-size: var(--fs-13); line-height: 1.35; color: var(--ink-2); }
   .rh { display: flex; align-items: center; gap: 7px; font-size: var(--fs-13); color: var(--muted); min-width: 0; }
   .who { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(var(--paper-rgb) / .45); }

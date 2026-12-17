@@ -25,9 +25,10 @@
   import EmoteBar from './EmoteBar.svelte';
   import Icon from './lib/Icon.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
-  import { legalActions, inCheck, newGame, replayStates, type State, type Action, type Color, type Kind } from './core/chess';
+  import { legalActions, inCheck, newGame, replayStates, evolved, type State, type Action, type Color, type Kind } from './core/chess';
   import { abilityClick, abilityHint, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, resolvePremove, sameLoadout, selection } from './lib/ui';
-  import { deployPlan } from './lib/cards';
+  import { deployPlan, type CardSlot } from './lib/cards';
+  import { markHintSeen } from './lib/onboarding.svelte';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
   import { forfeitCountdownText, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
   import { play as sfx } from './lib/sound';
@@ -44,7 +45,7 @@
     me,
     names,
     flipped,
-    onact,
+    onact: onactProp,
     onflip,
     onhandover,
     onleave,
@@ -110,6 +111,14 @@
   let hoverAbil = $state<'hero' | 'champ' | null>(null);
   let spot = $state<{ slot: 'evo' | 'hero' | 'champ'; squares: number[] } | null>(null);
   /** Nach „Einsetzen“ mit mehreren Figuren: markierte Felder, bis eine gewählt wird oder der Zug fällt. */
+  /** Hinweise: der erste Einsatz einer Karte macht ihren Hinweis überflüssig (Held, Champion, Zug einer entwickelten Evolutionsfigur). */
+  function onact(a: Action) {
+    const p = a.t === 'move' ? s.board[a.from] : null;
+    if (a.t === 'hero' || a.t === 'champ') markHintSeen(a.t);
+    else if (p && p.k === s.loadout[p.c].evo && evolved(s, p)) markHintSeen('evo');
+    onactProp(a);
+  }
+  let cardHint = $state<{ slot: CardSlot; squares: number[] } | null>(null);
   let deployMark = $state<{ slot: 'hero' | 'champ'; squares: number[]; kind: Kind } | null>(null);
   let viewPly = $state<number | null>(null);
   let sheet = $state(false);
@@ -438,7 +447,7 @@
       {preview}
       {lastKind}
       {viewingHistory}
-      spot={spot ?? deployMark}
+      spot={spot ?? deployMark ?? cardHint}
       hint={viewingHistory || s.result || replay ? hint : null}
     />
   </div>
@@ -558,7 +567,7 @@
   </div>
 
   <div class="a-cards">
-    <div class="own-full"><CardRail s={display} c={railC} name={mirror ? tr.bothSides : names[bottom]} legal={barLegal} onuse={barLegal && actor === railC ? (slot) => deploy(actor, slot) : undefined} onspot={(x) => (spot = x)} /></div>
+    <div class="own-full"><CardRail hints={!replay && !mirror} onhint={(x) => (cardHint = x)} s={display} c={railC} name={mirror ? tr.bothSides : names[bottom]} legal={barLegal} onuse={barLegal && actor === railC ? (slot) => deploy(actor, slot) : undefined} onspot={(x) => (spot = x)} /></div>
     {#if mirror}<p class="mirror-note">{tr.bothSidesHint}</p>
     {:else}<div class="opp-flat"><CardRail variant="chips" s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>{/if}
   </div>
