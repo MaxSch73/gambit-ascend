@@ -328,6 +328,7 @@ try {
     await page.getByRole('heading', { name: 'Kampagne geschafft' }).waitFor();
     assert.equal(await page.locator('.board').count(), 0, 'Kampagnen-Abschluss startet keine Partie');
     assert.equal(await page.locator('.done-box a.btn-primary').count(), 1, 'Kampagne: genau ein nächster Schritt');
+    assert.equal(await page.locator('.done-box').getByText('Fortschritt sichern').count(), 0, 'ohne Konto-Dienst kein Sicherungsknopf');
     await page.getByRole('button', { name: 'Nochmal von vorn' }).click();
     await page.locator('.chapters').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('s27:campaign')), '8', 'Kampagnenstand bleibt erhalten');

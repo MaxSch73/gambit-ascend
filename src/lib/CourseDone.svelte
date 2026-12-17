@@ -1,6 +1,7 @@
 <script lang="ts">
   // Abschlussbildschirm für Grundkurs, Kartenkurs und Kampagne: genau ein nächster Schritt im Lernpfad, Wiederholen nur bewusst.
   import Icon from './Icon.svelte';
+  import SaveProgress from './SaveProgress.svelte';
   import { prefs } from './prefs.svelte';
   import { t } from './i18n';
   import { learnProgress, readBasicsSolved, readSolved } from './progress';
@@ -26,6 +27,7 @@
     <a class="btn-primary" href={next.href}><span>{next.title}</span><span class="bic"><Icon name="next" /></span></a>
     <p class="rule">{next.desc}</p>
   </div>
+  <SaveProgress />
   <button type="button" class="btn-ghost" onclick={onagain}>{tr.courseAgain}</button>
   <p class="rule">{tr.courseAgainNote}</p>
 </section>

@@ -15,6 +15,7 @@
   import { forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
   import { watchRatingChange } from '../lib/ranked.svelte';
   import { createHandoverLink } from '../lib/online.svelte';
+  import SaveProgress from '../lib/SaveProgress.svelte';
 
   /** Ergebnis bekommt den Fokus, damit Screenreader es ansagen und Tastaturnutzer nicht das Brett durchlaufen. Nach Matt erst nach dem kippenden König (siehe .after-mate). */
   function focusResult(el: HTMLElement) {
@@ -168,6 +169,7 @@
       <p class="muted">{tr.hostCanRematch}</p>
     {/if}
     <div class="row">
+      {#if app.game.campaign === 0 && app.game.s.result.winner === app.game.me}<SaveProgress />{/if}
       {#if canRestart && app.game.campaign === undefined}
         <button type="button" class="btn-ghost" disabled={busy} onclick={() => restart(true)}>{tr.rematchSwap}</button>
       {/if}
