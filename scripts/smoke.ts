@@ -334,6 +334,17 @@ try {
     await page.locator('.board.can').waitFor();
     assert.equal(await page.getByRole('button', { name: 'Ausprobieren' }).count(), 0, 'Kartenkurs: kein Ausprobieren-Knopf');
     console.log('ok Kartenkurs: Aufgabe sofort bedienbar, kein Ausprobieren');
+    // Aufgabe groß über dem Brett, Figur und Zielfeld markiert; Vorführung (Geisterzug) läuft beim Laden, danach „Jetzt du“, „Nochmal zeigen“ wiederholt sie
+    await page.locator('.task-big').waitFor();
+    await page.locator('.sq.task-piece').waitFor();
+    await page.locator('.sq.task-to').waitFor();
+    await page.locator('.demo-msg').filter({ hasText: 'Jetzt du' }).waitFor();
+    await page.getByRole('button', { name: 'Nochmal zeigen' }).click();
+    await page.locator('.demo-msg').filter({ hasText: 'Schau zu' }).waitFor();
+    assert.equal(await page.locator('.board.can').count(), 0, 'Vorführung: Brett gesperrt');
+    await page.locator('.demo-msg').filter({ hasText: 'Jetzt du' }).waitFor();
+    await page.locator('.board.can').waitFor();
+    console.log('ok Kartenkurs: Aufgabe groß, Markierung, Vorführung und Nochmal zeigen');
     // Fertiger Grundkurs öffnet auf dem Abschluss; „Nochmal von vorn“ startet bei Aufgabe 1 und lässt den Fortschritt stehen
     const all = JSON.stringify(BASICS_TASKS.map((t) => t.id));
     await page.evaluate((v) => localStorage.setItem('s27:basics', v), all);
@@ -370,6 +381,7 @@ try {
     await page.goto(base + '#puzzles/basics');
     await page.reload();
     await move(page, 'e4', 'd4');
+    await page.waitForFunction(() => document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.target?.classList.contains('pc')), null, { timeout: 2000 });
     await page.locator('.sq.flash').waitFor({ timeout: 2000 });
     await page.locator('.fb.wrong').filter({ hasText: 'd4' }).waitFor();
     console.log('ok Grundkurs: König d4 statt d5 blinkt rot und nennt den Grund');

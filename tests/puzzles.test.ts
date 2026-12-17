@@ -24,6 +24,8 @@ import {
   parseSq,
   solve,
   TUTORIAL_PUZZLES,
+  taskMarks,
+  demoAction,
 } from '../src/lib/puzzles.ts';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { POOL, dailyPuzzle, nextStreak, rushOrder } from '../src/lib/rushPuzzles.ts';
@@ -449,6 +451,52 @@ test('judgeStep: falsche Aktion bleibt ohne Folgen, Antwort vor dem nächsten Sc
   assert.deepEqual(judgeStep(multi, multi.steps.length, s0, wrong), { kind: 'wrong' }, 'Schritt außerhalb der Aufgabe');
   const one = PUZZLES.find((p) => p.steps.length === 1)!;
   assert.equal(judgeStep(one, 0, buildPuzzleState(one.setup), one.steps[0].accept[0]).kind, 'solved');
+});
+
+test('Kartenkurs: jede Aufgabe hat mindestens zwei Fehlzüge mit Grund (de, en), die in der Ausgangsstellung legal und falsch sind', () => {
+  for (const p of TUTORIAL_PUZZLES) {
+    const s = buildPuzzleState(p.setup);
+    const wrong = p.steps[0].wrong ?? [];
+    if (legalActions(s).length === 1) {
+      // Nur der Monarch: Im Schach gibt es genau einen legalen Zug, einen Fehlzug kann es nicht geben.
+      assert.equal(p.id, 'monarch');
+      assert.equal(wrong.length, 0);
+      continue;
+    }
+    assert.ok(wrong.length >= 2, p.id + ': mindestens zwei Fehlzüge');
+    for (const w of wrong) {
+      assert.ok(legalActions(s).some((a) => sameAction(a, w.action)), p.id + ': Fehlzug nicht legal');
+      const r = judgeStep(p, 0, s, w.action);
+      assert.ok(r.kind === 'wrong' && r.why === w.why, p.id + ': Grund wird geliefert');
+      assert.ok(w.why.de.trim().length >= 20 && w.why.en.trim().length >= 20, p.id + ': Grund de/en');
+    }
+  }
+});
+
+test('Aufgabenmarkierung: für jede Aufgabe in Grundkurs und Kartenkurs mindestens eine Figur und ein Zielfeld aus der Musterlösung', () => {
+  for (const p of [...BASICS_TASKS, ...TUTORIAL_PUZZLES]) {
+    p.steps.forEach((_, i) => {
+      const m = taskMarks(p, i);
+      assert.ok(m.pieces.length >= 1 && m.targets.length >= 1, p.id + ': Figur und Ziel');
+    });
+    const s = buildPuzzleState(p.setup);
+    const m = taskMarks(p, 0);
+    for (const sq of m.pieces) assert.equal(s.board[sq]?.c, p.setup.turn, p.id + ': markierte Figur gehört dem Spieler am Zug');
+    assert.deepEqual(taskMarks(p, 99), { pieces: [], targets: [] });
+  }
+  const king = BASICS_TASKS.find((t) => t.id === 'basics-pieces-king')!;
+  assert.deepEqual(taskMarks(king, 0), { pieces: [parseSq('e4')], targets: [parseSq('d5')] });
+});
+
+test('Kartenkurs-Vorführung: die Aktion ist die erste akzeptierte der Musterlösung und in der Ausgangsstellung legal', () => {
+  for (const p of TUTORIAL_PUZZLES) {
+    const s = buildPuzzleState(p.setup);
+    const a = demoAction(p);
+    assert.ok(sameAction(a, p.steps[0].accept[0]), p.id + ': erste akzeptierte Aktion');
+    assert.ok(legalActions(s).some((l) => sameAction(l, a)), p.id + ': legal in der Ausgangsstellung');
+    assert.ok(play(s, a), p.id + ': play() nimmt sie an');
+    assert.deepEqual(buildPuzzleState(p.setup).board, s.board, p.id + ': Ausgangsstellung bleibt unberührt');
+  }
 });
 
 console.log(`ALLE ${count} Puzzle-Tests bestanden.`);

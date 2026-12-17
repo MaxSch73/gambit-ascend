@@ -24,6 +24,9 @@
     premove = null,
     hint = null,
     flash = null,
+    rejected = null,
+    task = null,
+    ghost = null,
   }: {
     s: State;
     legal: Action[];
@@ -46,6 +49,12 @@
     hint?: Drawing | null;
     /** Feld, das kurz rot blinkt (abgelehnter Zug im Rätsel). */
     flash?: number | null;
+    /** Abgelehnter Zug im Rätsel: die Figur auf `from` springt zu `to` und zurück. Neues Objekt je Versuch. */
+    rejected?: { from: number; to: number } | null;
+    /** Gemeinte Figur(en) und Zielfelder der Aufgabe (Rätsel), siehe `taskMarks`. */
+    task?: { pieces: number[]; targets: number[] } | null;
+    /** Figur (id), die als Geisterzug halbtransparent erscheint (Vorführung im Kartenkurs). */
+    ghost?: number | null;
   } = $props();
   const me = $derived(mover ?? s.turn);
 
@@ -230,6 +239,18 @@
     });
   });
 
+  $effect(() => {
+    const r = rejected;
+    if (!r) return;
+    untrack(() => {
+      const el = els.get(s.board[r.from]?.id ?? -1);
+      if (!el || !boardEl || !motionOn()) return;
+      const x0 = col(r.from), y0 = row(r.from), x1 = col(r.to), y1 = row(r.to);
+      const mx = x0 + (x1 - x0) * 0.6, my = y0 + (y1 - y0) * 0.6;
+      el.animate([{ transform: tf(x0, y0) }, { transform: tf(mx, my), offset: 0.4 }, { transform: tf(x0, y0) }], { duration: cssMs('--dur-l'), easing: EASE_IO });
+    });
+  });
+
   /** Pfeil als Fläche (Schaft + Spitze) in Brett-Einheiten (Feld = 100). */
   function arrowShape(a: number, b: number): string {
     const x1 = col(a) * 100 + 50, y1 = row(a) * 100 + 50;
@@ -405,6 +426,8 @@
         class:last-hero={isLast && lastKind === 'hero'}
         class:last-champ={isLast && lastKind === 'champ'}
         class:sel={sel === sq} class:check={checkSq === sq} class:flash={flash === sq}
+        class:task-piece={!!task?.pieces.includes(sq)}
+        class:task-to={!!task?.targets.includes(sq) && !task.pieces.includes(sq)}
         class:own={canAct && s.board[sq]?.c === me}
         class:pre={premove !== null && (premove.from === sq || premove.to === sq)}
         class:move={target && !isCapture(sq)} class:cap={target && isCapture(sq)}
@@ -456,7 +479,7 @@
     {/each}
     {#each pieces as { p, sq } (p.id)}
       <div
-        class="pc" class:mated={mated && p.k === 'k' && p.c === s.turn}
+        class="pc" class:phantom={p.id === ghost} class:mated={mated && p.k === 'k' && p.c === s.turn}
         style="transform: translate({col(sq) * 100}%, {row(sq) * 100}%)" use:reg={p.id}
       >
         <PieceView c={p.c} k={p.k} st={pieceStatus(s, p)} lifted={drag?.moved && drag.from === sq} />
@@ -540,6 +563,10 @@
   @keyframes check-pulse { 0% { transform: scale(.2); } 55% { transform: scale(1.4); } 100% { transform: scale(1); } }
   .sq:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink-dark), inset 0 0 0 4px var(--ink); }
 
+  /* Aufgabe: gemeinte Figur (Rahmen) und Zielfelder (gestrichelter Kreis), unter den Figuren */
+  .sq.task-piece::before, .sq.task-to::before { content: ''; position: absolute; pointer-events: none; border: max(3px, .7cqw) solid var(--evo); box-shadow: 0 0 0 max(1.5px, .3cqw) rgb(var(--shade-rgb) / .6), inset 0 0 0 max(1.5px, .3cqw) rgb(var(--shade-rgb) / .35); }
+  .sq.task-piece::before { inset: 3%; border-radius: var(--r-xs); }
+  .sq.task-to::before { inset: 14%; border-style: dashed; border-radius: 50%; background: rgb(var(--evo-rgb) / .22); }
   .sq.move::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--mk-move); box-shadow: 0 0 0 2px var(--mk-move-ring); }
   .sq.move.evo::after {
     inset: 31%; background: var(--evo);
@@ -606,6 +633,7 @@
   .draw.violet { --d: var(--draw-violet); }
   path.draw { fill: var(--d); }
   circle.draw { fill: none; stroke: var(--d); stroke-width: 7; }
+  .pc.phantom { opacity: .55; }
   .pc { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; }
   /* Geschlagen: kurz kleiner werden und ausblenden statt zu verschwinden */
   .pc.gone { animation: gone var(--dur-m) var(--ease) forwards; }
