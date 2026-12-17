@@ -400,8 +400,9 @@ try {
     await page.getByRole('button', { name: 'Start' }).click();
     let flashed = false;
     for (let i = 0; i < 12 && !flashed; i++) {
-      const own = page.locator('.board .sq.own').first();
-      await own.waitFor();
+      await page.locator('.board .sq.own').first().waitFor();
+      const owns = page.locator('.board .sq.own');
+      const own = owns.nth(i % (await owns.count())); // reihum andere Figuren, falls eine keinen Zug hat
       await own.click();
       const tgt = page.locator('.board .sq.move, .board .sq.cap').first();
       if (await tgt.count()) await tgt.click();
