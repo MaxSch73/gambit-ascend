@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { account, accountStartMode, onlineEnabled, ratingLabel } from '../lib/account.svelte';
+  import { account, onlineEnabled, ratingLabel } from '../lib/account.svelte';
   import Icon from '../lib/Icon.svelte';
   import FeedbackLink from '../lib/FeedbackLink.svelte';
   import NavMenu from '../lib/NavMenu.svelte';
@@ -104,10 +104,9 @@
           <span class="lbl">{account.profile.name}</span> <b class="tnum" title={tr.ratingProvisional}>{ratingLabel(account.profile)}</b>
         </button>
       {:else if account.ready}
-        <!-- Ohne Konto: auffällige Pille; wer hier noch nie ein Konto hatte, sieht „Konto erstellen“ statt „Anmelden“ -->
-        {@const up = accountStartMode() === 'up'}
-        <button type="button" class="tool acct cta" onclick={() => app.openAccount()}>
-          <span class="ico"><Icon name="user" /></span><span class="cta-t">{up ? tr.accCreate : tr.accSignIn}</span>
+        <!-- Ohne Konto immer „Anmelden“ (ruhig); Registrieren liegt im Konto-Fenster -->
+        <button type="button" class="tool acct" onclick={() => app.openAccount('in')}>
+          <span class="ico"><Icon name="user" /></span>{tr.accSignIn}
         </button>
       {/if}
     {/if}
@@ -138,8 +137,6 @@
   .tool:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
   .acct { border: 2px solid var(--line); color: var(--ink); }
   .acct b { margin-left: 2px; }
-  .acct.cta { border-color: var(--evo); color: var(--evo-hi); font-weight: 600; padding: 0 14px 0 10px; }
-  .acct.cta:hover { background: color-mix(in srgb, var(--evo) 16%, transparent); color: var(--ink); }
   .ico { display: inline-block; width: 18px; height: 18px; flex: none; }
   .tools :global(.nm-btn) { font-size: var(--fs-14); }
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); color: var(--ink); white-space: nowrap; margin-right: 6px; }
@@ -170,6 +167,5 @@
     .top { padding: 0 6px 0 12px; }
     .logo { font-size: var(--fs-18); margin-right: 2px; }
     .tool, .tools :global(.nm-btn) { padding: 0 6px; }
-    .acct.cta { padding: 0 10px; }
   }
 </style>
