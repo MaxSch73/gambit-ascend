@@ -316,11 +316,22 @@ try {
     await page.reload();
     await page.getByRole('heading', { name: 'Grundkurs geschafft' }).waitFor();
     assert.equal(await page.locator('.board').count(), 0, 'Abschluss zeigt kein Brett');
-    assert.equal(await page.locator('.done-box a.btn.primary').count(), 1, 'genau ein nächster Schritt');
+    assert.equal(await page.locator('.done-box a.btn-primary').count(), 1, 'genau ein nächster Schritt');
     await page.getByRole('button', { name: 'Nochmal von vorn' }).click();
     await page.locator('.board.can').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('s27:basics')), all, 'Fortschritt bleibt erhalten');
     console.log('ok Grundkurs: Abschluss statt Aufgabe 1, Nochmal von vorn behält den Fortschritt');
+    // Fertige Kampagne öffnet auf demselben Abschluss, startet keine Partie; „Nochmal von vorn“ zeigt die Kapitel
+    await page.evaluate(() => localStorage.setItem('s27:campaign', '8'));
+    await page.goto(base + '#campaign');
+    await page.reload();
+    await page.getByRole('heading', { name: 'Kampagne geschafft' }).waitFor();
+    assert.equal(await page.locator('.board').count(), 0, 'Kampagnen-Abschluss startet keine Partie');
+    assert.equal(await page.locator('.done-box a.btn-primary').count(), 1, 'Kampagne: genau ein nächster Schritt');
+    await page.getByRole('button', { name: 'Nochmal von vorn' }).click();
+    await page.locator('.chapters').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('s27:campaign')), '8', 'Kampagnenstand bleibt erhalten');
+    console.log('ok Kampagne: Abschluss statt Partie, Nochmal von vorn zeigt die Kapitel');
     await ctx.close();
   }
 

@@ -10,7 +10,7 @@ import {
 import { ACH_KEY, readAch } from '../src/lib/achievements.ts';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { PUZZLES, TUTORIAL_PUZZLES } from '../src/lib/puzzles.ts';
-import { CHAPTERS, visibleChapters } from '../src/lib/campaign.ts';
+import { CHAPTERS, chapterAfter, visibleChapters } from '../src/lib/campaign.ts';
 
 function memStorage() {
   const m = new Map<string, string>();
@@ -150,6 +150,15 @@ try {
   assert.equal(nextTask(ids, ['a', 'b', 'c'], 2, 'replay'), 'done', 'Wiederholung endet im Abschluss');
   assert.equal(nextTask(ids, ['a', 'b', 'c'], 2, 'loop'), 0, 'Alle Rätsel: rundum, kein Abschluss');
   assert.equal(nextTask(ids, ['a', 'b'], 0, 'loop'), 2, 'Alle Rätsel: ungelöste zuerst');
+}
+
+{
+  const n = CHAPTERS.length;
+  assert.equal(chapterAfter(0, true, n), 1, 'Sieg: nächstes Kapitel');
+  assert.equal(chapterAfter(n - 2, true, n), n - 1);
+  assert.equal(chapterAfter(n - 1, true, n), 'done', 'Sieg im letzten Kapitel: Abschluss statt neuer Partie');
+  assert.equal(chapterAfter(n - 1, false, n), n - 1, 'Niederlage im letzten Kapitel: nochmal');
+  assert.equal(chapterAfter(2, false, n), 2);
 }
 
 console.log('progress ok');

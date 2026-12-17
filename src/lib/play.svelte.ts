@@ -11,7 +11,7 @@ import { trackGame, type GameMode, type Live } from './counter';
 import { canSendEmote, emoteLabel, type EmoteId } from './emotes';
 import type { ReplayData } from './replay';
 import { botById, botReaction, defaultBot, type BotId, type BotEvent } from './bots';
-import { CHAPTERS } from './campaign';
+import { CHAPTERS, chapterAfter } from './campaign';
 import { humanThinkMs } from './ui';
 import { ACH_KEY, readAch } from './achievements';
 import { progressInput, readGamesStarted, recordCampaignWin, recordGameStarted } from './progress';
@@ -257,7 +257,11 @@ export function restart(swap: boolean) {
   }
   if (g.campaign !== undefined) {
     const won = g.s.result?.winner === g.me;
-    return startCampaign(won ? Math.min(g.campaign + 1, CHAPTERS.length - 1) : g.campaign);
+    const nxt = chapterAfter(g.campaign, won, CHAPTERS.length);
+    if (nxt !== 'done') return startCampaign(nxt);
+    app.game = null; // Sieg im letzten Kapitel: Abschluss statt neuer Partie
+    app.screen = 'campaign';
+    return;
   }
   const plan = restartPlan({ format: g.format, me: g.me, loadout: g.s.loadout }, swap, makeNonce());
   if (plan.kind === 'draft') {
