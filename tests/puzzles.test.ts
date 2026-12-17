@@ -451,4 +451,24 @@ test('judgeStep: falsche Aktion bleibt ohne Folgen, Antwort vor dem nächsten Sc
   assert.equal(judgeStep(one, 0, buildPuzzleState(one.setup), one.steps[0].accept[0]).kind, 'solved');
 });
 
+test('Kartenkurs: jede Aufgabe hat mindestens zwei Fehlzüge mit Grund (de, en), die in der Ausgangsstellung legal und falsch sind', () => {
+  for (const p of TUTORIAL_PUZZLES) {
+    const s = buildPuzzleState(p.setup);
+    const wrong = p.steps[0].wrong ?? [];
+    if (legalActions(s).length === 1) {
+      // Nur der Monarch: Im Schach gibt es genau einen legalen Zug, einen Fehlzug kann es nicht geben.
+      assert.equal(p.id, 'monarch');
+      assert.equal(wrong.length, 0);
+      continue;
+    }
+    assert.ok(wrong.length >= 2, p.id + ': mindestens zwei Fehlzüge');
+    for (const w of wrong) {
+      assert.ok(legalActions(s).some((a) => sameAction(a, w.action)), p.id + ': Fehlzug nicht legal');
+      const r = judgeStep(p, 0, s, w.action);
+      assert.ok(r.kind === 'wrong' && r.why === w.why, p.id + ': Grund wird geliefert');
+      assert.ok(w.why.de.trim().length >= 20 && w.why.en.trim().length >= 20, p.id + ': Grund de/en');
+    }
+  }
+});
+
 console.log(`ALLE ${count} Puzzle-Tests bestanden.`);
