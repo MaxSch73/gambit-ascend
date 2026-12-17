@@ -1,0 +1,290 @@
+[
+ {
+  "set": "merida",
+  "dpr": 1,
+  "animationen": 1,
+  "dauerMs": 197.88854381999832,
+  "mitteMs": 51.17899999999986,
+  "feldPx": 138.63,
+  "stand": {
+   "fx": 0.17,
+   "fy": 0.3,
+   "energie": 281770,
+   "ref": 255060,
+   "verhaeltnis": 1.105
+  },
+  "anim": {
+   "fx": 0.04,
+   "fy": 0.03,
+   "energie": 281390
+  },
+  "scale": {
+   "laufend": 354633,
+   "statisch": 359035,
+   "verhaeltnis": 0.988
+  },
+  "danach": {
+   "fx": 0.55,
+   "fy": 0.05,
+   "energie": 330015,
+   "ref": 316151,
+   "verhaeltnis": 1.044
+  }
+ },
+ {
+  "set": "merida",
+  "dpr": 1.25,
+  "animationen": 1,
+  "dauerMs": 197.88854381999832,
+  "mitteMs": 51.33199999999994,
+  "feldPx": 128.28,
+  "stand": {
+   "fx": 0.22,
+   "fy": 0.13,
+   "energie": 259844,
+   "ref": 260834,
+   "verhaeltnis": 0.996
+  },
+  "anim": {
+   "fx": 0.02,
+   "fy": 0.73,
+   "energie": 258684
+  },
+  "scale": {
+   "laufend": 327640,
+   "statisch": 331798,
+   "verhaeltnis": 0.987
+  },
+  "danach": {
+   "fx": 0.94,
+   "fy": 0.56,
+   "energie": 301465,
+   "ref": 300837,
+   "verhaeltnis": 1.002
+  }
+ },
+ {
+  "set": "merida",
+  "dpr": 1.5,
+  "animationen": 1,
+  "dauerMs": 197.88854381999832,
+  "mitteMs": 50.84599999999995,
+  "feldPx": 117.94,
+  "stand": {
+   "fx": 0.51,
+   "fy": 0.95,
+   "energie": 247200,
+   "ref": 247577,
+   "verhaeltnis": 0.998
+  },
+  "anim": {
+   "fx": 0.78,
+   "fy": 0.49,
+   "energie": 242488
+  },
+  "scale": {
+   "laufend": 301694,
+   "statisch": 306819,
+   "verhaeltnis": 0.983
+  },
+  "danach": {
+   "fx": 0.57,
+   "fy": 0.07,
+   "energie": 281687,
+   "ref": 283709,
+   "verhaeltnis": 0.993
+  }
+ },
+ {
+  "set": "chessnut",
+  "dpr": 1,
+  "animationen": 1,
+  "dauerMs": 197.88854381999832,
+  "mitteMs": 51.452000000000055,
+  "feldPx": 138.63,
+  "stand": {
+   "fx": 0.17,
+   "fy": 0.3,
+   "energie": 278580,
+   "ref": 249359,
+   "verhaeltnis": 1.117
+  },
+  "anim": {
+   "fx": 0.78,
+   "fy": 0.52,
+   "energie": 275714
+  },
+  "scale": {
+   "laufend": 351178,
+   "statisch": 356595,
+   "verhaeltnis": 0.985
+  },
+  "danach": {
+   "fx": 0.55,
+   "fy": 0.05,
+   "energie": 320376,
+   "ref": 303915,
+   "verhaeltnis": 1.054
+  }
+ },
+ {
+  "set": "chessnut",
+  "dpr": 1.25,
+  "animationen": 1,
+  "dauerMs": 197.88854381999832,
+  "mitteMs": 52.02699999999982,
+  "feldPx": 128.28,
+  "stand": {
+   "fx": 0.22,
+   "fy": 0.13,
+   "energie": 255737,
+   "ref": 256620,
+   "verhaeltnis": 0.997
+  },
+  "anim": {
+   "fx": 0.53,
+   "fy": 0.75,
+   "energie": 268551
+  },
+  "scale": {
+   "laufend": 323957,
+   "statisch": 329980,
+   "verhaeltnis": 0.982
+  },
+  "danach": {
+   "fx": 0.94,
+   "fy": 0.56,
+   "energie": 290054,
+   "ref": 290542,
+   "verhaeltnis": 0.998
+  }
+ },
+ {
+  "set": "chessnut",
+  "dpr": 1.5,
+  "animationen": 1,
+  "dauerMs": 197.88854381999832,
+  "mitteMs": 51.05699999999969,
+  "feldPx": 117.94,
+  "stand": {
+   "fx": 0.51,
+   "fy": 0.95,
+   "energie": 243650,
+   "ref": 244167,
+   "verhaeltnis": 0.998
+  },
+  "anim": {
+   "fx": 0.71,
+   "fy": 0.34,
+   "energie": 245745
+  },
+  "scale": {
+   "laufend": 298987,
+   "statisch": 304701,
+   "verhaeltnis": 0.981
+  },
+  "danach": {
+   "fx": 0.57,
+   "fy": 0.07,
+   "energie": 273939,
+   "ref": 274600,
+   "verhaeltnis": 0.998
+  }
+ },
+ {
+  "set": "cburnett",
+  "dpr": 1,
+  "animationen": 1,
+  "dauerMs": 197.88854381999832,
+  "mitteMs": 50.99900000000002,
+  "feldPx": 138.63,
+  "stand": {
+   "fx": 0.17,
+   "fy": 0.3,
+   "energie": 281776,
+   "ref": 253970,
+   "verhaeltnis": 1.109
+  },
+  "anim": {
+   "fx": 0.87,
+   "fy": 0.69,
+   "energie": 283433
+  },
+  "scale": {
+   "laufend": 357308,
+   "statisch": 359337,
+   "verhaeltnis": 0.994
+  },
+  "danach": {
+   "fx": 0.55,
+   "fy": 0.05,
+   "energie": 322909,
+   "ref": 308418,
+   "verhaeltnis": 1.047
+  }
+ },
+ {
+  "set": "cburnett",
+  "dpr": 1.25,
+  "animationen": 1,
+  "dauerMs": 197.88854381999832,
+  "mitteMs": 50.362000000000016,
+  "feldPx": 128.28,
+  "stand": {
+   "fx": 0.22,
+   "fy": 0.13,
+   "energie": 258376,
+   "ref": 259962,
+   "verhaeltnis": 0.994
+  },
+  "anim": {
+   "fx": 0.98,
+   "fy": 0.65,
+   "energie": 261890
+  },
+  "scale": {
+   "laufend": 327130,
+   "statisch": 332713,
+   "verhaeltnis": 0.983
+  },
+  "danach": {
+   "fx": 0.94,
+   "fy": 0.56,
+   "energie": 293526,
+   "ref": 294151,
+   "verhaeltnis": 0.998
+  }
+ },
+ {
+  "set": "cburnett",
+  "dpr": 1.5,
+  "animationen": 1,
+  "dauerMs": 197.88854381999832,
+  "mitteMs": 51.45399999999989,
+  "feldPx": 117.94,
+  "stand": {
+   "fx": 0.51,
+   "fy": 0.95,
+   "energie": 246492,
+   "ref": 246963,
+   "verhaeltnis": 0.998
+  },
+  "anim": {
+   "fx": 0.3,
+   "fy": 0.52,
+   "energie": 244273
+  },
+  "scale": {
+   "laufend": 302334,
+   "statisch": 307156,
+   "verhaeltnis": 0.984
+  },
+  "danach": {
+   "fx": 0.57,
+   "fy": 0.07,
+   "energie": 276756,
+   "ref": 277502,
+   "verhaeltnis": 0.997
+  }
+ }
+]
