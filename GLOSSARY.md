@@ -104,5 +104,5 @@ Geführte Erklärung jeder Karte mit Diagramm und passendem Rätsel.
 _Avoid_: Tutorial
 
 **Einführung**:
-Die Schritte, die neue Spieler auf der Startseite durch ihre ersten Partien führen.
+Schlanke Startseite für Neue mit „Erste Partie“; wiederkehrend ist man ab der ersten begonnenen Partie (`src/lib/onboarding.ts`).
 _Avoid_: Onboarding

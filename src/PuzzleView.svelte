@@ -11,7 +11,6 @@
   import { readBasicsSolved, readDaily, readRushBest, readSolved, recordPuzzleSolved, recordRushBest, type Daily } from './lib/progress';
   import { cardInfo, deployPlan, deployTargets, type CardSlot as Slot } from './lib/cards';
   import { COACH_STEPS, cardUsed, coachPhase, coachRows, coachText } from './lib/coach';
-  import { markStep } from './lib/onboarding.svelte';
   import { app } from './lib/session.svelte';
   import { abilityClick, abilityHint, gameEvents, lastActionKind, puzzleTitle, selection } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
@@ -182,7 +181,6 @@
     const res = recordPuzzleSolved(mode, id, {
       campaignDone: app.campaignDone,
       onSolvedCount: (n) => (app.puzzleSolved = n),
-      onTutorialDone: () => markStep('tutorial'),
     });
     solvedIds = res.solved;
     daily = res.daily;

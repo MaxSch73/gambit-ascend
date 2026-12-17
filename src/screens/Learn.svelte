@@ -6,7 +6,6 @@
   import { pieceName, t } from '../lib/i18n';
   import { learnProgress, readBasicsSolved, readSolved } from '../lib/progress';
   import { app } from '../lib/session.svelte';
-  import { resetOnboarding } from '../lib/onboarding.svelte';
   import { ACHIEVEMENTS, achOrder, readAch } from '../lib/achievements';
   import { achCopy } from '../lib/i18n';
 
@@ -43,11 +42,6 @@
     <li>
       <button type="button" class="row" onclick={() => (app.showRules = true)}>
         <span class="n" aria-hidden="true">?</span><b>{tr.rules}</b><small>{tr.learnRulesDesc}</small>
-      </button>
-    </li>
-    <li>
-      <button type="button" class="row" onclick={() => { resetOnboarding(); app.screen = 'home'; }}>
-        <span class="n" aria-hidden="true">↺</span><b>{tr.learnRestart}</b><small>{tr.learnRestartDesc}</small>
       </button>
     </li>
   </ol>

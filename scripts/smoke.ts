@@ -10,6 +10,10 @@ const server = await preview({ build: { outDir }, preview: { port: 4299, strictP
 const base = 'http://localhost:4299/';
 const browser = await chromium.launch({ channel: 'chrome' });
 const errors: string[] = [];
+// Gäste mit leerem Speicher sehen die schlanke Startseite (Einführung); alle anderen Abläufe starten als Wiederkehrende („Ich kenne das Spiel schon“).
+const known = (opts: Parameters<typeof browser.newContext>[0]) => browser.newContext({
+  ...opts, storageState: { cookies: [], origins: [{ origin: base.slice(0, -1), localStorage: [{ name: 's27:onboarding', value: '{"v":1,"skipped":true}' }] }] },
+});
 
 function watch(page: Page, name: string) {
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
@@ -29,7 +33,7 @@ async function move(page: Page, from: string, to: string) {
 try {
   // Bot-Partie: e2-e4, danach muss der Bot antworten (Brett ändert sich ein zweites Mal)
   {
-    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
     const page = watch(await ctx.newPage(), 'bot');
     await page.goto(base);
     const resume = page.getByRole('button', { name: /^Partie fortsetzen/ });
@@ -98,7 +102,7 @@ try {
 
   // Handy 375x812: Bot, Bedenkzeit und Start ohne Scrollen sichtbar (nicht von Tab-Leiste verdeckt), Bot-Partie startet von dort
   {
-    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
     const page = watch(await ctx.newPage(), 'mobile-home');
     await page.goto(base);
     const start = page.getByRole('button', { name: 'Partie starten' });
@@ -116,19 +120,52 @@ try {
     }
     assert.equal(await page.evaluate(() => window.scrollY), 0);
     assert.equal(await page.getByRole('heading', { name: 'Evolution, Held, Champion' }).count(), 0, 'Kartenfächer gehört nach Lernen');
-    const hub = page.getByRole('region', { name: 'Einführung' });
-    assert.equal(await hub.count(), 1, 'Einführung fehlt unter dem Start');
-    const [hubBox, startBox] = [await hub.boundingBox(), await start.boundingBox()];
-    assert.ok(hubBox && startBox && hubBox.y > startBox.y, 'Einführung gehört unter den Start');
     await start.click();
     await square(page, 'e2').waitFor();
     console.log('ok Handy-Startseite: Bot, Zeit, Start ohne Scrollen, Partie startet');
     await ctx.close();
   }
 
+  // Einführung: leerer Speicher zeigt die schlanke Startseite; „Erste Partie“ startet gegen Pip ohne Uhr mit Veteran, Seher, Monarch;
+  // nach Abbruch und Neuladen gilt man als wiederkehrend (volle Startseite ohne Level-Frage); „Ich kenne das Spiel schon“ zeigt die volle Startseite
+  {
+    const fresh = () => browser.newContext({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 1920, height: 1080 } });
+    const ctx = await fresh();
+    const page = watch(await ctx.newPage(), 'einführung');
+    await page.goto(base);
+    await page.getByRole('button', { name: 'Erste Partie' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Partie starten' }).count(), 0, 'Neue sehen die volle Startseite');
+    assert.equal(await page.getByRole('radio').count(), 0, 'Neue sehen Gegner- und Zeitwahl');
+    await page.getByRole('link', { name: 'Schach neu für dich? Zum Grundkurs' }).waitFor();
+    await page.getByRole('button', { name: 'Ich kenne das Spiel schon' }).waitFor();
+    await page.getByRole('button', { name: 'Erste Partie' }).click();
+    await square(page, 'e2').waitFor();
+    await page.getByRole('group', { name: /^Deine Fähigkeiten/ }).waitFor();
+    const cards = JSON.stringify(await page.locator('.a-abil .tile').allTextContents());
+    for (const name of ['Veteran', 'Seher', 'Monarch']) assert.ok(cards.includes(name), `Karte ${name} fehlt: ${cards}`);
+    assert.ok(((await page.locator('.a-opp').textContent()) ?? '').includes('Pip'), 'Gegner ist nicht Pip');
+    assert.equal(await page.locator('.clock, [class*="clock"]').count(), 0, 'Uhr trotz „ohne Uhr“');
+    await page.reload();
+    await page.getByRole('button', { name: /^Partie fortsetzen/ }).waitFor();
+    await page.getByRole('button', { name: 'Partie starten' }).waitFor();
+    assert.equal(await page.getByRole('group', { name: 'Wie gut kennst du Schach?' }).count(), 0, 'Level-Frage nach der ersten Partie');
+    assert.equal(await page.getByRole('region', { name: 'Einführung' }).count(), 0, 'Vier-Schritte-Kasten nach der ersten Partie');
+    await ctx.close();
+
+    const ctx2 = await fresh();
+    const p2 = watch(await ctx2.newPage(), 'einführung-kenne');
+    await p2.goto(base);
+    await p2.getByRole('button', { name: 'Ich kenne das Spiel schon' }).click();
+    await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
+    await p2.reload();
+    await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
+    await ctx2.close();
+    console.log('ok Einführung: schlanke Startseite, Erste Partie gegen Pip, danach und nach „kenne ich schon“ die volle Startseite');
+  }
+
   // Kleinstes Handy 360x640: Startknopf ohne Scrollen sichtbar, kein horizontaler Überlauf, keine „Elo“-Beschriftung bei Bots
   {
-    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
     const page = watch(await ctx.newPage(), 'small-home');
     await page.goto(base);
     const start = page.getByRole('button', { name: 'Partie starten' });
@@ -139,17 +176,6 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'horizontaler Überlauf bei 360x640');
     assert.equal(await page.getByRole('radio', { name: /Elo/ }).count(), 0, 'Bot-Kachel nennt noch „Elo“');
     console.log('ok Kleinstes Handy: Start sichtbar, kein Überlauf');
-
-    // Erster Besuch: Frage nach der Spielstärke belegt den Gegner vor und verschwindet; bei „Neu“ Angebot Kartenkurs
-    const ask = page.getByRole('group', { name: 'Wie gut kennst du Schach?' });
-    await ask.getByRole('button', { name: 'Neu', exact: true }).click();
-    assert.equal(await ask.count(), 0, 'Frage bleibt nach der Wahl stehen');
-    assert.equal(await page.getByRole('radio', { name: /Pip/ }).getAttribute('aria-checked'), 'true', '„Neu“ wählt Pip nicht vor');
-    await page.locator('.course').getByRole('link', { name: /Kartenkurs/ }).waitFor();
-    await page.reload();
-    await start.waitFor();
-    assert.equal(await page.getByRole('group', { name: 'Wie gut kennst du Schach?' }).count(), 0, 'Frage erscheint beim zweiten Besuch wieder');
-    console.log('ok Erster Besuch: Spielstärke gefragt, Gegner vorbelegt, danach weg');
 
     // Partie bei 360 px: Brett randlos, Fähigkeiten-Leiste flach und sichtbar, Gegnerkarten als Icon-Zeile, kein Überlauf
     await start.click();
@@ -166,7 +192,7 @@ try {
 
   // Online in zwei Tabs: Gastgeber öffnet Raum, Gast tritt per Link bei, Weiß zieht, Schwarz sieht den Zug
   {
-    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
     const host = watch(await ctx.newPage(), 'host');
     await host.goto(base + '?net=local#online'); // Online-Zwischenseite (auf der Startseite nur mobil und im Spielen-Menü verlinkt)
     await host.getByRole('button', { name: 'Raum erstellen' }).click();
@@ -207,7 +233,7 @@ try {
 
   // Übergabe-Link: Partie in Tab A (Weiß) gegen Tab B, Übergabe von A nach Tab C, Zug von C kommt bei B an, A schweigt
   {
-    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
     const a = watch(await ctx.newPage(), 'ho-a');
     await a.goto(base + '?net=local#online');
     await a.getByRole('button', { name: 'Raum erstellen' }).click();
@@ -261,7 +287,7 @@ try {
 
   // Grundkurs: Lernen-Seite verlinkt ihn, erste Aufgabe lösen (e2-e4), Fortschritt wird gespeichert
   {
-    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
     const page = watch(await ctx.newPage(), 'basics');
     await page.goto(base + '#learn');
     await page.waitForFunction(() => document.title === 'Lernen – Gambit Ascend');
@@ -279,7 +305,7 @@ try {
 
   // Desktop-Kopfzeile: wenige Elemente, Einstellungen mit Kacheln (Pfeiltasten), Regeln-Drawer unter der Kopfzeile
   {
-    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
     const page = watch(await ctx.newPage(), 'header');
     await page.goto(base);
     const head = page.locator('header.top');
@@ -315,7 +341,7 @@ try {
 
   // Reduzierte Bewegung (System-Einstellung und Klasse no-motion): auf der Startseite und in einer Partie läuft keine Animation und kein Übergang länger als 1 ms
   for (const mode of ['system', 'no-motion'] as const) {
-    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block', reducedMotion: mode === 'system' ? 'reduce' : 'no-preference' });
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', reducedMotion: mode === 'system' ? 'reduce' : 'no-preference' });
     const page = watch(await ctx.newPage(), 'motion-' + mode);
     if (mode === 'no-motion') await page.addInitScript(() => localStorage.setItem('s27:motion', 'off')); // Einstellung „ohne Animationen“
     await page.goto(base);
@@ -338,7 +364,7 @@ try {
 
   // Rangliste: scheitert die Abfrage, erscheinen Fehlertext und „Erneut versuchen“ (auch ohne VITE_SUPABASE_* im Build: dann scheitert schon der Client)
   {
-    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
     const page = watch(await ctx.newPage(), 'leaderboard');
     await page.route('**/rest/v1/rpc/leaderboard*', (r) => r.abort());
     await page.goto(base + '#leaderboard');

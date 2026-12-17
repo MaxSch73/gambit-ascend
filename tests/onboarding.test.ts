@@ -1,35 +1,29 @@
 // Tests der Einführung (reine Funktionen): node --no-warnings tests/onboarding.test.ts
 import assert from 'node:assert/strict';
-import { LEVEL_BOT, LEVELS, askLevel, freshOnboarding, isComplete, sanitizeOnboarding } from '../src/lib/onboarding.ts';
+import { FIRST_GAME, isReturning, legacyReturning } from '../src/lib/onboarding.ts';
 import { BOTS } from '../src/lib/bots.ts';
 import { dailyStatus } from '../src/lib/progress.ts';
 
 let count = 0;
 const check = (name: string, fn: () => void) => { fn(); count++; console.log('ok ' + name); };
+const fresh = { gamesStarted: 0, veteran: false, stored: null };
 
-check('Kaputte, fremde und falsche Werte werden zu "neu"', () => {
-  for (const raw of [null, undefined, 5, 'x', [], {}, { v: 2, level: 'neu' }, { v: '1' }]) assert.deepEqual(sanitizeOnboarding(raw), freshOnboarding());
+check('Frischer Speicher: neu', () => assert.equal(isReturning(fresh), false));
+check('Nach einer begonnenen Partie (auch abgebrochen): wiederkehrend', () => assert.equal(isReturning({ ...fresh, gamesStarted: 1 }), true));
+check('Veteran: wiederkehrend', () => assert.equal(isReturning({ ...fresh, veteran: true }), true));
+check('Alter Einführungswert mit erledigten Schritten, Spielstärke oder übersprungen: wiederkehrend', () => {
+  const base = { v: 1, level: null, steps: { tutorial: false, game: false, campaign: false }, skipped: false };
+  assert.equal(isReturning({ ...fresh, stored: { ...base, steps: { ...base.steps, game: true } } }), true);
+  assert.equal(isReturning({ ...fresh, stored: { ...base, level: 'regeln' } }), true);
+  assert.equal(isReturning({ ...fresh, stored: { ...base, skipped: true } }), true);
+  assert.equal(isReturning({ ...fresh, stored: base }), false);
 });
-check('Gültiger Stand bleibt, Unbekanntes fliegt raus', () => {
-  const o = sanitizeOnboarding({ v: 1, level: 'regeln', steps: { tutorial: true, game: 'ja', campaign: false, evil: true }, skipped: true, extra: 1 });
-  assert.deepEqual(o, { v: 1, level: 'regeln', steps: { tutorial: true, game: false, campaign: false }, skipped: true, done: false });
-  assert.equal(sanitizeOnboarding({ v: 1, level: 'quatsch' }).level, null);
+check('Kaputte oder fremde Werte: neu', () => {
+  for (const raw of [null, undefined, 5, 'x', [], {}, { v: 2, skipped: true }, { v: '1', skipped: true }, { v: 1, level: 'quatsch', steps: { game: 'ja', evil: true }, skipped: 'ja' }]) assert.equal(legacyReturning(raw), false, JSON.stringify(raw));
 });
-check('Fertig nur mit Stärke und allen Schritten (gespeichertes done zählt nicht)', () => {
-  const all = { v: 1, level: 'neu', steps: { tutorial: true, game: true, campaign: true }, done: false };
-  assert.equal(sanitizeOnboarding(all).done, true);
-  assert.equal(sanitizeOnboarding({ ...all, level: null, done: true }).done, false);
-  assert.equal(isComplete(freshOnboarding()), false);
-});
-check('Jede Spielstärke wählt einen echten Bot vor', () => {
-  for (const l of LEVELS) assert.ok(BOTS.some((b) => b.id === LEVEL_BOT[l]), l);
-  assert.deepEqual(LEVEL_BOT, { neu: 'pip', regeln: 'ludo', erfahren: 'kasimir' });
-});
-check('Frage nach der Spielstärke nur beim ersten Besuch: ohne Wahl und nicht übersprungen', () => {
-  assert.equal(askLevel(freshOnboarding()), true);
-  for (const l of LEVELS) assert.equal(askLevel({ ...freshOnboarding(), level: l }), false, l);
-  assert.equal(askLevel({ ...freshOnboarding(), skipped: true }), false);
-  assert.equal(askLevel(sanitizeOnboarding({ v: 1, level: 'quatsch' })), true);
+check('Erste Partie: Pip, Veteran, Seher, Monarch', () => {
+  assert.ok(BOTS.some((b) => b.id === FIRST_GAME.bot));
+  assert.deepEqual(FIRST_GAME, { bot: 'pip', loadout: { evo: 'p', hero: 'b', champ: 'k' } });
 });
 check('Tagesrätsel: ohne Speicher offen, Serie 0', () => {
   assert.deepEqual(dailyStatus(new Date(2026, 11, 2)), { open: true, streak: 0 });

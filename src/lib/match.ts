@@ -40,8 +40,6 @@ export interface MatchPersist {
   writeAch(next: AchState): void;
   /** Aktueller Fortschritt (Grundkurs, Kampagne, Tagesserie) für die Erfolgsprüfung. */
   progressInput(now: Date): Pick<AchInput, 'basicsDone' | 'campaignDone' | 'dailyStreak'>;
-  /** Einführungsschritt abhaken (erste Bot-Partie beendet / Kampagne gestartet). */
-  markStep(step: 'game' | 'campaign'): void;
   /** Bot-Spruch nach Partieende (optional). */
   onBotEnd?(botId: BotId, botColor: Color, botWon: boolean | null): void;
 }
@@ -174,7 +172,6 @@ export function createMatch(o: MatchOpts) {
       const score = res.winner === null ? 0.5 : res.winner === g.me ? 1 : 0;
       const next = rateVsBot(cur, oppElo, score);
       p.writeBotRating(next);
-      p.markStep('game');
       if (g.bot.id) p.onBotEnd?.(g.bot.id, other(g.me), res.winner === null ? null : res.winner !== g.me);
       bot = { ...g.bot, delta: Math.round(next.rating) - Math.round(cur.rating) };
     }
@@ -218,7 +215,6 @@ export function createMatch(o: MatchOpts) {
     wLo: Loadout, bLo: Loadout, humanColor: Color, id: BotId, playerName: string,
     format: GameFormat, tc: TimeControlId, n960?: number, campaign?: number, now = Date.now(),
   ) {
-    if (campaign !== undefined) o.persist?.markStep('campaign');
     const bot = botById(id);
     const names = pairNames(humanColor, playerName, bot.name);
     beginGame(

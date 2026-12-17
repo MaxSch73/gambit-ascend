@@ -9,7 +9,6 @@
   import { keysWithPrefix, readJson, removeKey, writeJson, writeText } from './lib/storage';
   import { MATCH_PREFIX, app } from './lib/session.svelte';
   import { syncProgress } from './lib/progress';
-  import { markStep } from './lib/onboarding.svelte';
   import { botClient, cancelBot, openReplay, initPlayEffects } from './lib/play.svelte';
   import { acceptHandover, closeNet, joinRoom, leave, initOnlineEffects } from './lib/online.svelte';
   import { initWatchEffects, leaveWatch, watch, watchRoom } from './lib/watch.svelte';
@@ -43,7 +42,7 @@
   if (typeof requestIdleCallback === 'function') requestIdleCallback(preload, { timeout: 4000 }); else setTimeout(preload, 2000);
 
   // Einmaliger Abgleich beim Start für ältere Gerätestände (Kartenkurs-Schritt und Fortschritts-Erfolge)
-  syncProgress({ campaignDone: app.campaignDone, onTutorialDone: () => markStep('tutorial') });
+  syncProgress({ campaignDone: app.campaignDone });
 
   const MATCH_TTL = 3 * 24 * 60 * 60 * 1000;
 
