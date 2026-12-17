@@ -3,6 +3,7 @@
   import Board from './Board.svelte';
   import AbilityBar from './AbilityBar.svelte';
   import CardDiagram from './lib/CardDiagram.svelte';
+  import CardText from './lib/CardText.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { evolved, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
   import { BASICS_TASKS, lessonStartingWith } from './lib/basics';
@@ -99,9 +100,9 @@
   const slotLabel = (slot: CardSlot): string =>
     slot === 'evo' ? tr.slotEvo : slot === 'hero' ? tr.slotHero : tr.slotChamp;
 
-  function cardMeta(slot: CardSlot, kind: Kind): { name: string; sub: string; text: string } {
+  function cardMeta(slot: CardSlot, kind: Kind): { name: string; sub: string; gist: string; text: string } {
     const info = cardInfo(slot, kind, prefs.lang);
-    return { name: info.name, sub: info.shortMeta, text: info.cost ? `${info.text} ${info.cost}` : info.text };
+    return { name: info.name, sub: info.shortMeta, gist: info.gist, text: info.cost ? `${info.text} ${info.cost}` : info.text };
   }
 
   $effect(() => {
@@ -389,7 +390,7 @@
               <div class="intro-diagram"><CardDiagram slot={puzzle.slot} kind={puzzle.kind} color={puzzle.setup.turn} size={132} /></div>
               <h2 id="intro-h">{activeMeta.name}</h2>
               <p class="intro-sub"><span class="ic"><Icon name={slotIcon(puzzle.slot)} /></span>{slotLabel(puzzle.slot)} · {cardPiece}</p>
-              <p class="intro-text">{activeMeta.text}</p>
+              <p class="intro-text"><CardText card={activeMeta} /></p>
               <button type="button" class="btn primary big" onclick={() => (intro = false)}>{tr.tutorialTry} <span class="bic"><Icon name="next" /></span></button>
             </div>
           {/if}
@@ -472,7 +473,7 @@
             {#if coach.finishing}<p class="coach-fin" role="status">{tr.coachFinish}</p>{/if}
           </div>
         {/if}
-        <p class="card-rule">{activeMeta.text}</p>
+        <p class="card-rule"><CardText card={activeMeta} /></p>
       </div>
       {/if}
 

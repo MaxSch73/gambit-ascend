@@ -7,7 +7,9 @@
   import { sameLoadout } from './lib/ui';
   import CardDiagram from './lib/CardDiagram.svelte';
   import Icon from './lib/Icon.svelte';
+  import CardText from './lib/CardText.svelte';
 
+  let showFull = $state(false);
   let { loadout = $bindable(), color = 'w', readonly = false, start = 'evo' }: { loadout: Loadout; color?: Color; readonly?: boolean; start?: CardSlot } = $props();
 
   const PRESET_DEFS: { id: PresetId; l: Loadout }[] = [
@@ -70,6 +72,7 @@
       <section class="col {sl.id}" class:show={tab === sl.id} aria-label={sl.title}>
         <header><span class="ic"><Icon name={sl.icon} /></span><h2>{sl.title}</h2></header>
         <p class="rule">{sl.rule}</p>
+        <button type="button" class="btn-ghost btn-sm" aria-pressed={showFull} onclick={() => (showFull = !showFull)}>{showFull ? tr.cardGistOnly : tr.cardFullRuleAll}</button>
         <div class="opts" role={readonly ? undefined : 'radiogroup'} aria-label={readonly ? undefined : sl.title}>
           {#each sl.opts as o}
             {#if readonly}
@@ -77,8 +80,7 @@
                 <CardDiagram slot={sl.id} kind={o.kind} {color} size={56} />
                 <span class="body">
                   <span class="top"><b>{o.name}</b><span class="meta tnum">{o.meta}</span></span>
-                  <span class="text">{o.text}</span>
-                  {#if o.cost}<span class="cost"><b>{tr.drawback}</b> {o.cost}</span>{/if}
+                  <span class="text"><CardText card={o} /></span>
                 </span>
               </div>
             {:else}
@@ -94,8 +96,8 @@
                 <CardDiagram slot={sl.id} kind={o.kind} {color} size={56} />
                 <span class="body">
                   <span class="top"><b>{o.name}</b><span class="meta tnum">{o.meta}</span></span>
-                  <span class="text">{o.text}</span>
-                  {#if o.cost}<span class="cost"><b>{tr.drawback}</b> {o.cost}</span>{/if}
+                  <span class="text">{showFull ? o.text : o.gist}</span>
+                  {#if showFull && o.cost}<span class="cost"><b>{tr.drawback}</b> {o.cost}</span>{/if}
                 </span>
               </button>
             {/if}

@@ -63,24 +63,27 @@ export interface PositionSpec {
 
 // ---------- Karten ----------
 
+/** Kurzsatz einer Karte (was sie bringt), zweisprachig; die volle Regel steht in `text`. */
+export type Gist = { de: string; en: string };
+
 /** Evolution: passiv. Jede Figur dieser Art lädt sich durch Ladung auf (neues Feld in gegnerischer Hälfte, Schlagen oder Schach — max. +1 pro Zug). */
-export const EVOS: Partial<Record<Kind, { name: string; need: number; text: string }>> = {
-  p: { name: 'Veteran', need: 1, text: 'Darf einmal pro Ladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).' },
-  n: { name: 'Wilder Sprung', need: 4, text: 'Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).' },
-  b: { name: 'Farbwechsler', need: 2, text: 'Darf zusätzlich 1 Feld gerade auf ein leeres Feld ziehen und so die Feldfarbe wechseln.' },
-  r: { name: 'Rammbock', need: 3, text: 'Darf beim Ziehen über genau eine eigene Figur hinweg.' },
+export const EVOS: Partial<Record<Kind, { name: string; need: number; gist: Gist; text: string }>> = {
+  p: { name: 'Veteran', need: 1, gist: { de: 'Dein Bauer darf ein Feld seitwärts ziehen.', en: 'Your pawn may step one square sideways.' }, text: 'Darf einmal pro Ladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).' },
+  n: { name: 'Wilder Sprung', need: 4, gist: { de: 'Dein Springer springt zusätzlich besonders weit (3+1 Felder).', en: 'Your knight also makes a long 3+1 leap.' }, text: 'Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).' },
+  b: { name: 'Farbwechsler', need: 2, gist: { de: 'Dein Läufer darf auch ein Feld gerade ziehen und so die Farbe wechseln.', en: 'Your bishop may also step one square straight and switch colors.' }, text: 'Darf zusätzlich 1 Feld gerade auf ein leeres Feld ziehen und so die Feldfarbe wechseln.' },
+  r: { name: 'Rammbock', need: 3, gist: { de: 'Dein Turm darf über eine eigene Figur hinwegziehen.', en: 'Your rook may leap over one of your own pieces.' }, text: 'Darf beim Ziehen über genau eine eigene Figur hinweg.' },
 };
 /** Held: aktive Fähigkeit statt eines Zugs, einmal pro Partie, nutzbar von jeder Figur dieser Art. */
-export const HEROES: Partial<Record<Kind, { name: string; text: string }>> = {
-  p: { name: 'Schildträger', text: 'Er selbst kann in den nächsten 2 gegnerischen Zügen nicht geschlagen werden, die eigenen Figuren direkt links und rechts nur im nächsten.' },
-  n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (auch versteinert, ohne Schach).' },
-  b: { name: 'Seher', text: 'Versteinert die erste gegnerische Figur (nicht König) auf einer Diagonale für 3 Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.' },
-  r: { name: 'Bollwerk', text: 'Unschlagbar für die nächsten 2 gegnerischen Züge.' },
+export const HEROES: Partial<Record<Kind, { name: string; gist: Gist; text: string }>> = {
+  p: { name: 'Schildträger', gist: { de: 'Dein Bauer und seine Nachbarn sind kurz unschlagbar.', en: 'Your pawn and its neighbors briefly cannot be captured.' }, text: 'Er selbst kann in den nächsten 2 gegnerischen Zügen nicht geschlagen werden, die eigenen Figuren direkt links und rechts nur im nächsten.' },
+  n: { name: 'Kundschafter', gist: { de: 'Dein Springer tauscht den Platz mit einer eigenen Figur.', en: 'Your knight swaps places with one of your pieces.' }, text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (auch versteinert, ohne Schach).' },
+  b: { name: 'Seher', gist: { de: 'Dein Läufer versteinert eine gegnerische Figur für 3 Züge.', en: 'Your bishop petrifies an enemy piece for 3 turns.' }, text: 'Versteinert die erste gegnerische Figur (nicht König) auf einer Diagonale für 3 Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.' },
+  r: { name: 'Bollwerk', gist: { de: 'Dein Turm ist 2 gegnerische Züge lang unschlagbar.', en: 'Your rook cannot be captured for 2 enemy turns.' }, text: 'Unschlagbar für die nächsten 2 gegnerischen Züge.' },
 };
 /** Champion: König oder Dame, Fähigkeit mit Abklingzeit, dafür ein Nachteil. */
-export const CHAMPS: Record<'k' | 'q', { name: string; cooldown: number; text: string; cost: string }> = {
-  k: { name: 'Monarch', cooldown: 10, text: 'Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld (ohne zu springen), auch aus dem Schach.', cost: 'Gleitet er vor der Rochade, ist sie verloren.' },
-  q: { name: 'Kaiserin', cooldown: 12, text: 'Springt in diesem Zug wie ein Springer (auch schlagend, ohne Schach).', cost: 'Danach zieht sie 2 eigene Züge lang nur wie ein König.' },
+export const CHAMPS: Record<'k' | 'q', { name: string; cooldown: number; gist: Gist; text: string; cost: string }> = {
+  k: { name: 'Monarch', cooldown: 10, gist: { de: 'Dein König gleitet bis zu 2 Felder weit, auch aus dem Schach.', en: 'Your king slides up to 2 squares, even out of check.' }, text: 'Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld (ohne zu springen), auch aus dem Schach.', cost: 'Gleitet er vor der Rochade, ist sie verloren.' },
+  q: { name: 'Kaiserin', cooldown: 12, gist: { de: 'Deine Dame springt einmal wie ein Springer.', en: 'Your queen leaps like a knight once.' }, text: 'Springt in diesem Zug wie ein Springer (auch schlagend, ohne Schach).', cost: 'Danach zieht sie 2 eigene Züge lang nur wie ein König.' },
 };
 /** Ab diesem Halbzug sind Champions erstmals bereit (beide Seiten haben dann 8 Züge gemacht). */
 export const CHAMP_FIRST_PLY = 16;

@@ -6,6 +6,7 @@
   import { pieceName, t } from './lib/i18n';
   import Icon from './lib/Icon.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
+  import CardText from './lib/CardText.svelte';
 
   let {
     s,
@@ -64,7 +65,7 @@
           <span class="meta">{card.label} · {pieceName(card.kind, prefs.lang)}</span>
         </div>
         {#if prefs.cardText || variant === 'chips'}
-          <p class="tx">{card.text}{#if card.cost}{' '}<span class="cost"><b>{tr.drawback}:</b> {card.cost}</span>{/if}</p>
+          <p class="tx"><CardText {card} /></p>
         {/if}
         <p class="st tnum" title={card.hint}>{card.status}</p>
         {#if variant === 'chips' && card.slot !== 'evo' && canUse(card)}

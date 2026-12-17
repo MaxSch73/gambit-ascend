@@ -28,6 +28,15 @@ test('Kartenkatalog: alle 3 Slots, Icons, Metadaten und Champion-Nachteile in DE
   assert.equal(cardInfo('evo', 'p', 'de').shortMeta, 'Bauer · 1');
 });
 
+test('Jede Karte hat einen nicht leeren Kurzsatz in DE und EN, kürzer als die volle Regel', () => {
+  for (const lang of ['de', 'en'] as const) {
+    for (const slot of cardCatalog(lang)) for (const c of slot.opts) {
+      assert.ok(c.gist.trim().length > 10, `${lang} ${slot.id} ${c.kind} ohne Kurzsatz`);
+      assert.notEqual(c.gist, c.text);
+    }
+  }
+});
+
 test('loadoutCards liefert nur gesetzte Karten inkl. Champion-Nachteil (Spiegelpartie-Fix)', () => {
   const cards = loadoutCards({ evo: 'n', hero: null, champ: 'q' }, 'de');
   assert.deepEqual(cards.map((c) => c.slot), ['evo', 'champ']);

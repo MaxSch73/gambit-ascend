@@ -693,6 +693,9 @@ const DE = {
   slotEvoRule: 'Wirkt immer. Lädt sich um 1 auf, wenn die Figur auf ein neues Feld in der gegnerischen Hälfte zieht, schlägt oder Schach gibt.',
   slotHeroRule: 'Einmal pro Partie, statt eines Zugs.',
   drawback: 'Nachteil',
+  cardFullRule: 'Volle Regel',
+  cardFullRuleAll: 'Volle Regeln zeigen',
+  cardGistOnly: 'Nur Kurzsätze zeigen',
   emptySlot: 'leer',
   leaveEmpty: 'Leer lassen',
 
@@ -1274,6 +1277,9 @@ const EN: Dict = {
   slotEvoRule: 'Always on. Charges by 1 when the piece moves to a new square in the enemy half, captures or gives check.',
   slotHeroRule: 'Once per game, instead of a move.',
   drawback: 'Drawback',
+  cardFullRule: 'Full rule',
+  cardFullRuleAll: 'Show full rules',
+  cardGistOnly: 'Show short lines only',
   emptySlot: 'empty',
   leaveEmpty: 'Leave empty',
 

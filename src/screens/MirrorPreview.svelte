@@ -5,6 +5,7 @@
   import { pieceName, t } from '../lib/i18n';
   import type { Color, Loadout } from '../core/chess';
   import { rerollMirror } from '../lib/play.svelte';
+  import CardText from '../lib/CardText.svelte';
 
   const tr = $derived(t(prefs.lang));
   let { lo, color }: { lo: Loadout; color: Color } = $props();
@@ -26,7 +27,7 @@
         <div class="mbody">
           <span class="mtag {c.slot}">{c.label} · {pieceName(c.kind, prefs.lang)}</span>
           <b>{c.name}</b>
-          <small>{c.text}{#if c.cost}{' '}<span class="cost"><b>{tr.drawback}:</b> {c.cost}</span>{/if}</small>
+          <small><CardText card={c} /></small>
         </div>
       </div>
     {/each}

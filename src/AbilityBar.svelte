@@ -8,6 +8,7 @@
   import { pieceName, t } from './lib/i18n';
   import Icon from './lib/Icon.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
+  import CardText from './lib/CardText.svelte';
 
   let {
     s,
@@ -123,7 +124,7 @@
         {#each cards as card (card.slot)}
           <li class={card.slot}>
             <b><span class="ic"><Icon name={card.icon} /></span>{card.name} <small>{card.label} · {pieceName(card.kind, prefs.lang)}</small></b>
-            <p>{card.text}{#if card.cost}{' '}<span class="cost"><b>{tr.drawback}:</b> {card.cost}</span>{/if}</p>
+            <p><CardText {card} /></p>
             <p class="st tnum">{card.status}</p>
           </li>
         {/each}
