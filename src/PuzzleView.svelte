@@ -74,6 +74,7 @@
   /** Grund des letzten Fehlzugs (falls an der Aufgabe hinterlegt) und das Feld, das dabei rot blinkt. */
   let wrongWhy = $state<LocalizedText | null>(null);
   let flashSq = $state<number | null>(null);
+  let rejected = $state<{ from: number; to: number } | null>(null);
   let replyTimer: ReturnType<typeof setTimeout> | undefined;
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -128,6 +129,7 @@
     finished = false;
     wrongWhy = null;
     flashSq = null;
+    rejected = null;
     s = buildPuzzleState(list[idx].setup);
     stepIdx = 0;
     sel = null;
@@ -216,6 +218,7 @@
       hoverAbil = null;
       feedback = 'wrong';
       wrongWhy = r.why ?? null;
+      rejected = a.t === 'move' || a.t === 'champ' ? { from: a.from, to: a.to } : a.t === 'hero' ? { from: a.from, to: a.target ?? a.from } : null;
       flashSq = a.t === 'move' || a.t === 'champ' ? a.to : a.t === 'hero' ? (a.target ?? a.from) : null;
       clearTimeout(flashTimer);
       flashTimer = setTimeout(() => (flashSq = null), 700);
@@ -406,6 +409,7 @@
         {lastKind}
         spot={boardSpot}
         flash={flashSq}
+        {rejected}
       />
       {#if !(mode === 'rush' && (rushEnd === 0 || rushOver))}
         <div class="abar">

@@ -24,6 +24,7 @@
     premove = null,
     hint = null,
     flash = null,
+    rejected = null,
   }: {
     s: State;
     legal: Action[];
@@ -46,6 +47,8 @@
     hint?: Drawing | null;
     /** Feld, das kurz rot blinkt (abgelehnter Zug im Rätsel). */
     flash?: number | null;
+    /** Abgelehnter Zug im Rätsel: die Figur auf `from` springt zu `to` und zurück. Neues Objekt je Versuch. */
+    rejected?: { from: number; to: number } | null;
   } = $props();
   const me = $derived(mover ?? s.turn);
 
@@ -227,6 +230,18 @@
       const gone: typeof fading = [];
       before.board.forEach((p, sq) => { if (p && !seen.has(p.id)) gone.push({ p, sq, key: ++fadeKey }); });
       fading = gone;
+    });
+  });
+
+  $effect(() => {
+    const r = rejected;
+    if (!r) return;
+    untrack(() => {
+      const el = els.get(s.board[r.from]?.id ?? -1);
+      if (!el || !boardEl || !motionOn()) return;
+      const x0 = col(r.from), y0 = row(r.from), x1 = col(r.to), y1 = row(r.to);
+      const mx = x0 + (x1 - x0) * 0.6, my = y0 + (y1 - y0) * 0.6;
+      el.animate([{ transform: tf(x0, y0) }, { transform: tf(mx, my), offset: 0.4 }, { transform: tf(x0, y0) }], { duration: cssMs('--dur-l'), easing: EASE_IO });
     });
   });
 
