@@ -152,16 +152,20 @@ try {
     // Hinweis: sobald eine Karte einsetzbar ist (Pips Antworten sind zufällig, welche zuerst), erscheint der Kasten in der Kartenspalte;
     // nach dem Einsatz von Held oder Champion verschwindet er für immer (Evolution hat keinen Knopf, dort genügt das Erscheinen)
     const hinted = page.locator('.rail .card.hinted');
-    for (const [from, to] of [['e2', 'e4'], ['d2', 'd4'], ['g1', 'f3'], ['b1', 'c3'], ['a2', 'a3'], ['a3', 'a4'], ['h2', 'h3'], ['h3', 'h4'], ['b2', 'b3'], ['g2', 'g3'], ['c2', 'c3'], ['f2', 'f3']]) {
+    // Läufer früh raus (Seher wird dann einsetzbar); vor jedem Zug auf Pips Antwort warten statt fester Pause (CI ist langsamer)
+    for (const [from, to] of [['e2', 'e4'], ['f1', 'c4'], ['d2', 'd4'], ['g1', 'f3'], ['b1', 'c3'], ['c1', 'e3'], ['a2', 'a3'], ['h2', 'h3'], ['b2', 'b3'], ['g2', 'g3'], ['c2', 'c3'], ['f2', 'f3']]) {
       if (await hinted.count()) break;
+      await page.locator('.board.can').waitFor({ timeout: 15000 }).catch(() => {});
       try { await move(page, from, to); } catch { /* Pip stand im Weg */ }
-      await page.waitForTimeout(1200);
+      await page.waitForTimeout(300);
     }
-    await hinted.waitFor({ timeout: 3000 });
+    await page.locator('.board.can').waitFor({ timeout: 15000 }).catch(() => {});
+    await hinted.waitFor({ timeout: 5000 });
     const slot = /\b(hero|champ)\b/.exec((await hinted.getAttribute('class')) ?? '')?.[1];
     if (slot) {
+      await page.locator('.board.can').waitFor({ timeout: 15000 }); // erst am Zug einsetzen, sonst greift der Knopf nicht
       await hinted.getByRole('button', { name: 'Einsetzen' }).click();
-      await page.locator('.board [aria-label$="Zug möglich"]').first().click();
+      await page.locator('.board [aria-label$="Zug möglich"]').first().click({ timeout: 10000 });
       await page.waitForFunction(() => document.querySelectorAll('.rail .card.hinted').length === 0);
       assert.ok(((await page.evaluate(() => localStorage.getItem('s27:hints'))) ?? '').includes(slot), 'eingesetzte Karte nicht als gesehen gemerkt');
     }
@@ -415,12 +419,11 @@ try {
     await page.goto(base + '#puzzles/rush');
     await page.getByRole('button', { name: 'Start' }).click();
     let flashed = false;
-    for (let i = 0; i < 12 && !flashed; i++) {
-      await page.locator('.board .sq.own').first().waitFor();
+    for (let i = 0; i < 24 && !flashed; i++) {
+      await page.locator('.board.can .sq.own').first().waitFor(); // erst wenn das Brett Züge annimmt (Gegenzug/Animation vorbei)
       const owns = page.locator('.board .sq.own');
-      const own = owns.nth(i % (await owns.count())); // reihum andere Figuren, falls eine keinen Zug hat
-      await own.click();
-      const tgt = page.locator('.board .sq.move, .board .sq.cap').first();
+      await owns.nth(i % (await owns.count())).click(); // reihum andere Figuren, falls eine keinen Zug hat
+      const tgt = page.locator('.board .sq.move, .board .sq.cap').last(); // letzter Zielzug: seltener die Lösung als der erste
       if (await tgt.count()) await tgt.click();
       flashed = await page.locator('.sq.flash').waitFor({ timeout: 700 }).then(() => true, () => false);
       if (!flashed) await page.keyboard.press('Escape');
@@ -470,7 +473,9 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     const tabs = page.locator('nav.tabs');
     assert.deepEqual((await tabs.locator(':scope > a, :scope > .nm > .nm-btn').allInnerTexts()).map((x) => x.trim()), ['Spielen', 'Lernen', 'Mehr']);
+    await page.waitForFunction(() => document.activeElement?.matches('main h1'), null, { timeout: 2500 }).catch(() => {}); // Fokus nach Seitenwechsel abwarten (s. o.)
     await tabs.getByRole('button', { name: 'Lernen' }).click();
+    await page.locator('.tabs .menu a').first().waitFor();
     assert.equal(await page.locator('.tabs .menu a').count(), 5, 'Tab-Leiste: Lernen-Menü');
     console.log('ok Tab-Leiste: Spielen, Lernen, Mehr');
     await ctx.close();
