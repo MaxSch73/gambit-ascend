@@ -18,6 +18,7 @@
   import { forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
   import { watchRatingChange } from '../lib/ranked.svelte';
   import { createHandoverLink } from '../lib/online.svelte';
+  import SaveProgress from '../lib/SaveProgress.svelte';
 
   /** Ergebnis bekommt den Fokus, damit Screenreader es ansagen und Tastaturnutzer nicht das Brett durchlaufen. Nach Matt erst nach dem kippenden König (siehe .after-mate). */
   function focusResult(el: HTMLElement) {
@@ -178,13 +179,14 @@
       <p class="first-alt"><a href="#puzzles/tutorial">{tr.firstEndCourse}</a></p>
     {:else if canRestart}
       <button type="button" class="btn-primary result-main" disabled={busy} onclick={() => restart(false)}>
-        <b>{app.starting ? tr.starting : app.game.campaign !== undefined ? (app.game.s.result.winner === app.game.me && app.game.campaign + 1 < CHAPTERS.length ? tr.campaignNext : tr.campaignRetry) : tr.newGame}</b>
+        <b>{app.starting ? tr.starting : app.game.campaign !== undefined ? (app.game.s.result.winner !== app.game.me ? tr.campaignRetry : app.game.campaign + 1 < CHAPTERS.length ? tr.campaignNext : tr.campaignFinish) : tr.newGame}</b>
         <small>{[formatName(app.game.format, prefs.lang), timeControlName(app.game.tc, prefs.lang), app.game.bot ? (app.game.bot.id ? `${botById(app.game.bot.id).name} (${botById(app.game.bot.id).elo})` : `Bot ${botLevelName(app.game.bot.level, prefs.lang)}`) : null].filter(Boolean).join(' · ')}</small>
       </button>
     {:else}
       <p class="muted">{tr.hostCanRematch}</p>
     {/if}
     <div class="row">
+      {#if app.game.campaign === 0 && app.game.s.result.winner === app.game.me}<SaveProgress />{/if}
       {#if canRestart && app.game.campaign === undefined && !first}
         <button type="button" class="btn-ghost" disabled={busy} onclick={() => restart(true)}>{tr.rematchSwap}</button>
       {/if}

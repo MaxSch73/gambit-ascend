@@ -64,3 +64,7 @@ export function visibleChapters(done: number, total: number): { open: number; ne
   const open = Math.min(Math.max(done, 0) + 1, total);
   return { open, next: open < total ? open : null, more: Math.max(0, total - open - 1) };
 }
+
+/** Womit die Kampagne nach einer Partie weitermacht: Kapitelindex zum Starten oder `done` nach dem Sieg im letzten Kapitel. Niederlage wiederholt das Kapitel. */
+export const chapterAfter = (idx: number, won: boolean, total: number): number | 'done' =>
+  !won ? idx : idx + 1 < total ? idx + 1 : 'done';

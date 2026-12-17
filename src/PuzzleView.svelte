@@ -5,11 +5,12 @@
   import CardDiagram from './lib/CardDiagram.svelte';
   import CardText from './lib/CardText.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
+  import CourseDone from './lib/CourseDone.svelte';
   import { evolved, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
   import { BASICS_TASKS, lessonOf } from './lib/basics';
   import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, type CardSlot, type LocalizedText, type Puzzle } from './lib/puzzles';
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, rushOrder } from './lib/rushPuzzles';
-  import { learnProgress, nextTask, readBasicsSolved, readDaily, readRushBest, readSolved, recordPuzzleSolved, recordRushBest, type Daily } from './lib/progress';
+  import { nextTask, readBasicsSolved, readDaily, readRushBest, readSolved, recordPuzzleSolved, recordRushBest, type Daily } from './lib/progress';
   import { cardInfo, deployPlan, deployTargets, type CardSlot as Slot } from './lib/cards';
   import { COACH_STEPS, cardUsed, coachPhase, coachRows, coachText } from './lib/coach';
   import { app } from './lib/session.svelte';
@@ -158,16 +159,6 @@
     replay = true;
     loadPuzzle(0);
   }
-
-  // Nächster Schritt des Lernpfads (Grundkurs, Kartenkurs, Kampagne, Tägliches Rätsel) aus dem Lernfortschritt
-  const nextStep = $derived.by(() => {
-    if (!finished) return null;
-    const n = learnProgress(readSolved(), readBasicsSolved(), app.campaignDone).next;
-    if (n === 'basics') return { href: '#puzzles/basics', title: tr.modeBasicsTitle, desc: tr.modeBasicsDesc };
-    if (n === 'tutorial') return { href: '#puzzles/tutorial', title: tr.modeTutorialTitle, desc: tr.modeTutorialDesc };
-    if (n === 'campaign') return { href: '#campaign', title: tr.modeCampaignTitle, desc: tr.modeCampaignDesc };
-    return { href: '#puzzles/daily', title: tr.dailyTitle, desc: tr.modeDailyDesc };
-  });
 
   function startRush() {
     rushScore = 0;
@@ -377,19 +368,12 @@
   </nav>
   {/if}
 
-  {#if finished && nextStep}
-    <!-- Abschluss: genau ein nächster Schritt, Wiederholen nur bewusst -->
-    <section class="card-box done-box" aria-labelledby="done-h">
-      <h2 id="done-h">{mode === 'basics' ? tr.courseDoneBasics : tr.courseDoneTutorial}</h2>
-      <p class="prompt tnum">{tr.courseDoneCount.replace('{n}', String(solvedInList)).replace('{total}', String(list.length))}</p>
-      <div class="done-next">
-        <span class="task-lbl">{tr.courseNext}</span>
-        <a class="btn primary next-btn" href={nextStep.href}><span>{nextStep.title}</span><span class="bic"><Icon name="next" /></span></a>
-        <p class="card-rule">{nextStep.desc}</p>
-      </div>
-      <button type="button" class="btn" onclick={restartCourse}>{tr.courseAgain}</button>
-      <p class="card-rule">{tr.courseAgainNote}</p>
-    </section>
+  {#if finished}
+    <CourseDone
+      title={mode === 'basics' ? tr.courseDoneBasics : tr.courseDoneTutorial}
+      count={tr.courseDoneCount.replace('{n}', String(solvedInList)).replace('{total}', String(list.length))}
+      onagain={restartCourse}
+    />
   {:else}
   <div class="workspace">
     <div class="board-col">
@@ -573,9 +557,6 @@
   .rush-lives { display: inline-flex; gap: 6px; }
   .rush-lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--evo); }
   .rush-lives i.lost { background: var(--line); }
-  .done-box { display: grid; gap: 12px; justify-items: start; max-width: 520px; margin: 0 auto; padding: 24px; }
-  .done-box h2 { margin: 0; font: 400 var(--fs-26)/1.15 var(--display); }
-  .done-next { display: grid; gap: 8px; justify-items: start; }
   .mode-box { display: grid; gap: 10px; justify-items: start; }
   .mode-box h2 { margin: 0; }
   .big-num { margin: 0; font: 400 3rem/1 var(--display); }

@@ -5,13 +5,20 @@
   import { CHAPTERS, visibleChapters } from '../lib/campaign';
   import { app } from '../lib/session.svelte';
   import { startCampaign } from '../lib/play.svelte';
+  import CourseDone from '../lib/CourseDone.svelte';
 
   const tr = $derived(t(prefs.lang));
   const vis = $derived(visibleChapters(app.campaignDone, CHAPTERS.length));
+  // Fertige Kampagne öffnet auf dem Abschluss; „Nochmal von vorn“ zeigt die Kapitel, der Stand bleibt
+  let again = $state(false);
+  const finished = $derived(app.campaignDone >= CHAPTERS.length && !again);
 </script>
 
 <section class="page">
   <h1>{tr.modeCampaignTitle}</h1>
+  {#if finished}
+    <CourseDone title={tr.campaignDone} count={tr.campaignDoneCount.replace('{n}', String(CHAPTERS.length)).replace('{total}', String(CHAPTERS.length))} onagain={() => (again = true)} />
+  {:else}
   <p class="muted">{tr.modeCampaignDesc}</p>
   <ol class="chapters">
     {#each CHAPTERS.slice(0, vis.open) as ch, i}
@@ -30,6 +37,7 @@
   </ol>
   {#if vis.next !== null}
     <p class="muted">{campaignUnlockText(vis.open, prefs.lang)}{#if vis.more > 0}{' '}{campaignMoreText(vis.more, prefs.lang)}{/if}</p>
+  {/if}
   {/if}
   <div class="page-actions">
     <button type="button" class="btn-ghost" onclick={() => (app.screen = 'home')}>{tr.back}</button>
