@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { chromium, type Page } from 'playwright';
 import { preview } from 'vite';
+import { BASICS_TASKS } from '../src/lib/basics.ts';
 
 const outDir = process.argv[2] ?? 'dist';
 const server = await preview({ build: { outDir }, preview: { port: 4299, strictPort: true, open: false }, logLevel: 'warn' });
@@ -266,6 +267,18 @@ try {
     await page.locator('.board.can').waitFor();
     assert.equal(await page.getByRole('button', { name: 'Ausprobieren' }).count(), 0, 'Kartenkurs: kein Ausprobieren-Knopf');
     console.log('ok Kartenkurs: Aufgabe sofort bedienbar, kein Ausprobieren');
+    // Fertiger Grundkurs öffnet auf dem Abschluss; „Nochmal von vorn“ startet bei Aufgabe 1 und lässt den Fortschritt stehen
+    const all = JSON.stringify(BASICS_TASKS.map((t) => t.id));
+    await page.evaluate((v) => localStorage.setItem('s27:basics', v), all);
+    await page.goto(base + '#puzzles/basics');
+    await page.reload();
+    await page.getByRole('heading', { name: 'Grundkurs geschafft' }).waitFor();
+    assert.equal(await page.locator('.board').count(), 0, 'Abschluss zeigt kein Brett');
+    assert.equal(await page.locator('.done-box a.btn.primary').count(), 1, 'genau ein nächster Schritt');
+    await page.getByRole('button', { name: 'Nochmal von vorn' }).click();
+    await page.locator('.board.can').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('s27:basics')), all, 'Fortschritt bleibt erhalten');
+    console.log('ok Grundkurs: Abschluss statt Aufgabe 1, Nochmal von vorn behält den Fortschritt');
     await ctx.close();
   }
 
