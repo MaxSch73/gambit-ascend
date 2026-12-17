@@ -320,5 +320,5 @@ export const BASICS: readonly BasicsLesson[] = LESSONS.map((l) => ({
 
 export const BASICS_TASKS: readonly Puzzle[] = BASICS.flatMap((l) => l.tasks);
 
-/** Lektion einer Aufgabe, falls sie die erste ihrer Lektion ist (dann zeigt PuzzleView vorher die Erklärung). */
-export const lessonStartingWith = (id: string): BasicsLesson | undefined => BASICS.find((l) => l.tasks[0]?.id === id);
+/** Lektion, zu der eine Aufgabe gehört. */
+export const lessonOf = (id: string): BasicsLesson | undefined => BASICS.find((l) => l.tasks.some((t) => t.id === id));

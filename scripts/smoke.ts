@@ -256,11 +256,16 @@ try {
     await page.waitForURL(/#puzzles\/basics/);
     await page.waitForFunction(() => document.title === 'Grundkurs – Gambit Ascend' && document.activeElement?.tagName === 'H1');
     console.log('ok Dokumenttitel folgt der Route, Fokus auf der Überschrift');
-    await page.getByRole('button', { name: 'Ausprobieren' }).click();
+    assert.equal(await page.getByRole('button', { name: 'Ausprobieren' }).count(), 0, 'Grundkurs: kein Ausprobieren-Knopf');
     await square(page, 'e2').waitFor();
     await move(page, 'e2', 'e4');
     await page.waitForFunction(() => (localStorage.getItem('s27:basics') ?? '').includes('basics-pieces-pawn'), null, { timeout: 10_000 });
     console.log('ok Grundkurs: Aufgabe gelöst und gespeichert');
+    // Kartenkurs: Aufgabe startet sofort, Brett ist bedienbar
+    await page.goto(base + '#puzzles/tutorial');
+    await page.locator('.board.can').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Ausprobieren' }).count(), 0, 'Kartenkurs: kein Ausprobieren-Knopf');
+    console.log('ok Kartenkurs: Aufgabe sofort bedienbar, kein Ausprobieren');
     await ctx.close();
   }
 
