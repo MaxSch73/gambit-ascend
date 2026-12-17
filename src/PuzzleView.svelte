@@ -7,7 +7,7 @@
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { evolved, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
   import { BASICS_TASKS, lessonOf } from './lib/basics';
-  import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, taskMarks, type CardSlot, type LocalizedText, type Puzzle } from './lib/puzzles';
+  import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, demoAction, judgeStep, taskMarks, type CardSlot, type LocalizedText, type Puzzle } from './lib/puzzles';
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, rushOrder } from './lib/rushPuzzles';
   import { learnProgress, nextTask, readBasicsSolved, readDaily, readRushBest, readSolved, recordPuzzleSolved, recordRushBest, type Daily } from './lib/progress';
   import { cardInfo, deployPlan, deployTargets, type CardSlot as Slot } from './lib/cards';
@@ -92,7 +92,6 @@
   const pick = $derived(selection(s, legal, sel, abil, hoverAbil));
   const { heroHere, champHere, selKind, evoMoves, preview } = $derived(pick);
   const check = $derived(!s.result && inCheck(s, s.turn));
-  const lastKind = $derived(lastActionKind(s));
 
   const hintMsg = $derived(canAct && sel !== null && !abil ? abilityHint(s, sel, legal, prefs.lang) : null);
 
@@ -324,6 +323,29 @@
   // Am Anfang die richtige Figur auf dem Brett hervorheben, bis sie gewählt ist
   /** Gemeinte Figur und Zielfelder aus der Musterlösung: in den Kursen immer, in Rätseln erst mit geöffnetem Hinweis (sonst wäre die Lösung verraten). */
   const marks = $derived(mode !== 'rush' && (feedback === 'idle' || feedback === 'wrong') && (mode === 'basics' || mode === 'tutorial' || showHint) ? taskMarks(puzzle, stepIdx) : null);
+  // ---------- Kartenkurs: Geisterzug führt die Fähigkeit vor ----------
+  /** watch: Ausgangsstellung, result: Ergebnis des Geisterzugs, you: Vorführung vorbei. */
+  let demo = $state<'watch' | 'result' | 'you' | null>(null);
+  let demoRuns = $state(0);
+  /** Nur Anzeige: die Aufgabe (`s`, `stepIdx`, …) bleibt während der Vorführung unberührt. */
+  const demoAfter = $derived(coachOn ? play(buildPuzzleState(puzzle.setup), demoAction(puzzle)) : null);
+  const demoId = $derived(coachOn ? buildPuzzleState(puzzle.setup).board[demoAction(puzzle).from]?.id ?? null : null);
+  const shown = $derived(demo === 'result' && demoAfter ? demoAfter : s);
+  const lastKind = $derived(lastActionKind(shown));
+  $effect(() => {
+    void puzzle.id;
+    void demoRuns;
+    if (!coachOn || !untrack(() => demoAfter)) { demo = null; return; }
+    demo = 'watch';
+    const t1 = setTimeout(() => (demo = 'result'), 500);
+    const t2 = setTimeout(() => (demo = 'you'), 2200);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  });
+  function demoAgain() {
+    loadPuzzle(activeIdx);
+    demoRuns += 1;
+  }
+  const demoBusy = $derived(demo === 'watch' || demo === 'result');
   const boardSpot = $derived(spot ?? deployMark ?? (coachOn && canAct && phase === 0 && cardSquares.length ? { slot: puzzle.slot, squares: cardSquares } : null));
 </script>
 
@@ -400,9 +422,10 @@
     <div class="board-col">
       {#if mode !== 'rush'}<h2 class="task-big">{puzzle.prompt[prefs.lang]}</h2>{/if}
       <Board
-        {s}
-        legal={canAct ? legal : []}
-        {canAct}
+        s={shown}
+        legal={canAct && !demoBusy ? legal : []}
+        canAct={canAct && !demoBusy}
+        ghost={demo === 'result' ? demoId : null}
         {flipped}
         bind:sel
         bind:abil
@@ -495,6 +518,12 @@
         {/if}
         <p class="card-rule"><CardText card={activeMeta} /></p>
       </div>
+      {#if coachOn}
+        <div class="demo" role="status">
+          <span class="demo-msg">{demoBusy ? tr.demoWatch : demo === 'you' ? tr.demoYou : ''}</span>
+          <button type="button" class="btn" disabled={demoBusy} onclick={demoAgain}>{tr.demoAgain}</button>
+        </div>
+      {/if}
       {/if}
 
       <div class="abil">
@@ -634,6 +663,8 @@
 
   /* Kartenkurs: Aufgabe und Schritte */
   .task-lbl { font: 700 var(--fs-12) var(--ui); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .demo { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
+  .demo-msg { font-size: var(--fs-16); font-weight: 600; color: var(--evo-hi); }
   /* Aufgabe groß direkt über dem Brett */
   .task-big { margin: 0; font: 400 var(--fs-22)/1.25 var(--display); color: var(--ink); text-wrap: balance; }
   .coach { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-m); background: rgb(var(--black-rgb) / .18); border: 1px solid var(--line); }

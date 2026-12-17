@@ -25,6 +25,7 @@ import {
   solve,
   TUTORIAL_PUZZLES,
   taskMarks,
+  demoAction,
 } from '../src/lib/puzzles.ts';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { POOL, dailyPuzzle, nextStreak, rushOrder } from '../src/lib/rushPuzzles.ts';
@@ -485,6 +486,17 @@ test('Aufgabenmarkierung: für jede Aufgabe in Grundkurs und Kartenkurs mindeste
   }
   const king = BASICS_TASKS.find((t) => t.id === 'basics-pieces-king')!;
   assert.deepEqual(taskMarks(king, 0), { pieces: [parseSq('e4')], targets: [parseSq('d5')] });
+});
+
+test('Kartenkurs-Vorführung: die Aktion ist die erste akzeptierte der Musterlösung und in der Ausgangsstellung legal', () => {
+  for (const p of TUTORIAL_PUZZLES) {
+    const s = buildPuzzleState(p.setup);
+    const a = demoAction(p);
+    assert.ok(sameAction(a, p.steps[0].accept[0]), p.id + ': erste akzeptierte Aktion');
+    assert.ok(legalActions(s).some((l) => sameAction(l, a)), p.id + ': legal in der Ausgangsstellung');
+    assert.ok(play(s, a), p.id + ': play() nimmt sie an');
+    assert.deepEqual(buildPuzzleState(p.setup).board, s.board, p.id + ': Ausgangsstellung bleibt unberührt');
+  }
 });
 
 console.log(`ALLE ${count} Puzzle-Tests bestanden.`);

@@ -26,6 +26,7 @@
     flash = null,
     rejected = null,
     task = null,
+    ghost = null,
   }: {
     s: State;
     legal: Action[];
@@ -52,6 +53,8 @@
     rejected?: { from: number; to: number } | null;
     /** Gemeinte Figur(en) und Zielfelder der Aufgabe (Rätsel), siehe `taskMarks`. */
     task?: { pieces: number[]; targets: number[] } | null;
+    /** Figur (id), die als Geisterzug halbtransparent erscheint (Vorführung im Kartenkurs). */
+    ghost?: number | null;
   } = $props();
   const me = $derived(mover ?? s.turn);
 
@@ -476,7 +479,7 @@
     {/each}
     {#each pieces as { p, sq } (p.id)}
       <div
-        class="pc" class:mated={mated && p.k === 'k' && p.c === s.turn}
+        class="pc" class:phantom={p.id === ghost} class:mated={mated && p.k === 'k' && p.c === s.turn}
         style="transform: translate({col(sq) * 100}%, {row(sq) * 100}%)" use:reg={p.id}
       >
         <PieceView c={p.c} k={p.k} st={pieceStatus(s, p)} lifted={drag?.moved && drag.from === sq} />
@@ -630,6 +633,7 @@
   .draw.violet { --d: var(--draw-violet); }
   path.draw { fill: var(--d); }
   circle.draw { fill: none; stroke: var(--d); stroke-width: 7; }
+  .pc.phantom { opacity: .55; }
   .pc { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; }
   /* Geschlagen: kurz kleiner werden und ausblenden statt zu verschwinden */
   .pc.gone { animation: gone var(--dur-m) var(--ease) forwards; }

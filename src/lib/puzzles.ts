@@ -1032,6 +1032,9 @@ export function judgeStep(p: Puzzle, stepIdx: number, s: State, a: Action): Step
   return stepIdx + 1 < p.steps.length ? { kind: 'next', after } : { kind: 'solved', after };
 }
 
+/** Vorführ-Aktion (Kartenkurs, Geisterzug): die erste akzeptierte Aktion der Musterlösung. */
+export const demoAction = (p: Puzzle) => p.steps[0].accept[0] as Exclude<Action, { t: 'resign' }>;
+
 /** Gemeinte Figur(en) und Zielfelder eines Schritts, aus den akzeptierten Aktionen abgeleitet (Markierung am Brett). Held ohne Ziel: die Figur selbst. */
 export function taskMarks(p: Puzzle, stepIdx: number): { pieces: number[]; targets: number[] } {
   const acts = (p.steps[stepIdx]?.accept ?? []).filter((a) => a.t !== 'resign');
