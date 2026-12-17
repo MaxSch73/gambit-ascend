@@ -160,6 +160,31 @@ try {
     await p2.reload();
     await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
     await ctx2.close();
+    // Bildschirm nach der ersten Partie: erscheint nur einmal; „Kampagne, Kapitel 1“ startet Kapitel 1, die zweite Partie endet wie bisher
+    const ctx3 = await fresh();
+    const p3 = watch(await ctx3.newPage(), 'einführung-ende');
+    const resign = async () => {
+      await p3.getByRole('button', { name: '⋯ Partie' }).click();
+      const sheet = p3.getByRole('dialog', { name: 'Partie' });
+      await sheet.getByRole('button', { name: 'Aufgeben' }).click();
+      await sheet.getByRole('button', { name: 'Wirklich aufgeben?' }).click();
+    };
+    await p3.goto(base);
+    await p3.getByRole('button', { name: 'Erste Partie' }).click();
+    await square(p3, 'e2').waitFor();
+    await resign();
+    const result = p3.getByRole('dialog', { name: 'Partieergebnis' });
+    await result.getByText('Das war deine erste Partie.').waitFor();
+    for (const name of ['Veteran', 'Seher', 'Monarch']) await result.getByText(name + ':', { exact: true }).waitFor();
+    await result.getByRole('link', { name: 'Oder erst den Kartenkurs ansehen' }).waitFor();
+    assert.equal(await result.getByRole('button', { name: /Neue Partie|Revanche/ }).count(), 0, 'Neben dem nächsten Schritt noch eine zweite Partie-Wahl');
+    await result.getByRole('button', { name: 'Kampagne, Kapitel 1' }).click();
+    await square(p3, 'e2').waitFor();
+    assert.ok(await p3.evaluate(() => (JSON.parse(localStorage.getItem('s27:saved') ?? '{}').campaign) === 0), 'Kapitel 1 nicht gestartet');
+    await resign();
+    await p3.getByRole('dialog', { name: 'Partieergebnis' }).waitFor();
+    assert.equal(await p3.getByText('Das war deine erste Partie.').count(), 0, 'Bildschirm nach der ersten Partie erscheint erneut');
+    await ctx3.close();
     console.log('ok Einführung: schlanke Startseite, Erste Partie gegen Pip, danach und nach „kenne ich schon“ die volle Startseite');
   }
 

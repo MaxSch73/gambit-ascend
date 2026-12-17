@@ -11,7 +11,10 @@
   import { CHAPTERS } from '../lib/campaign';
   import { cardStats } from '../lib/analysis';
   import { app } from '../lib/session.svelte';
-  import { botClient, sendEmote, offerDraw, replyDraw, restart, toMenu, onact, leaveReplay, matchView } from '../lib/play.svelte';
+  import { botClient, sendEmote, offerDraw, replyDraw, restart, startCampaign, toMenu, onact, leaveReplay, matchView } from '../lib/play.svelte';
+  import { showFirstGameEnd } from '../lib/onboarding';
+  import { readGamesStarted } from '../lib/progress';
+  import { loadoutCards } from '../lib/cards';
   import { forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
   import { watchRatingChange } from '../lib/ranked.svelte';
   import { createHandoverLink } from '../lib/online.svelte';
@@ -59,6 +62,12 @@
       if (!g?.s.result) return null;
       const lo = g.s.loadout;
       return { lo, st: cardStats(replayStates(lo.w, lo.b, g.actions, g.s.c960?.n) ?? [newGame(lo.w, lo.b, g.s.c960?.n)], g.actions) };
+    });
+    /** Einführung: Ende der ersten Partie zeigt Karten und einen nächsten Schritt statt Neue Partie. */
+    const first = $derived.by(() => {
+      const g = app.game;
+      if (!g?.s.result || !g.me) return null;
+      return showFirstGameEnd({ gamesStarted: readGamesStarted(), bot: !!g.bot, campaign: g.campaign }) ? loadoutCards(g.s.loadout[g.me], prefs.lang) : null;
     });
     const forfeitSecs = $derived.by<number | null>(() => {
       if (!app.game || !forfeitPending(matchView(app.game))) return null;
@@ -144,7 +153,7 @@
     {#if app.ratingChange && app.ratingChange.match === app.ranked?.id && app.ranked?.gameId === app.game.id}
       <p class="elo-line tnum">{tr.rankedChange} <b>{app.ratingChange.rating}</b> <span class:up={app.ratingChange.delta > 0} class:down={app.ratingChange.delta < 0}>({signedDelta(app.ratingChange.delta)})</span></p>
     {/if}
-    {#if resultCards}
+    {#if resultCards && !first}
       {@const { lo, st } = resultCards}
       <table class="card-stats">
         <thead><tr><th></th><th>{app.gameNames.w}</th><th>{app.gameNames.b}</th></tr></thead>
@@ -159,7 +168,15 @@
       <p class="ach-new"><span>{tr.achNew}</span> {app.game.ach.map((id) => achCopy(id, prefs.lang).name).join(' · ')} <a href="#learn">{tr.achTitle}</a></p>
     {/if}
     {#if app.netError}<p class="neterr small" role="alert">{app.netError}</p>{/if}
-    {#if canRestart}
+    {#if first}
+      <!-- Platz für „Fortschritt sichern“ (Anmelden) und Erfolge: unter den Karten, vor dem nächsten Schritt -->
+      <p class="first-lead">{tr.firstEndDone} {tr.firstEndCards}</p>
+      <ul class="first-cards">
+        {#each first as c (c.slot)}<li><b>{c.name}:</b> {c.gist}</li>{/each}
+      </ul>
+      <button type="button" id="first-next" class="btn-primary result-main" onclick={() => startCampaign(0)}><b>{tr.firstEndNext}</b></button>
+      <p class="first-alt"><a href="#puzzles/tutorial">{tr.firstEndCourse}</a></p>
+    {:else if canRestart}
       <button type="button" class="btn-primary result-main" disabled={busy} onclick={() => restart(false)}>
         <b>{app.starting ? tr.starting : app.game.campaign !== undefined ? (app.game.s.result.winner === app.game.me && app.game.campaign + 1 < CHAPTERS.length ? tr.campaignNext : tr.campaignRetry) : tr.newGame}</b>
         <small>{[formatName(app.game.format, prefs.lang), timeControlName(app.game.tc, prefs.lang), app.game.bot ? (app.game.bot.id ? `${botById(app.game.bot.id).name} (${botById(app.game.bot.id).elo})` : `Bot ${botLevelName(app.game.bot.level, prefs.lang)}`) : null].filter(Boolean).join(' · ')}</small>
@@ -168,7 +185,7 @@
       <p class="muted">{tr.hostCanRematch}</p>
     {/if}
     <div class="row">
-      {#if canRestart && app.game.campaign === undefined}
+      {#if canRestart && app.game.campaign === undefined && !first}
         <button type="button" class="btn-ghost" disabled={busy} onclick={() => restart(true)}>{tr.rematchSwap}</button>
       {/if}
       <button type="button" class="btn-ghost" onclick={() => { app.hideResult = true; app.gameView?.review(); }}>{tr.reviewGame}</button>
@@ -224,6 +241,10 @@
     color: var(--muted); font-size: var(--fs-22); line-height: 1; cursor: pointer; border-radius: var(--r-xs);
   }
   .result-x:hover { color: var(--ink); background: var(--panel-2); }
+  .first-lead { color: var(--ink) !important; margin-top: 12px !important; }
+  .first-cards { list-style: none; margin: 8px auto 0; padding: 0; max-width: 46ch; text-align: left; display: grid; gap: 6px; font-size: var(--fs-14); }
+  .first-cards b { color: var(--ink); }
+  .first-alt { font-size: var(--fs-14); }
   .ach-new { margin: 10px 0 0; font-size: var(--fs-14); color: var(--ink-2); }
   .ach-new span { font: 700 var(--fs-12) var(--ui); color: var(--evo-hi); margin-right: 4px; }
   .ach-new a { color: var(--muted); margin-left: 6px; }
