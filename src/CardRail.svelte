@@ -65,7 +65,7 @@
           <span class="meta">{card.label} · {pieceName(card.kind, prefs.lang)}</span>
         </div>
         {#if prefs.cardText || variant === 'chips'}
-          <p class="tx"><CardText {card} /></p>
+          <div class="tx"><CardText {card} /></div>
         {/if}
         <p class="st tnum" title={card.hint}>{card.status}</p>
         {#if variant === 'full'}
@@ -267,7 +267,7 @@
     .st { font-size: var(--fs-12); }
   }
 
-  /* Desktop-Kartenspalte (ab 1100 px, wie die drei Spalten in Game.svelte): großes Bild, gekürzter Text, Zustandsbalken, „Einsetzen“ */
+  /* Desktop-Kartenspalte (ab 1100 px, wie die drei Spalten in Game.svelte): großes Bild, Kurzsatz, Zustandsbalken, „Einsetzen“ */
   @media (min-width: 1100px) and (orientation: landscape) and (min-height: 520px) {
     .rail .card { gap: 6px; padding: 10px 12px 12px; }
     .rail .ptile { width: 64px; height: 64px; }
@@ -277,7 +277,6 @@
     .rail .top .ic, .rail .top .ptile { grid-row: 1 / 3; }
     .rail .top .nm { grid-column: 3; align-self: end; }
     .rail .top .meta { grid-column: 3; margin-left: 0; align-self: start; white-space: normal; }
-    .rail .tx { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
     .rail .gauge { display: block; height: 8px; border-radius: var(--r-pill); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
     .rail .gauge i { display: block; height: 100%; border-radius: inherit; background: var(--muted); transition: width var(--dur-m) var(--ease); }
     .rail .card.evo .gauge i { background: var(--evo-hi); } .rail .card.hero .gauge i { background: var(--hero-hi); } .rail .card.champ .gauge i { background: var(--champ-hi); }
