@@ -25,6 +25,7 @@
     hint = null,
     flash = null,
     rejected = null,
+    task = null,
   }: {
     s: State;
     legal: Action[];
@@ -49,6 +50,8 @@
     flash?: number | null;
     /** Abgelehnter Zug im Rätsel: die Figur auf `from` springt zu `to` und zurück. Neues Objekt je Versuch. */
     rejected?: { from: number; to: number } | null;
+    /** Gemeinte Figur(en) und Zielfelder der Aufgabe (Rätsel), siehe `taskMarks`. */
+    task?: { pieces: number[]; targets: number[] } | null;
   } = $props();
   const me = $derived(mover ?? s.turn);
 
@@ -420,6 +423,8 @@
         class:last-hero={isLast && lastKind === 'hero'}
         class:last-champ={isLast && lastKind === 'champ'}
         class:sel={sel === sq} class:check={checkSq === sq} class:flash={flash === sq}
+        class:task-piece={!!task?.pieces.includes(sq)}
+        class:task-to={!!task?.targets.includes(sq) && !task.pieces.includes(sq)}
         class:own={canAct && s.board[sq]?.c === me}
         class:pre={premove !== null && (premove.from === sq || premove.to === sq)}
         class:move={target && !isCapture(sq)} class:cap={target && isCapture(sq)}
@@ -555,6 +560,10 @@
   @keyframes check-pulse { 0% { transform: scale(.2); } 55% { transform: scale(1.4); } 100% { transform: scale(1); } }
   .sq:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink-dark), inset 0 0 0 4px var(--ink); }
 
+  /* Aufgabe: gemeinte Figur (Rahmen) und Zielfelder (gestrichelter Kreis), unter den Figuren */
+  .sq.task-piece::before, .sq.task-to::before { content: ''; position: absolute; pointer-events: none; border: max(3px, .7cqw) solid var(--evo); box-shadow: 0 0 0 max(1.5px, .3cqw) rgb(var(--shade-rgb) / .6), inset 0 0 0 max(1.5px, .3cqw) rgb(var(--shade-rgb) / .35); }
+  .sq.task-piece::before { inset: 3%; border-radius: var(--r-xs); }
+  .sq.task-to::before { inset: 14%; border-style: dashed; border-radius: 50%; background: rgb(var(--evo-rgb) / .22); }
   .sq.move::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--mk-move); box-shadow: 0 0 0 2px var(--mk-move-ring); }
   .sq.move.evo::after {
     inset: 31%; background: var(--evo);

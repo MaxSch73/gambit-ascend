@@ -7,7 +7,7 @@
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { evolved, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
   import { BASICS_TASKS, lessonOf } from './lib/basics';
-  import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, type CardSlot, type LocalizedText, type Puzzle } from './lib/puzzles';
+  import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, judgeStep, taskMarks, type CardSlot, type LocalizedText, type Puzzle } from './lib/puzzles';
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, rushOrder } from './lib/rushPuzzles';
   import { learnProgress, nextTask, readBasicsSolved, readDaily, readRushBest, readSolved, recordPuzzleSolved, recordRushBest, type Daily } from './lib/progress';
   import { cardInfo, deployPlan, deployTargets, type CardSlot as Slot } from './lib/cards';
@@ -322,6 +322,8 @@
   }));
   const coach = $derived(coachRows(puzzle.slot, phase, feedback === 'solved'));
   // Am Anfang die richtige Figur auf dem Brett hervorheben, bis sie gewählt ist
+  /** Gemeinte Figur und Zielfelder aus der Musterlösung: in den Kursen immer, in Rätseln erst mit geöffnetem Hinweis (sonst wäre die Lösung verraten). */
+  const marks = $derived(mode !== 'rush' && (feedback === 'idle' || feedback === 'wrong') && (mode === 'basics' || mode === 'tutorial' || showHint) ? taskMarks(puzzle, stepIdx) : null);
   const boardSpot = $derived(spot ?? deployMark ?? (coachOn && canAct && phase === 0 && cardSquares.length ? { slot: puzzle.slot, squares: cardSquares } : null));
 </script>
 
@@ -396,6 +398,7 @@
   {:else}
   <div class="workspace">
     <div class="board-col">
+      {#if mode !== 'rush'}<h2 class="task-big">{puzzle.prompt[prefs.lang]}</h2>{/if}
       <Board
         {s}
         legal={canAct ? legal : []}
@@ -410,6 +413,7 @@
         spot={boardSpot}
         flash={flashSq}
         {rejected}
+        task={marks}
       />
       {#if !(mode === 'rush' && (rushEnd === 0 || rushOver))}
         <div class="abar">
@@ -452,7 +456,7 @@
             <p class="card-rule">{lesson.intro[prefs.lang]}</p>
           {/if}
           <h3 class="task-lbl">{shownTitle}</h3>
-          <p class="prompt">{puzzle.prompt[prefs.lang]}</p>
+          {#if mode === 'rush'}<p class="prompt">{puzzle.prompt[prefs.lang]}</p>{/if}
         </div>
       {:else}
       <div class="card-box {puzzle.slot}">
@@ -473,8 +477,7 @@
             <h2>{shownTitle}</h2>
           </div>
         </div>
-        {#if coachOn}<span class="task-lbl">{tr.coachTask}</span>{/if}
-        <p class="prompt" class:big={coachOn}>{puzzle.prompt[prefs.lang]}</p>
+        {#if mode === 'rush'}<p class="prompt">{puzzle.prompt[prefs.lang]}</p>{/if}
         {#if coachOn}
           <div class="coach">
             <span class="task-lbl">{tr.coachTitle}</span>
@@ -631,15 +634,16 @@
 
   /* Kartenkurs: Aufgabe und Schritte */
   .task-lbl { font: 700 var(--fs-12) var(--ui); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
-  .prompt.big { font-size: var(--fs-16); line-height: 1.5; }
+  /* Aufgabe groß direkt über dem Brett */
+  .task-big { margin: 0; font: 400 var(--fs-22)/1.25 var(--display); color: var(--ink); text-wrap: balance; }
   .coach { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-m); background: rgb(var(--black-rgb) / .18); border: 1px solid var(--line); }
   .coach ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .coach li { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-14); line-height: 1.42; color: var(--muted); transition: color var(--dur-s) var(--ease); }
+  .coach li { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-16); line-height: 1.4; color: var(--muted); transition: color var(--dur-s) var(--ease); }
   .coach li.active { color: var(--ink); font-weight: 600; }
   .coach li.done { color: var(--muted); }
   .num {
-    flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; box-sizing: border-box;
-    border: 1.5px solid var(--line); font: 700 var(--fs-12) var(--ui); color: var(--muted);
+    flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; box-sizing: border-box;
+    border: 1.5px solid var(--line); font: 700 var(--fs-14) var(--ui); color: var(--muted);
   }
   .num :global(svg) { width: 13px; height: 13px; }
   .coach li.active .num { border-color: var(--evo-hi); background: var(--evo); color: var(--on-evo); }
@@ -723,7 +727,7 @@
   @media (min-width: 780px) {
     .workspace {
       --side: clamp(300px, 36vw, 370px);
-      --bs: min(calc(100dvh - var(--bar) - 214px), calc(100vw - var(--side) - 56px), 900px); /* darunter die Fähigkeiten-Leiste */
+      --bs: min(calc(100dvh - var(--bar) - 300px), calc(100vw - var(--side) - 56px), 900px); /* darunter die Fähigkeiten-Leiste */
       grid-template-columns: var(--bs) var(--side);
       gap: 18px;
       align-items: start;

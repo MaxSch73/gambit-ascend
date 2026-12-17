@@ -1032,6 +1032,16 @@ export function judgeStep(p: Puzzle, stepIdx: number, s: State, a: Action): Step
   return stepIdx + 1 < p.steps.length ? { kind: 'next', after } : { kind: 'solved', after };
 }
 
+/** Gemeinte Figur(en) und Zielfelder eines Schritts, aus den akzeptierten Aktionen abgeleitet (Markierung am Brett). Held ohne Ziel: die Figur selbst. */
+export function taskMarks(p: Puzzle, stepIdx: number): { pieces: number[]; targets: number[] } {
+  const acts = (p.steps[stepIdx]?.accept ?? []).filter((a) => a.t !== 'resign');
+  const uniq = (xs: number[]) => [...new Set(xs)];
+  return {
+    pieces: uniq(acts.map((a) => a.from)),
+    targets: uniq(acts.map((a) => (a.t === 'hero' ? (a.target ?? a.from) : a.to))),
+  };
+}
+
 /** Spielt die Musterlösung (je erste akzeptierte Aktion samt Antworten) durch `judgeStep`: Endstellung oder null. */
 export function solve(p: Puzzle): State | null {
   let s = buildPuzzleState(p.setup);

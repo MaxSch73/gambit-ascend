@@ -24,6 +24,7 @@ import {
   parseSq,
   solve,
   TUTORIAL_PUZZLES,
+  taskMarks,
 } from '../src/lib/puzzles.ts';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { POOL, dailyPuzzle, nextStreak, rushOrder } from '../src/lib/rushPuzzles.ts';
@@ -469,6 +470,21 @@ test('Kartenkurs: jede Aufgabe hat mindestens zwei Fehlzüge mit Grund (de, en),
       assert.ok(w.why.de.trim().length >= 20 && w.why.en.trim().length >= 20, p.id + ': Grund de/en');
     }
   }
+});
+
+test('Aufgabenmarkierung: für jede Aufgabe in Grundkurs und Kartenkurs mindestens eine Figur und ein Zielfeld aus der Musterlösung', () => {
+  for (const p of [...BASICS_TASKS, ...TUTORIAL_PUZZLES]) {
+    p.steps.forEach((_, i) => {
+      const m = taskMarks(p, i);
+      assert.ok(m.pieces.length >= 1 && m.targets.length >= 1, p.id + ': Figur und Ziel');
+    });
+    const s = buildPuzzleState(p.setup);
+    const m = taskMarks(p, 0);
+    for (const sq of m.pieces) assert.equal(s.board[sq]?.c, p.setup.turn, p.id + ': markierte Figur gehört dem Spieler am Zug');
+    assert.deepEqual(taskMarks(p, 99), { pieces: [], targets: [] });
+  }
+  const king = BASICS_TASKS.find((t) => t.id === 'basics-pieces-king')!;
+  assert.deepEqual(taskMarks(king, 0), { pieces: [parseSq('e4')], targets: [parseSq('d5')] });
 });
 
 console.log(`ALLE ${count} Puzzle-Tests bestanden.`);
