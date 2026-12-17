@@ -475,6 +475,7 @@
   </div>
 
   <div class="a-side">
+  <div class="a-right">
   <div class="a-moves">
     {#if opening}<p class="opening" title={opening.eco}><span class="tnum">{opening.eco}</span> {opening.name[prefs.lang]}</p>{/if}
     <MoveList history={marked} {activePly} onselect={selectPly} />
@@ -552,6 +553,7 @@
       <button type="button" class="btn" aria-haspopup="dialog" onclick={() => (sheet = true)}>{tr.gameMenu}</button>
     </div>
   </div>
+  </div>
 
   <div class="a-cards">
     <div class="own-full"><CardRail s={display} c={bottom} name={mirror ? tr.bothSides : names[bottom]} onspot={(x) => (spot = x)} /></div>
@@ -593,7 +595,7 @@
   .game.mirror { --oppH: 50px; }
   .a-opp { grid-area: opp; } .a-moves { grid-area: moves; } .a-board { grid-area: board; }
   .a-me { grid-area: me; } .a-abil { grid-area: abil; min-width: 0; } .a-actions { grid-area: actions; } .a-cards { grid-area: cards; }
-  .a-side { display: contents; }
+  .a-side, .a-right { display: contents; }
   .a-opp, .a-me, .a-abil, .a-moves, .a-actions, .a-cards { padding: 0 8px; min-width: 0; }
   .a-cards { display: grid; gap: 6px; min-height: 0; }
   .own-full, .opp-flat { display: none; }
@@ -690,6 +692,22 @@
   /* Sehr breite Monitore (ab 2200 px, z. B. 2560×1440): Seitenspalte wächst mit dem Brett */
   @media (min-width: 2200px) and (orientation: landscape) and (min-height: 1200px) {
     .game { --side: 500px; }
+  }
+
+  /* Breiter Desktop (ab 1100 px): drei Spalten, links eigene Karten, Mitte Brett, rechts Zugliste und Menü; Fokus-Modus bleibt zweispaltig */
+  @media (min-width: 1100px) and (orientation: landscape) and (min-height: 520px) {
+    .game:not(.focus) {
+      --lcol: clamp(240px, 20vw, 360px);
+      --bs: min(calc(100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - var(--abH) - 30px), calc(100vw - var(--lcol) - var(--side) - 80px));
+      grid-template-columns: var(--lcol) var(--bs) var(--side);
+      grid-template-areas: 'cards opp side' 'cards board side' 'cards me side' 'cards abil side';
+    }
+    .game:not(.focus) .a-side { display: contents; }
+    .game:not(.focus) .a-right { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+    .game:not(.focus) .a-cards { max-height: none; min-height: 0; }
+  }
+  @media (min-width: 2200px) and (orientation: landscape) and (min-height: 1200px) {
+    .game:not(.focus) { --lcol: 420px; }
   }
 
   /* Sehr flaches Querformat (z. B. 844×390): Brett volle Höhe, Leisten und Chips beider Seiten in der Seitenspalte */

@@ -55,6 +55,19 @@ try {
     assert.equal(await boardText(page), afterBot, 'Brett nach Fortsetzen verändert');
     console.log('ok Gesicherte Partie: neu laden und fortsetzen');
 
+    // Desktop: drei Spalten (Karten, Brett, Zugliste), Brett samt Leisten ohne vertikales Scrollen
+    const vp = page.viewportSize();
+    for (const [w, h] of [[1440, 900], [1920, 1080], [2560, 1440]]) {
+      await page.setViewportSize({ width: w, height: h });
+      const x = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
+      const [cards, board, moves, abil] = [await x('.a-cards'), await x('.board'), await x('.a-moves'), await x('.a-abil')];
+      assert.ok(cards.x + cards.width <= board.x && board.x + board.width <= moves.x, `${w}×${h}: keine drei Spalten`);
+      assert.ok(abil.y + abil.height <= h, `${w}×${h}: Brett samt Leisten passt nicht in die Fensterhöhe`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), `${w}×${h}: Seite scrollt vertikal`);
+    }
+    await page.setViewportSize(vp!);
+    console.log('ok Desktop-Layout: drei Spalten ohne Scrollen bei 1440×900, 1920×1080, 2560×1440');
+
     // Partie-Knöpfe: kein „Menü“, Fähigkeiten-Leiste direkt unter Brett und eigener Leiste, Aufgeben und Verlassen nur im Sheet mit Bestätigung
     assert.equal(await page.getByRole('button', { name: 'Menü', exact: true }).count(), 0, 'Knopf „Menü“ verlässt die Partie');
     assert.equal(await page.getByRole('button', { name: 'Aufgeben' }).count(), 0, 'Aufgeben liegt noch außerhalb des Sheets');
