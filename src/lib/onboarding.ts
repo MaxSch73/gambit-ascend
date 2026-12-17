@@ -1,6 +1,7 @@
 // Einführung: Neu oder Wiederkehrend, reine Funktionen (Speicher in onboarding.svelte.ts). Gespeicherte Werte sind fremde Eingaben.
 import { sanitizeLoadout } from '../core/chess.ts';
 import type { BotId } from './bots.ts';
+import { CARD_SLOTS, type CardSlot } from './cards.ts';
 
 export const ONB_KEY = 's27:onboarding';
 
@@ -22,3 +23,15 @@ export const isReturning = (x: { gamesStarted: number; veteran: boolean; stored:
 /** Bildschirm nach der Partie: nur nach der ersten begonnenen Partie des Geräts (`gamesStarted` = 1), gegen einen Bot, nicht in der Kampagne. */
 export const showFirstGameEnd = (x: { gamesStarted: number; bot: boolean; campaign?: number }): boolean =>
   x.gamesStarted === 1 && x.bot && x.campaign === undefined;
+
+/** Hinweise im Spiel: gesehen heißt eingesetzt (je Kartenart). Gespeicherter Wert `{ v: 1, seen: [...] }`, alles andere zählt als „nichts gesehen“. */
+export const HINTS_KEY = 's27:hints';
+
+export const sanitizeSeen = (raw: unknown): CardSlot[] => {
+  const seen = (raw as { v?: unknown; seen?: unknown } | null)?.seen;
+  if ((raw as { v?: unknown } | null)?.v !== 1 || !Array.isArray(seen)) return [];
+  return CARD_SLOTS.filter((s) => seen.includes(s));
+};
+
+/** Der Hinweis zu einer Karte ist fällig, solange sie bereit ist und noch nie eingesetzt wurde. */
+export const hintDue = (seen: readonly CardSlot[], slot: CardSlot, ready: boolean): boolean => ready && !seen.includes(slot);

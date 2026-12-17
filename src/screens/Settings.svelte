@@ -4,6 +4,7 @@
     prefs, PIECE_SETS, THEMES, setBoard, setLang, setPieces, toggleCardText, toggleFigurines, toggleFocus, toggleMotion, toggleSound, toggleVibrate, pieceSet,
   } from '../lib/prefs.svelte';
   import { pieceUrl } from '../lib/pieces';
+  import { hints, resetHints } from '../lib/onboarding.svelte';
   import { t, themeName, type Lang, type ThemeId } from '../lib/i18n';
 
   let { inMenu = false }: { inMenu?: boolean } = $props();
@@ -51,6 +52,7 @@
       <li><label><input type="checkbox" role="switch" checked={on} onchange={toggle} /><span>{label}</span></label></li>
     {/each}
   </ul>
+  <button type="button" class="btn" disabled={!hints.seen.length} onclick={resetHints}>{tr.hintsReset}</button>
 </section>
 
 <style>

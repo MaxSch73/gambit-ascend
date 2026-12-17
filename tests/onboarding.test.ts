@@ -1,6 +1,6 @@
 // Tests der Einführung (reine Funktionen): node --no-warnings tests/onboarding.test.ts
 import assert from 'node:assert/strict';
-import { FIRST_GAME, isReturning, legacyReturning, showFirstGameEnd } from '../src/lib/onboarding.ts';
+import { FIRST_GAME, hintDue, isReturning, legacyReturning, sanitizeSeen, showFirstGameEnd } from '../src/lib/onboarding.ts';
 import { BOTS } from '../src/lib/bots.ts';
 import { dailyStatus } from '../src/lib/progress.ts';
 
@@ -32,6 +32,17 @@ check('Bildschirm nach der ersten Partie: nur nach der ersten, nur gegen Bot, ni
   assert.equal(showFirstGameEnd({ ...bot, gamesStarted: 0 }), false);
   assert.equal(showFirstGameEnd({ ...bot, bot: false }), false);
   assert.equal(showFirstGameEnd({ ...bot, campaign: 0 }), false);
+});
+check('Hinweis: nur solange die Karte nicht eingesetzt wurde, Zurücksetzen stellt ihn wieder her', () => {
+  assert.equal(hintDue([], 'hero', true), true);
+  assert.equal(hintDue([], 'hero', false), false);
+  assert.equal(hintDue(['hero'], 'hero', true), false);
+  assert.equal(hintDue(['hero'], 'champ', true), true);
+  assert.equal(hintDue([], 'hero', true), true); // nach dem Zurücksetzen (leere Liste)
+});
+check('Gesehene Hinweise: gültiger Wert, kaputte Werte bedeuten keine', () => {
+  assert.deepEqual(sanitizeSeen({ v: 1, seen: ['hero', 'evo', 'x', 5, 'hero'] }), ['evo', 'hero']);
+  for (const raw of [null, undefined, 5, 'x', [], {}, { v: 2, seen: ['hero'] }, { v: 1 }, { v: 1, seen: 'hero' }]) assert.deepEqual(sanitizeSeen(raw), [], JSON.stringify(raw));
 });
 check('Tagesrätsel: ohne Speicher offen, Serie 0', () => {
   assert.deepEqual(dailyStatus(new Date(2026, 11, 2)), { open: true, streak: 0 });

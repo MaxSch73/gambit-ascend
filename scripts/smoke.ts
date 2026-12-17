@@ -149,6 +149,22 @@ try {
     for (const name of ['Veteran', 'Seher', 'Monarch']) assert.ok(cards.includes(name), `Karte ${name} fehlt: ${cards}`);
     assert.ok(((await page.locator('.a-opp').textContent()) ?? '').includes('Pip'), 'Gegner ist nicht Pip');
     assert.equal(await page.locator('.clock, [class*="clock"]').count(), 0, 'Uhr trotz „ohne Uhr“');
+    // Hinweis: sobald eine Karte einsetzbar ist (Pips Antworten sind zufällig, welche zuerst), erscheint der Kasten in der Kartenspalte;
+    // nach dem Einsatz von Held oder Champion verschwindet er für immer (Evolution hat keinen Knopf, dort genügt das Erscheinen)
+    const hinted = page.locator('.rail .card.hinted');
+    for (const [from, to] of [['e2', 'e4'], ['d2', 'd4'], ['g1', 'f3'], ['b1', 'c3'], ['a2', 'a3'], ['a3', 'a4'], ['h2', 'h3'], ['h3', 'h4'], ['b2', 'b3'], ['g2', 'g3'], ['c2', 'c3'], ['f2', 'f3']]) {
+      if (await hinted.count()) break;
+      try { await move(page, from, to); } catch { /* Pip stand im Weg */ }
+      await page.waitForTimeout(1200);
+    }
+    await hinted.waitFor({ timeout: 3000 });
+    const slot = /\b(hero|champ)\b/.exec((await hinted.getAttribute('class')) ?? '')?.[1];
+    if (slot) {
+      await hinted.getByRole('button', { name: 'Einsetzen' }).click();
+      await page.locator('.board [aria-label$="Zug möglich"]').first().click();
+      await page.waitForFunction(() => document.querySelectorAll('.rail .card.hinted').length === 0);
+      assert.ok(((await page.evaluate(() => localStorage.getItem('s27:hints'))) ?? '').includes(slot), 'eingesetzte Karte nicht als gesehen gemerkt');
+    }
     await page.reload();
     await page.getByRole('button', { name: /^Partie fortsetzen/ }).waitFor();
     await page.getByRole('button', { name: 'Partie starten' }).waitFor();
