@@ -3,12 +3,12 @@
   import Icon from '../lib/Icon.svelte';
   import FeedbackLink from '../lib/FeedbackLink.svelte';
   import NavMenu from '../lib/NavMenu.svelte';
+  import LearnLinks from '../lib/LearnLinks.svelte';
   import Settings from './Settings.svelte';
   import { prefs, toggleSound } from '../lib/prefs.svelte';
   import { t, watchersText } from '../lib/i18n';
   import { app } from '../lib/session.svelte';
   import { isBusyScreen } from '../lib/route';
-  import { PUZZLES } from '../lib/puzzles';
   import { leaveReplay } from '../lib/play.svelte';
 
   const tr = $derived(t(prefs.lang));
@@ -17,7 +17,7 @@
   const curPlay = $derived(scr === 'localSetup' || scr === 'botSetup' || scr === 'online' || scr === 'queue');
   // „Regeln“ nur dort, wo man sie braucht: in Partie und Kartenwahl; sonst über Lernen
   const rulesHere = $derived(['game', 'replay', 'pickW', 'pickB', 'draft'].includes(scr));
-  const curLearn = $derived(scr === 'learn' || scr === 'campaign');
+  const curLearn = $derived(scr === 'learn' || scr === 'campaign' || scr === 'puzzles');
 
   // Mobil führt das Zahnrad nicht in ein Menü, sondern die Tab-Leiste („Mehr“) auf die Seite #settings
   let mobile = $state(false);
@@ -56,12 +56,9 @@
           <a href="#ranked" aria-current={scr === 'queue' ? 'page' : undefined}><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>
         {/if}
       </NavMenu>
-      <NavMenu label={tr.navPuzzles} cur={scr === 'puzzles'} color="var(--hero-hi)">
-        <a href="#puzzles"><b>{tr.modePuzzlesTitle}</b><small>{tr.modePuzzlesDesc}</small><i class="tnum">{app.puzzleSolved} / {PUZZLES.length}</i></a>
-        <a href="#puzzles/daily"><b>{tr.modeDailyTitle}</b><small>{tr.modeDailyDesc}</small></a>
-        <a href="#puzzles/rush"><b>{tr.modeRushTitle}</b><small>{tr.modeRushDesc}</small></a>
+      <NavMenu label={tr.navLearn} cur={curLearn} color="var(--champ-hi)">
+        <LearnLinks />
       </NavMenu>
-      <a class="lk" class:cur={curLearn} style="--g: var(--champ-hi)" href="#learn" aria-current={scr === 'learn' ? 'page' : undefined}>{tr.navLearn}</a>
       {#if onlineEnabled}
         <a class="lk" class:cur={scr === 'leaderboard'} style="--g: var(--ok)" href="#leaderboard" aria-current={scr === 'leaderboard' ? 'page' : undefined}>{tr.leaderboardTitle}</a>
       {/if}
