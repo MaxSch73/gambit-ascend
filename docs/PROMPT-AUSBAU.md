@@ -1,3 +1,5 @@
+> Historisch (2. Dezember 2026), abgearbeitet. Die Arbeitsregeln darin gelten nicht mehr: aktuell ist `CLAUDE.md`, offene Arbeit steht in den GitHub Issues.
+
 # Prompt: Gambit Ascend zur hochwertigen Schachseite ausbauen
 
 Diesen Text als Ganzes in eine neue Claude-Code-Session im Repo kopieren. Er setzt voraus, dass `docs/AUDIT.md` im Repo liegt.

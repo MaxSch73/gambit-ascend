@@ -17,13 +17,15 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - Kartentexte im Spiel kommen aus `chess.ts`; README nennt keine Werte, sondern verweist dorthin.
 - Sicherheit bei Netz und Datenbank: `CODING_STANDARDS.md` (Implementer beachten, Reviewer prüfen dagegen).
 
-## Git
-- Jeder Agent arbeitet direkt auf `main`: kein eigener Branch, kein Pull Request. Committen und auf `main` pushen ist ausdrücklich erlaubt.
-- Skills, die Branches oder Worktrees vorsehen (z. B. `/implement-spec`), laufen hier nacheinander direkt auf `main`.
-- Vor dem Push die Prüfbefehle unten laufen lassen, denn jeder Push auf `main` geht sofort live.
-- Vor dem Arbeiten `git pull`, damit kein Agent auf einem alten Stand aufsetzt. `.claude/` wird nicht committet.
-- Parallele Agenten arbeiten je in einem eigenen Klon. Committet werden nur eigene Änderungen: vor `git add <datei>` deren `git diff` ansehen.
-- Refactors über mehrere Dateien vor dem Push mit `/code-review` prüfen.
+## Git und Ablauf
+- `main` ist die Live-Version: jeder Merge auf `main` geht sofort live. Nie direkt auf `main` committen oder pushen.
+- Jede Session arbeitet in einem eigenen Worktree auf eigenem Branch von frischem `origin/main`, ein Worktree pro Issue: Start mit `claude -w <nummer>-<kurzname>`; ohne `-w` als Erstes EnterWorktree mit diesem Namen. Der Hauptordner bleibt auf `main`. Bei `/implement-spec` ein Integrations-Branch pro Spec mit Worktree je Ticket, wie der Skill es vorsieht.
+- Mehrere Sessions dürfen parallel laufen. Committet werden nur eigene Änderungen: vor `git add <datei>` deren `git diff` ansehen. Vor dem PR `git fetch && git rebase origin/main`, damit die CI den aktuellen Stand prüft.
+- Fertig heißt: Prüfbefehle lokal grün, `/code-review` gegen `origin/main` ohne offene Punkte (reine Doku-Änderungen ausgenommen), dann ein PR gegen `main` mit `Closes #<nummer>` für jedes erledigte Issue. Die CI prüft jeden PR mit denselben Schritten wie das Deploy, Smoke-Test inklusive.
+- Mergen darf der Agent selbst, sobald die CI grün ist: `gh pr merge <nr> --squash && git push origin --delete <branch>`, danach den eigenen Worktree samt Branch entfernen (ExitWorktree `remove`). Offen lassen und den Nutzer fragen, wenn der PR eine Entscheidung braucht, die weder im Issue noch in der Spec steht.
+- Rote CI beheben, nicht umgehen. Braucht der Code neues Schema, bleibt `schema-check` rot, bis der Nutzer `supabase/schema.sql` im SQL Editor ausgeführt hat; danach den Lauf neu starten.
+- Ändert ein Merge Code, den `scripts/sync-functions.ts` in die Edge Function kopiert: den Nutzer bitten, `! npm run fn:deploy -- --yes` auszuführen (das darf nur er).
+- `.claude/` wird nicht committet.
 
 ## Prüfbefehle (vor „fertig“)
 ```
@@ -33,7 +35,7 @@ npx --yes svelte-check@4.7.9 --threshold error
 npm test
 npm run build
 ```
-Vor dem Push zusätzlich `npm run smoke`.
+Vor dem PR zusätzlich `npm run smoke` (läuft auch in der CI).
 Oberfläche im Browser prüfen: `npx vite preview`, zwei Tabs mit `?net=local` für den Online-Ablauf.
 
 ## Agent skills

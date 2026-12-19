@@ -152,11 +152,16 @@ try {
     // Hinweis: sobald eine Karte einsetzbar ist (Pips Antworten sind zufällig, welche zuerst), erscheint der Kasten in der Kartenspalte;
     // nach dem Einsatz von Held oder Champion verschwindet er für immer (Evolution hat keinen Knopf, dort genügt das Erscheinen)
     const hinted = page.locator('.rail .card.hinted');
-    // Läufer früh raus (Seher wird dann einsetzbar); vor jedem Zug auf Pips Antwort warten statt fester Pause (CI ist langsamer)
-    for (const [from, to] of [['e2', 'e4'], ['f1', 'c4'], ['d2', 'd4'], ['g1', 'f3'], ['b1', 'c3'], ['c1', 'e3'], ['a2', 'a3'], ['h2', 'h3'], ['b2', 'b3'], ['g2', 'g3'], ['c2', 'c3'], ['f2', 'f3']]) {
-      if (await hinted.count()) break;
+    // Läufer früh raus (Seher wird dann einsetzbar), ab Halbzug 16 ist spätestens der Monarch bereit. Ein Zug kann scheitern (Pip steht im Weg
+    // oder hat die Figur geschlagen) und kostet dann keinen Halbzug; darum Turmzüge als Füller, bis eine Karte bereit ist.
+    // Vor jedem Zug auf Pips Antwort warten statt fester Pause (CI ist langsamer).
+    const tries = [['e2', 'e4'], ['f1', 'c4'], ['d2', 'd4'], ['g1', 'f3'], ['b1', 'c3'], ['c1', 'e3'], ['a2', 'a3'], ['h2', 'h3'], ['b2', 'b3'], ['g2', 'g3'], ['c2', 'c3'], ['f2', 'f3'],
+      ...Array.from({ length: 8 }, () => [['a1', 'b1'], ['h1', 'g1'], ['b1', 'a1'], ['g1', 'h1']]).flat()];
+    for (const [from, to] of tries) {
       await page.locator('.board.can').waitFor({ timeout: 15000 }).catch(() => {});
-      try { await move(page, from, to); } catch { /* Pip stand im Weg */ }
+      if (await hinted.count()) break;
+      await page.keyboard.press('Escape'); // Auswahl aus einem gescheiterten Zug löschen
+      await move(page, from, to);
       await page.waitForTimeout(300);
     }
     await page.locator('.board.can').waitFor({ timeout: 15000 }).catch(() => {});
