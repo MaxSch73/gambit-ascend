@@ -159,7 +159,7 @@ try {
     const deploy = hinted.getByRole('button', { name: 'Einsetzen' });
     // Einmal erschienen, bleibt der Hinweis stehen, auch wenn die Karte danach kein Ziel mehr hat (Pip schlägt etwa den Läufer, der den Seher
     // einsetzbar machte, „Einsetzen“ ist dann gesperrt). Darum weiterziehen, bis „Einsetzen“ greift; die Evolution hat keinen Knopf.
-    const ready = async () => (await hinted.count()) > 0 && ((await deploy.count()) === 0 || (await deploy.isEnabled()));
+    const cardDeployable = async () => (await hinted.count()) > 0 && ((await deploy.count()) === 0 || (await deploy.isEnabled()));
     // Läufer früh raus (Seher wird dann einsetzbar), ab Halbzug 16 ist spätestens der Monarch bereit. Ein Zug kann scheitern (Pip steht im Weg
     // oder hat die Figur geschlagen) und kostet dann keinen Halbzug; darum Turmzüge als Füller, bis eine Karte bereit ist.
     // Vor jedem Zug auf Pips Antwort warten statt fester Pause (CI ist langsamer). Nicht auf .board.can: das gilt auch in Pips Zug (Vorziehen).
@@ -168,7 +168,7 @@ try {
       ...Array.from({ length: 8 }, () => [['a1', 'b1'], ['h1', 'g1'], ['b1', 'a1'], ['g1', 'h1']]).flat()];
     for (const [from, to] of tries) {
       await myTurn.waitFor({ timeout: 15000 }).catch(() => {});
-      if (await ready()) break;
+      if (await cardDeployable()) break;
       await page.keyboard.press('Escape'); // Auswahl aus einem gescheiterten Zug löschen
       await move(page, from, to);
     }
@@ -176,7 +176,7 @@ try {
     await hinted.waitFor({ timeout: 5000 });
     const slot = /\b(hero|champ)\b/.exec((await hinted.getAttribute('class')) ?? '')?.[1];
     // Einsetzen nur, wenn die Karte nach allen Zügen ein Ziel hat; bleibt sie gesperrt (z. B. beide Läufer geschlagen), fehlt nur dieser Teil
-    if (slot && !(await ready())) console.log('Hinweis: ' + slot + ' ohne Ziel, Einsetzen übersprungen');
+    if (slot && !(await cardDeployable())) console.log('Hinweis: ' + slot + ' ohne Ziel, Einsetzen übersprungen');
     else if (slot) {
       await myTurn.waitFor({ timeout: 15000 }); // erst am Zug einsetzen, sonst greift der Knopf nicht
       await deploy.click();
@@ -252,7 +252,7 @@ try {
     if ((await page.locator('.game.mirror').count()) === 0) {
       await page.locator('.a-opp .icons').click();
       await page.getByRole('dialog').waitFor();
-    }
+    } else console.log('Hinweis: Spiegelpartie bei 360 px, Gegnerkarten nicht geprüft');
     console.log('ok Partie bei 360 px: Brett randlos, Fähigkeiten-Leiste sichtbar, Gegnerkarten als Icon-Zeile');
     await ctx.close();
   }
@@ -419,7 +419,10 @@ try {
     });
     const page = watch(await ctx.newPage(), 'wrong');
     const flashSeen = (timeout: number) => page.waitForFunction(() => (window as unknown as { flashSeen?: boolean }).flashSeen === true, null, { timeout });
-    const resetFlash = () => page.evaluate(() => { (window as unknown as { flashSeen?: boolean }).flashSeen = false; });
+    const resetFlash = async () => {
+      await page.locator('.sq.flash').waitFor({ state: 'detached' }); // ein noch stehender Rand vom letzten Teil setzte den Merker sonst gleich wieder
+      await page.evaluate(() => { (window as unknown as { flashSeen?: boolean }).flashSeen = false; });
+    };
     await page.goto(base);
     const kingId = 'basics-pieces-king';
     await page.evaluate((v) => localStorage.setItem('s27:basics', v), JSON.stringify(BASICS_TASKS.filter((t) => t.id !== kingId).map((t) => t.id)));

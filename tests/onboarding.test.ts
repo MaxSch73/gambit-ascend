@@ -53,10 +53,12 @@ check('Tagesrätsel: ohne Speicher offen, Serie 0', () => {
 check('Erste Partie: Pips Zufallskarten nie gleich den eigenen, immer gültig, sonst zufällig (#99)', () => {
   const mine = FIRST_GAME.loadout;
   const seen = new Set<string>();
+  const all = new Set<string>(); // alle Auswahlen des einfachen Würfels
   let collisions = 0; // Seeds, bei denen der einfache Würfel genau die eigenen Karten träfe
   for (let i = 0; i < 2000; i++) {
     const seed = 'seed-' + i;
     const r = rollMirrorLoadout(seed);
+    all.add(JSON.stringify(r));
     if (r.evo === mine.evo && r.hero === mine.hero && r.champ === mine.champ) collisions++;
     const lo = rollLoadoutUnlike(seed, mine);
     assert.notDeepEqual(lo, mine, seed);
@@ -64,7 +66,7 @@ check('Erste Partie: Pips Zufallskarten nie gleich den eigenen, immer gültig, s
     seen.add(JSON.stringify(lo));
   }
   assert.ok(collisions > 0, 'kein Seed trifft die eigenen Karten, Test prüft nichts');
-  assert.equal(seen.size, 23, 'alle übrigen 23 Auswahlen kommen vor');
+  assert.equal(seen.size, all.size - 1, 'alle übrigen Auswahlen kommen vor');
 });
 
 console.log(`\n${count} Prüfungen ok`);
