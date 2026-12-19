@@ -20,6 +20,7 @@
   import Icon from './lib/Icon.svelte';
 
   let showFull = $state(false);
+  const uid = $props.id();
   let {
     draft,
     myColor,
@@ -186,7 +187,8 @@
               <span class="slot-done">{tr.draftSlotLocked}</span>
             {/if}
           </header>
-          <p class="rule">{sl.rule}</p>
+          <!-- Evolution: die Regel nennt die Ladung; die Karten verweisen per aria-describedby darauf -->
+          <p class="rule" id={sl.id === 'evo' ? `${uid}-evo-rule` : undefined}>{sl.rule}</p>
           <button type="button" class="btn-ghost btn-sm" aria-pressed={showFull} onclick={() => (showFull = !showFull)}>{showFull ? tr.cardGistOnly : tr.cardFullRuleAll}</button>
 
           <div class="opts">
@@ -206,6 +208,7 @@
                 class:ban-mode={enabled && progress.phase === 'ban'}
                 disabled={!enabled}
                 title={conflict ? tr.evoHeroConflict : undefined}
+                aria-describedby={sl.id === 'evo' ? `${uid}-evo-rule` : undefined}
                 onclick={() => handleCardClick(sl.id, o.kind)}
               >
                 <span class="diag-wrap">
@@ -214,7 +217,7 @@
                 <span class="body">
                   <span class="top">
                     <b class="name">{o.name}</b>
-                    <span class="meta tnum" title={sl.id === 'evo' ? tr.chargeRule : undefined}>{o.meta}</span>
+                    <span class="meta tnum">{o.meta}</span>
                     {#if banned}
                       <span class="tag tag-ban">{tr.draftBannedBadge}</span>
                     {:else if conflict}
