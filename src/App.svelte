@@ -118,6 +118,7 @@
       const h1 = document.querySelector<HTMLElement>('main h1');
       if (h1 || ++tries > 40) clearInterval(id);
       if (!h1) return;
+      if (document.activeElement?.closest('[role="dialog"]')) return; // inzwischen geöffneter Dialog (z. B. Regeln) behält den Fokus
       if (!h1.hasAttribute('tabindex')) h1.tabIndex = -1;
       h1.focus({ preventScroll: true });
     }, 50);
