@@ -513,14 +513,24 @@ function championReadinessBonus(s: State, c: Color, hasPiece: boolean): number {
  * die Zugsortierung stellt Champion-Züge vor ruhige Königszüge: der Bot verschenkte den Monarchen (#92). Solche Züge
  * fallen an der Wurzel weg; in der Suche bleiben sie, dort ändern sie an der Wahl nichts.
  * Anders ist das Gleiten nur bei den Remisregeln: es setzt den Halbzugzähler zurück, und die Abklingzeit gehört zum
- * Stellungsschlüssel. Der Filter greift daher nur, wenn bis zum nächsten eigenen Zug kein Remis möglich ist: kein
- * Stellungszähler steht schon bei 2, und der Halbzugzähler bleibt nach zwei Halbzügen unter 100. Sonst entscheidet die Suche.
+ * Stellungsschlüssel. Ein Gleitzug fällt daher nur weg, wenn nach dem Königszug bis zum nächsten eigenen Zug kein Remis
+ * möglich ist: der Halbzugzähler bleibt nach zwei Halbzügen unter 100, und weder die Stellung nach dem Königszug noch eine
+ * nach der Antwort des Gegners stand schon zweimal auf dem Brett. Sonst entscheidet die Suche.
  */
 function withoutWastedGlides(s: State, actions: Action[]): Action[] {
-  if (s.loadout[s.turn].champ !== 'k' || s.ply < s.champReady[s.turn]) return actions;
-  if (s.halfmove >= 98 || Object.values(s.posCounts).some((n) => n >= 2)) return actions;
+  if (s.loadout[s.turn].champ !== 'k' || s.ply < s.champReady[s.turn] || s.halfmove >= 98) return actions;
+  const counts = s.posCounts ?? {};
+  // Ohne zweifach gesehene Stellung ist keine Wiederholung bis zum nächsten eigenen Zug möglich: nichts nachzurechnen.
+  const repeats = Object.values(counts).some((n) => n >= 2);
+  const twice = (st: State) => (counts[positionKey(st, false)] ?? 0) >= 2;
+  const drawRisk = (a: Action) => {
+    const n = searchStep(s, a);
+    return twice(n) || legalActions(n).some((r) => twice(searchStep(n, r)));
+  };
   const steps = new Set<number>();
-  for (const a of actions) if (a.t === 'move' && s.board[a.from]?.k === 'k' && !castleOf(s, a)) steps.add(a.to);
+  for (const a of actions) {
+    if (a.t === 'move' && s.board[a.from]?.k === 'k' && !castleOf(s, a) && !(repeats && drawRisk(a))) steps.add(a.to);
+  }
   return steps.size ? actions.filter((a) => a.t !== 'champ' || !steps.has(a.to)) : actions;
 }
 
@@ -780,13 +790,14 @@ const LEVEL_CONFIG: Record<BotLevel, LevelConfig> = {
  */
 export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotResult | null {
   if (s.result) return null;
-  const rootActions = withoutWastedGlides(s, legalActions(s));
-  if (rootActions.length === 0) return null;
+  const legal = legalActions(s);
+  if (legal.length === 0) return null;
 
   const sideSign = s.turn === 'w' ? 1 : -1;
-  if (rootActions.length === 1) {
-    return { action: rootActions[0], score: evaluate(s), depth: 1, nodes: 1 };
+  if (legal.length === 1) {
+    return { action: legal[0], score: evaluate(s), depth: 1, nodes: 1 };
   }
+  const rootActions = withoutWastedGlides(s, legal);
 
   const cfg = LEVEL_CONFIG[level];
   const budgetMs = Math.max(1, opts?.timeBudgetMs ?? cfg.defaultBudgetMs);
