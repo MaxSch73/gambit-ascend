@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { FIRST_GAME, hintDue, isReturning, legacyReturning, sanitizeSeen, showFirstGameEnd } from '../src/lib/onboarding.ts';
 import { BOTS } from '../src/lib/bots.ts';
+import { rollLoadoutUnlike } from '../src/lib/modes.ts';
+import { sanitizeLoadout } from '../src/core/chess.ts';
 import { dailyStatus } from '../src/lib/progress.ts';
 
 let count = 0;
@@ -24,6 +26,17 @@ check('Kaputte oder fremde Werte: neu', () => {
 check('Erste Partie: Pip, Veteran, Seher, Monarch', () => {
   assert.ok(BOTS.some((b) => b.id === FIRST_GAME.bot));
   assert.deepEqual(FIRST_GAME, { bot: 'pip', loadout: { evo: 'p', hero: 'b', champ: 'k' } });
+});
+check('Erste Partie: Pips Zufallskarten gleichen nie den eigenen (keine Spiegelpartie), bleiben gültig und zufällig', () => {
+  const mine = FIRST_GAME.loadout;
+  const combos = new Set<string>();
+  for (let i = 0; i < 500; i++) {
+    const pip = rollLoadoutUnlike('seed-' + i, mine);
+    assert.notDeepEqual(pip, mine, 'seed-' + i);
+    assert.deepEqual(sanitizeLoadout(pip), pip, 'seed-' + i);
+    combos.add(`${pip.evo}${pip.hero}${pip.champ}`);
+  }
+  assert.equal(combos.size, 23); // alle 24 Spiegel-Auswahlen außer der eigenen
 });
 check('Bildschirm nach der ersten Partie: nur nach der ersten, nur gegen Bot, nicht in der Kampagne', () => {
   const bot = { gamesStarted: 1, bot: true };

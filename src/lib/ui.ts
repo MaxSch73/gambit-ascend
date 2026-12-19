@@ -1,7 +1,7 @@
 // Reine, lesende Helfer für die Oberfläche. Kein DOM, damit sie testbar bleiben.
 import {
   EVOS, evolved, fileOf, heroTargets, inCheck, isFrozen, legalActions, other, rankOf,
-  type Action, type Color, type Kind, type Loadout, type Piece, type State,
+  type Action, type Color, type Kind, type Piece, type State,
 } from '../core/chess.ts';
 import { champCopy, hintChampWaitText, hintKingOnlyText, t, type DictKey, type Lang } from './i18n.ts';
 import type { PuzzleMode } from './route.ts';
@@ -232,10 +232,7 @@ export function materialSummary(s: State): { captured: Record<Color, Kind[]>; di
   };
 }
 
-/** Beide Seiten haben dieselben Karten (Spiegelpartie): die Karten werden nur einmal gezeigt. */
-export function sameLoadout(a: Loadout, b: Loadout): boolean {
-  return a.evo === b.evo && a.hero === b.hero && a.champ === b.champ;
-}
+export { sameLoadout } from './modes.ts';
 
 export type GameEvent = 'move' | 'capture' | 'castle' | 'promote' | 'hero' | 'champ' | 'evo' | 'check' | 'end';
 /** Was ist zwischen zwei aufeinanderfolgenden Zuständen passiert? Leer bei Sprüngen (neue Partie, Nachladen). */
