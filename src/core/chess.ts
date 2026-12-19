@@ -66,7 +66,7 @@ export interface PositionSpec {
 /** Kurzsatz einer Karte (was sie bringt), zweisprachig; die volle Regel steht in `text`. */
 export type Gist = { de: string; en: string };
 
-/** Kartenwerte, die Logik und Kurzsatz teilen (Züge sind gegnerische Züge, je 2 Halbzüge). */
+// Kartenwerte, die Logik und Kurzsatz teilen (Züge sind gegnerische Züge, je 2 Halbzüge).
 /** Wilder Sprung: Kamel-Sprung, lange und kurze Seite in Feldern. */
 export const CAMEL_LEAP = [3, 1] as const;
 /** Seher: so viele gegnerische Züge bleibt die Figur versteinert und unschlagbar. */
@@ -214,8 +214,8 @@ const active = (list: Timed[], id: number, ply: number) => {
 };
 
 const KNIGHT = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
-const [LONG, SHORT] = CAMEL_LEAP;
-const CAMEL = [[SHORT, LONG], [LONG, SHORT], [LONG, -SHORT], [SHORT, -LONG], [-SHORT, -LONG], [-LONG, -SHORT], [-LONG, SHORT], [-SHORT, LONG]];
+const [CAMEL_LONG, CAMEL_SHORT] = CAMEL_LEAP;
+const CAMEL = [[CAMEL_SHORT, CAMEL_LONG], [CAMEL_LONG, CAMEL_SHORT], [CAMEL_LONG, -CAMEL_SHORT], [CAMEL_SHORT, -CAMEL_LONG], [-CAMEL_SHORT, -CAMEL_LONG], [-CAMEL_LONG, -CAMEL_SHORT], [-CAMEL_LONG, CAMEL_SHORT], [-CAMEL_SHORT, CAMEL_LONG]];
 const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 const ALL8 = [...ORTHO, ...DIAG];
@@ -1011,7 +1011,7 @@ function perform(s: State, a: Action, light = false, shared = light): State {
       b[a.from] = b[a.target!];
       b[a.target!] = tmp;
     } else if (p.k === 'b') {
-      // Seher (Versteinerung / Stasis): eingefroren UND unschlagbar für 3 gegnerische Züge
+      // Seher (Versteinerung / Stasis): eingefroren UND unschlagbar für PETRIFY_TURNS gegnerische Züge
       const tid = b[a.target!]!.id;
       n.frozen.push({ id: tid, until: ply + 2 * PETRIFY_TURNS });
       n.shield.push({ id: tid, until: ply + 2 * PETRIFY_TURNS });
