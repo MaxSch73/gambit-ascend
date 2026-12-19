@@ -26,6 +26,10 @@ When set to `yes`, PRs run through the same labels and states as issues, using t
 
 GitHub shares one number space across issues and PRs, so a bare `#42` may be either: resolve with `gh pr view 42` and fall back to `gh issue view 42`.
 
+## How work gets closed
+
+Work is closed by merging a PR into `main` whose body contains `Closes #<n>` for each issue it resolves (see the Git section in `CLAUDE.md`). Don't close issues by hand when a PR does it.
+
 ## When a skill says "publish to the issue tracker"
 
 Create a GitHub issue.
