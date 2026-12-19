@@ -68,11 +68,18 @@ export function rollMirrorLoadout(seed: string): Loadout {
   return { evo, hero, champ };
 }
 
-/** Wie `rollMirrorLoadout`, aber nie gleich `avoid`: Bei Gleichstand wechselt der Champion (Erste Partie, keine Spiegelpartie). */
+/** Beide Seiten haben dieselben Karten (Spiegelpartie): die Karten werden nur einmal gezeigt. */
+export function sameLoadout(a: Loadout, b: Loadout): boolean {
+  return a.evo === b.evo && a.hero === b.hero && a.champ === b.champ;
+}
+
+/**
+ * Wie `rollMirrorLoadout`, aber nie gleich `avoid` (Erste Partie, keine Spiegelpartie).
+ * Bei Gleichstand wechselt der Champion; diese eine Auswahl kommt dadurch doppelt so oft.
+ */
 export function rollLoadoutUnlike(seed: string, avoid: Loadout): Loadout {
   const lo = rollMirrorLoadout(seed);
-  const same = lo.evo === avoid.evo && lo.hero === avoid.hero && lo.champ === avoid.champ;
-  return same ? { ...lo, champ: lo.champ === 'k' ? 'q' : 'k' } : lo;
+  return sameLoadout(lo, avoid) ? { ...lo, champ: CHAMP_SLOTS.find((c) => c !== lo.champ) ?? null } : lo;
 }
 
 // ---------- Offener Draft ----------
