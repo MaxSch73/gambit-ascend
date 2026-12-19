@@ -507,6 +507,32 @@ function championReadinessBonus(s: State, c: Color, hasPiece: boolean): number {
 
 // ---------- Action Helpers & Move Ordering ----------
 
+/**
+ * Monarch-Gleiten auf ein Feld, das der König auch mit einem gewöhnlichen Zug (ohne Rochade) erreicht, ergibt dieselbe
+ * Figurenstellung, verbraucht aber den Champion (Abklingzeit). Ohne Haltewert sieht die Bewertung keinen Unterschied, und
+ * die Zugsortierung stellt Champion-Züge vor ruhige Königszüge: der Bot verschenkte den Monarchen (#92). Solche Züge
+ * fallen an der Wurzel weg; in der Suche bleiben sie, dort ändern sie an der Wahl nichts.
+ * Anders ist das Gleiten nur bei den Remisregeln: es setzt den Halbzugzähler zurück, und die Abklingzeit gehört zum
+ * Stellungsschlüssel. Ein Gleitzug fällt daher nur weg, wenn nach dem Königszug bis zum nächsten eigenen Zug kein Remis
+ * möglich ist: der Halbzugzähler bleibt nach zwei Halbzügen unter 100, und weder die Stellung nach dem Königszug noch eine
+ * nach der Antwort des Gegners stand schon auf dem Brett (die Suche wertet schon die erste Wiederholung als Remis).
+ * Sonst entscheidet die Suche.
+ */
+function withoutWastedGlides(s: State, actions: Action[]): Action[] {
+  if (s.loadout[s.turn].champ !== 'k' || s.ply < s.champReady[s.turn] || s.halfmove >= 98) return actions;
+  const counts = s.posCounts ?? {};
+  const seen = (st: State) => !!counts[positionKey(st, false)];
+  const drawRisk = (a: Action) => {
+    const n = searchStep(s, a);
+    return seen(n) || legalActions(n).some((r) => seen(searchStep(n, r)));
+  };
+  const steps = new Set<number>();
+  for (const a of actions) {
+    if (a.t === 'move' && s.board[a.from]?.k === 'k' && !castleOf(s, a) && !drawRisk(a)) steps.add(a.to);
+  }
+  return steps.size ? actions.filter((a) => a.t !== 'champ' || !steps.has(a.to)) : actions;
+}
+
 function isCaptureAction(s: State, a: Action): boolean {
   if (a.t === 'move') {
     const v = s.board[a.to];
@@ -763,13 +789,14 @@ const LEVEL_CONFIG: Record<BotLevel, LevelConfig> = {
  */
 export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotResult | null {
   if (s.result) return null;
-  const rootActions = legalActions(s);
-  if (rootActions.length === 0) return null;
+  const legal = legalActions(s);
+  if (legal.length === 0) return null;
 
   const sideSign = s.turn === 'w' ? 1 : -1;
-  if (rootActions.length === 1) {
-    return { action: rootActions[0], score: evaluate(s), depth: 1, nodes: 1 };
+  if (legal.length === 1) {
+    return { action: legal[0], score: evaluate(s), depth: 1, nodes: 1 };
   }
+  const rootActions = withoutWastedGlides(s, legal);
 
   const cfg = LEVEL_CONFIG[level];
   const budgetMs = Math.max(1, opts?.timeBudgetMs ?? cfg.defaultBudgetMs);

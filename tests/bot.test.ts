@@ -1,7 +1,7 @@
 // Bot, Evaluation, Worker & Key-Moment Tests: node --no-warnings tests/bot.test.ts
 import assert from 'node:assert/strict';
 import {
-  newGame, play, legalActions, createPosition,
+  newGame, play, legalActions, createPosition, positionKey,
   type State, type Loadout, type Action, type Kind,
 } from '../src/core/chess.ts';
 import {
@@ -431,6 +431,98 @@ test('pickBotMove: Stufe 3 rechnet Tiefe 6 vollständig', () => {
   const s = run(newGame(NONE, NONE), 'e2e4', 'e7e5');
   const res = pickBotMove(s, 3, { timeBudgetMs: 1e9, maxDepth: 6 });
   assert.ok(res && res.depth === 6, `Tiefe 6 erwartet, war ${res?.depth}`);
+});
+
+test('pickBotMove: verbraucht den Monarchen nicht für einen Schritt, den der König auch ohne ihn machen kann', () => {
+  // Weißer König h1 im Schach durch Th8: g1 und g2 erreicht er mit einem gewöhnlichen Zug, f1 und f3 nur gleitend.
+  // Ein Gleiten nach g1/g2 ergäbe dieselbe Stellung, aber ohne bereiten Monarchen (Abklingzeit).
+  const s = emptyBoard({ evo: null, hero: null, champ: 'k' }, NONE);
+  s.board[sq('h1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
+  s.board[sq('a2')] = { id: 2, c: 'w', k: 'p', charge: 0 };
+  s.board[sq('a8')] = { id: 3, c: 'b', k: 'k', charge: 0 };
+  s.board[sq('h8')] = { id: 4, c: 'b', k: 'r', charge: 0 };
+  s.champReady = { w: 0, b: 0 };
+  const steps = [sq('g1'), sq('g2')];
+  assert.ok(legalActions(s).some((a) => a.t === 'champ' && steps.includes(a.to)), 'Gleiten nach g1/g2 ist erlaubt');
+  const simWeights = { evo: 1, hero: 0, safety: 1, attack: 0, champ: 0 }; // Simulation: kein Haltewert, Gleiten kostet in der Bewertung nichts
+  const runs: { level: BotLevel; maxDepth: number; seed: number }[] = [
+    ...Array.from({ length: 40 }, (_, seed) => ({ level: 1 as BotLevel, maxDepth: 1, seed })),
+    { level: 2, maxDepth: 3, seed: 0 },
+  ];
+  for (const r of runs) {
+    const res = pickBotMove(s, r.level, { timeBudgetMs: 1e9, maxDepth: r.maxDepth, weights: simWeights, seed: r.seed });
+    assert.ok(res);
+    assert.ok(!(res.action.t === 'champ' && steps.includes(res.action.to)), `Stufe ${r.level}, Seed ${r.seed}: ${JSON.stringify(res.action)}`);
+  }
+});
+
+test('pickBotMove: gleitet, wenn der gewöhnliche Königszug die 50-Züge-Regel auslöst', () => {
+  // Weiß steht klar besser (Dame eingesperrt auf a3). Halbzug 99, Kh1 im Schach durch Th8: Kg1/Kg2 und Sh2 beenden die
+  // Partie mit Remis, nur das Gleiten nach g1/g2 setzt den Zähler zurück (f1 und f3 sind eigene Figuren).
+  const s = emptyBoard({ evo: null, hero: null, champ: 'k' }, NONE);
+  const put = (at: string, c: 'w' | 'b', k: Kind) => { s.board[sq(at)] = { id: s.nextId++, c, k, charge: 0 }; };
+  put('h1', 'w', 'k'); put('f1', 'w', 'n'); put('f3', 'w', 'p'); put('a3', 'w', 'q');
+  for (const f of ['a4', 'b4', 'c4', 'd4']) put(f, 'w', 'p');
+  put('a8', 'b', 'k'); put('h8', 'b', 'r');
+  s.champReady = { w: 0, b: 0 };
+  s.halfmove = 99;
+  const simWeights = { evo: 1, hero: 0, safety: 1, attack: 0, champ: 0 };
+  for (const r of [{ level: 1 as BotLevel, maxDepth: 1, seed: 0 }, { level: 2 as BotLevel, maxDepth: 3, seed: 0 }]) {
+    const res = pickBotMove(s, r.level, { timeBudgetMs: 1e9, maxDepth: r.maxDepth, weights: simWeights, seed: r.seed });
+    assert.ok(res);
+    assert.equal(res.action.t, 'champ', `Stufe ${r.level}: nimmt das Remis mit ${JSON.stringify(res.action)}`);
+  }
+});
+
+test('pickBotMove: alte Wiederholungen schalten den Monarchen-Filter nicht ab', () => {
+  // Stellung aus dem ersten Monarchen-Test; eine früher zweimal gesehene, nicht mehr erreichbare Stellung ändert nichts.
+  const s = emptyBoard({ evo: null, hero: null, champ: 'k' }, NONE);
+  s.board[sq('h1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
+  s.board[sq('a2')] = { id: 2, c: 'w', k: 'p', charge: 0 };
+  s.board[sq('a8')] = { id: 3, c: 'b', k: 'k', charge: 0 };
+  s.board[sq('h8')] = { id: 4, c: 'b', k: 'r', charge: 0 };
+  s.champReady = { w: 0, b: 0 };
+  s.posCounts = { ...s.posCounts, 'alte Stellung vor einem Bauernzug': 2 };
+  const steps = [sq('g1'), sq('g2')];
+  const simWeights = { evo: 1, hero: 0, safety: 1, attack: 0, champ: 0 };
+  for (let seed = 0; seed < 40; seed++) {
+    const res = pickBotMove(s, 1, { timeBudgetMs: 1e9, maxDepth: 1, weights: simWeights, seed });
+    assert.ok(res);
+    assert.ok(!(res.action.t === 'champ' && steps.includes(res.action.to)), `Seed ${seed}: ${JSON.stringify(res.action)}`);
+  }
+});
+
+test('pickBotMove: gleitet, wenn der gewöhnliche Königszug eine Stellung wiederholt', () => {
+  // Weiß steht klar besser. Kh1 im Schach durch Th8, f1 (Turm) und f3 (Bauer) besetzt: nur Kg1/Kg2 oder Gleiten dorthin.
+  // Die Stellungen nach Kg1 und Kg2 standen schon auf dem Brett: die Suche wertet den Königszug als Remis.
+  const s = emptyBoard({ evo: null, hero: null, champ: 'k' }, NONE);
+  const put = (at: string, c: 'w' | 'b', k: Kind) => { s.board[sq(at)] = { id: s.nextId++, c, k, charge: 0 }; };
+  put('h1', 'w', 'k'); put('f1', 'w', 'r'); put('f3', 'w', 'p'); put('a3', 'w', 'q');
+  for (const f of ['a4', 'b4', 'c4', 'd4']) put(f, 'w', 'p');
+  put('a8', 'b', 'k'); put('h8', 'b', 'r');
+  s.champReady = { w: 0, b: 0 };
+  s.halfmove = 10;
+  for (const to of ['g1', 'g2']) s.posCounts[positionKey(run(s, 'h1' + to), false)] = 1;
+  const simWeights = { evo: 1, hero: 0, safety: 1, attack: 0, champ: 0 };
+  for (const r of [{ level: 1 as BotLevel, maxDepth: 1, seed: 0 }, { level: 2 as BotLevel, maxDepth: 3, seed: 0 }]) {
+    const res = pickBotMove(s, r.level, { timeBudgetMs: 1e9, maxDepth: r.maxDepth, weights: simWeights, seed: r.seed });
+    assert.ok(res);
+    assert.equal(res.action.t, 'champ', `Stufe ${r.level}: nimmt das Remis mit ${JSON.stringify(res.action)}`);
+    assert.ok(res.score > 500, `Stufe ${r.level}: Gewinnstellung als ${res.score} bewertet`);
+  }
+});
+
+test('pickBotMove: rechnet, wenn nach dem Monarchen-Filter nur ein Zug bleibt', () => {
+  // Kh1 im Schach durch Th8 und Le4: legal sind nur Kg1 und das Gleiten nach g1. Der Filter lässt Kg1 übrig,
+  // das Ergebnis muss trotzdem aus der Suche kommen (Partieanalyse nutzt score), nicht aus der Abkürzung für einen Zug.
+  const s = emptyBoard({ evo: null, hero: null, champ: 'k' }, NONE);
+  const put = (at: string, c: 'w' | 'b', k: Kind) => { s.board[sq(at)] = { id: s.nextId++, c, k, charge: 0 }; };
+  put('h1', 'w', 'k'); put('f1', 'w', 'r');
+  put('a8', 'b', 'k'); put('h8', 'b', 'r'); put('e4', 'b', 'b');
+  s.champReady = { w: 0, b: 0 };
+  assert.equal(legalActions(s).length, 2, JSON.stringify(legalActions(s)));
+  const res = pickBotMove(s, 2, { timeBudgetMs: 1e9, maxDepth: 3, seed: 0 });
+  assert.ok(res && res.depth > 1, `Suche erwartet, war Tiefe ${res?.depth}`);
 });
 
 console.log(`${count} Bot-Tests bestanden`);
