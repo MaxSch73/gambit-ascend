@@ -68,6 +68,14 @@ export function rollMirrorLoadout(seed: string): Loadout {
   return { evo, hero, champ };
 }
 
+/** Wie `rollMirrorLoadout`, aber nie gleich `avoid` (erste Partie: keine Spiegelpartie). Bei einem Treffer wird mit abgeleitetem Seed neu gewürfelt, die übrigen Auswahlen bleiben gleich wahrscheinlich. */
+export function rollLoadoutUnlike(seed: string, avoid: Loadout): Loadout {
+  for (let i = 0; ; i++) {
+    const lo = rollMirrorLoadout(i ? `${seed}|${i}` : seed);
+    if (lo.evo !== avoid.evo || lo.hero !== avoid.hero || lo.champ !== avoid.champ) return lo;
+  }
+}
+
 // ---------- Offener Draft ----------
 
 export interface DraftStep {
