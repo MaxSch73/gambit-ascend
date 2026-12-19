@@ -35,6 +35,8 @@ export type GameSession = {
   bot?: { level: BotLevel; id?: BotId; delta?: number };
   /** Kapitel der Kampagne (Index in CHAPTERS). */
   campaign?: number;
+  /** Nach einem Kampagnen-Sieg: Kapitelstand vor der Partie (gesetzt = Sieg schon verbucht). */
+  campaignBefore?: number;
   /** Nach Partieende: in dieser Partie neu erreichte Erfolge (gesetzt = schon ausgewertet). */
   ach?: AchId[];
   /** Puls am Punkt „bereit“ in den ersten zwei gestarteten Partien des Geräts. */

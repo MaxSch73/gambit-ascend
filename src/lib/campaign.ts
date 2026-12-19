@@ -68,3 +68,7 @@ export function visibleChapters(done: number, total: number): { open: number; ne
 /** Womit die Kampagne nach einer Partie weitermacht: Kapitelindex zum Starten oder `done` nach dem Sieg im letzten Kapitel. Niederlage wiederholt das Kapitel. */
 export const chapterAfter = (idx: number, won: boolean, total: number): number | 'done' =>
   !won ? idx : idx + 1 < total ? idx + 1 : 'done';
+
+/** „Fortschritt sichern“ nach der Partie: nur beim ersten Sieg in Kapitel 1, also mit Kapitelstand 0 vor der Partie (`doneBefore`). */
+export const offerSaveProgress = (chapter: number | undefined, won: boolean, doneBefore: number | undefined): boolean =>
+  chapter === 0 && won && doneBefore === 0;

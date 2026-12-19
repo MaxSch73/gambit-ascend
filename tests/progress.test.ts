@@ -10,7 +10,7 @@ import {
 import { ACH_KEY, readAch } from '../src/lib/achievements.ts';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { PUZZLES, TUTORIAL_PUZZLES } from '../src/lib/puzzles.ts';
-import { CHAPTERS, chapterAfter, visibleChapters } from '../src/lib/campaign.ts';
+import { CHAPTERS, chapterAfter, offerSaveProgress, visibleChapters } from '../src/lib/campaign.ts';
 
 function memStorage() {
   const m = new Map<string, string>();
@@ -159,6 +159,17 @@ try {
   assert.equal(chapterAfter(n - 1, true, n), 'done', 'Sieg im letzten Kapitel: Abschluss statt neuer Partie');
   assert.equal(chapterAfter(n - 1, false, n), n - 1, 'Niederlage im letzten Kapitel: nochmal');
   assert.equal(chapterAfter(2, false, n), 2);
+}
+
+// „Fortschritt sichern“ nur nach dem ersten Sieg in Kapitel 1 (Kapitelstand vor der Partie)
+{
+  assert.equal(offerSaveProgress(0, true, 0), true, 'erster Sieg in Kapitel 1');
+  assert.equal(offerSaveProgress(0, true, 1), false, 'Wiederholung nach bereits gewonnenem Kapitel 1');
+  assert.equal(offerSaveProgress(0, true, CHAPTERS.length), false, 'Wiederholung nach ganzer Kampagne');
+  assert.equal(offerSaveProgress(0, false, 0), false, 'Niederlage');
+  assert.equal(offerSaveProgress(0, true, undefined), false, 'Stand vor der Partie unbekannt');
+  assert.equal(offerSaveProgress(1, true, 1), false, 'erster Sieg in Kapitel 2');
+  assert.equal(offerSaveProgress(undefined, true, 0), false, 'keine Kampagnen-Partie');
 }
 
 console.log('progress ok');

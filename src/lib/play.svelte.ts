@@ -41,7 +41,7 @@ export const match = createMatch({
     writeSaved: (saved) => { if (saved) writeJson(SAVED_KEY, saved); else removeKey(SAVED_KEY); },
     recordGameStarted,
     gamesStarted: readGamesStarted,
-    recordCampaignWin: (ch) => { const done = recordCampaignWin(ch, app.campaignDone); app.campaignDone = done; return done; },
+    recordCampaignWin: (ch) => { const before = app.campaignDone; app.campaignDone = recordCampaignWin(ch, before); return before; },
     readBotRating: () => app.botRating,
     writeBotRating: (r) => { app.botRating = r; writeJson(BOT_ELO_KEY, r); },
     readAch,
