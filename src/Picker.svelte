@@ -10,6 +10,7 @@
   import CardText from './lib/CardText.svelte';
 
   let showFull = $state(false);
+  const uid = $props.id();
   let { loadout = $bindable(), color = 'w', readonly = false, start = 'evo' }: { loadout: Loadout; color?: Color; readonly?: boolean; start?: CardSlot } = $props();
 
   const PRESET_DEFS: { id: PresetId; l: Loadout }[] = [
@@ -71,7 +72,8 @@
     {#each slots as sl}
       <section class="col {sl.id}" class:show={tab === sl.id} aria-label={sl.title}>
         <header><span class="ic"><Icon name={sl.icon} /></span><h2>{sl.title}</h2></header>
-        <p class="rule">{sl.rule}</p>
+        <!-- Evolution: die Regel nennt die Ladung; die Karten verweisen per aria-describedby darauf -->
+        <p class="rule" id={sl.id === 'evo' ? `${uid}-evo-rule` : undefined}>{sl.rule}</p>
         <button type="button" class="btn-ghost btn-sm" aria-pressed={showFull} onclick={() => (showFull = !showFull)}>{showFull ? tr.cardGistOnly : tr.cardFullRuleAll}</button>
         <div class="opts" role={readonly ? undefined : 'radiogroup'} aria-label={readonly ? undefined : sl.title}>
           {#each sl.opts as o}
@@ -79,7 +81,7 @@
               <div class="opt card">
                 <CardDiagram slot={sl.id} kind={o.kind} {color} size={56} />
                 <span class="body">
-                  <span class="top"><b>{o.name}</b><span class="meta tnum" title={sl.id === 'evo' ? tr.chargeRule : undefined}>{o.meta}</span></span>
+                  <span class="top"><b>{o.name}</b><span class="meta tnum">{o.meta}</span></span>
                   <span class="text"><CardText card={o} /></span>
                 </span>
               </div>
@@ -91,11 +93,12 @@
                 aria-checked={loadout[sl.id] === o.kind}
                 class:on={loadout[sl.id] === o.kind}
                 class:clash={clash && sl.id !== 'champ' && loadout[sl.id] === o.kind}
+                aria-describedby={sl.id === 'evo' ? `${uid}-evo-rule` : undefined}
                 onclick={() => pick(sl.id, o.kind)}
               >
                 <CardDiagram slot={sl.id} kind={o.kind} {color} size={56} />
                 <span class="body">
-                  <span class="top"><b>{o.name}</b><span class="meta tnum" title={sl.id === 'evo' ? tr.chargeRule : undefined}>{o.meta}</span></span>
+                  <span class="top"><b>{o.name}</b><span class="meta tnum">{o.meta}</span></span>
                   <span class="text">{showFull ? o.text : o.gist}</span>
                   {#if showFull && o.cost}<span class="cost"><b>{tr.drawback}</b> {o.cost}</span>{/if}
                 </span>

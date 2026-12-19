@@ -73,6 +73,18 @@ try {
       assert.ok(abil.y + abil.height <= h, `${w}×${h}: Brett samt Leisten passt nicht in die Fensterhöhe`);
       assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), `${w}×${h}: Seite scrollt vertikal`);
     }
+    // Kartenleiste: Info-Knopf an der Evolution klappt die Erklärung zu Ladung/entwickelt per Tastatur auf, die Karte verweist per aria-describedby darauf
+    {
+      const card = page.locator('.rail .card.evo').first();
+      const whyId = await card.getAttribute('aria-describedby');
+      assert.ok(whyId, 'Evolution in der Kartenleiste ohne aria-describedby');
+      const why = page.locator('#' + whyId);
+      assert.ok(await why.isHidden(), 'Erklärung in der Kartenleiste schon vor dem Aufklappen sichtbar');
+      await card.getByRole('button', { name: 'Ladung und „entwickelt“ erklären' }).focus();
+      await page.keyboard.press('Space');
+      await why.waitFor({ state: 'visible' });
+      assert.match((await why.textContent()) ?? '', /Ladung ist der Fortschritt/, 'Kartenleiste erklärt die Ladung nicht');
+    }
     await page.setViewportSize(vp!);
     console.log('ok Desktop-Layout: drei Spalten ohne Scrollen bei 1440×900, 1920×1080, 2560×1440');
 
@@ -238,6 +250,19 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'horizontaler Überlauf in der Partie bei 360 px');
     const tiles = await page.locator('.a-abil .tile').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
     assert.ok(tiles.length === 3 && tiles.every((r) => r.height <= 56 && r.bottom <= 640), 'Fähigkeiten-Leiste bei 360x640 nicht flach im ersten Bildschirm: ' + JSON.stringify(tiles));
+    // Erklärung zu Ladung/entwickelt: Evolution-Kachel per Tastatur (Fokus + Enter) und per Tippen aufklappbar, Screenreader liest sie per aria-describedby
+    const evo = page.locator('.a-abil .tile.evo');
+    const whyId = await evo.getAttribute('aria-describedby');
+    assert.ok(whyId, 'Evolution-Kachel ohne aria-describedby');
+    const why = page.locator('#' + whyId);
+    assert.match((await why.textContent()) ?? '', /Ladung ist der Fortschritt/, 'Evolution-Kachel ohne beschriebene Ladungsregel');
+    assert.ok(await why.isHidden(), 'Erklärung schon vor dem Aufklappen sichtbar');
+    await evo.focus();
+    await page.keyboard.press('Enter');
+    await why.waitFor({ state: 'visible' });
+    assert.equal(await evo.getAttribute('aria-expanded'), 'true');
+    await evo.tap();
+    await why.waitFor({ state: 'hidden' });
     await page.locator('.a-opp .icons').click();
     await page.getByRole('dialog').waitFor();
     console.log('ok Partie bei 360 px: Brett randlos, Fähigkeiten-Leiste sichtbar, Gegnerkarten als Icon-Zeile');

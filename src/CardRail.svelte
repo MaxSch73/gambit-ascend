@@ -45,6 +45,9 @@
     onhint?: (spot: { slot: CardSlot; squares: number[] } | null) => void;
   } = $props();
   let open = $state(false);
+  /** Erklärung zu Ladung/entwickelt an der Evolution aufgeklappt (Info-Knopf am Status). */
+  let why = $state(false);
+  const uid = $props.id();
 
   const tr = $derived(t(prefs.lang));
   const cards = $derived(railCards(s, c, prefs.lang, onuse ? legal : undefined));
@@ -72,7 +75,7 @@
     {#each cards as card (card.slot)}
       <li
         class="card {card.slot}" class:on={card.on} class:off={card.off} class:hinted={hint?.slot === card.slot} tabindex="0"
-        role="option" aria-selected="false"
+        role="option" aria-selected="false" aria-describedby={card.hint ? `${uid}-why` : undefined}
         onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
         onfocus={() => spot(card)} onblur={() => spot(null)}
       >
@@ -90,7 +93,13 @@
           <p class="hl">{tr.hintTitle}</p>
           <ol class="steps">{#each COACH_STEPS[card.slot] as key}<li>{coachText(tr[key], card.name, pieceName(card.kind, prefs.lang))}</li>{/each}</ol>
         {/if}
-        <p class="st tnum" title={card.hint}>{card.status}</p>
+        <p class="st tnum">
+          {card.status}
+          {#if card.hint}
+            <button type="button" class="why" aria-expanded={why} aria-controls="{uid}-why" aria-label={tr.termInfoEvo} onclick={() => (why = !why)}><Icon name="info" /></button>
+          {/if}
+        </p>
+        {#if card.hint}<p id="{uid}-why" class="whytx" hidden={!why}>{card.hint}</p>{/if}
         {#if variant === 'full'}
           <!-- Desktop-Kartenspalte (nur dort sichtbar, Regeln und Breakpoint in Game.svelte): Zustandsbalken und „Einsetzen“ über denselben Weg wie die Fähigkeitenleiste -->
           <div class="gauge" role="progressbar" aria-label={card.status} aria-valuemin={0} aria-valuemax={card.bar.of} aria-valuenow={card.bar.n}>
@@ -212,6 +221,13 @@
   .cost { color: var(--champ-hi); }
   .st { font-size: var(--fs-13); line-height: 1.3; color: var(--muted); }
   .card.evo.on .st { color: var(--evo-hi); }
+  .why {
+    position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 2px; padding: 4px; vertical-align: middle;
+    border: 0; border-radius: var(--r-xs); background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .why::after { content: ''; position: absolute; inset: -11px; } /* Tippfläche 44 px */
+  .why:hover, .why[aria-expanded='true'] { color: var(--ink); background: var(--panel-2); }
+  .whytx { margin: 0; font-size: var(--fs-13); line-height: 1.38; color: var(--ink-2); }
   .card.hero.on .st { color: var(--hero-hi); }
   .card.champ.on .st { color: var(--champ-hi); }
 

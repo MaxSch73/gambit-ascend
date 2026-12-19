@@ -52,6 +52,10 @@
   const cards = $derived(railCards(s, c, prefs.lang, canAct ? legal : undefined));
   const stateOf = (card: RailCard): AbilityState => abilityState(card, { abil, heroHere, champHere, canAct });
   let info = $state(false);
+  /** Erklärung zu Ladung/entwickelt unter der Leiste aufgeklappt (Tippen oder Enter auf die Evolution-Kachel). */
+  let why = $state(false);
+  const uid = $props.id();
+  const evoCard = $derived(cards.find((x) => x.slot === 'evo'));
 
   function spot(card: RailCard | null) {
     if (!onspot) return;
@@ -82,17 +86,20 @@
     {#each cards as card (card.slot)}
       {@const st = stateOf(card)}
       {#if card.slot === 'evo'}
-        <!-- Evolution wirkt von selbst (Ladung durch Züge): Anzeige, kein Knopf -->
-        <div
-          class="tile evo" class:on={card.on} class:off={card.off} role="note" title={card.hint ?? card.status}
+        <!-- Evolution wirkt von selbst (Ladung durch Züge): der Knopf klappt nur die Erklärung zu Ladung/entwickelt auf -->
+        <button
+          type="button" class="tile evo" class:on={card.on} class:off={card.off}
+          aria-expanded={why} aria-controls="{uid}-why" aria-describedby="{uid}-why"
+          onclick={() => (why = !why)}
           onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
+          onfocus={() => spot(card)} onblur={() => spot(null)}
         >
-          <span class="hd"><span class="ic"><Icon name={card.icon} /></span><b>{card.name}</b></span>
+          <span class="hd"><span class="ic"><Icon name={card.icon} /></span><b>{card.name}</b><span class="why" aria-hidden="true"><Icon name="info" /></span></span>
           <span class="sb tnum">
             {#if card.seg && !card.on && !card.off}<span class="seg" aria-hidden="true">{#each { length: card.seg.of } as _, i}<i class:f={i < card.seg.n}></i>{/each}</span>{/if}
             {card.status}
           </span>
-        </div>
+        </button>
       {:else}
         <button
           type="button" class="tile {card.slot} {st}" class:pulse={pulse && st === 'ready'}
@@ -118,6 +125,7 @@
     </button>
   </div>
   {#if abil && aimText}<p class="aim {abil}" role="status">{aimText}</p>{/if}
+  {#if evoCard}<p id="{uid}-why" class="aim evo" hidden={!why}>{evoCard.hint ?? tr.chargeRule}</p>{/if}
   {#if info}
     <BottomSheet title="{tr.cardsHeading}: {name}" onclose={() => (info = false)}>
       <ul class="texts">
@@ -183,6 +191,8 @@
   .aim { margin: 6px 0 0; padding: 7px 10px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.35; border: 1px solid; }
   .aim.hero { border-color: var(--hero-hi); background: rgb(var(--hero-rgb) / .12); }
   .aim.champ { border-color: var(--champ-hi); background: rgb(var(--champ-rgb) / .14); }
+  .aim.evo { border-color: var(--evo-hi); background: rgb(var(--evo-rgb) / .1); }
+  .hd .why { margin-left: auto; width: 12px; height: 12px; flex: none; color: var(--muted); }
   .texts { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
   .texts li { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
   .texts li:last-child { border-bottom: 0; }
