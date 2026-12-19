@@ -632,7 +632,7 @@ test('Goldene Regel: Keine Fähigkeit darf direkt mattsetzen (z. B. Monarch-Abzu
   assert.equal(after.result, null);
 });
 
-test('Kaiserin: Ply 16, CD 8, kein Schach, verboten im Schach, exakte 2 Königszüge für Weiß und Schwarz', () => {
+test('Kaiserin: Ply 16, Abklingzeit, kein Schach, verboten im Schach, exakte 2 Königszüge für Weiß und Schwarz', () => {
   // Vor ply 16 gesperrt
   const early = createPosition({
     pieces: [
@@ -698,7 +698,7 @@ test('Kaiserin: Ply 16, CD 8, kein Schach, verboten im Schach, exakte 2 Königsz
   illegal(discCheck, { t: 'champ', from: sq('e4'), to: sq('c5') });
   void noCheck;
 
-  // Exakte 2 Königszüge + CD 8 (16 + 16 = 32) + kein Königsschlag-Bug für Weiß
+  // Exakte 2 Königszüge + Abklingzeit (16 + 2 * 14 = 44) + kein Königsschlag-Bug für Weiß
   let s = createPosition({
     pieces: [
       { sq: sq('a1'), c: 'w', k: 'k' },
@@ -709,7 +709,7 @@ test('Kaiserin: Ply 16, CD 8, kein Schach, verboten im Schach, exakte 2 Königsz
     loadout: { w: { ...NONE, champ: 'q' } },
     ply: 16,
   });
-  s = run(s, { t: 'champ', from: sq('e2'), to: sq('d4') }); // ply 16 -> 17, queenLimit.w = 21, champReady.w = 32
+  s = run(s, { t: 'champ', from: sq('e2'), to: sq('d4') }); // ply 16 -> 17, queenLimit.w = 21, champReady.w = 44
   assert.equal(s.queenLimit.w, 21);
   assert.equal(s.champReady.w, 16 + 2 * CHAMPS.q.cooldown, 'Kaiserin CD');
   s = run(s, 'f8e8'); // ply 17 -> 18
@@ -726,7 +726,7 @@ test('Kaiserin: Ply 16, CD 8, kein Schach, verboten im Schach, exakte 2 Königsz
   s = run(s, 'd5h5'); // 3. Zug: wieder volle Dame!
   assert.equal(s.board[sq('h5')]?.k, 'q');
 
-  // Schwarz (ungerade Parität): ply 17 -> queenLimit.b = 22, champReady.b = 33
+  // Schwarz (ungerade Parität): ply 17 -> queenLimit.b = 22, champReady.b = 45
   let b = createPosition({
     pieces: [
       { sq: sq('a1'), c: 'w', k: 'k' },
