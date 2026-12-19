@@ -8,15 +8,19 @@
   const tr = $derived(t(prefs.lang));
 </script>
 
+{#snippet rule()}
+  <span class="rule">{card.text}{#if card.cost}{' '}<span class="cost"><b>{tr.drawback}:</b> {card.cost}</span>{/if}</span>
+{/snippet}
+
 <span class="ct">
   <span class="gist">{card.gist}</span>
   {#if full === undefined}
     <details>
       <summary>{tr.cardFullRule}</summary>
-      <span class="rule">{card.text}{#if card.cost}{' '}<span class="cost"><b>{tr.drawback}:</b> {card.cost}</span>{/if}</span>
+      {@render rule()}
     </details>
   {:else if full}
-    <span class="rule">{card.text}{#if card.cost}{' '}<span class="cost"><b>{tr.drawback}:</b> {card.cost}</span>{/if}</span>
+    {@render rule()}
   {/if}
 </span>
 
