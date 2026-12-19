@@ -2,7 +2,7 @@
 import { prefs } from './prefs.svelte';
 import { play, sanitizeLoadout, other, type Action, type Color, type Kind, type Loadout, type State } from '../core/chess';
 import { cleanName, makeNonce } from './protocol';
-import { applyDraftMove, botDraftMove, draftSeat, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
+import { applyDraftMove, botDraftMove, draftSeat, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollLoadoutUnlike, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
 import { type TimeControlId } from './clock';
 import { createMatch, parseSavedGame } from './match';
 import { createBotClient } from './botClient';
@@ -181,9 +181,9 @@ function startFreeBotGame(humanColor: Color) {
   startBotGame(humanColor === 'w' ? myLo : botLo, humanColor === 'b' ? myLo : botLo, humanColor, app.botId, 'free', app.botTc);
 }
 
-/** Einführung: „Erste Partie“ gegen den festen Bot, Weiß, ohne Uhr, mit den festen Karten (onboarding.ts). */
+/** Einführung: „Erste Partie“ gegen den festen Bot, Weiß, ohne Uhr, mit den festen Karten (onboarding.ts); der Bot nie mit denselben, damit die Hinweise erscheinen. */
 export function startFirstGame() {
-  startBotGame(FIRST_GAME.loadout, rollMirrorLoadout(makeNonce()), 'w', FIRST_GAME.bot, 'free', 'none', null);
+  startBotGame(FIRST_GAME.loadout, sanitizeLoadout(rollLoadoutUnlike(makeNonce(), FIRST_GAME.loadout)), 'w', FIRST_GAME.bot, 'free', 'none', null);
 }
 
 /** Startseite: zwei Klicks bis zur Partie (Bot wählen, starten). Karten aus der Standardauswahl, Farbe und Zeit wie eingestellt. */

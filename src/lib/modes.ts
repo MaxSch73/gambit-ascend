@@ -68,6 +68,13 @@ export function rollMirrorLoadout(seed: string): Loadout {
   return { evo, hero, champ };
 }
 
+/** Wie `rollMirrorLoadout`, aber nie gleich `avoid`: Bei Gleichstand wechselt der Champion (Erste Partie, keine Spiegelpartie). */
+export function rollLoadoutUnlike(seed: string, avoid: Loadout): Loadout {
+  const lo = rollMirrorLoadout(seed);
+  const same = lo.evo === avoid.evo && lo.hero === avoid.hero && lo.champ === avoid.champ;
+  return same ? { ...lo, champ: lo.champ === 'k' ? 'q' : 'k' } : lo;
+}
+
 // ---------- Offener Draft ----------
 
 export interface DraftStep {
