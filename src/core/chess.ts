@@ -66,10 +66,20 @@ export interface PositionSpec {
 /** Kurzsatz einer Karte (was sie bringt), zweisprachig; die volle Regel steht in `text`. */
 export type Gist = { de: string; en: string };
 
+// Kartenwerte, die Logik und Kurzsatz teilen (Züge sind gegnerische Züge, je 2 Halbzüge).
+/** Wilder Sprung: Kamel-Sprung, lange und kurze Seite in Feldern. */
+export const CAMEL_LEAP = [3, 1] as const;
+/** Seher: so viele gegnerische Züge bleibt die Figur versteinert und unschlagbar. */
+export const PETRIFY_TURNS = 3;
+/** Bollwerk: so viele gegnerische Züge ist der Turm unschlagbar. */
+export const BULWARK_TURNS = 2;
+/** Monarch: so viele Felder weit gleitet der König. */
+export const MONARCH_RANGE = 2;
+
 /** Evolution: passiv. Jede Figur dieser Art lädt sich durch Ladung auf (neues Feld in gegnerischer Hälfte, Schlagen oder Schach — max. +1 pro Zug). */
 export const EVOS: Partial<Record<Kind, { name: string; need: number; gist: Gist; text: string }>> = {
   p: { name: 'Veteran', need: 1, gist: { de: 'Dein Bauer darf ein Feld seitwärts ziehen.', en: 'Your pawn may step one square sideways.' }, text: 'Darf einmal pro Ladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).' },
-  n: { name: 'Wilder Sprung', need: 4, gist: { de: 'Dein Springer springt zusätzlich besonders weit (3+1 Felder).', en: 'Your knight also makes a long 3+1 leap.' }, text: 'Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).' },
+  n: { name: 'Wilder Sprung', need: 4, gist: { de: `Dein Springer springt zusätzlich besonders weit (${CAMEL_LEAP.join('+')} Felder).`, en: `Your knight also makes a long ${CAMEL_LEAP.join('+')} leap.` }, text: 'Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).' },
   b: { name: 'Farbwechsler', need: 2, gist: { de: 'Dein Läufer darf auch ein Feld gerade ziehen und so die Farbe wechseln.', en: 'Your bishop may also step one square straight and switch colors.' }, text: 'Darf zusätzlich 1 Feld gerade auf ein leeres Feld ziehen und so die Feldfarbe wechseln.' },
   r: { name: 'Rammbock', need: 3, gist: { de: 'Dein Turm darf über eine eigene Figur hinwegziehen.', en: 'Your rook may leap over one of your own pieces.' }, text: 'Darf beim Ziehen über genau eine eigene Figur hinweg.' },
 };
@@ -77,12 +87,12 @@ export const EVOS: Partial<Record<Kind, { name: string; need: number; gist: Gist
 export const HEROES: Partial<Record<Kind, { name: string; gist: Gist; text: string }>> = {
   p: { name: 'Schildträger', gist: { de: 'Dein Bauer und seine Nachbarn sind kurz unschlagbar.', en: 'Your pawn and its neighbors briefly cannot be captured.' }, text: 'Er selbst kann in den nächsten 2 gegnerischen Zügen nicht geschlagen werden, die eigenen Figuren direkt links und rechts nur im nächsten.' },
   n: { name: 'Kundschafter', gist: { de: 'Dein Springer tauscht den Platz mit einer eigenen Figur.', en: 'Your knight swaps places with one of your pieces.' }, text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (auch versteinert, ohne Schach).' },
-  b: { name: 'Seher', gist: { de: 'Dein Läufer versteinert eine gegnerische Figur für 3 Züge.', en: 'Your bishop petrifies an enemy piece for 3 turns.' }, text: 'Versteinert die erste gegnerische Figur (nicht König) auf einer Diagonale für 3 Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.' },
-  r: { name: 'Bollwerk', gist: { de: 'Dein Turm ist 2 gegnerische Züge lang unschlagbar.', en: 'Your rook cannot be captured for 2 enemy turns.' }, text: 'Unschlagbar für die nächsten 2 gegnerischen Züge.' },
+  b: { name: 'Seher', gist: { de: `Dein Läufer versteinert eine gegnerische Figur für ${PETRIFY_TURNS} Züge.`, en: `Your bishop petrifies an enemy piece for ${PETRIFY_TURNS} turns.` }, text: 'Versteinert die erste gegnerische Figur (nicht König) auf einer Diagonale für 3 Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.' },
+  r: { name: 'Bollwerk', gist: { de: `Dein Turm ist ${BULWARK_TURNS} gegnerische Züge lang unschlagbar.`, en: `Your rook cannot be captured for ${BULWARK_TURNS} enemy turns.` }, text: 'Unschlagbar für die nächsten 2 gegnerischen Züge.' },
 };
 /** Champion: König oder Dame, Fähigkeit mit Abklingzeit, dafür ein Nachteil. */
 export const CHAMPS: Record<'k' | 'q', { name: string; cooldown: number; gist: Gist; text: string; cost: string }> = {
-  k: { name: 'Monarch', cooldown: 10, gist: { de: 'Dein König gleitet bis zu 2 Felder weit, auch aus dem Schach.', en: 'Your king slides up to 2 squares, even out of check.' }, text: 'Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld (ohne zu springen), auch aus dem Schach.', cost: 'Gleitet er vor der Rochade, ist sie verloren.' },
+  k: { name: 'Monarch', cooldown: 10, gist: { de: `Dein König gleitet bis zu ${MONARCH_RANGE} Felder weit, auch aus dem Schach.`, en: `Your king slides up to ${MONARCH_RANGE} squares, even out of check.` }, text: 'Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld (ohne zu springen), auch aus dem Schach.', cost: 'Gleitet er vor der Rochade, ist sie verloren.' },
   q: { name: 'Kaiserin', cooldown: 12, gist: { de: 'Deine Dame springt einmal wie ein Springer.', en: 'Your queen leaps like a knight once.' }, text: 'Springt in diesem Zug wie ein Springer (auch schlagend, ohne Schach).', cost: 'Danach zieht sie 2 eigene Züge lang nur wie ein König.' },
 };
 /** Ab diesem Halbzug sind Champions erstmals bereit (beide Seiten haben dann 8 Züge gemacht). */
@@ -204,7 +214,8 @@ const active = (list: Timed[], id: number, ply: number) => {
 };
 
 const KNIGHT = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
-const CAMEL = [[1, 3], [3, 1], [3, -1], [1, -3], [-1, -3], [-3, -1], [-3, 1], [-1, 3]];
+const [CAMEL_LONG, CAMEL_SHORT] = CAMEL_LEAP;
+const CAMEL = [[CAMEL_SHORT, CAMEL_LONG], [CAMEL_LONG, CAMEL_SHORT], [CAMEL_LONG, -CAMEL_SHORT], [CAMEL_SHORT, -CAMEL_LONG], [-CAMEL_SHORT, -CAMEL_LONG], [-CAMEL_LONG, -CAMEL_SHORT], [-CAMEL_LONG, CAMEL_SHORT], [-CAMEL_SHORT, CAMEL_LONG]];
 const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 const ALL8 = [...ORTHO, ...DIAG];
@@ -503,7 +514,7 @@ function monarchSlides(s: State, sq: number): Action[] {
   const f = fileOf(sq), r = rankOf(sq), out: Action[] = [];
   for (let d = 0; d < ALL8.length; d++) {
     const df = ALL8[d][0], dr = ALL8[d][1];
-    for (let i = 1; i <= 2; i++) {
+    for (let i = 1; i <= MONARCH_RANGE; i++) {
       const t = at(f + df * i, r + dr * i);
       if (t < 0 || s.board[t]) break;
       out.push({ t: 'champ', from: sq, to: t });
@@ -993,17 +1004,17 @@ function perform(s: State, a: Action, light = false, shared = light): State {
       }
       n.shield.push({ id: p.id, until: ply + 4 }); // er selbst: 2 gegnerische Züge
     } else if (p.k === 'r') {
-      n.shield.push({ id: p.id, until: ply + 4 });
+      n.shield.push({ id: p.id, until: ply + 2 * BULWARK_TURNS });
     } else if (p.k === 'n') {
       touch(a.from); touch(a.target!);
       const tmp = b[a.from];
       b[a.from] = b[a.target!];
       b[a.target!] = tmp;
     } else if (p.k === 'b') {
-      // Seher (Versteinerung / Stasis): eingefroren UND unschlagbar für 3 gegnerische Züge
+      // Seher (Versteinerung / Stasis): eingefroren UND unschlagbar für PETRIFY_TURNS gegnerische Züge
       const tid = b[a.target!]!.id;
-      n.frozen.push({ id: tid, until: ply + 6 });
-      n.shield.push({ id: tid, until: ply + 6 });
+      n.frozen.push({ id: tid, until: ply + 2 * PETRIFY_TURNS });
+      n.shield.push({ id: tid, until: ply + 2 * PETRIFY_TURNS });
     }
   } else if (a.t === 'champ') {
     const p = b[a.from]!;

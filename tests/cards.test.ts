@@ -1,6 +1,6 @@
 // Kartenkatalog und Laufzeit-Kartenstatus (src/lib/cards.ts). node --no-warnings tests/cards.test.ts
 import assert from 'node:assert/strict';
-import { CHAMP_FIRST_PLY, createPosition, legalActions, newGame, type Loadout, type State } from '../src/core/chess.ts';
+import { BULWARK_TURNS, CAMEL_LEAP, CHAMP_FIRST_PLY, CHAMPS, createPosition, EVOS, HEROES, legalActions, MONARCH_RANGE, newGame, PETRIFY_TURNS, type Loadout, type State } from '../src/core/chess.ts';
 import { DICT, glossaryTerms } from '../src/lib/i18n.ts';
 import { play } from '../src/core/chess.ts';
 import { cardCatalog, cardInfo, cardName, deployTargets, loadoutCards, railCards, slotIcon, spotSquares } from '../src/lib/cards.ts';
@@ -36,6 +36,17 @@ test('Jede Karte hat einen nicht leeren Kurzsatz in DE und EN, kürzer als die v
       assert.ok(c.gist.trim().length > 10, `${lang} ${slot.id} ${c.kind} ohne Kurzsatz`);
       assert.notEqual(c.gist, c.text);
     }
+  }
+});
+
+test('Kurzsatz: jede Zahl darin ist ein Kartenwert der Logik (in Reihenfolge)', () => {
+  const values: Record<string, number[]> = {
+    'evo n': [...CAMEL_LEAP], 'hero b': [PETRIFY_TURNS], 'hero r': [BULWARK_TURNS], 'champ k': [MONARCH_RANGE],
+  };
+  const groups = [['evo', EVOS], ['hero', HEROES], ['champ', CHAMPS]] as const;
+  for (const [slot, cards] of groups) for (const [k, c] of Object.entries(cards)) for (const lang of ['de', 'en'] as const) {
+    const nums = (c!.gist[lang].match(/\d+/g) ?? []).map(Number);
+    assert.deepEqual(nums, values[`${slot} ${k}`] ?? [], `${slot} ${k} ${lang}: ${c!.gist[lang]}`);
   }
 });
 

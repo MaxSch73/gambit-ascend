@@ -26,6 +26,16 @@ _Avoid_: Kampfladung, Aufladung
 Die eine Evolution, der eine Held und der eine Champion, mit denen ein Spieler in die Partie geht.
 _Avoid_: Loadout, Deck, Hand
 
+**Kurzsatz**:
+Ein Satz je Karte, der sagt, was sie bringt; steht immer über der vollen Regel. Zahlen darin kommen aus denselben Kartenwerten wie die Spiellogik. Im Code `gist`.
+_Avoid_: Zusammenfassung, Tagline
+_Nicht zu verwechseln mit_: Hinweis (erscheint nur einmal, wenn eine Karte erstmals einsetzbar ist)
+
+**Hinweis**:
+Hervorgehobener Kasten „Jetzt einsetzbar“ an einer eigenen Karte, sobald sie in einer Partie zum ersten Mal einsetzbar ist; er bleibt, bis der Spieler diese Kartenart einmal eingesetzt hat, danach erscheint er auf dem Gerät nicht mehr, bis der Spieler die Hinweise in den Einstellungen zurücksetzt. Im Code `hintDue`, gespeichert unter `HINTS_KEY`.
+_Avoid_: Tooltip
+_Nicht zu verwechseln mit_: Kurzsatz (steht immer auf der Karte); dem Grund, warum eine Karte gerade nicht geht (Tooltip am Kartenstatus)
+
 ## Formate
 
 **Spiegelpartie**:
