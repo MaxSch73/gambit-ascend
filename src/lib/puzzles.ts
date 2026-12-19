@@ -82,8 +82,8 @@ const mv = (from: string, to: string, promo?: Kind): Action =>
 const hero = (from: string, target?: string): Action =>
   target !== undefined ? { t: 'hero', from: sq(from), target: sq(target) } : { t: 'hero', from: sq(from) };
 const champ = (from: string, to: string): Action => ({ t: 'champ', from: sq(from), to: sq(to) });
-/** Fehlzug mit Grund (de, en). */
-const wr = (action: Action, de: string, en: string): NonNullable<PuzzleStep['wrong']>[number] => ({ action, why: { de, en } });
+/** Fehlzug mit Grund (de, en); von den Karten-Rätseln hier und vom Grundkurs (basics.ts) genutzt. */
+export const wrongMove = (action: Action, de: string, en: string): NonNullable<PuzzleStep['wrong']>[number] => ({ action, why: { de, en } });
 
 /** Alle Puzzles: erst eines pro Karte (4 Evolutionen, 4 Helden, 2 Champions), dann weitere Motive. */
 export const PUZZLES: readonly Puzzle[] = [
@@ -128,8 +128,8 @@ export const PUZZLES: readonly Puzzle[] = [
     steps: [{
       accept: [mv('e5', 'd5')],
       wrong: [
-        wr(mv('e5', 'f5'), 'Auf f5 schlägt der schwarze Bauer g6 deinen Bauern: g6×f5. Der Seitenschritt muss auf das Feld, das dein Turm e1 deckt.', 'On f5 Black’s g6 pawn captures yours: g6×f5. The sidestep has to go to the square your Rook on e1 covers.'),
-        wr(mv('e1', 'e4'), 'Der Turm schiebt sich nur vor den Bauern: e5 bleibt von e6 blockiert, und der Seitenschritt des Veterans bleibt ungenutzt.', 'The Rook only moves up behind the pawn: e5 stays blocked by e6, and the Veteran’s sidestep stays unused.'),
+        wrongMove(mv('e5', 'f5'), 'Auf f5 schlägt der schwarze Bauer g6 deinen Bauern: g6×f5. Der Seitenschritt muss auf das Feld, das dein Turm e1 deckt.', 'On f5 Black’s g6 pawn captures yours: g6×f5. The sidestep has to go to the square your Rook on e1 covers.'),
+        wrongMove(mv('e1', 'e4'), 'Der Turm schiebt sich nur vor den Bauern: e5 bleibt von e6 blockiert, und der Seitenschritt des Veterans bleibt ungenutzt.', 'The Rook only moves up behind the pawn: e5 stays blocked by e6, and the Veteran’s sidestep stays unused.'),
       ],
     }],
   },
@@ -175,8 +175,8 @@ export const PUZZLES: readonly Puzzle[] = [
         accept: [mv('c5', 'f6')],
         reply: mv('g8', 'h8'),
         wrong: [
-          wr(mv('c5', 'd7'), 'Sd7 gibt zwar Schach, steht aber auf der d-Linie der schwarzen Dame: Dd5×d7 holt den Springer.', 'Nd7 does give check, but it stands on the d-file of Black’s Queen: Qd5×d7 takes the Knight.'),
-          wr(mv('c5', 'e4'), 'Auf e4 schlägt die Dame d5 den Springer. Ohne den Kamelsprung und seine Gabel ist er dort verloren.', 'On e4 the Queen on d5 takes the Knight. Without the camel leap and its fork it is simply lost there.'),
+          wrongMove(mv('c5', 'd7'), 'Sd7 gibt zwar Schach, steht aber auf der d-Linie der schwarzen Dame: Dd5×d7 holt den Springer.', 'Nd7 does give check, but it stands on the d-file of Black’s Queen: Qd5×d7 takes the Knight.'),
+          wrongMove(mv('c5', 'e4'), 'Auf e4 schlägt die Dame d5 den Springer. Ohne den Kamelsprung und seine Gabel ist er dort verloren.', 'On e4 the Queen on d5 takes the Knight. Without the camel leap and its fork it is simply lost there.'),
         ],
       },
       { accept: [mv('f6', 'd5')] },
@@ -222,8 +222,8 @@ export const PUZZLES: readonly Puzzle[] = [
         accept: [mv('e5', 'd5')],
         reply: mv('g8', 'h8'),
         wrong: [
-          wr(mv('e5', 'g7'), 'Auf g7 steht der Läufer vor dem König: Kg8×g7 schlägt ihn, denn nichts deckt das Feld.', 'On g7 the Bishop stands next to the King: Kg8×g7 takes it, nothing covers the square.'),
-          wr(mv('e5', 'e6'), 'e6 ist hell und gibt Schach, aber der Läufer greift Ta8 von dort nicht an. Schwarz weicht aus, und du gewinnst nichts.', 'e6 is light and gives check, but from there the Bishop doesn’t attack Ra8. Black steps aside and you win nothing.'),
+          wrongMove(mv('e5', 'g7'), 'Auf g7 steht der Läufer vor dem König: Kg8×g7 schlägt ihn, denn nichts deckt das Feld.', 'On g7 the Bishop stands next to the King: Kg8×g7 takes it, nothing covers the square.'),
+          wrongMove(mv('e5', 'e6'), 'e6 ist hell und gibt Schach, aber der Läufer greift Ta8 von dort nicht an. Schwarz weicht aus, und du gewinnst nichts.', 'e6 is light and gives check, but from there the Bishop doesn’t attack Ra8. Black steps aside and you win nothing.'),
         ],
       },
       { accept: [mv('d5', 'a8')] },
@@ -269,8 +269,8 @@ export const PUZZLES: readonly Puzzle[] = [
     steps: [{
       accept: [mv('e1', 'e8')],
       wrong: [
-        wr(mv('e1', 'e7'), 'Te7 steht auf der 7. Reihe, nicht auf der 8.: Das ist kein Matt, der schwarze König hat noch Züge.', 'Re7 is on the 7th rank, not the 8th: that isn’t mate, Black’s King still has moves.'),
-        wr(mv('e5', 'e6'), 'Der Bauernzug kostet einen Zug, und Schwarz antwortet z. B. mit Tb2×g2+. Matt gibt es sofort mit Te1-e8, über den eigenen Bauern hinweg.', 'The pawn move costs a tempo, and Black can answer with Rb2×g2+. Mate is available right now with Re1-e8, over your own pawn.'),
+        wrongMove(mv('e1', 'e7'), 'Te7 steht auf der 7. Reihe, nicht auf der 8.: Das ist kein Matt, der schwarze König hat noch Züge.', 'Re7 is on the 7th rank, not the 8th: that isn’t mate, Black’s King still has moves.'),
+        wrongMove(mv('e5', 'e6'), 'Der Bauernzug kostet einen Zug, und Schwarz antwortet z. B. mit Tb2×g2+. Matt gibt es sofort mit Te1-e8, über den eigenen Bauern hinweg.', 'The pawn move costs a tempo, and Black can answer with Rb2×g2+. Mate is available right now with Re1-e8, over your own pawn.'),
       ],
     }],
   },
@@ -318,9 +318,9 @@ export const PUZZLES: readonly Puzzle[] = [
     steps: [{
       accept: [hero('d5')],
       wrong: [
-        wr(mv('e5', 'e8'), 'Dame×Turm sieht gut aus, aber auf e8 schlägt der Läufer d7 sie zurück: Ld7×e8. Eine Dame für einen Turm.', 'Queen takes Rook looks good, but on e8 the Bishop on d7 takes back: Bd7×e8. A Queen for a Rook.'),
-        wr(mv('e5', 'e4'), 'Auf der e-Linie bleibt die Dame im Angriff des Turms: Te8×e4. Sie ist an den König gefesselt und kommt nicht weg.', 'On the e-file the Queen stays under the Rook’s attack: Re8×e4. She is pinned to the King and can’t get away.'),
-        wr(hero('f2'), 'Der Schildträger schützt sich und den Bauern rechts neben sich (g2), nicht die Dame. Te8×e5 schlägt sie weiter.', 'Shieldbearer protects itself and the pawn to its right (g2), not the Queen. Re8×e5 still takes her.'),
+        wrongMove(mv('e5', 'e8'), 'Dame×Turm sieht gut aus, aber auf e8 schlägt der Läufer d7 sie zurück: Ld7×e8. Eine Dame für einen Turm.', 'Queen takes Rook looks good, but on e8 the Bishop on d7 takes back: Bd7×e8. A Queen for a Rook.'),
+        wrongMove(mv('e5', 'e4'), 'Auf der e-Linie bleibt die Dame im Angriff des Turms: Te8×e4. Sie ist an den König gefesselt und kommt nicht weg.', 'On the e-file the Queen stays under the Rook’s attack: Re8×e4. She is pinned to the King and can’t get away.'),
+        wrongMove(hero('f2'), 'Der Schildträger schützt sich und den Bauern rechts neben sich (g2), nicht die Dame. Te8×e5 schlägt sie weiter.', 'Shieldbearer protects itself and the pawn to its right (g2), not the Queen. Re8×e5 still takes her.'),
       ],
     }],
   },
@@ -369,8 +369,8 @@ export const PUZZLES: readonly Puzzle[] = [
         accept: [hero('d7', 'b6')],
         reply: mv('a6', 'a5'),
         wrong: [
-          wr(mv('b6', 'd6'), 'Der Turm steht auf d6 hinter dem eigenen Springer d7 und kommt nicht nach d8. Der Kundschafter-Tausch löst das Problem.', 'The Rook on d6 stands behind your own Knight on d7 and can’t reach d8. Scout’s swap solves that problem.'),
-          wr(mv('d7', 'f6'), 'Der Springer macht nur Platz und wird auf f6 vom Bauern g7 geschlagen: g7×f6.', 'The Knight just makes room and is captured on f6 by the g7 pawn: g7×f6.'),
+          wrongMove(mv('b6', 'd6'), 'Der Turm steht auf d6 hinter dem eigenen Springer d7 und kommt nicht nach d8. Der Kundschafter-Tausch löst das Problem.', 'The Rook on d6 stands behind your own Knight on d7 and can’t reach d8. Scout’s swap solves that problem.'),
+          wrongMove(mv('d7', 'f6'), 'Der Springer macht nur Platz und wird auf f6 vom Bauern g7 geschlagen: g7×f6.', 'The Knight just makes room and is captured on f6 by the g7 pawn: g7×f6.'),
         ],
       },
       { accept: [mv('d7', 'd8')] },
@@ -420,9 +420,9 @@ export const PUZZLES: readonly Puzzle[] = [
         accept: [hero('f5', 'c8')],
         reply: mv('h7', 'h6'),
         wrong: [
-          wr(mv('e1', 'e8'), 'Te8+ wird von Tc8 geschlagen: Tc8×e8. Erst muss der Turm auf c8 ausgeschaltet sein.', 'Re8+ is captured by Rc8: Rc8×e8. The Rook on c8 has to be switched off first.'),
-          wr(mv('f5', 'c8'), 'Lf5×c8 wird von Ta8 zurückgeschlagen: Ta8×c8. Mit dem Seher bleibt der Turm c8 stehen und versteinert.', 'Bf5×c8 is taken back by Ra8: Ra8×c8. With Seer the Rook stays on c8, petrified.'),
-          wr(hero('f5', 'h7'), 'Auf h7 versteinerst du nur einen Bauern. Der Turm c8 bleibt frei und verteidigt e8.', 'On h7 you only petrify a pawn. The Rook on c8 stays free and defends e8.'),
+          wrongMove(mv('e1', 'e8'), 'Te8+ wird von Tc8 geschlagen: Tc8×e8. Erst muss der Turm auf c8 ausgeschaltet sein.', 'Re8+ is captured by Rc8: Rc8×e8. The Rook on c8 has to be switched off first.'),
+          wrongMove(mv('f5', 'c8'), 'Lf5×c8 wird von Ta8 zurückgeschlagen: Ta8×c8. Mit dem Seher bleibt der Turm c8 stehen und versteinert.', 'Bf5×c8 is taken back by Ra8: Ra8×c8. With Seer the Rook stays on c8, petrified.'),
+          wrongMove(hero('f5', 'h7'), 'Auf h7 versteinerst du nur einen Bauern. Der Turm c8 bleibt frei und verteidigt e8.', 'On h7 you only petrify a pawn. The Rook on c8 stays free and defends e8.'),
         ],
       },
       { accept: [mv('e1', 'e8')] },
@@ -471,8 +471,8 @@ export const PUZZLES: readonly Puzzle[] = [
         accept: [hero('e4')],
         reply: mv('g8', 'f8'),
         wrong: [
-          wr(mv('b1', 'a1'), 'Der König verlässt zwar die Diagonale, aber der Turm e4 ist ungeschützt: Lg6×e4. Das Bollwerk muss zuerst stehen.', 'The King does leave the diagonal, but the Rook on e4 is unprotected: Bg6×e4. Bulwark has to be in place first.'),
-          wr(mv('a2', 'a3'), 'Ein Wartezug: Der Turm bleibt gefesselt und ungeschützt, und Lg6×e4 gewinnt ihn.', 'A waiting move: the Rook stays pinned and unprotected, and Bg6×e4 wins it.'),
+          wrongMove(mv('b1', 'a1'), 'Der König verlässt zwar die Diagonale, aber der Turm e4 ist ungeschützt: Lg6×e4. Das Bollwerk muss zuerst stehen.', 'The King does leave the diagonal, but the Rook on e4 is unprotected: Bg6×e4. Bulwark has to be in place first.'),
+          wrongMove(mv('a2', 'a3'), 'Ein Wartezug: Der Turm bleibt gefesselt und ungeschützt, und Lg6×e4 gewinnt ihn.', 'A waiting move: the Rook stays pinned and unprotected, and Bg6×e4 wins it.'),
         ],
       },
       { accept: [mv('b1', 'a1'), mv('b1', 'c1')] },
@@ -565,8 +565,8 @@ export const PUZZLES: readonly Puzzle[] = [
     steps: [{
       accept: [champ('e4', 'g5')],
       wrong: [
-        wr(mv('e4', 'f5'), 'Dame×Bauer f5 wird sofort zurückgeschlagen: Dg5×f5 oder e6×f5. Du verlierst die Dame für einen Bauern.', 'Queen takes pawn on f5 is recaptured at once: Qg5×f5 or e6×f5. You lose the Queen for a pawn.'),
-        wr(mv('e4', 'f4'), 'Auf f4 schlägt die schwarze Dame: Dg5×f4. Als normale Dame kommst du nicht an sie heran; der Springersprung der Kaiserin schon.', 'On f4 Black’s Queen takes: Qg5×f4. As an ordinary Queen you can’t reach her; the Empress’s knight leap can.'),
+        wrongMove(mv('e4', 'f5'), 'Dame×Bauer f5 wird sofort zurückgeschlagen: Dg5×f5 oder e6×f5. Du verlierst die Dame für einen Bauern.', 'Queen takes pawn on f5 is recaptured at once: Qg5×f5 or e6×f5. You lose the Queen for a pawn.'),
+        wrongMove(mv('e4', 'f4'), 'Auf f4 schlägt die schwarze Dame: Dg5×f4. Als normale Dame kommst du nicht an sie heran; der Springersprung der Kaiserin schon.', 'On f4 Black’s Queen takes: Qg5×f4. As an ordinary Queen you can’t reach her; the Empress’s knight leap can.'),
       ],
     }],
   },

@@ -700,11 +700,6 @@
     .a-cards { display: block; max-height: 62%; overflow: auto; }
     .own-full { display: block; }
   }
-  /* Sehr breite Monitore (ab 2200 px, z. B. 2560×1440): Seitenspalte wächst mit dem Brett */
-  @media (min-width: 2200px) and (orientation: landscape) and (min-height: 1200px) {
-    .game { --side: 500px; }
-  }
-
   /* Breiter Desktop (ab 1100 px): drei Spalten, links eigene Karten, Mitte Brett, rechts Zugliste und Menü; Fokus-Modus bleibt zweispaltig */
   @media (min-width: 1100px) and (orientation: landscape) and (min-height: 520px) {
     .game:not(.focus) {
@@ -718,8 +713,25 @@
     .game:not(.focus) .a-cards { max-height: none; min-height: 0; align-content: start; overflow: auto; }
     .game:not(.focus) .opp-flat { display: block; opacity: .9; } /* Gegnerkarten kleiner unter den eigenen */
     .game:not(.focus) .oc { display: none; }
+    /* Karten in der linken Spalte (CardRail): großes Bild, Kurzsatz, Zustandsbalken, „Einsetzen“; der Breakpoint steht nur hier */
+    .own-full :global(.rail .card) { gap: 6px; padding: 10px 12px 12px; }
+    .own-full :global(.rail .ptile) { width: 64px; height: 64px; }
+    .own-full :global(.rail .ptile img) { width: 54px; height: 54px; }
+    .own-full :global(.rail .nm) { font-size: var(--fs-16); }
+    .own-full :global(.rail .top) { display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 10px; }
+    .own-full :global(.rail .top :is(.ic, .ptile)) { grid-row: 1 / 3; }
+    .own-full :global(.rail .top .nm) { grid-column: 3; align-self: end; }
+    .own-full :global(.rail .top .meta) { grid-column: 3; margin-left: 0; align-self: start; white-space: normal; }
+    .own-full :global(.rail .gauge) { display: block; height: 8px; border-radius: var(--r-pill); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+    .own-full :global(.rail .gauge i) { display: block; height: 100%; border-radius: inherit; background: var(--muted); transition: width var(--dur-m) var(--ease); }
+    .own-full :global(.rail .card.evo .gauge i) { background: var(--evo-hi); } .own-full :global(.rail .card.hero .gauge i) { background: var(--hero-hi); } .own-full :global(.rail .card.champ .gauge i) { background: var(--champ-hi); }
+    .own-full :global(.rail .use.big) { display: block; justify-self: stretch; min-height: 40px; }
+    .own-full :global(.rail .use.big:disabled) { opacity: .45; cursor: not-allowed; }
+    .own-full :global(.rail .use.big.lit) { background: var(--c); color: var(--on-mech); box-shadow: 0 0 14px 2px color-mix(in srgb, var(--c) 70%, transparent); }
   }
+  /* Sehr breite Monitore (ab 2200 px, z. B. 2560×1440): Seiten- und Kartenspalte wachsen mit dem Brett */
   @media (min-width: 2200px) and (orientation: landscape) and (min-height: 1200px) {
+    .game { --side: 500px; }
     .game:not(.focus) { --lcol: 420px; }
   }
 
