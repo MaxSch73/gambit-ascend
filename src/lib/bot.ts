@@ -509,12 +509,16 @@ function championReadinessBonus(s: State, c: Color, hasPiece: boolean): number {
 
 /**
  * Monarch-Gleiten auf ein Feld, das der König auch mit einem gewöhnlichen Zug (ohne Rochade) erreicht, ergibt dieselbe
- * Stellung, verbraucht aber den Champion (Abklingzeit). Ohne Haltewert sieht die Bewertung keinen Unterschied, und die
- * Zugsortierung stellt Champion-Züge vor ruhige Königszüge: der Bot verschenkte den Monarchen (#92). Solche Züge fallen
- * weg. Vernachlässigt: das Gleiten setzt den Halbzugzähler zurück, der Königszug nicht.
+ * Figurenstellung, verbraucht aber den Champion (Abklingzeit). Ohne Haltewert sieht die Bewertung keinen Unterschied, und
+ * die Zugsortierung stellt Champion-Züge vor ruhige Königszüge: der Bot verschenkte den Monarchen (#92). Solche Züge
+ * fallen an der Wurzel weg; in der Suche bleiben sie, dort ändern sie an der Wahl nichts.
+ * Anders ist das Gleiten nur bei den Remisregeln: es setzt den Halbzugzähler zurück, und die Abklingzeit gehört zum
+ * Stellungsschlüssel. Der Filter greift daher nur, wenn bis zum nächsten eigenen Zug kein Remis möglich ist: kein
+ * Stellungszähler steht schon bei 2, und der Halbzugzähler bleibt nach zwei Halbzügen unter 100. Sonst entscheidet die Suche.
  */
 function withoutWastedGlides(s: State, actions: Action[]): Action[] {
   if (s.loadout[s.turn].champ !== 'k' || s.ply < s.champReady[s.turn]) return actions;
+  if (s.halfmove >= 98 || Object.values(s.posCounts).some((n) => n >= 2)) return actions;
   const steps = new Set<number>();
   for (const a of actions) if (a.t === 'move' && s.board[a.from]?.k === 'k' && !castleOf(s, a)) steps.add(a.to);
   return steps.size ? actions.filter((a) => a.t !== 'champ' || !steps.has(a.to)) : actions;
@@ -918,7 +922,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
       if (score >= beta) return score >= MATE_THRESHOLD ? beta : score;
     }
 
-    const actions = withoutWastedGlides(st, legalIn ?? legalActions(st));
+    const actions = legalIn ?? legalActions(st);
     if (actions.length === 0) return checked ? -(MATE_SCORE - ply) : 0;
 
     const k0 = killers[ply * 2], k1 = killers[ply * 2 + 1];

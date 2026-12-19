@@ -456,4 +456,22 @@ test('pickBotMove: verbraucht den Monarchen nicht für einen Schritt, den der K�
   }
 });
 
+test('pickBotMove: gleitet, wenn der gewöhnliche Königszug die 50-Züge-Regel auslöst', () => {
+  // Weiß steht klar besser (Dame eingesperrt auf a3). Halbzug 99, Kh1 im Schach durch Th8: Kg1/Kg2 und Sh2 beenden die
+  // Partie mit Remis, nur das Gleiten nach g1/g2 setzt den Zähler zurück (f1 und f3 sind eigene Figuren).
+  const s = emptyBoard({ evo: null, hero: null, champ: 'k' }, NONE);
+  const put = (at: string, c: 'w' | 'b', k: Kind) => { s.board[sq(at)] = { id: s.nextId++, c, k, charge: 0 }; };
+  put('h1', 'w', 'k'); put('f1', 'w', 'n'); put('f3', 'w', 'p'); put('a3', 'w', 'q');
+  for (const f of ['a4', 'b4', 'c4', 'd4']) put(f, 'w', 'p');
+  put('a8', 'b', 'k'); put('h8', 'b', 'r');
+  s.champReady = { w: 0, b: 0 };
+  s.halfmove = 99;
+  const simWeights = { evo: 1, hero: 0, safety: 1, attack: 0, champ: 0 };
+  for (const r of [{ level: 1 as BotLevel, maxDepth: 1, seed: 0 }, { level: 2 as BotLevel, maxDepth: 3, seed: 0 }]) {
+    const res = pickBotMove(s, r.level, { timeBudgetMs: 1e9, maxDepth: r.maxDepth, weights: simWeights, seed: r.seed });
+    assert.ok(res);
+    assert.equal(res.action.t, 'champ', `Stufe ${r.level}: nimmt das Remis mit ${JSON.stringify(res.action)}`);
+  }
+});
+
 console.log(`${count} Bot-Tests bestanden`);
