@@ -8,7 +8,7 @@
   import { abandonRemaining, clockRemaining } from '../lib/clock';
   import { botById } from '../lib/bots';
   import { newGame, other, replayStates } from '../core/chess';
-  import { CHAPTERS } from '../lib/campaign';
+  import { CHAPTERS, offerSaveProgress } from '../lib/campaign';
   import { cardStats } from '../lib/analysis';
   import { app } from '../lib/session.svelte';
   import { botClient, sendEmote, offerDraw, replyDraw, restart, startCampaign, toMenu, onact, leaveReplay, matchView } from '../lib/play.svelte';
@@ -186,7 +186,7 @@
       <p class="muted">{tr.hostCanRematch}</p>
     {/if}
     <div class="row">
-      {#if app.game.campaign === 0 && app.game.s.result.winner === app.game.me}<SaveProgress />{/if}
+      {#if offerSaveProgress(app.game.campaign, app.game.s.result.winner === app.game.me, app.game.campaignBefore)}<SaveProgress />{/if}
       {#if canRestart && app.game.campaign === undefined && !first}
         <button type="button" class="btn-ghost" disabled={busy} onclick={() => restart(true)}>{tr.rematchSwap}</button>
       {/if}

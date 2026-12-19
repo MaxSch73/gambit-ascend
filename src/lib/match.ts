@@ -30,7 +30,7 @@ export interface MatchPersist {
   recordGameStarted(): number;
   /** Bisher gestartete Partien (für `resume`, ohne neu zu zählen). */
   gamesStarted(): number;
-  /** Sieg in einem Kampagnen-Kapitel verbuchen; liefert den neuen Kapitelstand. */
+  /** Sieg in einem Kampagnen-Kapitel verbuchen; liefert den Kapitelstand *davor* (für „Fortschritt sichern“ nur beim ersten Sieg). */
   recordCampaignWin(chapter: number): number;
   /** Bot-Wertung lesen und speichern. */
   readBotRating(): Glicko;
@@ -160,8 +160,9 @@ export function createMatch(o: MatchOpts) {
     const res = g.s.result;
 
     // 1. Kampagne zuerst, damit ein Sieg im letzten Kapitel den Erfolg `campaign` noch in derselben Partie auslöst
-    if (g.campaign !== undefined && res.winner === g.me) {
-      p.recordCampaignWin(g.campaign);
+    let campaignBefore = g.campaignBefore;
+    if (g.campaign !== undefined && res.winner === g.me && campaignBefore === undefined) {
+      campaignBefore = p.recordCampaignWin(g.campaign);
     }
 
     // 2. Bot-Wertung (einmalig, über `bot.delta` geschützt)
@@ -188,8 +189,8 @@ export function createMatch(o: MatchOpts) {
       ach = fresh;
     }
 
-    if (bot !== g.bot || ach !== g.ach) {
-      v.game = { ...g, ...(bot ? { bot } : {}), ...(ach !== undefined ? { ach } : {}) };
+    if (bot !== g.bot || ach !== g.ach || campaignBefore !== g.campaignBefore) {
+      v.game = { ...g, ...(bot ? { bot } : {}), ...(ach !== undefined ? { ach } : {}), ...(campaignBefore !== undefined ? { campaignBefore } : {}) };
     }
 
     // 4. Gesicherte Partie löschen (Partie ist beendet)

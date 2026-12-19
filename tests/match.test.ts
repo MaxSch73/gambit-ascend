@@ -4,7 +4,7 @@ import { type Action, type Color, type Loadout } from '../src/core/chess.ts';
 import type { AchState } from '../src/lib/achievements.ts';
 import type { Glicko } from '../src/core/glicko.ts';
 import { sanitizeBotRating } from '../src/lib/botRating.ts';
-import { CHAPTERS } from '../src/lib/campaign.ts';
+import { CHAPTERS, offerSaveProgress } from '../src/lib/campaign.ts';
 import { clockRemaining } from '../src/lib/clock.ts';
 import { createMatch, type MatchPersist, type MatchPort, type SavedGame } from '../src/lib/match.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
@@ -28,7 +28,7 @@ function makeStore() {
     writeSaved(saved) { s.saved = saved; s.saveCalls++; },
     recordGameStarted() { return s.gamesStarted++; },
     gamesStarted() { return s.gamesStarted; },
-    recordCampaignWin(ch) { s.campaignDone = Math.max(s.campaignDone, Math.min(ch + 1, CHAPTERS.length)); return s.campaignDone; },
+    recordCampaignWin(ch) { const before = s.campaignDone; s.campaignDone = Math.max(before, Math.min(ch + 1, CHAPTERS.length)); return before; },
     readBotRating() { return s.botRating; },
     writeBotRating(r) { s.botRating = r; },
     readAch() { return s.ach; },
@@ -169,6 +169,32 @@ test('Atomare Abrechnung: Sieg im letzten Kampagnen-Kapitel löst Kampagne, Bot-
   assert.equal(store.s.botRating.games, 1);
   assert.deepEqual(store.s.botEnds, [{ botId: 'pip', botColor: 'b', botWon: false }]);
   assert.equal(store.s.saved, null, 'Gesicherte Partie nach Partieende gelöscht');
+});
+
+test('Kampagnen-Partie merkt sich den Kapitelstand vor der Partie: „Fortschritt sichern“ nur beim ersten Sieg in Kapitel 1', () => {
+  const chapter1 = (done: number, moves: (a: ReturnType<typeof session>) => void) => {
+    const store = makeStore();
+    store.s.campaignDone = done;
+    const a = session(store.persist);
+    a.match.startBot(W, B, 'w', 'pip', 'Anna', 'free', 'none', undefined, 0, 1000);
+    moves(a);
+    const g = a.v.game!;
+    return { g, store, offer: offerSaveProgress(g.campaign, g.s.result?.winner === g.me, g.campaignBefore) };
+  };
+  const mate = (a: ReturnType<typeof session>) => { for (const m of ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7']) a.match.own(mv(m), 2000); };
+
+  const first = chapter1(0, mate);
+  assert.equal(first.g.campaignBefore, 0);
+  assert.equal(first.store.s.campaignDone, 1);
+  assert.equal(first.offer, true, 'erster Sieg in Kapitel 1');
+
+  const again = chapter1(1, mate);
+  assert.equal(again.g.campaignBefore, 1);
+  assert.equal(again.offer, false, 'Wiederholung nach bereits gewonnenem Kapitel 1');
+
+  const lost = chapter1(0, (a) => a.match.own({ t: 'resign', c: 'w' }, 2000));
+  assert.equal(lost.store.s.campaignDone, 0);
+  assert.equal(lost.offer, false, 'Niederlage');
 });
 
 test('Puls-Zähler zählt nur echte gestartete Partien, nicht Fortsetzen einer Gesicherten Partie oder Replay', () => {
