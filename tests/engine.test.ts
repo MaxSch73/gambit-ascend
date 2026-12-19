@@ -33,7 +33,7 @@ test('Startstellung & Balance-Konstanten', () => {
   assert.equal(EVOS.b!.need, 2);
   assert.equal(EVOS.r!.need, 3);
   assert.equal(CHAMPS.k.cooldown, 10);
-  assert.equal(CHAMPS.q.cooldown, 12);
+  assert.equal(CHAMPS.q.cooldown, 14);
   assert.ok(HEROES.n!.text.includes('Turm, Läufer oder Springer'));
   assert.ok(HEROES.b!.text.includes('Versteinert'));
 });
@@ -746,6 +746,30 @@ test('Kaiserin: Ply 16, CD 8, kein Schach, verboten im Schach, exakte 2 Königsz
   illegal(b, { t: 'move', from: sq('d4'), to: sq('d1') });
   b = run(b, 'd4c4', 'a1b1', 'c4c1'); // 3. Zug: wieder volle Dame
   assert.equal(b.board[sq('c1')]?.k, 'q');
+});
+
+test('Kaiserin: nach dem Sprung erst 14 eigene Züge später wieder bereit', () => {
+  let s = createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('h5'), c: 'b', k: 'k' },
+      { sq: sq('e2'), c: 'w', k: 'q' },
+    ],
+    loadout: { w: { ...NONE, champ: 'q' } },
+    ply: 16,
+  });
+  s = run(s, { t: 'champ', from: sq('e2'), to: sq('c3') }); // Halbzug 16
+  // Der weiße König läuft ohne Wiederholung, Schwarz pendelt h5/h6; Weiß zieht in den Halbzügen 18 bis 42.
+  const white = ['a1b1', 'b1c1', 'c1d1', 'd1e1', 'e1f1', 'f1g1', 'g1h1', 'h1h2', 'h2g2', 'g2f2', 'f2e2', 'e2d2', 'd2d3'];
+  const black = (i: number) => (i % 2 === 0 ? 'h5h6' : 'h6h5');
+  for (let i = 0; i < 12; i++) s = run(s, black(i), white[i]);
+  s = run(s, black(12));
+  assert.equal(s.ply, 42);
+  const jump: Action = { t: 'champ', from: sq('c3'), to: sq('a4') };
+  illegal(s, jump); // 13. eigener Zug nach dem Sprung: noch nicht bereit
+  s = run(s, white[12], black(13));
+  assert.equal(s.ply, 44);
+  assert.ok(play(s, jump), '14. eigener Zug nach dem Sprung: wieder bereit');
 });
 
 test('Umwandlung: frische Ladung 0 und eigene Evolution per Kampfladung erreichbar', () => {

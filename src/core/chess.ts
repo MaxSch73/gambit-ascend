@@ -93,7 +93,7 @@ export const HEROES: Partial<Record<Kind, { name: string; gist: Gist; text: stri
 /** Champion: König oder Dame, Fähigkeit mit Abklingzeit, dafür ein Nachteil. */
 export const CHAMPS: Record<'k' | 'q', { name: string; cooldown: number; gist: Gist; text: string; cost: string }> = {
   k: { name: 'Monarch', cooldown: 10, gist: { de: `Dein König gleitet bis zu ${MONARCH_RANGE} Felder weit, auch aus dem Schach.`, en: `Your king slides up to ${MONARCH_RANGE} squares, even out of check.` }, text: 'Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld (ohne zu springen), auch aus dem Schach.', cost: 'Gleitet er vor der Rochade, ist sie verloren.' },
-  q: { name: 'Kaiserin', cooldown: 12, gist: { de: 'Deine Dame springt einmal wie ein Springer.', en: 'Your queen leaps like a knight once.' }, text: 'Springt in diesem Zug wie ein Springer (auch schlagend, ohne Schach).', cost: 'Danach zieht sie 2 eigene Züge lang nur wie ein König.' },
+  q: { name: 'Kaiserin', cooldown: 14, gist: { de: 'Deine Dame springt einmal wie ein Springer.', en: 'Your queen leaps like a knight once.' }, text: 'Springt in diesem Zug wie ein Springer (auch schlagend, ohne Schach).', cost: 'Danach zieht sie 2 eigene Züge lang nur wie ein König.' },
 };
 /** Ab diesem Halbzug sind Champions erstmals bereit (beide Seiten haben dann 8 Züge gemacht). */
 export const CHAMP_FIRST_PLY = 16;
