@@ -37,7 +37,7 @@ Status: **behoben** (mit Ort der Änderung) oder **abgelehnt** (mit Begründung)
 | K9 | P3 | „1 Ladungen“ in Kartenwahl und Draft (Home F23). | **behoben**: Singular in `evoMetaText`/`evoProgressText`, Test in `tests/i18n.test.ts`. |
 | K10 | P3 | Startknopf pulsiert nach dem Auftritt zweimal (Home F21). | **behoben**: Puls entfernt. |
 | K11 | P3 | „Weitere Optionen: Farbe, Format, Bedenkzeit“ nennt die Bedenkzeit, die direkt darüber schon wählbar ist (Home F12). | **behoben**: „Farbe, Format, Startstellung“. |
-| K12 | P3 | Bot-Wahl der Startseite zeigt die Zahl ohne „Elo“ (Home F9). | **behoben**: „390 Elo“. |
+| K12 | P3 | Bot-Wahl der Startseite zeigt die Zahl ohne „Elo“ (Home F9). | **behoben**: „200 Elo“. |
 | K13 | P3 | Rechtszeile mobil: „· Impressum“ steht allein in der Zeile (Home F20). | **behoben**: beide Links in einem `nowrap`. |
 | K14 | P3 | Seiten mit Tab-Leiste, deren klebende Aktionsleiste nur „Zurück“ enthält (Kampagne, Online, Rangliste, Ranked ohne Konto): doppelte Navigation, kostet auf dem Handy 60 px. | **behoben**: Aktionsleiste mit nur einem Knopf klebt nicht mehr (`app.css`, `.page-actions:has(> :only-child)`). |
 | K15 | P3 | Draft: Spielerzeilen nennen die Farbe zweimal („Weiß … Weiß“). | **abgelehnt**: Links steht der Spielername, rechts die Farbe. Lokal heißen die Spieler nach ihrer Farbe, online stehen dort echte Namen; eine Sonderregel für den lokalen Fall lohnt nicht. |

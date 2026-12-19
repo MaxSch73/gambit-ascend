@@ -24,7 +24,8 @@ export interface BotPersona {
 
 export const BOTS: readonly BotPersona[] = [
   {
-    id: 'pip', name: 'Pip', level: 1, elo: 390, glyph: '♙', colors: ['#f2c14e', '#e07a5f'],
+    // elo: Obergrenze, im Rundenturnier 0 Punkte aus 200 Partien (docs/balance/2026-12-17-bots.md)
+    id: 'pip', name: 'Pip', level: 1, elo: 200, glyph: '♙', colors: ['#f2c14e', '#e07a5f'],
     style: { de: 'Freut sich über jeden Zug und setzt Fähigkeiten sofort ein.', en: 'Happy with every move, fires abilities right away.' },
     search: { budgetMs: 80, maxDepth: 1, maxQDepth: 0, varietyCp: 90 },
     weights: { evo: 1, hero: 0.2, safety: 0.5, attack: 0 },
