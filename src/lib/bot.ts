@@ -507,6 +507,19 @@ function championReadinessBonus(s: State, c: Color, hasPiece: boolean): number {
 
 // ---------- Action Helpers & Move Ordering ----------
 
+/**
+ * Monarch-Gleiten auf ein Feld, das der König auch mit einem gewöhnlichen Zug (ohne Rochade) erreicht, ergibt dieselbe
+ * Stellung, verbraucht aber den Champion (Abklingzeit). Ohne Haltewert sieht die Bewertung keinen Unterschied, und die
+ * Zugsortierung stellt Champion-Züge vor ruhige Königszüge: der Bot verschenkte den Monarchen (#92). Solche Züge fallen
+ * weg. Vernachlässigt: das Gleiten setzt den Halbzugzähler zurück, der Königszug nicht.
+ */
+function withoutWastedGlides(s: State, actions: Action[]): Action[] {
+  if (s.loadout[s.turn].champ !== 'k' || s.ply < s.champReady[s.turn]) return actions;
+  const steps = new Set<number>();
+  for (const a of actions) if (a.t === 'move' && s.board[a.from]?.k === 'k' && !castleOf(s, a)) steps.add(a.to);
+  return steps.size ? actions.filter((a) => a.t !== 'champ' || !steps.has(a.to)) : actions;
+}
+
 function isCaptureAction(s: State, a: Action): boolean {
   if (a.t === 'move') {
     const v = s.board[a.to];
@@ -763,7 +776,7 @@ const LEVEL_CONFIG: Record<BotLevel, LevelConfig> = {
  */
 export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotResult | null {
   if (s.result) return null;
-  const rootActions = legalActions(s);
+  const rootActions = withoutWastedGlides(s, legalActions(s));
   if (rootActions.length === 0) return null;
 
   const sideSign = s.turn === 'w' ? 1 : -1;
@@ -905,7 +918,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
       if (score >= beta) return score >= MATE_THRESHOLD ? beta : score;
     }
 
-    const actions = legalIn ?? legalActions(st);
+    const actions = withoutWastedGlides(st, legalIn ?? legalActions(st));
     if (actions.length === 0) return checked ? -(MATE_SCORE - ply) : 0;
 
     const k0 = killers[ply * 2], k1 = killers[ply * 2 + 1];

@@ -433,4 +433,27 @@ test('pickBotMove: Stufe 3 rechnet Tiefe 6 vollständig', () => {
   assert.ok(res && res.depth === 6, `Tiefe 6 erwartet, war ${res?.depth}`);
 });
 
+test('pickBotMove: verbraucht den Monarchen nicht für einen Schritt, den der König auch ohne ihn machen kann', () => {
+  // Weißer König h1 im Schach durch Th8: g1 und g2 erreicht er mit einem gewöhnlichen Zug, f1 und f3 nur gleitend.
+  // Ein Gleiten nach g1/g2 ergäbe dieselbe Stellung, aber ohne bereiten Monarchen (Abklingzeit).
+  const s = emptyBoard({ evo: null, hero: null, champ: 'k' }, NONE);
+  s.board[sq('h1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
+  s.board[sq('a2')] = { id: 2, c: 'w', k: 'p', charge: 0 };
+  s.board[sq('a8')] = { id: 3, c: 'b', k: 'k', charge: 0 };
+  s.board[sq('h8')] = { id: 4, c: 'b', k: 'r', charge: 0 };
+  s.champReady = { w: 0, b: 0 };
+  const steps = [sq('g1'), sq('g2')];
+  assert.ok(legalActions(s).some((a) => a.t === 'champ' && steps.includes(a.to)), 'Gleiten nach g1/g2 ist erlaubt');
+  const simWeights = { evo: 1, hero: 0, safety: 1, attack: 0, champ: 0 }; // Simulation: kein Haltewert, Gleiten kostet in der Bewertung nichts
+  const runs: { level: BotLevel; maxDepth: number; seed: number }[] = [
+    ...Array.from({ length: 40 }, (_, seed) => ({ level: 1 as BotLevel, maxDepth: 1, seed })),
+    { level: 2, maxDepth: 3, seed: 0 },
+  ];
+  for (const r of runs) {
+    const res = pickBotMove(s, r.level, { timeBudgetMs: 1e9, maxDepth: r.maxDepth, weights: simWeights, seed: r.seed });
+    assert.ok(res);
+    assert.ok(!(res.action.t === 'champ' && steps.includes(res.action.to)), `Stufe ${r.level}, Seed ${r.seed}: ${JSON.stringify(res.action)}`);
+  }
+});
+
 console.log(`${count} Bot-Tests bestanden`);
