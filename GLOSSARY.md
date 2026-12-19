@@ -84,7 +84,7 @@ Spielstärke aus Partien gegen Bots, nur auf dem eigenen Gerät.
 _Avoid_: Bot-Elo, Elo
 
 **Bot-Stärke**:
-Feste Zahl je Bot auf derselben Skala wie die Bot-Wertung, in der Oberfläche ohne Einheit („Pip · 390“).
+Feste Zahl je Bot auf derselben Skala wie die Bot-Wertung, in der Oberfläche ohne Einheit („Pip · 200“).
 _Avoid_: Elo
 
 **Vorläufige Wertung**:

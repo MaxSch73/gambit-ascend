@@ -22,6 +22,7 @@ test('Steckbriefe: 5–7 Bots, eindeutig, Elo steigt, jede Stufe vertreten', () 
   assert.equal(new Set(BOTS.map((b) => b.id)).size, BOTS.length);
   assert.equal(new Set(BOTS.map((b) => b.name)).size, BOTS.length);
   for (let i = 1; i < BOTS.length; i++) assert.ok(BOTS[i].elo > BOTS[i - 1].elo, `${BOTS[i].name} stärker als ${BOTS[i - 1].name}`);
+  assert.equal(BOTS[0].id, 'pip', 'Pip ist der schwächste Bot');
   for (const lv of [1, 2, 3] as const) assert.ok(BOTS.some((b) => b.level === lv), `Stufe ${lv}`);
   for (const b of BOTS) {
     assert.ok(b.style.de && b.style.en, `${b.name}: Stil in beiden Sprachen`);
