@@ -29,6 +29,10 @@ const square = (page: Page, name: string) => page.locator(`.board [aria-label^="
 const boardText = (page: Page) =>
   page.locator('.board [aria-label]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')).join('|'));
 
+// Auftrittsanimationen abwarten (endlose Animationen zählen nicht, sie enden nie)
+const settled = (page: Page) => page.waitForFunction(() => document.getAnimations()
+  .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity));
+
 async function move(page: Page, from: string, to: string) {
   await square(page, from).click();
   await square(page, to).click();
@@ -111,7 +115,7 @@ try {
     await page.goto(base);
     const start = page.getByRole('button', { name: 'Partie starten' });
     await start.waitFor();
-    await page.waitForTimeout(1200); // Auftrittsanimation
+    await settled(page);
     for (const [what, loc] of [
       ['Bot-Wahl', page.getByRole('radio', { name: /Kasimir/ })],
       ['Bedenkzeit', page.getByRole('radio', { name: '10+0' })],
@@ -152,24 +156,30 @@ try {
     // Hinweis: sobald eine Karte einsetzbar ist (Pips Antworten sind zufällig, welche zuerst), erscheint der Kasten in der Kartenspalte;
     // nach dem Einsatz von Held oder Champion verschwindet er für immer (Evolution hat keinen Knopf, dort genügt das Erscheinen)
     const hinted = page.locator('.rail .card.hinted');
+    const deploy = hinted.getByRole('button', { name: 'Einsetzen' });
+    // Einmal erschienen, bleibt der Hinweis stehen, auch wenn die Karte danach kein Ziel mehr hat (Pip schlägt etwa den Läufer, der den Seher
+    // einsetzbar machte, „Einsetzen“ ist dann gesperrt). Darum weiterziehen, bis „Einsetzen“ greift; die Evolution hat keinen Knopf.
+    const ready = async () => (await hinted.count()) > 0 && ((await deploy.count()) === 0 || (await deploy.isEnabled()));
     // Läufer früh raus (Seher wird dann einsetzbar), ab Halbzug 16 ist spätestens der Monarch bereit. Ein Zug kann scheitern (Pip steht im Weg
     // oder hat die Figur geschlagen) und kostet dann keinen Halbzug; darum Turmzüge als Füller, bis eine Karte bereit ist.
-    // Vor jedem Zug auf Pips Antwort warten statt fester Pause (CI ist langsamer).
+    // Vor jedem Zug auf Pips Antwort warten statt fester Pause (CI ist langsamer). Nicht auf .board.can: das gilt auch in Pips Zug (Vorziehen).
+    const myTurn = page.locator('p.status', { hasText: 'Du bist am Zug' });
     const tries = [['e2', 'e4'], ['f1', 'c4'], ['d2', 'd4'], ['g1', 'f3'], ['b1', 'c3'], ['c1', 'e3'], ['a2', 'a3'], ['h2', 'h3'], ['b2', 'b3'], ['g2', 'g3'], ['c2', 'c3'], ['f2', 'f3'],
       ...Array.from({ length: 8 }, () => [['a1', 'b1'], ['h1', 'g1'], ['b1', 'a1'], ['g1', 'h1']]).flat()];
     for (const [from, to] of tries) {
-      await page.locator('.board.can').waitFor({ timeout: 15000 }).catch(() => {});
-      if (await hinted.count()) break;
+      await myTurn.waitFor({ timeout: 15000 }).catch(() => {});
+      if (await ready()) break;
       await page.keyboard.press('Escape'); // Auswahl aus einem gescheiterten Zug löschen
       await move(page, from, to);
-      await page.waitForTimeout(300);
     }
-    await page.locator('.board.can').waitFor({ timeout: 15000 }).catch(() => {});
+    await myTurn.waitFor({ timeout: 15000 }).catch(() => {});
     await hinted.waitFor({ timeout: 5000 });
     const slot = /\b(hero|champ)\b/.exec((await hinted.getAttribute('class')) ?? '')?.[1];
-    if (slot) {
-      await page.locator('.board.can').waitFor({ timeout: 15000 }); // erst am Zug einsetzen, sonst greift der Knopf nicht
-      await hinted.getByRole('button', { name: 'Einsetzen' }).click();
+    // Einsetzen nur, wenn die Karte nach allen Zügen ein Ziel hat; bleibt sie gesperrt (z. B. beide Läufer geschlagen), fehlt nur dieser Teil
+    if (slot && !(await ready())) console.log('Hinweis: ' + slot + ' ohne Ziel, Einsetzen übersprungen');
+    else if (slot) {
+      await myTurn.waitFor({ timeout: 15000 }); // erst am Zug einsetzen, sonst greift der Knopf nicht
+      await deploy.click();
       await page.locator('.board [aria-label$="Zug möglich"]').first().click({ timeout: 10000 });
       await page.waitForFunction(() => document.querySelectorAll('.rail .card.hinted').length === 0);
       assert.ok(((await page.evaluate(() => localStorage.getItem('s27:hints'))) ?? '').includes(slot), 'eingesetzte Karte nicht als gesehen gemerkt');
@@ -224,7 +234,7 @@ try {
     await page.goto(base);
     const start = page.getByRole('button', { name: 'Partie starten' });
     await start.waitFor();
-    await page.waitForTimeout(1200); // Auftrittsanimation
+    await settled(page);
     const box = await start.boundingBox();
     assert.ok(box && box.y >= 0 && box.y + box.height <= 640, 'Startknopf bei 360x640 nicht sichtbar');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'horizontaler Überlauf bei 360x640');
@@ -238,8 +248,11 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'horizontaler Überlauf in der Partie bei 360 px');
     const tiles = await page.locator('.a-abil .tile').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
     assert.ok(tiles.length === 3 && tiles.every((r) => r.height <= 56 && r.bottom <= 640), 'Fähigkeiten-Leiste bei 360x640 nicht flach im ersten Bildschirm: ' + JSON.stringify(tiles));
-    await page.locator('.a-opp .icons').click();
-    await page.getByRole('dialog').waitFor();
+    // „Partie starten“ würfelt Pips Karten; gleichen sie zufällig den eigenen, ist es eine Spiegelpartie ohne Gegnerkarten (dort richtig)
+    if ((await page.locator('.game.mirror').count()) === 0) {
+      await page.locator('.a-opp .icons').click();
+      await page.getByRole('dialog').waitFor();
+    }
     console.log('ok Partie bei 360 px: Brett randlos, Fähigkeiten-Leiste sichtbar, Gegnerkarten als Icon-Zeile');
     await ctx.close();
   }
@@ -399,7 +412,14 @@ try {
   // Falscher Zug: Feld blinkt rot; Grundkurs nennt den Grund, Tägliches Rätsel den allgemeinen Satz, Rush nur das Aufblinken
   {
     const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
+    // Der rote Rand steht nur kurz (700 ms, in Rush nur bis zum nächsten Rätsel); ein Beobachter in der Seite merkt ihn sich, damit eine langsame CI ihn nicht verpasst
+    await ctx.addInitScript(() => {
+      new MutationObserver(() => { if (document.querySelector('.sq.flash')) (window as unknown as { flashSeen: boolean }).flashSeen = true; })
+        .observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    });
     const page = watch(await ctx.newPage(), 'wrong');
+    const flashSeen = (timeout: number) => page.waitForFunction(() => (window as unknown as { flashSeen?: boolean }).flashSeen === true, null, { timeout });
+    const resetFlash = () => page.evaluate(() => { (window as unknown as { flashSeen?: boolean }).flashSeen = false; });
     await page.goto(base);
     const kingId = 'basics-pieces-king';
     await page.evaluate((v) => localStorage.setItem('s27:basics', v), JSON.stringify(BASICS_TASKS.filter((t) => t.id !== kingId).map((t) => t.id)));
@@ -407,7 +427,7 @@ try {
     await page.reload();
     await move(page, 'e4', 'd4');
     await page.waitForFunction(() => document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.target?.classList.contains('pc')), null, { timeout: 2000 });
-    await page.locator('.sq.flash').waitFor({ timeout: 2000 });
+    await flashSeen(2000);
     await page.locator('.fb.wrong').filter({ hasText: 'd4' }).waitFor();
     console.log('ok Grundkurs: König d4 statt d5 blinkt rot und nennt den Grund');
 
@@ -416,21 +436,24 @@ try {
     const bad = legalActions(st).find((a) => a.t === 'move' && !daily.steps[0].accept.some((ok) => sameAction(ok, a)));
     assert.ok(bad && bad.t === 'move');
     await page.goto(base + '#puzzles/daily');
+    await resetFlash();
     await move(page, sqName(bad.from), sqName(bad.to));
-    await page.locator('.sq.flash').waitFor({ timeout: 2000 });
+    await flashSeen(2000);
     await page.locator('.fb.wrong').filter({ hasText: 'zurückgenommen' }).waitFor();
     console.log('ok Tägliches Rätsel: falscher Zug blinkt rot, allgemeiner Satz');
 
     await page.goto(base + '#puzzles/rush');
     await page.getByRole('button', { name: 'Start' }).click();
+    await resetFlash();
     let flashed = false;
     for (let i = 0; i < 24 && !flashed; i++) {
       await page.locator('.board.can .sq.own').first().waitFor(); // erst wenn das Brett Züge annimmt (Gegenzug/Animation vorbei)
       const owns = page.locator('.board .sq.own');
       await owns.nth(i % (await owns.count())).click(); // reihum andere Figuren, falls eine keinen Zug hat
+      await page.locator('.board [aria-pressed="true"]').waitFor({ timeout: 2000 }).catch(() => {}); // Ziele erst zählen, wenn die Auswahl angekommen ist
       const tgt = page.locator('.board .sq.move, .board .sq.cap').last(); // letzter Zielzug: seltener die Lösung als der erste
       if (await tgt.count()) await tgt.click();
-      flashed = await page.locator('.sq.flash').waitFor({ timeout: 700 }).then(() => true, () => false);
+      flashed = await flashSeen(700).then(() => true, () => false);
       if (!flashed) await page.keyboard.press('Escape');
     }
     assert.ok(flashed, 'Rush: kein Aufblinken');
@@ -509,6 +532,8 @@ try {
     assert.equal(await board.isVisible(), true, 'Menü schließt nach der Wahl');
     await page.keyboard.press('Escape');
     await page.goto(base + '#learn');
+    // Nach dem Seitenwechsel holt App.svelte den Fokus (bis 2 s) auf die neue h1; früher geöffnet, verlöre der Drawer ihn, und Escape ginge ins Leere
+    await page.waitForFunction(() => document.activeElement?.matches('main h1'), null, { timeout: 2500 }).catch(() => {});
     await page.getByRole('button', { name: /^Regeln/ }).first().click();
     const sheet = page.getByRole('dialog', { name: 'Regeln' });
     await sheet.waitFor();
