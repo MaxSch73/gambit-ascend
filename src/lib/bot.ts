@@ -515,21 +515,20 @@ function championReadinessBonus(s: State, c: Color, hasPiece: boolean): number {
  * Anders ist das Gleiten nur bei den Remisregeln: es setzt den Halbzugzähler zurück, und die Abklingzeit gehört zum
  * Stellungsschlüssel. Ein Gleitzug fällt daher nur weg, wenn nach dem Königszug bis zum nächsten eigenen Zug kein Remis
  * möglich ist: der Halbzugzähler bleibt nach zwei Halbzügen unter 100, und weder die Stellung nach dem Königszug noch eine
- * nach der Antwort des Gegners stand schon zweimal auf dem Brett. Sonst entscheidet die Suche.
+ * nach der Antwort des Gegners stand schon auf dem Brett (die Suche wertet schon die erste Wiederholung als Remis).
+ * Sonst entscheidet die Suche.
  */
 function withoutWastedGlides(s: State, actions: Action[]): Action[] {
   if (s.loadout[s.turn].champ !== 'k' || s.ply < s.champReady[s.turn] || s.halfmove >= 98) return actions;
   const counts = s.posCounts ?? {};
-  // Ohne zweifach gesehene Stellung ist keine Wiederholung bis zum nächsten eigenen Zug möglich: nichts nachzurechnen.
-  const repeats = Object.values(counts).some((n) => n >= 2);
-  const twice = (st: State) => (counts[positionKey(st, false)] ?? 0) >= 2;
+  const seen = (st: State) => !!counts[positionKey(st, false)];
   const drawRisk = (a: Action) => {
     const n = searchStep(s, a);
-    return twice(n) || legalActions(n).some((r) => twice(searchStep(n, r)));
+    return seen(n) || legalActions(n).some((r) => seen(searchStep(n, r)));
   };
   const steps = new Set<number>();
   for (const a of actions) {
-    if (a.t === 'move' && s.board[a.from]?.k === 'k' && !castleOf(s, a) && !(repeats && drawRisk(a))) steps.add(a.to);
+    if (a.t === 'move' && s.board[a.from]?.k === 'k' && !castleOf(s, a) && !drawRisk(a)) steps.add(a.to);
   }
   return steps.size ? actions.filter((a) => a.t !== 'champ' || !steps.has(a.to)) : actions;
 }

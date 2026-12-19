@@ -492,9 +492,9 @@ test('pickBotMove: alte Wiederholungen schalten den Monarchen-Filter nicht ab', 
   }
 });
 
-test('pickBotMove: gleitet, wenn der gewöhnliche Königszug die dritte Wiederholung wäre', () => {
+test('pickBotMove: gleitet, wenn der gewöhnliche Königszug eine Stellung wiederholt', () => {
   // Weiß steht klar besser. Kh1 im Schach durch Th8, f1 (Turm) und f3 (Bauer) besetzt: nur Kg1/Kg2 oder Gleiten dorthin.
-  // Die Stellungen nach Kg1 und Kg2 standen schon zweimal auf dem Brett, der Königszug beendet die Partie mit Remis.
+  // Die Stellungen nach Kg1 und Kg2 standen schon auf dem Brett: die Suche wertet den Königszug als Remis.
   const s = emptyBoard({ evo: null, hero: null, champ: 'k' }, NONE);
   const put = (at: string, c: 'w' | 'b', k: Kind) => { s.board[sq(at)] = { id: s.nextId++, c, k, charge: 0 }; };
   put('h1', 'w', 'k'); put('f1', 'w', 'r'); put('f3', 'w', 'p'); put('a3', 'w', 'q');
@@ -502,12 +502,13 @@ test('pickBotMove: gleitet, wenn der gewöhnliche Königszug die dritte Wiederho
   put('a8', 'b', 'k'); put('h8', 'b', 'r');
   s.champReady = { w: 0, b: 0 };
   s.halfmove = 10;
-  for (const to of ['g1', 'g2']) s.posCounts[positionKey(run(s, 'h1' + to), false)] = 2;
+  for (const to of ['g1', 'g2']) s.posCounts[positionKey(run(s, 'h1' + to), false)] = 1;
   const simWeights = { evo: 1, hero: 0, safety: 1, attack: 0, champ: 0 };
   for (const r of [{ level: 1 as BotLevel, maxDepth: 1, seed: 0 }, { level: 2 as BotLevel, maxDepth: 3, seed: 0 }]) {
     const res = pickBotMove(s, r.level, { timeBudgetMs: 1e9, maxDepth: r.maxDepth, weights: simWeights, seed: r.seed });
     assert.ok(res);
     assert.equal(res.action.t, 'champ', `Stufe ${r.level}: nimmt das Remis mit ${JSON.stringify(res.action)}`);
+    assert.ok(res.score > 500, `Stufe ${r.level}: Gewinnstellung als ${res.score} bewertet`);
   }
 });
 
