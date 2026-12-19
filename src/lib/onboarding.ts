@@ -33,5 +33,8 @@ export const sanitizeSeen = (raw: unknown): CardSlot[] => {
   return CARD_SLOTS.filter((s) => seen.includes(s));
 };
 
+/** „Ich kenne das Spiel schon“: alle Kartenarten gelten als gesehen, also keine Hinweiskästen (Zurücksetzen in den Einstellungen holt sie zurück). */
+export const knowGameHints = (): { v: 1; seen: CardSlot[] } => ({ v: 1, seen: [...CARD_SLOTS] });
+
 /** Der Hinweis zu einer Karte ist fällig, solange sie bereit ist und noch nie eingesetzt wurde. */
 export const hintDue = (seen: readonly CardSlot[], slot: CardSlot, ready: boolean): boolean => ready && !seen.includes(slot);

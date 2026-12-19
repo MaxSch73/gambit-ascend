@@ -1,6 +1,6 @@
 // Tests der Einführung (reine Funktionen): node --no-warnings tests/onboarding.test.ts
 import assert from 'node:assert/strict';
-import { FIRST_GAME, hintDue, isReturning, legacyReturning, sanitizeSeen, showFirstGameEnd } from '../src/lib/onboarding.ts';
+import { FIRST_GAME, hintDue, isReturning, knowGameHints, legacyReturning, sanitizeSeen, showFirstGameEnd } from '../src/lib/onboarding.ts';
 import { BOTS } from '../src/lib/bots.ts';
 import { rollLoadoutUnlike } from '../src/lib/modes.ts';
 import { sanitizeLoadout } from '../src/core/chess.ts';
@@ -52,6 +52,15 @@ check('Hinweis: nur solange die Karte nicht eingesetzt wurde, Zurücksetzen stel
   assert.equal(hintDue(['hero'], 'hero', true), false);
   assert.equal(hintDue(['hero'], 'champ', true), true);
   assert.equal(hintDue([], 'hero', true), true); // nach dem Zurücksetzen (leere Liste)
+});
+check('„Ich kenne das Spiel schon“: alle Kartenarten gesehen, kein Hinweis fällig; Zurücksetzen macht jede bereite wieder fällig', () => {
+  const stored = knowGameHints();
+  assert.deepEqual(stored, { v: 1, seen: ['evo', 'hero', 'champ'] });
+  assert.deepEqual(sanitizeSeen(JSON.parse(JSON.stringify(stored))), ['evo', 'hero', 'champ']); // übersteht Speichern und Lesen
+  for (const slot of ['evo', 'hero', 'champ'] as const) {
+    assert.equal(hintDue(stored.seen, slot, true), false, slot);
+    assert.equal(hintDue([], slot, true), true, slot); // resetHints setzt die Liste leer
+  }
 });
 check('Gesehene Hinweise: gültiger Wert, kaputte Werte bedeuten keine', () => {
   assert.deepEqual(sanitizeSeen({ v: 1, seen: ['hero', 'evo', 'x', 5, 'hero'] }), ['evo', 'hero']);
