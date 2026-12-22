@@ -223,4 +223,14 @@
   .mchip.blunder { border-color: color-mix(in srgb, var(--danger) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--danger) 10%, transparent), color-mix(in srgb, var(--danger) 10%, transparent)); }
   .mchip.mistake { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
   .mchip.turning { border-color: color-mix(in srgb, var(--muted) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--muted) 10%, transparent), color-mix(in srgb, var(--muted) 10%, transparent)); }
+
+  @media (pointer: coarse) {
+    .mchip { min-height: 44px; }
+    /* Kartenmarken: eine 44 px hohe Zeile, die Marke bleibt klein */
+    .plays { height: 44px; }
+    .play { top: 11px; }
+    .play::after { content: ''; position: absolute; inset: -12px -2px; } /* 44 px hoch; breiter verdeckte den Nachbarzug */
+    /* Punkte: nur gut 24 px, sie liegen so dicht, dass größere Flächen benachbarte Züge verdecken */
+    .dot::after { inset: -10px; }
+  }
 </style>

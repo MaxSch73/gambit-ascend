@@ -232,9 +232,10 @@ async function p2p(room: string, deps: P2PDeps): Promise<Net> {
       for (const unsub of unsubs.splice(0)) {
         try { unsub(); } catch { /* ignore */ }
       }
-      actions.clear();
       await r.leave().catch(() => {});
       if (closed) return;
+      // Erst jetzt: Ein Senden während des Verlassens bände die Aktion sonst wieder an den alten Raum
+      actions.clear();
       r = joinRoom({ ...P2P, turnConfig: servers }, room);
       wire();
     },

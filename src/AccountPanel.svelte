@@ -361,4 +361,8 @@
   .sent { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 8px 0 4px; }
   .sent p { margin: 0; line-height: 1.45; }
   .sent-ic { width: 44px; height: 44px; padding: 11px; box-sizing: border-box; border-radius: 50%; background: var(--ok); color: var(--on-ok); }
+  @media (pointer: coarse) {
+    .tabs button, .txt, .danger { min-height: 44px; }
+    .eye { width: 44px; height: 44px; }
+  }
 </style>

@@ -212,9 +212,11 @@ await check('TURN: nur service_role; ohne frischen Verbrauch, über der Grenze o
     await denied(role, uid, `select public.turn_store('x', now())`);
     await denied(role, uid, 'select public.turn_report(0)');
     await denied(role, uid, `select public.turn_revoked('x')`);
+    await denied(role, uid, 'select public.turn_limit_bytes()');
     for (const t of ['turn_state', 'turn_credentials', 'turn_clients']) await denied(role, uid, `select * from public.${t}`);
     await denied(role, uid, 'update public.turn_state set enabled = true');
   }
+  assert.equal((await as('service_role', null, 'select public.turn_limit_bytes()::text as x'))[0].x, '50000000000');
   assert.equal(await reserve('a'), 'stale', 'nie geprüft');
   assert.deepEqual(await report('0'), []);
   assert.equal(await reserve('a'), 'ok');

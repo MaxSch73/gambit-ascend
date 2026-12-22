@@ -781,7 +781,7 @@ const DE = {
   navLastTitle: 'Zum aktuellen Zug (Ende)',
 
   // Regelblatt & Einstellungen
-  rulesIntro: 'Es gelten die normalen Schachregeln mit Rochade, en passant und Umwandlung. Schachmatt gewinnt. Remis ist es bei Patt, ungenügendem Material, dreifacher Stellungswiederholung und nach der 50-Züge-Regel. Ungenügend ist König gegen König mit höchstens einem Läufer oder einem Springer ohne Wilden Sprung. Die 50 Züge beginnen nach Bauernzug, Schlagzug oder Held neu, nicht nach einem Champion-Einsatz ohne Schlag.',
+  rulesIntro: `Es gelten die normalen Schachregeln mit Rochade, en passant und Umwandlung. Schachmatt gewinnt. Remis ist es bei Patt, ungenügendem Material, dreifacher Stellungswiederholung und nach der 50-Züge-Regel. Ungenügend ist König gegen König mit höchstens einem Läufer oder einem Springer ohne die Evolution „${EVO_COPY.de.n!.name}“. Die 50 Züge beginnen nach Bauernzug, Schlagzug oder Held neu, nicht nach einem Champion-Einsatz ohne Schlag.`,
   rulesPick: 'Vor der Partie hat jeder bis zu drei Karten.',
   rulesHeadBasics: 'Grundregeln',
   rulesHeadCards: 'Die drei Karten',
@@ -1390,7 +1390,7 @@ const EN: Dict = {
   navLastTitle: 'Latest move (End)',
 
   // RulesDrawer & Settings
-  rulesIntro: 'Normal chess rules apply, with castling, en passant and promotion. Checkmate wins. Stalemate, insufficient material, threefold repetition and the fifty-move rule are draws. Insufficient material means King against King with at most one Bishop or one Knight without Wild Leap. The fifty-move count restarts after a pawn move, a capture or a Hero ability, not after a Champion ability without a capture.',
+  rulesIntro: `Normal chess rules apply, with castling, en passant and promotion. Checkmate wins. Stalemate, insufficient material, threefold repetition and the fifty-move rule are draws. Insufficient material means King against King with at most one Bishop or one Knight without the ${EVO_COPY.en.n!.name} Evolution. The fifty-move count restarts after a pawn move, a capture or a Hero ability, not after a Champion ability without a capture.`,
   rulesPick: 'Before the game, each player has up to three cards.',
   rulesHeadBasics: 'Basic rules',
   rulesHeadCards: 'The three cards',

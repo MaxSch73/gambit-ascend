@@ -269,6 +269,9 @@ test('Puls-Zähler zählt nur echte gestartete Partien, nicht Fortsetzen einer G
   assert.equal(a.v.game!.pulse, false);
   assert.equal(a.v.screen, 'replay');
   assert.equal(store.s.gamesStarted, 1);
+  assert.equal(a.v.game!.rulesHash, undefined);
+  a.match.openReplay({ w: W, b: B, names: { w: 'A', b: 'B' }, actions: [], states: [a.v.game!.s], h: 'alt', outdated: true }, 41);
+  assert.equal(a.v.game!.rulesHash, 'alt', 'zum Weiterteilen gemerkt');
 
   // Partie 2: Puls an; Partie 3: Puls aus
   a.match.startLocal(W, B, 'free', 'none', undefined, 50);
