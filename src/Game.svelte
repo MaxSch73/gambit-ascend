@@ -632,7 +632,7 @@
   /* Mobil/Hochformat: Gegnerleiste, Brett, eigene Leiste, Status/Fähigkeit, eigene Chips, Knöpfe, Züge: alles im ersten Bildschirm */
   .game {
     --oppH: 94px; --meH: 48px; --abH: 56px;
-    --bs: min(100vw, calc(100dvh - var(--bar) - var(--oppH) - var(--meH) - var(--abH) - 152px));
+    --bs: min(100vw, max(240px, 100dvh - var(--bar) - var(--oppH) - var(--meH) - var(--abH) - 152px));
     display: grid; justify-content: center; align-content: start; gap: 6px; padding: 6px 0 14px;
     min-height: calc(100dvh - var(--bar));
     grid-template-columns: var(--bs);
@@ -733,7 +733,7 @@
   @media (min-width: 640px) and (orientation: landscape) and (min-height: 520px) {
     .game {
       --side: clamp(270px, 34vw, 400px); --oppH: 102px; --meH: 50px; --abH: 60px;
-      --bs: min(calc(100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - var(--abH) - 30px), calc(100vw - var(--side) - 52px));
+      --bs: min(max(240px, 100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - var(--abH) - 30px), calc(100vw - var(--side) - 52px));
       gap: 10px 22px; padding: 16px; align-content: center;
       grid-template-columns: var(--bs) var(--side);
       grid-template-rows: auto auto auto auto;
@@ -760,7 +760,7 @@
   @media (min-width: 1100px) and (orientation: landscape) and (min-height: 520px) {
     .game:not(.focus) {
       --lcol: clamp(240px, 20vw, 360px);
-      --bs: min(calc(100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - var(--abH) - 30px), calc(100vw - var(--lcol) - var(--side) - 80px));
+      --bs: min(max(240px, 100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - var(--abH) - 30px), calc(100vw - var(--lcol) - var(--side) - 80px));
       grid-template-columns: var(--lcol) var(--bs) var(--side);
       grid-template-areas: 'cards opp side' 'cards board side' 'cards me side' 'cards abil side';
     }
@@ -795,7 +795,7 @@
   @media (min-width: 640px) and (orientation: landscape) and (max-height: 519px) {
     .game {
       --side: clamp(270px, 40vw, 420px); --oppH: 50px; --meH: 50px; --abH: 50px;
-      --bs: min(calc(100dvh - var(--bar) - 16px), calc(100vw - var(--side) - 40px));
+      --bs: min(max(240px, 100dvh - var(--bar) - 16px), calc(100vw - var(--side) - 40px));
       gap: 6px 14px; padding: 8px 12px; align-content: center;
       grid-template-columns: var(--bs) var(--side);
       grid-template-rows: auto minmax(0, 1fr) auto auto;
