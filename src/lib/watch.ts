@@ -7,6 +7,10 @@ import { cleanName } from './protocol.ts';
 
 export const WATCH_V = 1;
 const MAX_ACTIONS = 2000;
+/** Der Gastgeber sendet den Stand mindestens so oft, auch ohne Änderung. */
+export const BEAT_MS = 3000;
+/** So lange ohne Stand, und die Übertragung gilt als unterbrochen. */
+export const STALE_MS = 10_000;
 
 export type WatchClock = { ms: Record<Color, number>; active: Color; running: boolean };
 export type WatchPayload = {
@@ -14,6 +18,24 @@ export type WatchPayload = {
   p960?: number;
 };
 export type WatchView = { state: State; actions: Action[]; names: Record<Color, string>; tc: TimeControlId; format: GameFormat; clock: WatchClock | null };
+
+/** Uhr und Verbindungslage zum Zeitpunkt `now`, für einen Stand von `at`. Unterbrochen steht die Uhr; nach der Partie zählt das nicht mehr. */
+export function liveView(v: WatchView, at: number, now: number): { stale: boolean; clock: WatchClock | null } {
+  const stale = !v.state.result && now - at > STALE_MS;
+  const c = v.clock;
+  if (!c) return { stale, clock: null };
+  const ms = { ...c.ms };
+  if (c.running) ms[c.active] = Math.max(0, ms[c.active] - Math.min(now - at, STALE_MS));
+  return { stale, clock: { ms, active: c.active, running: c.running && !stale } };
+}
+
+/** Derselbe Stand wie zuvor behält seine Objekte, nur die Uhr ist neu: so springt beim Zuschauer nichts. */
+export function mergeView(prev: WatchView | null, next: WatchView): WatchView {
+  const rest = ({ clock: _, ...r }: WatchView) => JSON.stringify(r);
+  if (!prev || rest(prev) !== rest(next)) return next;
+  prev.clock = next.clock;
+  return prev;
+}
 
 /** Startzustand: derselbe wie bei Replays (replayStates in chess.ts). */
 export function makeWatchPayload(

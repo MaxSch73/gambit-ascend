@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { at, base, hostWhite, known, move, ok, section, square, watch } from '../smoke-lib.ts';
+import { at, base, hostWhite, known, move, ok, section, shot, square, watch } from '../smoke-lib.ts';
 
 // Online in zwei Tabs: Gastgeber öffnet Raum, Gast tritt per Link bei, Weiß zieht, Schwarz sieht den Zug
 await section('Online-Partie und Zuschauer', async () => {
@@ -44,5 +44,18 @@ await section('Online-Partie und Zuschauer', async () => {
     for (const [sq, occupied] of [['g1', true], ['f3', false]] as const) assert.equal((await square(p, sq).getAttribute('aria-label'))!.includes(','), occupied, 'Zuschauer darf nicht ziehen: ' + sq);
   }
   ok('Zuschauer: sieht Züge, kann nicht ziehen, Spieler sehen die Zahl');
+
+  // Vom Gastgeber kommt im Zuschauer-Kanal nichts mehr an (wie ein Handy im Hintergrund): Unterbrechung sichtbar, danach geht es weiter
+  const lost = watcher.getByText('Übertragung unterbrochen');
+  await host.evaluate(() => {
+    const send = BroadcastChannel.prototype.postMessage;
+    BroadcastChannel.prototype.postMessage = function (m) { if (!this.name.includes('-watch') || !(window as any).silent) send.call(this, m); };
+    (window as any).silent = true;
+  });
+  await lost.waitFor();
+  await shot(watcher, 'zuschauer-unterbrochen');
+  await host.evaluate(() => { (window as any).silent = false; });
+  await lost.waitFor({ state: 'detached' });
+  ok('Zuschauer: unterbrochene Übertragung sichtbar, danach wieder da');
   await ctx.close();
 });

@@ -1,0 +1,41 @@
+// Speicher-Adapter für core/rankedFlow.ts: die Datenbank als Objekt, für Tests des Ablaufs.
+import type { MatchRow, ProfileRow, RankedDb, RecordRow } from '../src/core/rankedFlow.ts';
+
+export function memoryDb(seed: { matches: MatchRow[]; profiles?: ProfileRow[] }) {
+  const data = {
+    matches: structuredClone(seed.matches) as (MatchRow & { result?: string; finished_at?: string })[],
+    profiles: structuredClone(seed.profiles ?? []) as ProfileRow[],
+    records: [] as (RecordRow & { match: string })[],
+    /** Ankunftszeit neuer Einträge (in der echten Datenbank `default now()`). */
+    now: 0,
+  };
+  const find = (id: string) => data.matches.find((m) => m.id === id);
+  const db: RankedDb = {
+    async match(id) { return structuredClone(find(id) ?? null); },
+    async activeMatches() { return structuredClone(data.matches.filter((m) => m.status === 'active')); },
+    async records(match) { return structuredClone(data.records.filter((r) => r.match === match)); },
+    async addRecords(match, records) {
+      for (const r of records) {
+        if (data.records.some((x) => x.match === match && x.ply === r.ply && x.kind === r.kind && x.by === r.by)) continue;
+        data.records.push({ match, ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? null, at: new Date(data.now).toISOString() });
+      }
+    },
+    async profiles(ids) { return structuredClone(data.profiles.filter((p) => ids.includes(p.id))); },
+    async setSeen(match, side, at) { find(match)![`seen_${side}`] = at; },
+    async setEquivocated(match, by) { find(match)!.equivocated = by; },
+    async abandon(match, at) {
+      const m = find(match)!;
+      if (m.status === 'active') Object.assign(m, { status: 'abandoned', finished_at: at });
+    },
+    async applyResult(r) {
+      const m = find(r.p_match)!;
+      const w = data.profiles.find((p) => p.id === m.white)!, b = data.profiles.find((p) => p.id === m.black)!;
+      if (w.games !== r.p_games_w || b.games !== r.p_games_b) return false;
+      Object.assign(w, { rating: r.p_rating_w, rd: r.p_rd_w, vol: r.p_vol_w, games: w.games + 1 });
+      Object.assign(b, { rating: r.p_rating_b, rd: r.p_rd_b, vol: r.p_vol_b, games: b.games + 1 });
+      Object.assign(m, { status: 'done', result: r.p_res });
+      return true;
+    },
+  };
+  return { db, data };
+}
