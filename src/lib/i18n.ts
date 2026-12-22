@@ -274,7 +274,9 @@ const DE = {
   settingsVibrate: 'Vibration bei Schlag und Schach',
   settingsFigurines: 'Figurinen in der Zugliste',
   settingsCardText: 'Kartentext in der Partie',
-  settingsFocus: 'Fokus-Modus in der Partie (Taste F)',
+  settingsFocus: 'Fokus-Modus in der Partie',
+  settingsFocusKey: 'Fokus-Modus mit der Taste F umschalten',
+  skipToContent: 'Zum Inhalt springen',
   achTitle: 'Erfolge',
   watchTag: 'Zuschauer',
   watchLeave: 'Zuschauen beenden',
@@ -891,7 +893,9 @@ const EN: Dict = {
   settingsVibrate: 'Vibration on captures and check',
   settingsFigurines: 'Figurines in the move list',
   settingsCardText: 'Card text during the game',
-  settingsFocus: 'Focus mode during the game (key F)',
+  settingsFocus: 'Focus mode during the game',
+  settingsFocusKey: 'Toggle focus mode with the F key',
+  skipToContent: 'Skip to content',
   achTitle: 'Achievements',
   watchTag: 'Spectator',
   watchLeave: 'Stop watching',
@@ -1564,6 +1568,10 @@ export const winsText = (name: string, lang: Lang) =>
 
 export const nameToMoveText = (name: string, lang: Lang) =>
   lang === 'de' ? `${name} ist am Zug` : `${name}’s turn`;
+
+/** Hauptüberschrift der Partie (nur für Screenreader sichtbar). */
+export const gameHeading = (white: string, black: string, lang: Lang) =>
+  lang === 'de' ? `Partie: ${white} gegen ${black}` : `Game: ${white} vs ${black}`;
 
 export const moveOfText = (cur: number, total: number, lang: Lang) =>
   lang === 'de' ? `Zug ${cur} von ${total}` : `Move ${cur} of ${total}`;

@@ -8,7 +8,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, lastActionKind,
-  squareLabel, squareAt, drawColor, toggleDrawing, previewDrawings, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, puzzleTitle, opponentAbility, otherGist, type Drawing,
+  squareLabel, squareAt, drawColor, toggleDrawing, previewDrawings, sameLoadout, moveAnnouncement, speakable, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, puzzleTitle, opponentAbility, otherGist, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -514,6 +514,14 @@ test('sameLoadout erkennt die Spiegelpartie', () => {
   assert.equal(sameLoadout(lo, { ...lo }), true);
   assert.equal(sameLoadout(lo, { ...lo, hero: 'r' }), false);
   assert.equal(sameLoadout(NONE, NONE), true);
+});
+
+test('Ansagen ohne Symbole: Fähigkeiten, Figurinen und Entwicklung werden zu Wörtern', () => {
+  assert.equal(moveAnnouncement(['♚ Monarch e1→e3'], 'b', false, 'en'), 'White: Monarch e1→e3');
+  assert.equal(moveAnnouncement(['★ Bollwerk h1'], 'b', false, 'de'), 'Weiß: Bollwerk h1');
+  assert.equal(speakable('♛ Kaiserin d1→d8', 'de'), 'Kaiserin d1→d8');
+  assert.equal(speakable('♞f3+ ⚡', 'de'), 'Sf3+, entwickelt');
+  assert.equal(speakable('e8=♛', 'en'), 'e8=Q');
 });
 
 test('moveAnnouncement: nennt die Seite, die gezogen hat, und das Partieende', () => {

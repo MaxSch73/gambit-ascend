@@ -6,6 +6,7 @@
     type GameReview,
   } from './lib/analysis';
   import Icon from './lib/Icon.svelte';
+  import { speakable } from './lib/ui';
   import { keyMomentLabel, t, type Lang } from './lib/i18n';
   import { prefs } from './lib/prefs.svelte';
 
@@ -53,6 +54,13 @@
   /** Gezeigter Zug: Einstufung und, falls anders gespielt, die bessere Alternative in SAN. */
   const insight = $derived(plyInsight(review, states, actions, activePly, prefs.figurines ? 'figurine' : lang, lang));
   const verdict = $derived(insight ? { mark: insight.mark, alt: insight.altSan } : null);
+  /** Ansage des gezeigten Zugs: wie sichtbar, aber ohne Figurinen und andere Symbole. */
+  const spoken = (ply: number) => `${moveNo(ply)} ${speakable(sans[ply - 1] ?? '', lang)}`;
+  const announcement = $derived(!verdict ? '' : [
+    spoken(activePly),
+    verdict.mark ? markText[verdict.mark] : d.anaGood,
+    verdict.mark && verdict.alt ? `${d.anaBest} ${speakable(verdict.alt, lang)}` : '',
+  ].filter(Boolean).join(', '));
 
   const moments = $derived(resolvedMoments(review, states).filter((m) => m.idx <= plies));
 
@@ -73,6 +81,7 @@
 </script>
 
 <section class="ana" aria-label={d.anaTitle}>
+  <p class="sr" aria-live="polite" aria-atomic="true">{announcement}</p>
   {#if running && !review}
     <p class="note">{d.analyzing}</p>
   {:else if review && n > 1}
@@ -97,7 +106,7 @@
       {#each dots as d (d.ply)}
         <button
           type="button" class="dot {d.m}" style="left: {(d.cx / W) * 100}%; top: {(d.cy / H) * 100}%"
-          aria-label="{moveNo(d.ply)} {sans[d.ply - 1]} {MARK_GLYPH[d.m]} {markText[d.m]}" onclick={() => onselect(d.ply)}
+          aria-label="{spoken(d.ply)} {markText[d.m]}" onclick={() => onselect(d.ply)}
         ></button>
       {/each}
       <span class="side top" aria-hidden="true">{d.white}</span>
@@ -111,7 +120,7 @@
     </div>
 
     {#if verdict}
-      <p class="verdict" aria-live="polite">
+      <p class="verdict" aria-hidden="true">
         <span class="tnum">{moveNo(activePly)} {sans[activePly - 1]}</span>
         {#if verdict.mark}
           <span class="tag {verdict.mark}">{MARK_GLYPH[verdict.mark]} {markText[verdict.mark]}</span>
@@ -127,7 +136,7 @@
         {#each plays as p (p.ply)}
           <button
             type="button" class="play {p.kind} {p.color}" style="left: {(x(p.ply) / W) * 100}%" onclick={() => onselect(p.ply)}
-            aria-label="{moveNo(p.ply)} {sans[p.ply - 1]} · {p.color === 'w' ? d.white : d.black} · {cardName[p.kind]}" title={cardName[p.kind]}
+            aria-label="{spoken(p.ply)} · {p.color === 'w' ? d.white : d.black} · {cardName[p.kind]}" title={cardName[p.kind]}
           >{#if p.kind === 'hero'}<Icon name="diamond" />{:else if p.kind === 'champ'}<Icon name="crown" />{:else}<span aria-hidden="true">⚡</span>{/if}</button>
         {/each}
       </div>

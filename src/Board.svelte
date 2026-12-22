@@ -468,8 +468,8 @@
         onkeydown={(e) => sqKey(e, sq)}
         onclick={(e) => e.detail === 0 && press(sq)}
       >
-        {#if col(sq) === 0}<span class="coord rank">{rankOf(sq) + 1}</span>{/if}
-        {#if row(sq) === 7}<span class="coord file">{'abcdefgh'[fileOf(sq)]}</span>{/if}
+        {#if col(sq) === 0}<span class="coord rank" aria-hidden="true" data-c={rankOf(sq) + 1}></span>{/if}
+        {#if row(sq) === 7}<span class="coord file" aria-hidden="true" data-c={'abcdefgh'[fileOf(sq)]}></span>{/if}
       </button>
     {/each}
   </div>
@@ -637,6 +637,8 @@
   .sq.spot-hero { box-shadow: inset 0 0 0 max(3px, .7cqw) var(--hero); }
   .sq.spot-champ { box-shadow: inset 0 0 0 max(3px, .7cqw) var(--champ); }
   .sq.light .coord { color: var(--coord-light, var(--sq-dark)); }
+  /* Als Pseudo-Inhalt: sonst gilt die Koordinate als sichtbare Beschriftung des Felds, die sein Name (aria-label) wiederholen müsste */
+  .coord::after { content: attr(data-c); }
   .coord.rank { bottom: 3%; left: 4.5%; }
   .coord.file { bottom: 3%; right: 4.5%; }
 

@@ -344,7 +344,19 @@ export function moveAnnouncement(sans: readonly string[], turn: Color, over: boo
   const tr = t(lang);
   const last = sans[sans.length - 1];
   if (!last) return over ? tr.gameOver : '';
-  return `${turn === 'w' ? tr.black : tr.white}: ${last}${over ? '. ' + tr.gameOver : ''}`;
+  return `${turn === 'w' ? tr.black : tr.white}: ${speakable(last, lang)}${over ? '. ' + tr.gameOver : ''}`;
+}
+
+const SPOKEN_PIECE: Record<string, { de: string; en: string }> = {
+  '♞': { de: 'S', en: 'N' }, '♝': { de: 'L', en: 'B' }, '♜': { de: 'T', en: 'R' }, '♛': { de: 'D', en: 'Q' }, '♚': { de: 'K', en: 'K' },
+};
+
+/** Zugtext für Screenreader: ohne Symbole. Das Zeichen vor dem Kartennamen fällt weg, Figurinen werden Buchstaben, ⚡ wird ein Wort. */
+export function speakable(text: string, lang: Lang): string {
+  return text
+    .replace(/^[★♚♛] /, '')
+    .replace(/[♞♝♜♛♚]/g, (f) => SPOKEN_PIECE[f][lang])
+    .replace(' ⚡', lang === 'de' ? ', entwickelt' : ', evolved');
 }
 
 type MoveAction = Extract<Action, { t: 'move' }>;

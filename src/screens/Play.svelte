@@ -5,7 +5,7 @@
   import Game, { type ClockView, type DrawControl, type EmoteControl } from '../Game.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import FeedbackLink from '../lib/FeedbackLink.svelte';
-  import { achCopy, botLevelName, botStrength, champCopy, evoCopy, formatName, formatResultReason, heroCopy, t, timeControlName, winsText } from '../lib/i18n';
+  import { achCopy, botLevelName, botStrength, champCopy, evoCopy, formatName, formatResultReason, gameHeading, heroCopy, t, timeControlName, winsText } from '../lib/i18n';
   import { abandonRemaining, clockRemaining } from '../lib/clock';
   import { botById } from '../lib/bots';
   import { newGame, other, replayStates } from '../core/chess';
@@ -111,7 +111,7 @@
     });
 </script>
 
-<h1 class="sr">Gambit Ascend</h1>
+<h1 class="sr">{gameHeading(app.gameNames.w, app.gameNames.b, prefs.lang)}</h1>
 <!-- App.svelte zeigt Play nur mit Partie; die Prüfung hier engt den Typ ein -->
 {#if app.game}
 <Game
@@ -178,7 +178,7 @@
     {#if resultCards && !first}
       {@const { lo, st } = resultCards}
       <table class="card-stats">
-        <thead><tr><th></th><th>{app.gameNames.w}</th><th>{app.gameNames.b}</th></tr></thead>
+        <thead><tr><td></td><th>{app.gameNames.w}</th><th>{app.gameNames.b}</th></tr></thead>
         <tbody>
           <tr><th>{tr.slotEvo}</th>{#each ['w', 'b'] as const as c}<td>{lo[c].evo ? `${evoCopy(lo[c].evo!, prefs.lang)!.name}: ${st[c].evoMoves}×` : '–'}</td>{/each}</tr>
           <tr><th>{tr.slotHero}</th>{#each ['w', 'b'] as const as c}<td>{lo[c].hero ? `${heroCopy(lo[c].hero!, prefs.lang)!.name}: ${st[c].heroPly === null ? tr.cardUnused : `${tr.cardMove} ${Math.floor(st[c].heroPly! / 2) + 1}`}` : '–'}</td>{/each}</tr>
