@@ -1,9 +1,9 @@
 // Reine, lesende Helfer für die Oberfläche. Kein DOM, damit sie testbar bleiben.
 import {
-  EVOS, evolved, fileOf, heroTargets, inCheck, isFrozen, legalActions, other, rankOf,
+  EVOS, evolved, fileOf, heroTargets, inCheck, isFrozen, legalActions, other, rankOf, sqName,
   type Action, type Color, type Kind, type Piece, type State,
 } from '../core/chess.ts';
-import { champCopy, hintChampWaitText, hintKingOnlyText, t, type DictKey, type Lang } from './i18n.ts';
+import { champCopy, pieceWithColor, squareStateText, hintChampWaitText, hintKingOnlyText, t, type DictKey, type Lang } from './i18n.ts';
 import type { PuzzleMode } from './route.ts';
 
 /** Anzahl eigener Züge von c, die ab Halbzug `ply` noch vor Halbzug `until` liegen. */
@@ -53,6 +53,26 @@ export function pieceStatus(s: State, p: Piece): PieceStatus {
   }
   if (p.k === 'q' && s.ply < s.queenLimit[p.c]) out.kingOnly = ownTurnsUntil(s.ply, s.queenLimit[p.c], p.c);
   return out;
+}
+
+/** Name eines Felds für Screenreader: Figur samt allem, was Sehende an ihr erkennen, zuletzt „Zug möglich“. */
+export function squareLabel(s: State, sq: number, lang: Lang, target: boolean): string {
+  const p = s.board[sq];
+  const parts = [sqName(sq)];
+  if (p) {
+    const st = pieceStatus(s, p);
+    const tx = squareStateText(lang);
+    parts.push(pieceWithColor(p.c, p.k, lang));
+    if (st.evo) parts.push(st.evo.full ? tx.evolved : tx.charge(st.evo.charge, st.evo.need));
+    if (st.hero) parts.push(tx.hero);
+    if (st.champ) parts.push(tx.champ(st.champ.wait));
+    if (st.shield) parts.push(tx.shield(st.shield));
+    if (st.frozen) parts.push(tx.frozen(st.frozen));
+    if (st.kingOnly) parts.push(tx.kingOnly(st.kingOnly));
+    if (p.k === 'k' && p.c === s.turn && inCheck(s, s.turn)) parts.push(tx.check);
+  }
+  if (target) parts.push(t(lang).sqTarget);
+  return parts.join(', ');
 }
 
 export type MoveIcon = 'hero' | 'champ' | null;
