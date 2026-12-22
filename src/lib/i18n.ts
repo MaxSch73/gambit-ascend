@@ -144,6 +144,11 @@ const ACH_COPY: Record<Lang, Record<AchId, { name: string; desc: string }>> = {
 };
 export const campaignUnlockText = (n: number, lang: Lang) => t(lang).campaignUnlock.replace('{n}', String(n));
 export const campaignMoreText = (n: number, lang: Lang) => t(lang).campaignMore.replace('{n}', String(n));
+export const leaderboardRuleText = (min: number, lang: Lang) => t(lang).leaderboardRule.replace('{min}', String(min));
+/** Eigener Stand zur Bedingung der Rangliste: `n` verschiedene Gegner von `min`. */
+export const leaderboardOwnText = (n: number, min: number, provisional: boolean, lang: Lang) =>
+  n < min ? t(lang).leaderboardOwnCount.replace('{n}', String(n)).replace('{min}', String(min))
+    : t(lang)[provisional ? 'leaderboardOwnProvisional' : 'leaderboardOwnOk'];
 export const watchersText = (n: number, lang: Lang) => (n === 1 ? t(lang).watchersOne : `${n} ${t(lang).watchersMany}`);
 export const achCopy = (id: AchId, lang: Lang) => ACH_COPY[lang][id];
 const REWARD_NAMES: Record<Lang, Record<RewardId, string>> = {
@@ -534,7 +539,11 @@ const DE = {
   leaderboardTitle: 'Rangliste',
   onlineScore: 'Online-Wertung',
   metaDescription: 'Gambit Ascend: Schach mit Evolutionen, Helden und Champions. Lokal oder online gegeneinander.',
-  leaderboardEmpty: 'Noch keine gewerteten Partien.',
+  leaderboardEmpty: 'Noch erfüllt niemand die Bedingung.',
+  leaderboardRule: 'In der Rangliste steht, wer gewertet gegen mindestens {min} verschiedene Gegner gespielt hat und keine vorläufige Wertung mehr hat. Gelöschte Konten zählen zusammen als ein Gegner.',
+  leaderboardOwnCount: 'Dein Stand: {n} von {min} verschiedenen Gegnern.',
+  leaderboardOwnProvisional: 'Du hast genug verschiedene Gegner, deine Wertung ist noch vorläufig.',
+  leaderboardOwnOk: 'Du erfüllst die Bedingung.',
   leaderboardError: 'Die Rangliste konnte nicht geladen werden. Prüfe deine Verbindung.',
   rankedPaused: 'Gewertete Partien und Rangliste werden gerade überarbeitet und kommen zurück.',
   statsTitle: 'Statistik',
@@ -1147,7 +1156,11 @@ const EN: Dict = {
   leaderboardTitle: 'Leaderboard',
   onlineScore: 'Online score',
   metaDescription: 'Gambit Ascend: chess with evolutions, heroes and champions. Play locally or online.',
-  leaderboardEmpty: 'No rated games yet.',
+  leaderboardEmpty: 'Nobody meets this yet.',
+  leaderboardRule: 'The leaderboard lists players who have played rated games against at least {min} different opponents and whose online score is no longer provisional. Deleted accounts count together as one opponent.',
+  leaderboardOwnCount: 'Your count: {n} of {min} different opponents.',
+  leaderboardOwnProvisional: 'You have enough different opponents, your online score is still provisional.',
+  leaderboardOwnOk: 'You meet this.',
   leaderboardError: 'The leaderboard could not be loaded. Check your connection.',
   rankedPaused: 'Rated games and the leaderboard are being reworked and will be back.',
   statsTitle: 'Statistics',

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { needs, satisfied } from '../scripts/schema-check.ts';
-import { RANKED_OPEN } from '../src/lib/rankedOpen.ts';
+import { LEADERBOARD_OPPONENTS, RANKED_OPEN } from '../src/lib/rankedOpen.ts';
 
 // ponytail: Nachbau nur dessen, was schema.sql von Supabase braucht (Rollen, auth, Standardrechte, cron).
 // pg_cron/pg_net gibt es in PGlite nicht: die create-extension-Zeilen fallen weg, cron.schedule ist ein Stub.
@@ -269,6 +269,38 @@ await check('Fehlertypen: bei voller Liste ersetzt ein neuer den seltensten und 
   assert.equal(await n('RangeError: oft'), 12, 'häufiger Typ bleibt');
   assert.equal((await rows(today)).length, 200, 'Liste wächst nicht');
   assert.deepEqual(await rows(`not (${today})`), others, 'andere Ereignisse und Tage unberührt');
+});
+
+await check('Rangliste erst ab genug verschiedenen Gegnern; gelöschte zählen zusammen als einer', async () => {
+  const uid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const P = uid(700), min = LEADERBOARD_OPPONENTS;
+  for (let i = 700; i <= 700 + min; i++) await db.exec(`insert into auth.users (id) values ('${uid(i)}')`);
+  const game = (opp: string, status = 'done', rated: number | null = 1200) => db.exec(`insert into public.matches (white, black, room, tc, format, status, rating_w, rating_b)
+    values ('${opp}', '${P}', 'liste', '5+0', 'mirror', '${status}', ${rated}, ${rated})`);
+  const listed = async () => (await as('anon', null, `select 1 from public.leaderboard(100) where id = '${P}'`)).length === 1;
+  const mine = async () => (await as('authenticated', P, 'select public.my_opponent_count() as n'))[0].n;
+  await db.exec(`update public.profiles set rd = 60, games = 20 where id = '${P}'`);
+  for (let i = 1; i < min; i++) { await game(uid(700 + i)); await game(uid(700 + i)); }
+  // zählt nicht: ohne Wertung verbucht (Grenze je Paarung), abgebrochen, laufend
+  const tenth = uid(700 + min);
+  await game(tenth, 'done', null);
+  await game(tenth, 'abandoned', null);
+  await game(tenth, 'active', null);
+  assert.equal(await mine(), min - 1);
+  assert.equal(await listed(), false);
+  const [{ id }] = (await db.query<{ id: string }>(`select id from public.matches where room = 'liste' and status = 'active'`)).rows;
+  await as('service_role', null, `select public.apply_result('${id}', 'w', 1210, 60, 0.06, 0, 1200, 60, 0.06, 20)`);
+  assert.equal(await mine(), min);
+  assert.equal(await listed(), true);
+  await db.exec(`delete from auth.users where id = '${uid(701)}'`);
+  assert.equal(await mine(), min, 'ein gelöschter Gegner zählt weiter');
+  assert.equal(await listed(), true);
+  await db.exec(`delete from auth.users where id = '${uid(702)}'`);
+  assert.equal(await mine(), min - 1, 'mehrere gelöschte zählen zusammen als einer');
+  assert.equal(await listed(), false);
+  await denied('anon', null, 'select public.my_opponent_count()');
+  for (const [role, user] of [['anon', null], ['authenticated', P]] as const) await denied(role, user, `select public.opponent_count('${P}')`);
+  await db.exec(`delete from public.matches where room = 'liste'`);
 });
 
 await check('Katalogprobe: keine Schreibrechte auf Tabellen in public außer profiles.name', async () => {

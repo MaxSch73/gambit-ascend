@@ -28,7 +28,7 @@ declare
   name_a text := 'P' || substr(md5(a::text), 1, 12);
   c uuid := gen_random_uuid(); laufend uuid := gen_random_uuid(); vierte uuid := gen_random_uuid(); schluessel text := repeat('A', 80);
   offen uuid := gen_random_uuid(); fertig uuid := gen_random_uuid(); abgebrochen uuid := gen_random_uuid();
-  t text; r text; n int;
+  t text; r text; n int; c2 uuid;
 begin
   -- Registrierung und Namensregel
   insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
@@ -138,6 +138,23 @@ begin
     (vierte, a, b, 'probe', '5+0', 'mirror', 'active', null, null, null);
   perform pg_temp.soll('4. Partie der Paarung', pg_temp.als('service_role', null, format($q$select public.apply_result(%L, 'w', 1300, 200, 0.06, 1, 1100, 200, 0.06, 1)$q$, vierte)), '^ok 1$');
   perform pg_temp.soll('4. Partie zählt nicht', (select p.games || ' ' || p.rating || ' ' || p.rd || ' ' || m.delta_w || ' ' || m.status from public.profiles p, public.matches m where p.id = b and m.id = vierte), '^1 1190 300 0 done$');
+  perform pg_temp.soll('Ohne Wertung verbucht', (select (rating_w is null)::text from public.matches where id = vierte), '^true$');
+  -- Rangliste erst ab 10 verschiedenen Gegnern (bisher zählt nur b); gelöschte zählen zusammen als einer
+  update public.profiles set rating = 9999, rd = 100 where id = a;
+  for i in 1..9 loop
+    c2 := gen_random_uuid();
+    insert into auth.users (id, email) values (c2, c2 || '@example.com');
+    if i = 9 then
+      perform pg_temp.soll('Rangliste mit 9 Gegnern', pg_temp.als('anon', null, format('select 1 from public.leaderboard(100) where id = %L', a)), '^ok 0$');
+    end if;
+    insert into public.matches (white, black, room, tc, format, status, rating_w, rating_b) values (a, c2, 'probe', '5+0', 'mirror', 'done', 1200, 1200);
+  end loop;
+  perform pg_temp.soll('Eigener Stand', public.opponent_count(a)::text, '^10$');
+  perform pg_temp.soll('Eigener Stand lesbar', pg_temp.als('authenticated', a, 'select public.my_opponent_count()'), '^ok 1$');
+  foreach r in array array['anon', 'authenticated'] loop
+    perform pg_temp.soll(r || ': fremder Stand', pg_temp.als(r, c, format('select public.opponent_count(%L)', a)), 'permission denied');
+  end loop;
+  perform pg_temp.soll('anon: eigener Stand', pg_temp.als('anon', null, 'select public.my_opponent_count()'), 'permission denied');
   update public.profiles set rating = 9999, rd = 111 where id = a;
   perform pg_temp.soll('Rangliste ohne Vorläufige', pg_temp.als('anon', null, format('select 1 from public.leaderboard(100) where id = %L', a)), '^ok 0$');
   update public.profiles set rd = 110 where id = a;
@@ -146,6 +163,7 @@ begin
   -- Konto löschen
   perform pg_temp.soll('Konto löschen', pg_temp.als('authenticated', b, 'select public.delete_account()'), '^ok 1$');
   perform pg_temp.soll('Laufende Partie endet mit dem Konto', (select status from public.matches where id = laufend), '^abandoned$');
+  perform pg_temp.soll('Gelöschter Gegner zählt weiter', public.opponent_count(a)::text, '^10$');
   perform pg_temp.soll('Gelöschtes Konto', (select count(*)::text from public.profiles where id = b), '^0$');
   perform pg_temp.soll('Partie bleibt anonym', (select (white = a) || ' ' || (black is null) || ' ' || result from public.matches where id = offen), '^true true w$');
 
