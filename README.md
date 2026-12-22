@@ -54,6 +54,10 @@ npm run build             # Produktions-Build nach dist/
 
 Jeder Push auf `main` baut und veröffentlicht über `.github/workflows/deploy.yml` auf GitHub Pages.
 
+## Lizenz
+
+Der eigene Code steht unter der GNU Affero General Public License, Version 3 oder später (`AGPL-3.0-or-later`, voller Text in `LICENSE`). Kurz: Du darfst ihn nutzen, ändern und weitergeben. Wer eine geänderte Fassung weitergibt oder als Website betreibt, muss deren Quellcode unter derselben Lizenz anbieten. Warum diese Lizenz: `docs/adr/0003-agpl-lizenz.md`. Fremde Bestandteile behalten ihre eigene Lizenz, siehe Credits.
+
 ## Credits
 
 - Figuren (Lizenz je Set in `src/assets/pieces/<set>/LICENSE`):

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { build } from 'vite';
+import { REPO_URL } from '../src/lib/feedback.ts';
 
 const read = (path: string): string => readFileSync(new URL('../' + path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
@@ -39,5 +40,14 @@ for (const page of ['impressum.html', 'imprint.html']) assert.ok(read(page).incl
 const families = [...read('src/app.css').matchAll(/@font-face \{ font-family: '([^']+)';[^}]*url\(/g)].map((m) => m[1]!.replace(/ Variable$/, ''));
 assert.ok(families.length > 0);
 for (const family of families) assert.ok(read('README.md').includes(family), 'README nennt die Schrift ' + family + ' nicht');
+
+// Eigene Lizenz: LICENSE, Paketangaben, README und Impressum nennen dieselbe; Impressum und Startseite verlinken den Quellcode
+const OWN = 'AGPL-3.0-or-later';
+assert.match(read('LICENSE'), /^\s*GNU AFFERO GENERAL PUBLIC LICENSE\n\s*Version 3,/, 'LICENSE enthält nicht den AGPL-Text');
+assert.equal(JSON.parse(read('package.json')).license, OWN, 'package.json');
+assert.equal(JSON.parse(read('package-lock.json')).packages[''].license, OWN, 'package-lock.json');
+for (const page of ['README.md', 'impressum.html', 'imprint.html']) assert.ok(read(page).includes(OWN), page + ' nennt ' + OWN + ' nicht');
+for (const page of ['impressum.html', 'imprint.html']) assert.ok(read(page).includes(`href="${REPO_URL}"`), page + ' verlinkt den Quellcode nicht');
+assert.ok(read('src/screens/Home.svelte').includes('href={REPO_URL}'), 'Startseite verlinkt den Quellcode nicht');
 
 console.log('Lizenzen: alle Prüfungen bestanden');
