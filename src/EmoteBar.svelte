@@ -185,7 +185,7 @@
     display: grid; gap: 8px;
   }
 
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 5px; }
   .item {
     display: flex; align-items: center; gap: 7px; text-align: left;
     padding: 7px 8px; border-radius: var(--r-s); border: 1px solid var(--line);
@@ -214,5 +214,10 @@
   .sw:hover { background: var(--panel-2); }
   .sw[aria-checked='true'] {
     background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600;
+  }
+  @media (pointer: coarse) {
+    .btn { height: auto; min-height: 44px; }
+    .item, .sw { min-height: 44px; }
+    .sw { height: auto; min-width: 44px; }
   }
 </style>

@@ -510,7 +510,7 @@ const DE = {
   campaignPlay: 'Spielen',
   campaignReplay: 'Nochmal',
   campaignLocked: 'Gesperrt',
-  campaignUnlock: 'Gewinne Kapitel {n}, um es freizuschalten.',
+  campaignUnlock: 'Gewinne Kapitel {n}, um das nächste freizuschalten.',
   campaignMore: '+{n} weitere Kapitel',
   campaignNext: 'Nächstes Kapitel',
   campaignRetry: 'Kapitel nochmal',
@@ -758,6 +758,8 @@ const DE = {
   heroAvailStatus: 'Noch einmal einsetzbar, statt eines Zugs',
   chipReady: 'bereit',
   abilBarAria: 'Deine Fähigkeiten',
+  abilBarWatchAria: 'Fähigkeiten',
+  draftYou: 'du',
   abilUse: '{name} einsetzen',
   abilArmed: 'Ziel auf dem Brett wählen',
   abilHere: 'Jetzt mit der gewählten Figur',
@@ -1127,7 +1129,7 @@ const EN: Dict = {
   campaignPlay: 'Play',
   campaignReplay: 'Replay',
   campaignLocked: 'Locked',
-  campaignUnlock: 'Win chapter {n} to unlock it.',
+  campaignUnlock: 'Win chapter {n} to unlock the next one.',
   campaignMore: '+{n} more chapters',
   campaignNext: 'Next chapter',
   campaignRetry: 'Retry chapter',
@@ -1375,6 +1377,8 @@ const EN: Dict = {
   heroAvailStatus: 'Can be used once, instead of a move',
   chipReady: 'ready',
   abilBarAria: 'Your abilities',
+  abilBarWatchAria: 'Abilities',
+  draftYou: 'you',
   abilUse: 'Use {name}',
   abilArmed: 'Choose the target on the board',
   abilHere: 'Now, with the selected piece',
@@ -1561,6 +1565,10 @@ export const forfeitCountdownText = (seconds: number, lang: Lang) =>
 
 export const winsText = (name: string, lang: Lang) =>
   lang === 'de' ? `${name} gewinnt` : `${name} wins`;
+
+/** Überschrift des Ergebnisses; `me` ist die eigene Seite (null: zu zweit am Gerät oder Zuschauer). */
+export const resultTitle = (winner: Color | null, me: Color | null, names: Record<Color, string>, lang: Lang) =>
+  !winner ? t(lang).draw : winner === me ? (lang === 'de' ? 'Du gewinnst' : 'You win') : winsText(names[winner], lang);
 
 export const nameToMoveText = (name: string, lang: Lang) =>
   lang === 'de' ? `${name} ist am Zug` : `${name}’s turn`;

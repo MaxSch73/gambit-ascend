@@ -48,6 +48,8 @@
       padding-bottom: env(safe-area-inset-bottom); backdrop-filter: blur(8px);
     }
     .tabs > a, .tabs :global(.nm) { flex: 1; }
+    /* Menüs am Bildschirmrand ausrichten statt an ihrer Taste, sonst ragt das mittlere links hinaus */
+    .tabs :global(.nm) { position: static; }
     .tabs > a, .tabs :global(.nm-btn) {
       min-height: 60px; display: grid; justify-items: center; align-content: center; gap: 2px; text-decoration: none; font-size: var(--fs-12); color: var(--muted);
       width: 100%; border-radius: 0; padding: 0;
@@ -55,9 +57,10 @@
     .tabs > a[aria-current='page'], .tabs :global(.nm.cur .nm-btn) { color: var(--evo-hi); }
     .tabs > a:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: -4px; }
     .ico { width: 22px; height: 22px; display: block; }
-    .tabs :global(.menu) { top: auto; bottom: calc(100% + 8px); left: auto; right: 8px; width: min(280px, calc(100vw - 16px)); }
+    .tabs :global(.menu) { top: auto; bottom: calc(100% + 8px); left: auto; right: 8px; width: min(280px, calc(100vw - 16px)); max-height: calc(100dvh - 80px); overflow: auto; }
     .m { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 10px 12px; border-radius: var(--r-m); cursor: pointer; font-weight: 600; font-size: var(--fs-15); color: var(--ink); }
     .m:hover, .m:focus-visible { background: var(--panel-2); }
     .m:focus-visible { box-shadow: inset 0 0 0 2px var(--evo-hi); }
   }
+  @media (pointer: coarse) { .m { min-height: 44px; align-content: center; } }
 </style>

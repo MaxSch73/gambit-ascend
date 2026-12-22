@@ -126,6 +126,8 @@
             <span class="side-name">{names[side]}</span>
             {#if names[side] !== (side === 'w' ? tr.white : tr.black)}
               <span class="side-col">{side === 'w' ? tr.white : tr.black}</span>
+            {:else if side === myColor}
+              <span class="side-col">{tr.draftYou}</span>
             {/if}
           </div>
           <div class="side-slots">
@@ -394,4 +396,7 @@
     .col-head { display: none; }
     .rule { min-height: 0; margin-top: 0; }
   }
+  @media (pointer: coarse) { .tab, .btn-ghost.btn-sm { min-height: 44px; } }
+  /* Große Schrift: die Reiter stehen untereinander (wie in Picker.svelte) */
+  @container (max-width: 17rem) { .tabs { grid-template-columns: minmax(0, 1fr); } }
 </style>

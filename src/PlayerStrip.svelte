@@ -125,9 +125,9 @@
   .adv { font-size: var(--fs-12); font-weight: 600; color: var(--ink); }
 
   .react {
-    font-size: var(--fs-12); line-height: 1.5; padding: 0 8px; border-radius: var(--r-pill); white-space: nowrap;
+    font-size: var(--fs-12); line-height: 1.5; padding: 0 8px; border-radius: var(--r-pill);
     color: var(--ink); background: var(--panel-2); border: 1px solid var(--line);
-    max-width: 140px; overflow: hidden; text-overflow: ellipsis;
+    max-width: 8.75rem;
     animation: react-fade var(--dur-hold) var(--ease) forwards;
   }
   @keyframes react-fade { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
@@ -147,7 +147,9 @@
     .strip { padding: 4px 8px; gap: 6px 8px; }
     .think { height: 14px; padding: 0 5px; }
     .name { font-size: var(--fs-15); }
-    .react { max-width: 90px; }
+    .react { max-width: 5.625rem; }
     .clock { font-size: var(--fs-14); padding: 5px 6px; min-width: 52px; }
   }
+  /* Große Schrift (em folgt der Browser-Schrift): Die Teile neben dem Namen rücken darunter */
+  @media (max-width: 18em) { .who { flex-wrap: wrap; } }
 </style>

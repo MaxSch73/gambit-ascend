@@ -21,6 +21,7 @@
     champHere,
     aimText,
     pulse = false,
+    readonly = false,
     onuse,
     onhere,
     oncancel,
@@ -38,6 +39,8 @@
     champHere: boolean;
     aimText: string;
     pulse?: boolean;
+    /** Zuschauer, Replay, Partieende: neutrale Zustände ohne Anrede. */
+    readonly?: boolean;
     /** „Einsetzen“ ohne gewählte Figur. */
     onuse: (slot: 'hero' | 'champ') => void;
     /** „Einsetzen“ mit der gewählten Figur. */
@@ -76,13 +79,13 @@
     if (st === 'here') return tr.abilHere;
     if (card.off) return tr.chipUsed;
     if (card.slot === 'champ' && !card.on) return card.short; // „in 3 Zügen“
-    if (!canAct) return tr.abilNotYourTurn;
+    if (!canAct) return readonly ? card.short : tr.abilNotYourTurn;
     return st === 'ready' ? tr.abilInsteadMove : tr.abilNoTarget;
   }
 </script>
 
 {#if cards.length}
-  <div class="bar" role="group" aria-label="{tr.abilBarAria}: {name}">
+  <div class="bar" role="group" aria-label="{readonly ? tr.abilBarWatchAria : tr.abilBarAria}: {name}">
     {#each cards as card (card.slot)}
       {@const st = stateOf(card)}
       {#if card.slot === 'evo'}
@@ -155,7 +158,7 @@
   .tile.champ { --c: var(--champ); --hi: var(--champ-hi); --f: var(--on-mech); }
   .hd { display: flex; align-items: center; gap: 6px; min-width: 0; }
   /* Namen und Status werden nie gekürzt: sie brechen um, die Kachel wächst mit */
-  .hd b { font: 700 var(--fs-15)/1.2 var(--ui); min-width: 0; overflow-wrap: anywhere; }
+  .hd b { font: 700 var(--fs-15)/1.2 var(--ui); min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
   .ic { width: 14px; height: 14px; flex: none; color: var(--hi); }
   .tile.champ .ic { --icon-rim: var(--champ-hi); }
   .sb { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; font-size: var(--fs-13); line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
@@ -226,5 +229,11 @@
   @container (max-width: 383px) {
     .seg { display: none; }
     .hd b { font-size: var(--fs-12); }
+  }
+  /* Große Schrift (em folgt der Browser-Schrift): Kacheln untereinander, damit Namen nicht mitten im Wort brechen */
+  @media (max-width: 18em) {
+    .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 5px; }
+    .bar > .tile { grid-column: 1; }
+    .bar > .more { grid-column: 2; grid-row: 1 / span 3; }
   }
 </style>

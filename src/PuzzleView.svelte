@@ -812,5 +812,8 @@
     .board-col > :global(.board) { grid-column: 1; grid-row: 1 / -1; width: var(--bs); }
     .side { grid-column: 2; }
   }
-  @media (pointer: coarse) and (min-height: 520px) { .btn, .btn.sm { min-height: 44px; } }
+  @media (pointer: coarse) { .btn, .btn.sm, .strip .pill { min-height: 44px; } }
+  /* Große Schrift: Spalte und Rush-Leiste brechen um */
+  .board-col { grid-template-columns: minmax(0, 1fr); }
+  .rush-bar { flex-wrap: wrap; }
 </style>

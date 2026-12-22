@@ -166,4 +166,13 @@
     .nb.desk { display: none; }
     .nb { flex: none; width: 32px; height: 100%; }
   }
+  @media (pointer: coarse) {
+    .nb { width: 44px; height: 44px; }
+    .mv { min-height: 44px; min-width: 44px; }
+  }
+  /* Das Band wächst mit seinen 44 px hohen Tasten */
+  @media (pointer: coarse) and (max-width: 639px), (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (orientation: landscape) and (max-height: 519px) {
+    .movelist { height: 46px; flex: none; }
+    .nb { height: 100%; }
+  }
 </style>

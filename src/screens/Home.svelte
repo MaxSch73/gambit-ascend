@@ -15,7 +15,8 @@
   import { CHAPTERS } from '../lib/campaign';
   import { TIME_CONTROLS } from '../lib/clock';
   import { readReturning, skipOnboarding } from '../lib/onboarding.svelte';
-  import { dailyStatus } from '../lib/progress';
+  import { dailyStatus, readGamesStarted } from '../lib/progress';
+  import { isFirstGame } from '../lib/onboarding';
   import { app } from '../lib/session.svelte';
   import { continueSaved, quickStartBot, removeSavedGame, startFirstGame, storedGame } from '../lib/play.svelte';
   import { continueRanked } from '../lib/ranked.svelte';
@@ -44,8 +45,10 @@
     !saved ? '' : saved.campaign !== undefined ? tr.modeCampaignTitle + ' · ' + tr.againChapter + ' ' + (saved.campaign + 1)
       : saved.bot?.id ? tr.againRematchVs + ' ' + botById(saved.bot.id).name : tr.modeLocalTitle,
   );
+  // Erste Partie: Format und Karten standen fest, „Freie Wahl“ wäre gelogen
+  const noChoice = saved?.format === 'free' && isFirstGame(readGamesStarted());
   const savedSub = $derived(
-    !saved ? '' : [tr.savedMove + ' ' + (Math.floor(saved.s.ply / 2) + 1), formatName(saved.format, prefs.lang), timeControlName(saved.tc, prefs.lang), ...(resumable?.outdated ? [tr.savedOlder] : [])].join(' · '),
+    !saved ? '' : [tr.savedMove + ' ' + (Math.floor(saved.s.ply / 2) + 1), ...(noChoice ? [] : [formatName(saved.format, prefs.lang)]), timeControlName(saved.tc, prefs.lang), ...(resumable?.outdated ? [tr.savedOlder] : [])].join(' · '),
   );
   const rematch = $derived(app.lastBot ? botById(app.lastBot) : null);
   const hasAfter = $derived(again.length > 0 || !!rematch);
@@ -197,7 +200,7 @@
   h1 .champ { color: var(--champ-hi); }
   .h2 { font: 400 var(--fs-22)/1.2 var(--display); margin: 0 0 12px; }
   .bots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 auto 8px; max-width: 860px; }
-  .two .bots { grid-template-columns: repeat(3, 1fr); max-width: 520px; }
+  .two .bots { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 520px; }
   .bot {
     min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 10px 6px 8px; border-radius: var(--r-l); background: var(--panel); color: var(--ink);
     border: 2px solid transparent; position: relative; cursor: pointer; min-height: 44px; transition: background-color var(--dur-m) var(--ease), border-color var(--dur-m) var(--ease), transform var(--dur-m) var(--ease);
@@ -326,7 +329,7 @@
   @media (max-width: 720px) {
     h1 { font-size: var(--fs-22); margin: 2px auto 10px; }
     .h2 { font-size: var(--fs-18); margin-bottom: 8px; }
-    .bots { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .bots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .style { font-size: var(--fs-13); }
     .scale { margin-bottom: 10px; }
     .startrow { flex-direction: column; gap: 10px; }
@@ -356,4 +359,14 @@
     h1 { margin: 0 auto 6px; }
     .btn { padding-block: 10px; }
   }
+  /* Schriftgröße des Browsers zählt (rem): bei 200 % stehen die Kartenplätze untereinander */
+  @container (max-width: 18rem) { .slots { grid-template-columns: minmax(0, 1fr); } }
+  /* 320 px: Porträt wieder über dem Namen, sonst ragt die dritte Kachel hinaus */
+  @media (max-width: 359px) {
+    .bot { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+    .bot :global(svg), .bot :global(img) { grid-row: auto; }
+    .bot .nm, .bot .elo { text-align: center; }
+  }
+  /* em in der Abfrage folgt der Browser-Schrift: trifft bei 200 %, nicht am normalen Handy */
+  @media (max-width: 18em) { .bots, .two .bots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
