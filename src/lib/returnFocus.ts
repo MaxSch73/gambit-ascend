@@ -24,7 +24,7 @@ export function returnFocus(fallbacks: string[], { opener = true }: { opener?: b
  * Fokus nach dem Öffnen. Verzögert, damit der auslösende Mausklick ihn nicht gleich wieder wegnimmt; erneut versucht,
  * solange die Einblend-Animation das Ziel noch unsichtbar (und damit nicht fokussierbar) hält.
  */
-export function takeFocus(selector: string) {
+export function takeFocus(selector: string, delay = 0) {
   return (el: Element) => {
     let id: ReturnType<typeof setTimeout>;
     let tries = 0;
@@ -33,7 +33,7 @@ export function takeFocus(selector: string) {
       to?.focus({ preventScroll: true });
       if (document.activeElement !== to && ++tries < 20) id = setTimeout(go, 30);
     };
-    id = setTimeout(go);
+    id = setTimeout(go, delay);
     return () => clearTimeout(id);
   };
 }
