@@ -12,7 +12,7 @@ import { newGame, sanitizeLoadout, other, type Color, type Loadout } from '../co
 import { checkTakeover, makeReplayGuard, makeTakeover } from './handover.ts';
 import { applyCatchup, checkSeatProof, cleanName, commitLoadout, isToken, makeNonce, matchStart, parseMatchRecord, parseResult, seatProof, validateRemoteAct, verifyCommit, withoutUnmoved, type MatchRecord, type MatchStart, type Seat } from './protocol.ts';
 import { applyDraftMove, createDraft, draftLoadouts, isDraftComplete, isGameFormat, seatColor, type GameFormat } from './modes.ts';
-import { clockStop, isTimeControlId, type TimeControlId } from './clock.ts';
+import { clockRemaining, clockStop, isTimeControlId, type TimeControlId } from './clock.ts';
 import { isValidEmoteId } from './emotes.ts';
 import { peerDrawOffer, peerDrawReply, resendDraw, restoreDraw, savedDraw, type DrawPeerPort } from './draw.ts';
 import { readJson, readSession, recKey, writeJson, writeSession } from './storage.ts';
@@ -174,7 +174,11 @@ export function createRoom(o: RoomOpts) {
   function sendResume(cur: Net) {
     const g = v.game;
     if (!g?.id || !g.key || !peerChal || seatShown) return;
-    cur.send('resume', { match: g.id, n: g.actions.length, proof: seatProof(g.key, peerChal, v.isHost ? 'h' : 'g') });
+    const c = v.clock;
+    cur.send('resume', {
+      match: g.id, n: g.actions.length, proof: seatProof(g.key, peerChal, v.isHost ? 'h' : 'g'),
+      ...(c && c.tc !== 'none' ? { ms: clockRemaining(c, c.active, Date.now()) } : {}),
+    });
     seatShown = true;
     maybeCatchup(cur);
     sendOutcome(cur);
@@ -488,6 +492,7 @@ export function createRoom(o: RoomOpts) {
       if (closed || v.peerConnected || !g?.id || !g.key || !d || d.match !== g.id) return;
       if (!checkSeatProof(g.key, myChal, v.isHost ? 'g' : 'h', d.proof)) return rejectPeer(connNet);
       clearTimeout(admitTimer);
+      const viaLink = !!takeover;
       takeover = null;
       o.takeoverDone?.();
       v.peerConnected = true;
@@ -497,6 +502,12 @@ export function createRoom(o: RoomOpts) {
       peerN = Number.isInteger(d.n) && d.n >= 0 ? d.n : g.actions.length;
       const { awayAt, ...rest } = g;
       awayMs = awayAt === undefined ? 0 : Date.now() - awayAt;
+      // Übergabe-Link: Wie lange er unterwegs war, weiß nur der Gegner sicher (die Geräteuhren können verschieden gehen).
+      // Seine Restzeit zählt bei gleichem Stand, höchstens aber die Zeit, die nach eigener Uhr vergangen ist.
+      if (viaLink && v.clock?.running && peerN === g.actions.length && typeof d.ms === 'number' && Number.isFinite(d.ms)) {
+        const late = clockRemaining(v.clock, v.clock.active, Date.now()) - Math.max(0, d.ms);
+        v.clock = { ...v.clock, lastTick: v.clock.lastTick - Math.max(0, Math.min(late, awayMs)) };
+      }
       v.game = rest;
       const shown = seatShown;
       sendResume(connNet);

@@ -4,6 +4,7 @@ import { deliver, drain } from './wait.ts';
 import { newGame, play, sanitizeLoadout, type Action, type Loadout } from '../src/core/chess.ts';
 import { connect, newRoomCode, parseRoom } from '../src/net.ts';
 import { base64UrlDecode, base64UrlEncode } from '../src/lib/replay.ts';
+import { clockRemaining, createClock } from '../src/lib/clock.ts';
 import { checkTakeover, decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, HANDOVER_TTL_MS, makeReplayGuard, makeTakeover, ownStandsFirst, TAKEOVER_SKEW_MS } from '../src/lib/handover.ts';
 import {
   applyCatchup,
@@ -524,10 +525,23 @@ await test('Übergabe-Link: Kodieren und Dekodieren gibt Raum, Sitz und geprüft
     assert.deepEqual(r.rec.actions, hoActions);
     assert.equal(r.rec.state.ply, 2);
     assert.equal(r.rec.tc, '5+3');
-    assert.deepEqual(r.rec.clock, rec.clock);
+    assert.deepEqual(r.rec.clock, { ...rec.clock!, lastTick: 60_005 });
   }
   const h = decodeHandover(encodeHandover(rec, 'ab23cd', true, NOW), NOW);
   assert.ok(h.ok && h.host);
+});
+
+await test('Übergabe-Link: falsche Geräteuhr ändert die Restzeit nicht', () => {
+  // Weiß hatte 3:00 und denkt beim Erstellen des Links seit 20 s nach
+  const rec = { ...hoRec(), tc: '3+0' as const, clock: { ms: { w: 180_000, b: 170_000 }, active: 'w' as const, lastTick: NOW - 20_000, running: true } };
+  const link = encodeHandover(rec, 'ab23cd', true, NOW);
+  for (const skew of [240_000, 0, -240_000]) {
+    const r = decodeHandover(link, NOW + skew);
+    assert.ok(r.ok);
+    const clock = { ...createClock('3+0', 0), ...r.rec.clock! };
+    assert.equal(clockRemaining(clock, 'w', NOW + skew), 160_000, 'Versatz ' + skew);
+    assert.equal(clockRemaining(clock, 'b', NOW + skew), 170_000);
+  }
 });
 
 await test('Übergabe-Link: ein längerer eigener Stand geht vor, bei gleichem Stand aber nicht vor Angebot oder Zusage', () => {
