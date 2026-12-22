@@ -64,7 +64,7 @@
   $effect(() => {
     const l = prefs.lang;
     document.documentElement.lang = l;
-    // Das erste Tag ohne lang-Attribut ist die deutsche Vorgabe; die Laufzeit-Sprache überschreibt es.
+    // index.html liefert Englisch aus; die Laufzeit-Sprache überschreibt es.
     document.querySelector('meta[name="description"]')?.setAttribute('content', t(l).metaDescription);
     if (l !== prevLang) {
       const curName = untrack(() => app.name);
