@@ -63,6 +63,12 @@ const TAKEOVER_MS = 30_000;
 /** Jede `takeover`/`rtake`-Nachricht gilt nur einmal und nur frisch (Wiederholung durch Mithörer), über alle Räume. */
 const freshClaim = makeReplayGuard();
 
+/** Fehler der Verbindung als Meldung: Kommt nur die Direktverbindung nicht zustande (trystero-Code), nennt sie die Ursache. */
+export function connErrorKey(err: unknown): NetErrorKey {
+  const code = (err as { code?: unknown } | null)?.code;
+  return code === 'peer-connect-failed' || code === 'handshake-failed' ? 'directFailed' : 'connProblem';
+}
+
 function isGameFormat(x: unknown): x is GameFormat {
   return x === 'mirror' || x === 'draft' || x === 'free';
 }
@@ -179,6 +185,11 @@ export function createRoom(o: RoomOpts) {
     const sigs = ranked.log(g).sigs(from, actions);
     cur.send('catchup', sigs.some(Boolean) ? { match: g.id, from, actions, sigs } : { match: g.id, from, actions });
     peerN = g.actions.length;
+  }
+
+  /** Wer seinen Gegner hat, sagt allen weiteren im Raum, dass er voll ist. */
+  function turnAway(cur: Net) {
+    if (v.peerConnected) for (const id of cur.others()) cur.sendTo(id, 'busy', {});
   }
 
   /** Gegner ist weg: in laufender Partie beginnt die Abbruch-Frist (einmal, nicht bei jedem Abgang neu). */
@@ -316,7 +327,10 @@ export function createRoom(o: RoomOpts) {
       if (closed || !takeover || Date.now() > takeover.until || v.peerConnected) return;
       connNet.sendAll('takeover', makeTakeover(takeover.key, takeover.id, takeover.seat));
     };
-    connNet.onPeer = sendTakeover;
+    connNet.onPeer = () => {
+      sendTakeover();
+      turnAway(connNet);
+    };
     sendTakeover();
 
     // Gewertete Partie auf neuem Gerät: Sitz mit dem neuen Server-Schlüssel beweisen, bis die Partie läuft und der Gegner uns hat
@@ -328,9 +342,11 @@ export function createRoom(o: RoomOpts) {
     };
     void rtakePump();
 
-    connNet.onError = () => {
+    connNet.onError = (err) => {
       if (closed) return;
-      v.netErrorKey = 'connProblem';
+      const key = connErrorKey(err);
+      if (key === 'directFailed' && v.peerConnected) return; // ein Dritter kam nicht durch: die Partie steht
+      v.netErrorKey = key;
     };
 
     connNet.onJoin = () => {
@@ -385,7 +401,7 @@ export function createRoom(o: RoomOpts) {
       peerChal = d.chal;
       v.peerName = cleanName(d.name, '') || null;
       v.peerCommit = d.commit;
-      if (v.netErrorKey === 'versionMismatch') v.netErrorKey = null;
+      if (v.netErrorKey === 'versionMismatch' || v.netErrorKey === 'roomBusy') v.netErrorKey = null;
 
       // Verbindung brach nach dem Aufdecken ab: Hat der Gastgeber die Partie begonnen, steigen wir ein.
       if (first && pendingGuest) {
@@ -407,6 +423,7 @@ export function createRoom(o: RoomOpts) {
       v.peerGone = false;
       v.disconnectedAt = null;
       if (v.isHost && v.screen === 'lobby') sendLobbyCfg(connNet);
+      turnAway(connNet);
     });
 
     connNet.on('watchers', (d) => {
@@ -440,6 +457,7 @@ export function createRoom(o: RoomOpts) {
       sendResume(connNet);
       maybeCatchup(connNet);
       if (shown) sendEnd(connNet);
+      turnAway(connNet);
     });
 
     connNet.on('end', (d) => { actQueue = actQueue.then(() => onEnd(d)); });
@@ -506,6 +524,13 @@ export function createRoom(o: RoomOpts) {
       }
       game.catchup(applyCatchup(s, g.me, raw).actions);
     }
+
+    // Voller Raum: Beide Spieler melden das auch einem Dritten, mit dem sie nicht verbunden sind (turnAway)
+    connNet.onAny('busy', () => {
+      // Nicht beim Gerätewechsel: Der Gegner hält noch kurz das alte Gerät
+      if (closed || v.peerConnected || takeover || v.ranked?.resuming || v.netErrorKey === 'versionMismatch') return;
+      v.netErrorKey = 'roomBusy';
+    });
 
     connNet.on('busy', () => {
       if (closed) return;

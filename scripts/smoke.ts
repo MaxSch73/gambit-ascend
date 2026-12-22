@@ -14,6 +14,7 @@ import { cardCatalog, loadoutCards } from '../src/lib/cards.ts';
 import { chipWaitText, evoChargeShortText, evoProgressText, t } from '../src/lib/i18n.ts';
 import { RANKED_OPEN } from '../src/lib/rankedOpen.ts';
 import { smokeUpdate } from './smoke-update.ts';
+import { smokeQueue, smokeRoom } from './smoke-wait.ts';
 
 const outDir = process.argv[2] ?? 'dist';
 // Keine Wartezeit ohne Grenze: ein Schritt endet nach STEP_MS, ein Abschnitt (auch Start von Server und Browser) nach SECTION_MS.
@@ -682,6 +683,11 @@ try {
     ok('Gastlobby: Satz, Regeln und Karten für Neue, nichts davon für Wiederkehrende');
     await ctx.close();
   });
+
+  await section('Wartezustände im Raum', () => smokeRoom(base, known, watch, at));
+  ok('Leerer Raum erklärt sich mit Bot-Ausweg, dritte Person liest „Raum ist voll“ und schaut zu');
+  await section('Warteschlange am Handy', () => smokeQueue(browser, watch, STEP_MS, at));
+  ok('Warteschlange: Fehler, Suchstatus und Ausweg nach 30 s bei 375×740 sichtbar');
 
   // Übergabe-Link: Partie in Tab A (Weiß) gegen Tab B, Übergabe von A nach Tab C, Zug von C kommt bei B an, A schweigt
   await section('Übergabe-Link', async () => {

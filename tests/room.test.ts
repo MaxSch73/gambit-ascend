@@ -8,7 +8,7 @@ import { NO_LOG } from '../src/lib/rankedLog.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
 import { createClock } from '../src/lib/clock.ts';
 import { connect, type Net } from '../src/net.ts';
-import { createRoom, currentRecord, resetRoomView, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
+import { connErrorKey, createRoom, currentRecord, resetRoomView, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
 import { resolveHostColor } from '../src/lib/matchRules.ts';
 import { createMatch, type MatchPort } from '../src/lib/match.ts';
 
@@ -108,6 +108,25 @@ async function started(format: 'free' | 'mirror' = 'free', tc: RoomView['onlineT
 const move = (p: Side, a: Action) => p.match.own(a);
 
 // ---------- Szenarien ----------
+await test('Dritte Person: liest „Raum ist voll“, die beiden bleiben verbunden', async () => {
+  const { code, A, B } = await lobby();
+  const C = await side(code, false, 'Cem', L3);
+  await until(() => C.v.netErrorKey === 'roomBusy', 'Raum voll');
+  await pause();
+  assert.equal(C.v.peerConnected, false);
+  assert.ok(A.v.peerConnected && B.v.peerConnected);
+  assert.equal(A.v.netErrorKey, null);
+  assert.equal(B.v.netErrorKey, null);
+  A.room.close(); B.room.close(); C.room.close();
+});
+
+await test('Fehler beim Verbinden: eine gescheiterte Direktverbindung wird als solche benannt', async () => {
+  assert.equal(connErrorKey({ code: 'peer-connect-failed' }), 'directFailed');
+  assert.equal(connErrorKey({ code: 'handshake-failed' }), 'directFailed');
+  assert.equal(connErrorKey({ code: 'relay-failed' }), 'connProblem');
+  assert.equal(connErrorKey(new Error('x')), 'connProblem');
+});
+
 await test('Lobby: beide verbunden, Einstellungen des Gastgebers kommen beim Gast an', async () => {
   const { A, B } = await lobby();
   assert.equal(A.v.peerName, 'Ben');

@@ -22,6 +22,8 @@ export interface Net {
   onPeer?: () => void;
   /** Aktiven Peer wechseln: der bisherige wird gesperrt, `onJoin` läuft für den neuen. */
   switchTo(peerId: string): void;
+  /** Sichtbare Peers außer dem aktiven. */
+  others(): string[];
   /** Aktuellen Peer abweisen (bis zum Verlassen ignorieren) und zum nächsten wartenden wechseln. */
   skip(): void;
   leave(): void;
@@ -68,6 +70,7 @@ async function p2p(room: string): Promise<Net> {
       sendTo: () => {},
       onAny: () => {},
       switchTo: () => {},
+      others: () => [],
       skip: () => {},
       leave: () => {},
     };
@@ -152,6 +155,7 @@ async function p2p(room: string): Promise<Net> {
     onLeave: () => {},
     get peerCount() { return activePeer ? 1 : 0; },
     get closed() { return closed; },
+    others: () => [...peers].filter((p) => p !== activePeer),
     skip() {
       if (closed || !activePeer) return;
       blocked.add(activePeer);
@@ -275,6 +279,7 @@ function local(room: string): Net {
     onLeave: () => {},
     get peerCount() { return activePeer ? 1 : 0; },
     get closed() { return closed; },
+    others: () => [...peers].filter((p) => p !== activePeer),
     skip() {
       if (closed || !activePeer) return;
       blocked.add(activePeer);
