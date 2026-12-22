@@ -5,7 +5,7 @@
 import { untrack } from 'svelte';
 import { connectCast, type Cast } from '../net';
 import { clockRemaining } from './clock';
-import { makeWatchPayload, readWatchPayload, type WatchClock, type WatchView } from './watch';
+import { BEAT_MS, makeWatchPayload, mergeView, readWatchPayload, type WatchClock, type WatchView } from './watch';
 import { app } from './session.svelte';
 import { send } from './online.svelte';
 
@@ -26,7 +26,7 @@ export async function watchRoom(code: string) {
   c.on('w-state', (d) => {
     const v = readWatchPayload(d);
     if (!v || watch.room !== code) return;
-    watch.view = v;
+    watch.view = mergeView(watch.view, v);
     watch.at = Date.now();
   });
   const hi = () => c.send('w-hi', {});
@@ -52,6 +52,7 @@ export const watchLink = (room: string) => location.origin + location.pathname +
 // ---------- Gastgeber ----------
 let hostCast: Cast | null = null;
 let hostRoom = '';
+let beatTimer: ReturnType<typeof setInterval> | undefined;
 
 function clockSnap(): WatchClock | null {
   const c = app.clock;
@@ -68,6 +69,7 @@ function publish() {
 
 async function syncHostCast(room: string) {
   if (room === hostRoom) return;
+  clearInterval(beatTimer);
   hostCast?.leave();
   hostCast = null;
   hostRoom = room;
@@ -78,6 +80,7 @@ async function syncHostCast(room: string) {
   hostCast = c;
   c.onCount = (n) => { app.watchers = n; };
   c.on('w-hi', () => untrack(publish));
+  beatTimer = setInterval(publish, BEAT_MS);
 }
 
 /** Effekte: Zuschauer-Kanal des Gastgebers öffnen/schließen, Stand nach jeder Änderung senden, Zahl an den Gast. */
