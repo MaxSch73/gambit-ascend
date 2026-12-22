@@ -24,6 +24,7 @@ async function lobby() {
 await section('Remis-Zusage ohne Antwort', async () => {
   const { ctx, host, join } = await lobby();
   const guest = await join();
+  await host.getByRole('button', { name: tr.lobbyMore }).click();
   await host.getByRole('radio', { name: tr.white, exact: true }).click();
   await host.getByRole('button', { name: tr.startMatch, exact: true }).click();
   await square(guest, 'e2').waitFor();
