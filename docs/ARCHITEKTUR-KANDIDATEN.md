@@ -4,7 +4,7 @@ Suche nach Modulen, die tiefer werden könnten (Begriffe wie in `codebase-design
 
 ## 1. Rätsel-Schritte bewerten (umgesetzt)
 
-`judgeStep(puzzle, stepIdx, state, action)` und `solve(puzzle)` in `src/lib/puzzles.ts`. Vorher stand die Logik (Aktion akzeptiert? Gegner antwortet? letzter Schritt?) nur im Skript von `src/PuzzleView.svelte`, und `tests/puzzles.test.ts` baute den Ablauf für einzelne Rätsel von Hand nach. Jetzt nutzen Oberfläche und Tests dieselbe Funktion, und ein Test spielt jedes Rätsel aus Liste, Tutorial, Grundkurs und Rush-Pool durch. Zeitverzögerung, Töne und Rush-Leben bleiben in der Ansicht.
+`judgeStep(puzzle, stepIdx, state, action)` und `solve(puzzle)` in `src/lib/puzzles.ts`. Vorher stand die Logik (Aktion akzeptiert? Gegner antwortet? letzter Schritt?) nur im Skript von `src/PuzzleView.svelte`, und `tests/puzzles.test.ts` baute den Ablauf für einzelne Rätsel von Hand nach. Jetzt nutzen Oberfläche und Tests dieselbe Funktion, und ein Test spielt jedes Rätsel aus Liste, Kartenkurs, Grundkurs und Rush-Pool durch. Zeitverzögerung, Töne und Rush-Leben bleiben in der Ansicht.
 
 ## 2. Auswahl und Fähigkeits-Zielen auf dem Brett (umgesetzt 13.12.2026)
 
@@ -12,7 +12,7 @@ Suche nach Modulen, die tiefer werden könnten (Begriffe wie in `codebase-design
 
 ## 3. Eine Auswahlgruppe für alle Segment- und Pillenwahlen (umgesetzt 13.12.2026, ohne eigene Komponente)
 
-`role="radio"`-Knöpfe ohne Pfeiltasten stehen in Home, Lobby, Queue, BotSetup, LocalSetup, StartPos und Picker, mit drei verschiedenen Stilen (`.pill`, `.seg-card`, Home-Pillen). Lobby und Queue kopieren dieselben `.pill`/`.cfg-*`-Regeln. Gelöst ohne `Choice.svelte`: Die Tastatur steckt in `src/lib/roving.ts` (einmal in `App.svelte` installiert, gilt für jede `radiogroup` und `tablist`, auch Picker und Draft), die kopierten `.cfg-*`/`.seg-*`/`.pills > .pill`-Regeln stehen einmal in `src/app.css`. Eine Komponente hätte die sieben Stellen mit unterschiedlichem Inhalt (Bot-Porträts, Formatkarten, Pillen) in ein gemeinsames Props-Schema zwingen müssen, ohne mehr Verhalten zu bündeln.
+`role="radio"`-Knöpfe ohne Pfeiltasten stehen in Home, Lobby, Queue, BotSetup, LocalSetup, StartPos und Picker, mit drei verschiedenen Stilen (`.pill`, `.seg-card`, Home-Pillen). Lobby und Queue kopieren dieselben `.pill`/`.cfg-*`-Regeln. Gelöst ohne `Choice.svelte`: Die Tastatur steckt in `src/lib/roving.ts` (einmal in `App.svelte` installiert, gilt für jede `radiogroup` und `tablist`, auch Picker und Abwechselnd wählen), die kopierten `.cfg-*`/`.seg-*`/`.pills > .pill`-Regeln stehen einmal in `src/app.css`. Eine Komponente hätte die sieben Stellen mit unterschiedlichem Inhalt (Bot-Porträts, Formatkarten, Pillen) in ein gemeinsames Props-Schema zwingen müssen, ohne mehr Verhalten zu bündeln.
 
 ## 4. Partie-Knöpfe auf die gemeinsamen Klassen (umgesetzt 13.12.2026)
 
@@ -44,7 +44,7 @@ Hot Spots nach den Commits seit Oktober: `Game.svelte`, `play.svelte.ts`, `room.
 
 ### 10. Abrechnung nach Partieende (umgesetzt 15.12.2026 in Runde 4, Kandidat 16)
 
-Bot-Elo, Erfolge und Kampagne sind drei Effekte in `play.svelte.ts` mit je eigenem „nur einmal“-Merker. Durch Gesicherte Partie (#44) kam ein vierter Effekt dazu, und ein realer Reihenfolge-Bug (Kampagnen-Erfolg beim letzten Kapitel verpasst) plus Listener-Thrash machten das Zusammenlegen in `match.ts` tragfähig.
+Bot-Wertung, Erfolge und Kampagne sind drei Effekte in `play.svelte.ts` mit je eigenem „nur einmal“-Merker. Durch Gesicherte Partie (#44) kam ein vierter Effekt dazu, und ein realer Reihenfolge-Bug (Kampagnen-Erfolg beim letzten Kapitel verpasst) plus Listener-Thrash machten das Zusammenlegen in `match.ts` tragfähig.
 
 ### Geprüft und verworfen
 
