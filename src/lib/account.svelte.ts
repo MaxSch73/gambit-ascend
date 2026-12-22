@@ -266,8 +266,14 @@ export async function matchActs(match: string): Promise<{ ply: number; action: A
   return (data ?? []).flatMap((r) => { const p = parseRecord({ ply: r.ply, kind: 'act', by: 'w', sig: '', action: r.action }); return p?.action ? [{ ply: p.ply, action: p.action }] : []; });
 }
 
-export async function reportSetup(match: string, lo: Record<Color, Loadout>): Promise<void> {
-  await (await sb()).rpc('report_setup', { p_match: match, p_lo: lo });
+export async function commitSetup(match: string, commit: string): Promise<void> {
+  const { error } = await (await sb()).rpc('commit_setup', { p_match: match, p_commit: commit });
+  if (error) throw error;
+}
+
+export async function reportLoadout(match: string, lo: Loadout, nonce: string): Promise<void> {
+  const { error } = await (await sb()).rpc('report_loadout', { p_match: match, p_lo: lo, p_nonce: nonce });
+  if (error) throw error;
 }
 
 /** Signierte Einträge an die Edge Function „ranked“; liefert den Stand beim Server samt den Einträgen des Gegners ab `have`. */

@@ -65,7 +65,8 @@ begin
       perform pg_temp.soll(r || ': ' || t, pg_temp.als(r, a, t), 'permission denied');
     end loop;
   end loop;
-  foreach t in array array['select public.delete_account()', 'select public.export_my_data()', 'select public.name_pending()', $q$select public.switch_key(gen_random_uuid(), 'x')$q$] loop
+  foreach t in array array['select public.delete_account()', 'select public.export_my_data()', 'select public.name_pending()', $q$select public.switch_key(gen_random_uuid(), 'x')$q$,
+    $q$select public.commit_setup(gen_random_uuid(), 'x')$q$, $q$select public.report_loadout(gen_random_uuid(), '{}', 'x')$q$] loop
     perform pg_temp.soll('anon: ' || t, pg_temp.als('anon', null, t), 'permission denied');
   end loop;
   perform pg_temp.soll('Statistik ohne Admin', pg_temp.als('authenticated', a, 'select * from public.admin_stats()'), 'nur für Admins');
@@ -145,6 +146,9 @@ begin
   perform pg_temp.soll('Gerätewechsel: ab dem ersten Halbzug ohne Zug',
     (select jsonb_array_length(keys_w) || ' ' || (keys_w->-1->>'from') from public.matches where id = laufend), ' 1$');
   delete from public.match_records where match_id = laufend;
+  -- Karten: ohne beide Prüfsummen keine Meldung
+  perform pg_temp.soll('Prüfsumme hinterlegen', pg_temp.als('authenticated', a, format('select public.commit_setup(%L, %L)', laufend, repeat('1', 64))), '^ok 1$');
+  perform pg_temp.soll('Meldung zu früh', pg_temp.als('authenticated', a, format($q$select public.report_loadout(%L, '{}', %L)$q$, laufend, repeat('a', 32))), 'prüfsummen fehlen');
   perform pg_temp.soll('Gerätewechsel: fremde Partie', pg_temp.als('authenticated', c, format('select public.switch_key(%L, %L)', laufend, schluessel)), 'nicht beteiligt');
   perform pg_temp.soll('Gerätewechsel: beendete Partie', pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', fertig, schluessel)), 'keine laufende partie');
 
@@ -154,9 +158,10 @@ begin
   alter table public.profiles enable trigger profiles_name_check;
   perform pg_temp.soll('Wertung bei älterem Namen', pg_temp.als('service_role', null, format($q$select public.apply_result(%L, 'w', 1210, 300, 0.06, 0, 1190, 300, 0.06, 0)$q$, offen)), '^ok 1$');
   perform pg_temp.soll('Wertung verbucht', (select games || ' ' || rating from public.profiles where id = b), '^1 1190$');
-  insert into public.matches (id, white, black, room, tc, format, status, delta_w, delta_b, finished_at) values
-    (gen_random_uuid(), a, b, 'probe', '5+0', 'mirror', 'done', 5, -5, now()), (gen_random_uuid(), b, a, 'probe', '5+0', 'mirror', 'done', 5, -5, now()),
-    (vierte, a, b, 'probe', '5+0', 'mirror', 'active', null, null, null);
+  -- Auch eine verbuchte Partie, die keine Zahl geändert hat, zählt zur Grenze
+  insert into public.matches (id, white, black, room, tc, format, status, rating_w, rating_b, delta_w, delta_b, finished_at) values
+    (gen_random_uuid(), a, b, 'probe', '5+0', 'mirror', 'done', 1200, 1200, 0, 0, now()), (gen_random_uuid(), b, a, 'probe', '5+0', 'mirror', 'done', 1200, 1200, 5, -5, now()),
+    (vierte, a, b, 'probe', '5+0', 'mirror', 'active', null, null, null, null, null);
   perform pg_temp.soll('4. Partie der Paarung', pg_temp.als('service_role', null, format($q$select public.apply_result(%L, 'w', 1300, 200, 0.06, 1, 1100, 200, 0.06, 1)$q$, vierte)), '^ok 1$');
   perform pg_temp.soll('4. Partie zählt nicht', (select p.games || ' ' || p.rating || ' ' || p.rd || ' ' || m.delta_w || ' ' || m.status from public.profiles p, public.matches m where p.id = b and m.id = vierte), '^1 1190 300 0 done$');
   perform pg_temp.soll('Ohne Wertung verbucht', (select (rating_w is null)::text from public.matches where id = vierte), '^true$');

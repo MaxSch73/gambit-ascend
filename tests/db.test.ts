@@ -240,9 +240,40 @@ await check('Gerätewechsel: der neue Schlüssel gilt ab dem ersten Halbzug ohne
   await db.exec(`delete from public.match_records where match_id = '${id}'`);
 });
 
+await check('Karten: erst beide Prüfsummen, dann die Meldungen; beides unveränderlich', async () => {
+  const C = '00000000-0000-0000-0000-00000000000c';
+  const [{ id, white }] = (await db.query<{ id: string; white: string }>(`select id, white from public.matches where room = 'raum'`)).rows;
+  await db.exec(`update public.matches set setup_w = null, setup_b = null, commit_w = null, commit_b = null, status = 'active' where id = '${id}'`);
+  const [w, b] = white === A ? [A, B] : [B, A];
+  const hash = (c: string) => c.repeat(64);
+  const commit = (who: string, h: string) => as('authenticated', who, `select public.commit_setup('${id}', '${h}')`);
+  const report = (who: string, lo: object, nonce = 'a'.repeat(32)) => as('authenticated', who, `select public.report_loadout('${id}', '${JSON.stringify(lo)}', '${nonce}')`);
+  const lo = { evo: 'n', hero: 'b', champ: 'k' };
+  const row = async () => (await db.query<Record<string, any>>(`select * from public.matches where id = '${id}'`)).rows[0];
+
+  await commit(w, hash('1'));
+  await assert.rejects(report(w, lo), /prüfsummen fehlen/);
+  assert.equal((await row()).setup_w, null, 'vor beiden Prüfsummen steht nichts darin');
+  await commit(w, hash('2'));
+  assert.equal((await row()).commit_w, hash('1'), 'unveränderlich');
+  await assert.rejects(commit(C, hash('3')), /nicht beteiligt/);
+  await assert.rejects(commit(b, 'kurz'), /ungültig/);
+  await commit(b, hash('3'));
+  await assert.rejects(report(w, { ...lo, evo: 'x' }), /ungültig/);
+  await assert.rejects(report(w, lo, 'kurz'), /ungültig/);
+  await assert.rejects(report(C, lo), /nicht beteiligt/);
+  await report(w, lo);
+  await report(w, { ...lo, evo: 'p' }, 'b'.repeat(32));
+  const after = await row();
+  assert.deepEqual(after.setup_w, { ...lo, nonce: 'a'.repeat(32) }, 'unveränderlich');
+  assert.ok(after.setup_at_w);
+  await assert.rejects(as('anon', null, `select public.commit_setup('${id}', '${hash('1')}')`), /permission denied/);
+});
+
 await check('Datenexport: die Karten der eigenen Partie sind lesbar, fremde Partien nicht', async () => {
   const lo = { evo: 'n', hero: 'b', champ: 'k' };
-  await as('authenticated', A, `select public.report_setup(id, '${JSON.stringify({ w: lo, b: lo })}') from public.matches where room = 'raum'`);
+  // Alte Zeilen tragen in setup_* die Meldung einer Seite über beide
+  await db.exec(`update public.matches set setup_w = '${JSON.stringify({ w: lo, b: lo })}' where room = 'raum'`);
   const sql = `select loadout_w, loadout_b, setup_w, setup_b from public.matches where room = 'raum'`;
   assert.deepEqual((await as('authenticated', A, sql))[0].setup_w, { w: lo, b: lo });
   assert.deepEqual(await as('authenticated', '00000000-0000-0000-0000-00000000000c', sql), []);

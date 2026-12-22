@@ -10,10 +10,12 @@
 
 import { newGame, play, other, parseAction, type Action, type Color, type Loadout } from './chess.ts';
 import { getTimeControl, isTimeControlId, timeoutResult } from '../lib/clock.ts';
+import { applyDraftMove, createDraft, draftProgress, isDraftComplete, type DraftMove, type DraftState } from '../lib/modes.ts';
 
-export type RecordKind = 'act' | 'draw';
-/** Ein signierter Eintrag: ein Zug (inkl. Aufgabe) oder die Zustimmung zu Remis bei Halbzug `ply`. */
-export interface RankedRecord { ply: number; kind: RecordKind; by: Color; action?: Action; sig: string }
+export type RecordKind = 'act' | 'draw' | 'draft';
+/** Ein signierter Eintrag: ein Zug (inkl. Aufgabe), die Zustimmung zu Remis bei Halbzug `ply` oder ein Schritt beim
+ *  Abwechselnd-Wählen (`step`; `ply` zählt dort die Schritte). */
+export interface RankedRecord { ply: number; kind: RecordKind; by: Color; action?: Action; step?: DraftMove; sig: string }
 
 /** Feste Textform einer Aktion, unabhängig von der Reihenfolge der Felder im JSON. */
 export function actionKey(a: Action): string {
@@ -26,8 +28,22 @@ export function actionKey(a: Action): string {
 }
 
 /** Was signiert wird. Partie-ID und Halbzug verhindern, dass eine Signatur anderswo wiederverwendet wird. */
-export function recordText(match: string, r: Pick<RankedRecord, 'ply' | 'kind' | 'by' | 'action'>): string {
-  return `ga1|${match}|${r.ply}|${r.kind}|${r.by}|${r.kind === 'act' && r.action ? actionKey(r.action) : ''}`;
+export function recordText(match: string, r: Pick<RankedRecord, 'ply' | 'kind' | 'by' | 'action' | 'step'>): string {
+  return `ga1|${match}|${r.ply}|${r.kind}|${r.by}|${bodyKey(r)}`;
+}
+
+/** Inhalt eines Eintrags: zwei verschiedene für denselben Platz sind eine Doppel-Signatur. */
+export function bodyKey(r: Pick<RankedRecord, 'kind' | 'action' | 'step'>): string {
+  if (r.kind === 'act') return r.action ? actionKey(r.action) : '';
+  return r.kind === 'draft' && r.step ? `d:${r.step.phase}:${r.step.slot}:${r.step.kind ?? ''}` : '';
+}
+
+function parseStep(raw: unknown): DraftMove | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { phase, slot, kind } = raw as Record<string, unknown>;
+  if ((phase !== 'ban' && phase !== 'pick') || (slot !== 'evo' && slot !== 'hero' && slot !== 'champ')) return null;
+  if (kind !== null && !(typeof kind === 'string' && /^[pnbrqk]$/.test(kind))) return null;
+  return { phase, slot, kind: kind as DraftMove['kind'] };
 }
 
 const colorOk = (c: unknown): c is Color => c === 'w' || c === 'b';
@@ -40,6 +56,11 @@ export function parseRecord(raw: unknown): RankedRecord | null {
   if (!colorOk(r.by) || typeof r.sig !== 'string' || r.sig.length > 200) return null;
   const ply = r.ply as number;
   if (r.kind === 'draw') return { ply, kind: 'draw', by: r.by, sig: r.sig };
+  if (r.kind === 'draft') {
+    // In der Datenbank steht der Schritt in der Spalte `action`
+    const step = parseStep(r.step ?? r.action);
+    return step ? { ply, kind: 'draft', by: r.by, step, sig: r.sig } : null;
+  }
   if (r.kind !== 'act') return null;
   const action = parseAction(r.action);
   return action ? { ply, kind: 'act', by: r.by, action, sig: r.sig } : null;
@@ -53,41 +74,67 @@ export function storedAction(row: StoredRecord): Action | null {
   return (row.kind === 'act' && parseRecord({ ...row, sig: '' })?.action) || null;
 }
 
+const storedKey = (row: StoredRecord) => {
+  const r = parseRecord({ ...row, sig: '' });
+  return r ? bodyKey(r) : '';
+};
+
 /** Geprüfte neue Einträge gegen bekannte abgleichen: `fresh` sind die zu speichernden (je Halbzug, Art und Seite einer),
  *  `equivocated` die Seite, die zwei verschiedene Züge für denselben Halbzug signiert hat (die erste gefundene; schon
  *  gesetzt bleibt). Der Server ruft es zweimal: vor dem Speichern und danach gegen den gespeicherten Stand, weil eine
  *  gleichzeitige Anfrage dazwischen einen anderen Zug gespeichert haben kann. */
 export function mergeRecords(known: StoredRecord[], incoming: RankedRecord[], equivocated: Color | null): { fresh: RankedRecord[]; equivocated: Color | null } {
   const id = (r: { ply: number; kind: string; by: string }) => `${r.ply}|${r.kind}|${r.by}`;
-  const seen = new Map<string, Action | null>(known.map((r) => [id(r), storedAction(r)]));
+  const seen = new Map(known.map((r) => [id(r), storedKey(r)]));
   const fresh: RankedRecord[] = [];
   for (const r of incoming) {
     const k = id(r);
     if (seen.has(k)) {
       const prev = seen.get(k);
-      if (!equivocated && r.action && prev && actionKey(prev) !== actionKey(r.action)) equivocated = r.by;
+      if (!equivocated && prev && bodyKey(r) && prev !== bodyKey(r)) equivocated = r.by;
       continue;
     }
-    seen.set(k, r.action ?? null);
+    seen.set(k, bodyKey(r));
     fresh.push(r);
   }
   return { fresh, equivocated };
 }
 
+/** Abwechselnd wählen aus den Schritten (gespeicherte und neue): `records` sind die neuen, die fortlaufend vom Wähler am
+ *  Zug kommen. `illegal`: wer einen unzulässigen Schritt signiert hat (er gehört noch dazu, danach keiner mehr). */
+export function replayDraft(known: StoredRecord[], fresh: RankedRecord[] = []): { state: DraftState; records: RankedRecord[]; illegal: Color | null } {
+  let state = createDraft();
+  let illegal: Color | null = null;
+  const records: RankedRecord[] = [];
+  const stored = known.flatMap((r) => (r.kind === 'draft' ? parseRecord({ ...r, sig: '' }) ?? [] : []));
+  for (const [list, isNew] of [[stored, false], [fresh, true]] as const) {
+    for (const r of [...list].sort((a, b) => a.ply - b.ply)) {
+      if (illegal || r.kind !== 'draft' || !r.step || isDraftComplete(state) || r.ply !== state.step || r.by !== draftProgress(state).actor) continue;
+      const next = applyDraftMove(state, r.by, r.step);
+      if (next) state = next;
+      else illegal = r.by;
+      if (isNew) records.push(r);
+    }
+  }
+  return { state, records, illegal };
+}
+
 /** Was vom Geprüften zum gespeicherten Stand passt, und der Halbzug, bis zu dem dieser danach reicht: Züge nur fortlaufend
  *  von der Seite am Zug (ein illegaler gehört noch dazu, danach keiner mehr), Aufgaben nur für die eigene Seite und wie
- *  Remis-Zustimmungen nicht über den Stand hinaus. Ohne Karten (`lo` null) zählen nur Halbzug und Seite. */
+ *  Remis-Zustimmungen nicht über den Stand hinaus. Bevor die Karten feststehen (`lo` null), zählt nichts davon. */
 export function acceptRecords(known: StoredRecord[], fresh: RankedRecord[], lo: Record<Color, Loadout> | null): { records: RankedRecord[]; ply: number } {
-  let s = lo && newGame(lo.w, lo.b);
+  if (!lo) return { records: [], ply: 0 };
+  let s = newGame(lo.w, lo.b);
   let ply = 0;
   let over = false;
   const take = (at: number, by: string, a: Action) => {
     if (over || at !== ply || by !== (ply % 2 ? 'b' : 'w')) return false;
-    const n = s && play(s, a);
-    if (s && !n) over = true;
+    const n = play(s, a);
+    if (!n) over = true;
     else {
       ply++;
-      if (n) { s = n; over = !!n.result; }
+      s = n;
+      over = !!n.result;
     }
     return true;
   };
@@ -168,8 +215,10 @@ export const DELIVERY_BUFFER_MS = 30_000;
 export const NO_CLOCK_MOVE_MS = 10 * 60_000;
 /** Wer am Zug ist und so lange kein Lebenszeichen schickt, hat die Partie verlassen. */
 export const ABSENT_MS = 90_000;
-/** Ohne ersten Zug wird die Partie nach dieser Zeit ohne Wertung abgebrochen. */
+/** So lange hat Weiß für den ersten Zug, ab dem Moment, in dem die Karten feststehen. */
 export const ABORT_MS = 10 * 60_000;
+/** Frist, die Karten zu melden: ab der Meldung des Gegners, ohne jede Meldung ab Beginn der Partie. */
+export const SETUP_MS = 2 * 60_000;
 
 export interface JudgeInput {
   lo: Record<Color, Loadout>;
@@ -179,6 +228,7 @@ export interface JudgeInput {
   /** Hat eine Seite zwei verschiedene Züge für denselben Halbzug signiert? */
   equivocated: Color | null;
   tc: string;
+  /** Seit wann gezogen werden konnte (Karten stehen fest). */
   startedAt: number;
   now: number;
   /** Letztes Lebenszeichen je Seite (ms) oder null. */
@@ -188,7 +238,7 @@ export interface JudgeInput {
 export type Verdict =
   | { result: 'w' | 'b' | 'd'; reason: string }
   | { result: 'abort'; reason: string }
-  | { result: null; ply: number };
+  | { result: null; ply: number; left?: Record<Color, number> };
 
 const res = (w: Color | null): 'w' | 'b' | 'd' => w ?? 'd';
 
@@ -225,25 +275,25 @@ export function judge(x: JudgeInput): Verdict {
   const agreed = (c: Color) => x.draws.some((d) => d.by === c && d.ply === s.ply);
   if (agreed('w') && agreed('b')) return { result: 'd', reason: 'agreement' };
 
+  const gone = (c: Color) => x.seen[c] === null || x.now - x.seen[c]! > ABSENT_MS;
+  const timed = isTimeControlId(x.tc) && x.tc !== 'none' ? getTimeControl(x.tc) : null;
+  const clock = (c: Color) => (timed ? timed.initialMs + timed.incrementMs * moves[c] - spent[c] : 0);
   if (!last) {
-    return x.now - x.startedAt > ABORT_MS ? { result: 'abort', reason: 'no-moves' } : { result: null, ply: s.ply };
+    // Weiß muss eröffnen: Wer weg ist oder zu lange wartet, verliert, solange Schwarz noch da ist
+    const waited = x.now - x.startedAt;
+    if (waited <= ABORT_MS && !(waited > ABSENT_MS && gone('w'))) return { result: null, ply: s.ply, ...(timed ? { left: { w: clock('w'), b: clock('b') } } : {}) };
+    return gone('b') ? { result: 'abort', reason: 'no-first-move' } : { result: 'b', reason: 'no-first-move' };
   }
   const turn = s.turn;
   const waited = Math.max(0, x.now - startOf(turn));
-  let left: number;
-  if (isTimeControlId(x.tc) && x.tc !== 'none') {
-    const tc = getTimeControl(x.tc);
-    left = tc.initialMs + tc.incrementMs * moves[turn] - spent[turn] - waited;
-  } else {
-    left = NO_CLOCK_MOVE_MS - waited;
-  }
-  const seen = x.seen[turn];
-  const absent = waited > ABSENT_MS && (seen === null || x.now - seen > ABSENT_MS);
+  const left = (timed ? clock(turn) : NO_CLOCK_MOVE_MS) - waited;
+  const absent = waited > ABSENT_MS && gone(turn);
   if (left < -GRACE_MS || absent) {
     const r = timeoutResult(s, turn);
     return { result: res(r.winner), reason: absent ? 'absent' : r.reason };
   }
-  return { result: null, ply: s.ply };
+  const rest = (c: Color) => Math.max(0, c === turn ? left : clock(c));
+  return { result: null, ply: s.ply, ...(timed ? { left: { w: rest('w'), b: rest('b') } } : {}) };
 }
 
 /** Eigene Wertungsänderung aus der Zeile in `matches`; null, solange die Partie nicht verbucht ist (oder abgebrochen wurde). */

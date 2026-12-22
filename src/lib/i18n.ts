@@ -233,6 +233,26 @@ const RESULT_TEXT: Record<Exclude<ResultReason, 'resign'>, Record<Lang, string>>
   disconnect: { de: 'Gegner getrennt', en: 'Opponent disconnected' },
 };
 
+/** Warum der Server eine gewertete Partie so beendet hat, für Gründe ohne eigenen Ergebniscode; `done` mit Ergebnis,
+ *  `abandoned` ohne Wertung. Jeder Satz passt für beide Seiten. */
+const SERVER_REASON: Record<string, Partial<Record<'done' | 'abandoned', Record<Lang, string>>>> = {
+  'no-report': { done: { de: 'Eine Seite hat ihre Karten nicht rechtzeitig gemeldet. Die Partie zählt gegen sie.', en: 'One side didn’t report its cards in time. The game counts against that side.' } },
+  'bad-report': {
+    done: { de: 'Die gemeldeten Karten einer Seite passten nicht zu ihrer hinterlegten Prüfsumme. Die Partie zählt gegen sie.', en: 'One side’s reported cards didn’t match its filed checksum. The game counts against that side.' },
+    abandoned: { de: 'Die gemeldeten Karten beider Seiten passten nicht zu den hinterlegten Prüfsummen.', en: 'Neither side’s reported cards matched the filed checksums.' },
+  },
+  'no-setup': { abandoned: { de: 'Die Karten standen nicht rechtzeitig fest, die Partie hat nicht begonnen.', en: 'The cards weren’t settled in time, so the game never started.' } },
+  'no-first-move': {
+    done: { de: 'Weiß hat den ersten Zug nicht gemacht. Die Partie zählt für Schwarz.', en: 'White didn’t make the first move. The game counts for Black.' },
+    abandoned: { de: 'Es kam kein erster Zug und Schwarz war nicht mehr da.', en: 'There was no first move and Black had left.' },
+  },
+  'no-moves': { abandoned: { de: 'Es wurde nicht gezogen.', en: 'No move was made.' } },
+  illegal: { done: { de: 'Eine Seite hat einen unzulässigen Zug gemeldet. Die Partie zählt gegen sie.', en: 'One side submitted an illegal move. The game counts against that side.' } },
+  equivocation: { done: { de: 'Eine Seite hat zwei verschiedene Züge für dieselbe Stelle gemeldet. Die Partie zählt gegen sie.', en: 'One side submitted two different moves for the same turn. The game counts against that side.' } },
+};
+export const serverReasonText = (status: 'done' | 'abandoned', reason: string | undefined, lang: Lang): string | null =>
+  SERVER_REASON[reason ?? '']?.[status]?.[lang] ?? null;
+
 /** Text zum Ergebniscode aus `chess.ts`; bei Aufgabe nennt er, wer aufgegeben hat. */
 export function formatResultReason(r: GameResult, lang: Lang): string {
   if (r.reason === 'resign') {
@@ -516,6 +536,11 @@ const DE = {
   rankedPeerAway: 'Dein Gegner ist nicht direkt verbunden. Die Züge laufen über den Server.',
   rankedTimeCheck: 'Die Uhr ist abgelaufen. Der Server prüft das Ergebnis.',
   rankedDecided: 'Vom Server entschieden',
+  rankedPreparing: 'Gegner gefunden. Beide Seiten hinterlegen ihre Karten beim Server, dann beginnt die Partie von selbst.',
+  rankedNotRated: 'Nicht gewertet',
+  rankedWon: 'Du hast gewonnen',
+  rankedLost: 'Du hast verloren',
+  rankedDrawn: 'Remis',
   cardUnused: 'nicht genutzt',
   cardMove: 'Zug',
   modeCampaignTitle: 'Kampagne',
@@ -536,7 +561,7 @@ const DE = {
   rankedNeedLogin: 'Für gewertete Partien brauchst du ein kostenloses Konto.',
   rankedExplain1: 'Du spielst gegen einen angemeldeten Spieler mit ähnlicher Online-Wertung. Je länger die Suche dauert, desto weiter wird der Bereich.',
   rankedExplain2: 'Das Ergebnis ändert deine Online-Wertung und die Rangliste.',
-  rankedExplain3: 'Jeder Zug wird signiert, damit beide Seiten das Ergebnis prüfen können. Macht niemand den ersten Zug, bricht die Partie nach 10 Minuten ohne Wertung ab.',
+  rankedExplain3: 'Die Partie beginnt von selbst, sobald beide Seiten ihre Karten beim Server gemeldet haben; wer das 2 Minuten nach dem Gegner noch nicht getan hat, verliert. Jeder Zug wird signiert. Weiß muss den ersten Zug machen: Wer als Weiß 90 Sekunden weg ist oder 10 Minuten wartet, verliert, solange Schwarz noch da ist, sonst wird nicht gewertet.',
   rankedSearch: 'Gegner suchen',
   rankedSearching: 'Suche läuft …',
   rankedRunning: 'Du hast noch eine laufende gewertete Partie. Eine neue Suche geht erst, wenn sie beendet ist.',
@@ -624,8 +649,8 @@ const DE = {
   accForgotNeedMail: 'Trag oben deine E-Mail-Adresse ein, dann schicken wir dir einen Link zum Zurücksetzen.',
   accWelcome: 'Willkommen, {name}!',
   rankedOpponent: 'Dein Gegner',
-  rankedYouWhite: 'Du spielst Weiß. Die Partie startet automatisch, sobald dein Gegner da ist.',
-  rankedYouBlack: 'Du spielst Schwarz. Weiß startet die Partie automatisch.',
+  rankedYouWhite: 'Du spielst Weiß.',
+  rankedYouBlack: 'Du spielst Schwarz.',
   puzzleCompleted: 'Gelöst',
   puzzleAllSolved: 'Alle Rätsel gelöst.',
   puzzleListAria: 'Rätsel',
@@ -1137,6 +1162,11 @@ const EN: Dict = {
   rankedPeerAway: 'Your opponent isn’t directly connected. Moves go through the server.',
   rankedTimeCheck: 'The clock has run out. The server is checking the result.',
   rankedDecided: 'Decided by the server',
+  rankedPreparing: 'Opponent found. Both sides are filing their cards with the server, then the game starts by itself.',
+  rankedNotRated: 'Not rated',
+  rankedWon: 'You won',
+  rankedLost: 'You lost',
+  rankedDrawn: 'Draw',
   cardUnused: 'unused',
   cardMove: 'move',
   modeCampaignTitle: 'Campaign',
@@ -1157,7 +1187,7 @@ const EN: Dict = {
   rankedNeedLogin: 'Rated games need a free account.',
   rankedExplain1: 'You play a signed-in player with a similar online score. The longer the search takes, the wider the range gets.',
   rankedExplain2: 'The result changes your online score and the leaderboard.',
-  rankedExplain3: 'Every move is signed so both sides can verify the result. If nobody makes a first move, the game is cancelled after 10 minutes without affecting anyone’s score.',
+  rankedExplain3: 'The game starts by itself once both sides have reported their cards to the server; a side that still hasn’t 2 minutes after its opponent loses. Every move is signed. White has to make the first move: if White is away for 90 seconds or waits 10 minutes, White loses as long as Black is still there; otherwise the game isn’t rated.',
   rankedSearch: 'Find opponent',
   rankedSearching: 'Searching…',
   rankedRunning: 'You still have a rated game in progress. You can search again once it is over.',
@@ -1245,8 +1275,8 @@ const EN: Dict = {
   accForgotNeedMail: 'Enter your email address above and we will send you a reset link.',
   accWelcome: 'Welcome, {name}!',
   rankedOpponent: 'Your opponent',
-  rankedYouWhite: 'You play White; the game starts automatically once they join.',
-  rankedYouBlack: 'You play Black; White starts the game automatically.',
+  rankedYouWhite: 'You play White.',
+  rankedYouBlack: 'You play Black.',
   puzzleCompleted: 'Solved',
   puzzleAllSolved: 'All puzzles solved.',
   puzzleListAria: 'Puzzles',

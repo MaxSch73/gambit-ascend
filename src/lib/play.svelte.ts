@@ -19,7 +19,8 @@ import { readJson, removeKey, writeJson, writeText } from './storage';
 import { FIRST_GAME } from './onboarding';
 import { type DraftSession, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app } from './session.svelte';
 import { canSend, finishOnlineDraft, hostStart, latency, leave, send } from './online.svelte';
-import { log, rankedOn } from './ranked.svelte';
+import { log, rankedLog, rankedOn } from './ranked.svelte';
+import { startsViaServer } from './rankedLog';
 import { createDraw } from './draw';
 import { onlineDraftStep } from './onlineDraft';
 
@@ -194,7 +195,10 @@ export function finishDraftIfDone(ds: DraftSession) {
 function handleDraftMove(phase: 'ban' | 'pick', slot: DraftSlot, kind: Kind | null) {
   const ds = app.draftSession;
   if (!ds) return;
-  if (ds.mode === 'online') return onlineDraftStep({ view: app, send, finish: finishOnlineDraft }, phase, slot, kind);
+  if (ds.mode === 'online') {
+    const ranked = startsViaServer(app.ranked) ? rankedLog() : null;
+    return onlineDraftStep({ view: app, send, finish: finishOnlineDraft, ...(ranked ? { signed: ranked.draft } : {}) }, phase, slot, kind);
+  }
   const by = ds.mode === 'local' ? draftProgress(ds.state).actor : draftSeat(ds, app.isHost);
   if (!by) return;
   const next = applyDraftMove(ds.state, by, { phase, slot, kind });

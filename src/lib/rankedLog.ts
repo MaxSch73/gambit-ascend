@@ -5,9 +5,10 @@
 // Ohne Svelte und ohne Supabase: der Server kommt als Adapter herein (echter in ranked.svelte.ts, Fake in
 // tests/rankedLog.test.ts). Ungewertete Partien bekommen NO_LOG, das nichts signiert und alles annimmt.
 import { newGame, other, play, type Action, type Color, type Loadout, type State } from '../core/chess.ts';
-import { actionKey, recordText, signText, verifyRecord, type RankedRecord, type SeatKeys } from '../core/ranked.ts';
+import { actionKey, recordText, replayDraft, signText, verifyRecord, type RankedRecord, type SeatKeys } from '../core/ranked.ts';
 import type { Reply } from '../core/rankedFlow.ts';
-import type { MatchRecord } from './protocol.ts';
+import type { DraftMove, DraftState } from './modes.ts';
+import { commitLoadout, type MatchRecord } from './protocol.ts';
 
 export interface RankedServer {
   /** Einträge einreichen und Fehlendes abholen; `have`: so weit ist das eigene Brett. */
@@ -16,7 +17,12 @@ export interface RankedServer {
   keys(match: string): Promise<Record<Color, SeatKeys>>;
   /** Vom Server schon gespeicherte Züge in Reihenfolge. */
   acts(match: string): Promise<{ ply: number; action: Action }[]>;
-  reportSetup(match: string, lo: Record<Color, Loadout>): Promise<void>;
+  /** Eigenen Signaturschlüssel binden; wiederholbar. */
+  register(match: string, pub: string): Promise<void>;
+  /** Prüfsumme der eigenen Karten hinterlegen (unveränderlich). */
+  commit(match: string, commit: string): Promise<void>;
+  /** Eigene Karten samt Nonce melden, erst wenn beide Prüfsummen liegen. */
+  report(match: string, lo: Loadout, nonce: string): Promise<void>;
   sleep(ms: number): Promise<void>;
   now(): number;
 }
@@ -43,8 +49,12 @@ export interface RankedLog {
   sigs(from: number, actions: Action[]): string[];
   /** Spielstand für ein neues Gerät: passt er zu den Zügen beim Server, und sind die übrigen gültig signiert? */
   trusted(rec: MatchRecord, sigs: unknown): Promise<boolean>;
-  /** Karten beider Seiten melden; eingereicht wird erst danach (report_setup nimmt sie nur bis Halbzug 2). */
-  setup(lo: Record<Color, Loadout>): void;
+  /** Eigenen Schritt beim Abwechselnd-Wählen signieren, merken, einreichen. */
+  draft(step: number, move: DraftMove): Promise<string>;
+  /** Schritt des Gegners nur mit gültiger Signatur annehmen (und merken). */
+  draftForeign(step: number, move: DraftMove, sig: unknown): Promise<boolean>;
+  /** Stand beim Abwechselnd-Wählen aus allen bekannten Schritten. */
+  draftState(): DraftState;
   flush(): Promise<void>;
   /** Takt (etwa sekündlich): einreichen und abholen, wenn es wieder Zeit ist. */
   beat(): void;
@@ -61,8 +71,11 @@ const URGENT_BEAT_MS = 3000;
 
 export function createRankedLog(o: {
   match: string; color: Color; priv: JsonWebKey; server: RankedServer;
+  /** Zum Beginn der Partie: eigener öffentlicher Schlüssel und die Karten zur Prüfsumme (bei Spiegelpartie und
+   *  Abwechselnd wählen leer, dann zählt nur die Nonce). Ohne `setup` (Gerätewechsel) wird nichts gemeldet. */
+  pub?: string; setup?: { lo: Loadout; nonce: string };
   saved?: Partial<LogState>; onChange?: (st: LogState) => void;
-  /** Halbzug des eigenen Bretts. */
+  /** Halbzug des eigenen Bretts; unter 0: noch keins, der Server schickt dann alles. */
   have?: () => number;
   urgent?: () => boolean;
   /** Antwort mit nachgelieferten Einträgen oder einem Ende; noch bevor die Partie als entschieden gilt. */
@@ -70,7 +83,9 @@ export function createRankedLog(o: {
 }): RankedLog {
   const { match, color, server } = o;
   const st: LogState = { recs: o.saved?.recs ?? [], sent: o.saved?.sent ?? 0, done: o.saved?.done ?? false, keys: o.saved?.keys, viaServer: o.saved?.viaServer };
-  let setupSent: Promise<void> = Promise.resolve();
+  // Schritte bis zum Beginn; alle beliebig wiederholbar, darum nicht gespeichert
+  let committed = false, reported = false, bothCommitted = false;
+  const tried = (step: () => Promise<void>) => step().then(() => true, () => false);
   let flushing = false;
   let freshAt = -Infinity;
   let serverPly = Infinity; // Stand beim Server: was ab hier liegt, hat er noch nicht angenommen
@@ -122,16 +137,28 @@ export function createRankedLog(o: {
     flushing = true;
     submitAt = server.now();
     let done = false;
+    let report = false;
     try {
-      await setupSent;
-      const reply = await server.submit(match, batch.map((i) => st.recs[i]), o.have?.() ?? 0);
+      // Ein Fehlschlag hält das Lebenszeichen nicht auf: der nächste Durchlauf versucht es erneut
+      const s = o.setup;
+      if (s && !committed) {
+        committed = await tried(async () => {
+          await server.register(match, o.pub ?? '');
+          await server.commit(match, await commitLoadout(s.lo, s.nonce));
+        });
+      }
+      if (s && committed && bothCommitted && !reported) reported = await tried(() => server.report(match, s.lo, s.nonce));
+      const have = o.have?.() ?? 0;
+      const reply = await server.submit(match, batch.map((i) => st.recs[i]), have);
+      if (reply.committed && !bothCommitted) { bothCommitted = true; report = !!s && !reported; }
       const included = new Set(batch);
       while (st.sent < st.recs.length && included.has(st.sent)) st.sent++;
       serverPly = reply.ply;
       done = reply.status !== 'active';
-      const news = reply.records.filter((r) => r.kind === 'act' && !st.recs.some((x) => x.kind === 'act' && x.ply === r.ply && x.by === r.by));
-      if (news.length) st.viaServer = true;
-      if (news.length || done) await o.deliver?.(reply);
+      const news = reply.records.filter((r) => r.kind !== 'draw' && !has(r));      // Ohne Brett (Beginn oder Wiederherstellen) ist alles neu, das sagt nichts über die Direktverbindung
+      if (news.length && have >= 0) st.viaServer = true;
+      for (const r of news) if (r.kind === 'draft' && (await checkDraft(r))) st.recs.push(r);
+      if (news.length || done || (have < 0 && reply.cards)) await o.deliver?.(reply);
       st.done = done;
       changed();
     } catch {
@@ -139,7 +166,21 @@ export function createRankedLog(o: {
     } finally {
       flushing = false;
     }
-    if (!st.done && st.recs.length > st.sent) return flush();
+    if (!st.done && (report || st.recs.length > st.sent)) return flush();
+  }
+
+  const has = (r: Pick<RankedRecord, 'kind' | 'ply' | 'by'>) => st.recs.some((x) => x.kind === r.kind && x.ply === r.ply && x.by === r.by);
+
+  /** Schritte zählen keine Halbzüge: ein Gerätewechsel kann für sie jeden Schlüssel der Seite meinen. */
+  async function checkDraft(rec: RankedRecord) {
+    for (const fresh of [false, true]) {
+      const keys = await seatKeys(fresh);
+      const seat = keys?.[rec.by];
+      for (const key of seat ? [seat.first, ...seat.changes.map((c) => c.key)] : []) {
+        if (key && (await verifyRecord({ ...keys!, [rec.by]: { first: key, changes: [] } }, match, rec))) return true;
+      }
+    }
+    return false;
   }
 
   return {
@@ -165,7 +206,7 @@ export function createRankedLog(o: {
         recs.push(rec);
         s = play(s, a) ?? s;
       }
-      add(recs);
+      add(recs.filter((r) => !has(r)));
       return recs.length;
     },
     sigs: (from, actions) => actions.map((a, i) =>
@@ -185,7 +226,14 @@ export function createRankedLog(o: {
       }
       return true;
     },
-    setup(lo) { setupSent = server.reportSetup(match, lo).catch(() => {}); },
+    draft: (step, move) => sign({ ply: step, kind: 'draft', by: color, step: move }),
+    async draftForeign(step, move, sig) {
+      const rec: RankedRecord = { ply: step, kind: 'draft', by: other(color), step: move, sig: sigOf(sig) };
+      if (!(await checkDraft(rec))) return false;
+      if (!has(rec)) add([rec]);
+      return true;
+    },
+    draftState: () => replayDraft([], st.recs).state,
     flush,
     beat() { if (server.now() - submitAt >= (st.viaServer || o.urgent?.() ? URGENT_BEAT_MS : BEAT_MS)) void flush(); },
     seatKeys,
@@ -199,5 +247,10 @@ export const NO_LOG: RankedLog = {
   catchup: async (_s, actions) => actions.length,
   sigs: (_f, actions) => actions.map(() => ''),
   trusted: async () => false,
-  setup() {}, flush: async () => {}, beat() {}, seatKeys: async () => null,
+  draft: async () => '', draftForeign: async () => true, draftState: () => replayDraft([]).state,
+  flush: async () => {}, beat() {}, seatKeys: async () => null,
 };
+
+/** Gewertete Partie, die noch nicht begonnen hat: sie beginnt nur über die Daten des Servers. */
+export const startsViaServer = (r: { key?: unknown; done?: boolean; outcome?: unknown; gameId?: string } | null): boolean =>
+  !!r?.key && !r.done && !r.outcome && !r.gameId;

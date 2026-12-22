@@ -5,7 +5,7 @@
   import Game, { type ClockView, type DrawControl, type EmoteControl } from '../Game.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import FeedbackLink from '../lib/FeedbackLink.svelte';
-  import { achCopy, botLevelName, botStrength, champCopy, evoCopy, formatName, formatResultReason, gameHeading, heroCopy, resultTitle, t, timeControlName } from '../lib/i18n';
+  import { achCopy, botLevelName, botStrength, champCopy, evoCopy, formatName, formatResultReason, serverReasonText, gameHeading, heroCopy, resultTitle, t, timeControlName } from '../lib/i18n';
   import { abandonRemaining, clockRemaining } from '../lib/clock';
   import { botById } from '../lib/bots';
   import { newGame, other, replayStates } from '../core/chess';
@@ -172,13 +172,15 @@
 {/if}
 {#if app.screen === 'game' && app.game.s.result && !app.hideResult}
   {@const canRestart = !app.game.start || app.isHost}
+  {@const server = app.ranked && app.ranked.gameId === app.game.id ? app.ranked.outcome : undefined}
   {@const busy = !!app.game.start && (app.peerGone || app.starting)}
   <div class="result" class:after-mate={app.game.s.result.reason === 'mate'} role="dialog" aria-label={tr.resultAria} aria-describedby="result-h"
     {@attach takeFocus('#result-h', app.game.s.result.reason === 'mate' ? 800 : 50)}
     {@attach returnFocus(['.board .sq[tabindex="0"]'])}>
     <button type="button" class="result-x" aria-label={tr.close} title={tr.close} onclick={() => (app.hideResult = true)}>×</button>
-    <h2 id="result-h" tabindex="-1">{resultTitle(app.game.s.result.winner, app.game.me, app.gameNames, prefs.lang)}</h2>
-    <p>{serverOnlyReason(app.game.decided) ? tr.rankedDecided : formatResultReason(app.game.s.result, prefs.lang)}</p>
+    <h2 id="result-h" tabindex="-1">{server?.status === 'abandoned' ? tr.rankedNotRated : resultTitle(app.game.s.result.winner, app.game.me, app.gameNames, prefs.lang)}</h2>
+    <p>{(server && serverReasonText(server.status, server.reason, prefs.lang))
+      ?? (serverOnlyReason(app.game.decided) ? tr.rankedDecided : formatResultReason(app.game.s.result, prefs.lang))}</p>
     {#if app.game.bot?.delta !== undefined}
       <p class="elo-line tnum">{tr.botElo} <b>{botRatingText(app.botRating, tr.ratingProvisionalWord)}</b>{#if !isProvisional(app.botRating)} <span class:up={app.game.bot.delta > 0} class:down={app.game.bot.delta < 0}>({signedDelta(app.game.bot.delta)})</span>{/if}</p>
     {/if}

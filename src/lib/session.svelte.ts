@@ -82,6 +82,10 @@ export const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
  *  die Partie fort und wartet auf den Spielstand. */
 export type RankedState = RankedMatch & {
   key?: { pub: string; priv: JsonWebKey }; keys?: Record<Color, SeatKeys>; resuming?: boolean; gameId?: string;
+  /** Karten zur hinterlegten Prüfsumme; überstehen Neuladen. */
+  setup?: { lo: Loadout; nonce: string };
+  /** So hat der Server die Partie beendet. */
+  outcome?: { status: 'done' | 'abandoned'; result?: 'w' | 'b' | 'd'; reason?: string };
   recs?: RankedRecord[]; sent?: number; done?: boolean; viaServer?: boolean;
 };
 
@@ -195,7 +199,7 @@ export class App {
   netError = $derived(this.netErrorKey ? netErrorText(this.netErrorKey, prefs.lang) : null);
   copyFeedback = $derived(this.copyState === 'copied' ? this.tr.copied : this.copyState === 'selected' ? this.tr.linkSelected : '');
   gameNames = $derived(this.game?.names ?? { w: this.tr.white, b: this.tr.black });
-  rankedLive = $derived(!!this.ranked?.key && !this.ranked.done && !!this.ranked.gameId);
+  rankedLive = $derived(!!this.ranked?.key && !this.ranked.done);
   link = $derived(location.origin + location.pathname + location.search + '#room=' + this.room);
   /** Die Verbindung kommt gar nicht zustande (Kopfzeile und Lobby). */
   noConnection = $derived(this.netErrorKey === 'directFailed' || this.netErrorKey === 'connProblem');

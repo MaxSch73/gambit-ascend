@@ -392,6 +392,16 @@ export function createMatch(o: MatchOpts) {
     else if (g.s.result.winner !== r.winner) v.game = { ...v.game, s: { ...g.s, result: r } };
   }
 
+  /** Der Server hat die Partie ohne Wertung beendet: Brett sperren und Uhr anhalten; sie zählt nirgends mit. */
+  function abandoned(now = Date.now()) {
+    const g = v.game;
+    if (!g || g.s.result) return;
+    if (v.clock) v.clock = clockStop(v.clock, now);
+    v.drawOffer = 'none';
+    v.disconnectedAt = null;
+    v.game = { ...g, ach: [], s: { ...g.s, result: { winner: null, reason: 'agreement' } } };
+  }
+
   /** Flagge vom Gegner: nur, wenn die Uhr auch hier innerhalb der P2P-Toleranz abgelaufen ist. */
   function remoteFlag(c: Color, now = Date.now()) {
     const g = v.game;
@@ -457,5 +467,5 @@ export function createMatch(o: MatchOpts) {
     return true;
   }
 
-  return { view, reset, start, startLocal, startBot, openReplay, finish, own, remote, catchup, peerEnd, verdict, remoteFlag, tick, save, persist, resume };
+  return { view, reset, start, startLocal, startBot, openReplay, finish, own, remote, catchup, peerEnd, verdict, abandoned, remoteFlag, tick, save, persist, resume };
 }

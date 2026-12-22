@@ -143,6 +143,11 @@ alter table public.matches add column if not exists seen_b timestamptz;
 alter table public.matches add column if not exists equivocated text check (equivocated in ('w', 'b'));
 -- Grund des verbuchten Ergebnisses (Werte wie das Urteil in src/core/ranked.ts)
 alter table public.matches add column if not exists reason text;
+-- Vorab hinterlegte Prüfsumme der Karten (commitLoadout in src/lib/protocol.ts) und Zeitpunkt der Meldung dazu
+alter table public.matches add column if not exists commit_w text;
+alter table public.matches add column if not exists commit_b text;
+alter table public.matches add column if not exists setup_at_w timestamptz;
+alter table public.matches add column if not exists setup_at_b timestamptz;
 -- Konto löschen (#22): Partien bleiben, der gelöschte Spieler wird null (anonym). Für Bestand: Spalten freigeben, Fremdschlüssel ersetzen.
 alter table public.matches alter column white drop not null;
 alter table public.matches alter column black drop not null;
@@ -164,7 +169,7 @@ grant select on public.matches to anon, authenticated;
 create table if not exists public.match_records (
   match_id uuid not null references public.matches on delete cascade,
   ply int not null check (ply between 0 and 2000),
-  kind text not null check (kind in ('act', 'draw')),
+  kind text not null check (kind in ('act', 'draw', 'draft')),
   by text not null check (by in ('w', 'b')),
   action jsonb,
   sig text not null,
@@ -173,6 +178,9 @@ create table if not exists public.match_records (
 );
 -- Seit wann die Gegenseite den Eintrag haben konnte (selbst eingereicht oder in einer Antwort bekommen)
 alter table public.match_records add column if not exists got_at timestamptz;
+-- Für Bestand: Schritte beim Abwechselnd-Wählen sind eine eigene Art
+alter table public.match_records drop constraint if exists match_records_kind_check;
+alter table public.match_records add constraint match_records_kind_check check (kind in ('act', 'draw', 'draft'));
 alter table public.match_records enable row level security;
 drop policy if exists "eigene zuege" on public.match_records;
 create policy "eigene zuege" on public.match_records for select
@@ -199,7 +207,7 @@ declare
 begin
   select * into mt from public.matches where id = p_match for update;
   if not found or mt.status <> 'active' or mt.white is null or mt.black is null then return; end if;
-  if (select count(*) from public.matches where status = 'done' and delta_w <> 0
+  if (select count(*) from public.matches where status = 'done' and rating_w is not null
         and finished_at > now() - interval '24 hours'
         and ((white = mt.white and black = mt.black) or (white = mt.black and black = mt.white))) >= 3 then
     update public.matches set status = 'done', result = p_res, delta_w = 0, delta_b = 0, finished_at = now() where id = p_match;
@@ -332,39 +340,41 @@ begin
   return p;
 end $$;
 
--- Karten beider Seiten melden (nach dem Aufdecken, spätestens vor dem ersten Zug von Schwarz). Widersprechen sich die
--- Meldungen, wird die Partie nicht gewertet. Speist auch card_winrates().
-create or replace function public.report_setup(p_match uuid, p_lo jsonb) returns void
+-- Karten: Erst hinterlegt jede Seite eine Prüfsumme (einmal je Partie, unveränderlich), erst wenn beide liegen, meldet sie
+-- ihre Karten samt Nonce. So sieht niemand fremde Karten, bevor er sich festgelegt hat. Ob Meldung und Prüfsumme passen
+-- und welche Karten gelten, entscheidet die Edge Function „ranked“; sie füllt loadout_w/b (speist card_winrates()).
+drop function if exists public.report_setup(uuid, jsonb);
+create or replace function public.commit_setup(p_match uuid, p_commit text) returns void
 language plpgsql security definer set search_path = public as $$
-declare me uuid := auth.uid(); mt public.matches; c text;
+declare me uuid := auth.uid(); mt public.matches;
 begin
-  -- Nur die gültige Kurzform {w: {evo, hero, champ}, b: {...}}, Werte wie sanitizeLoadout() in chess.ts
+  if p_commit is null or p_commit !~ '^[0-9a-f]{64}$' then raise exception 'ungültig'; end if;
+  select * into mt from public.matches where id = p_match for update;
+  if not found or mt.status <> 'active' then raise exception 'keine laufende partie'; end if;
+  if me = mt.white then update public.matches set commit_w = coalesce(commit_w, p_commit) where id = p_match;
+  elsif me = mt.black then update public.matches set commit_b = coalesce(commit_b, p_commit) where id = p_match;
+  else raise exception 'nicht beteiligt'; end if;
+end $$;
+
+create or replace function public.report_loadout(p_match uuid, p_lo jsonb, p_nonce text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); mt public.matches; v jsonb;
+begin
+  -- Nur die gültige Kurzform {evo, hero, champ}, Werte wie sanitizeLoadout() in chess.ts
   -- Typ zuerst und getrennt prüfen: jsonb_object_keys() wirft bei Nicht-Objekten, OR wertet nicht der Reihe nach aus
   if jsonb_typeof(p_lo) is distinct from 'object' then raise exception 'ungültig'; end if;
-  if exists (select 1 from jsonb_object_keys(p_lo) k where k not in ('w', 'b')) then raise exception 'ungültig'; end if;
-  foreach c in array array['w', 'b'] loop
-    if jsonb_typeof(p_lo->c) is distinct from 'object' then raise exception 'ungültig'; end if;
-    if exists (select 1 from jsonb_object_keys(p_lo->c) k where k not in ('evo', 'hero', 'champ'))
-      or coalesce(p_lo->c->>'evo', 'p') !~ '^[pnbr]$' or coalesce(p_lo->c->>'hero', 'p') !~ '^[pnbr]$'
-      or coalesce(p_lo->c->>'champ', 'k') !~ '^[kq]$'
-    then raise exception 'ungültig'; end if;
-  end loop;
+  if exists (select 1 from jsonb_object_keys(p_lo) k where k not in ('evo', 'hero', 'champ'))
+    or coalesce(p_lo->>'evo', 'p') !~ '^[pnbr]$' or coalesce(p_lo->>'hero', 'p') !~ '^[pnbr]$'
+    or coalesce(p_lo->>'champ', 'k') !~ '^[kq]$'
+    or p_nonce is null or p_nonce !~ '^[0-9a-f]{32}$'
+  then raise exception 'ungültig'; end if;
   select * into mt from public.matches where id = p_match for update;
-  if not found or mt.status <> 'active' then return; end if;
-  -- Nur bis zum ersten Zug von Schwarz: Wer später merkt, dass er verliert, kann keinen Widerspruch mehr erzeugen.
-  if (select count(*) from public.match_records where match_id = p_match and kind = 'act') >= 2 then return; end if;
-  if me = mt.white then update public.matches set setup_w = coalesce(setup_w, p_lo) where id = p_match;
-  elsif me = mt.black then update public.matches set setup_b = coalesce(setup_b, p_lo) where id = p_match;
-  else raise exception 'nicht beteiligt'; end if;
-  select * into mt from public.matches where id = p_match;
-  -- Gewertet wird nur mit zwei übereinstimmenden Meldungen; fehlt eine, verfällt die Partie ohne Wertung.
-  if mt.setup_w is not null and mt.setup_b is not null then
-    if mt.setup_w <> mt.setup_b then
-      update public.matches set status = 'disputed', finished_at = now() where id = p_match;
-    else
-      update public.matches set loadout_w = mt.setup_w->'w', loadout_b = mt.setup_w->'b' where id = p_match;
-    end if;
-  end if;
+  if not found or mt.status <> 'active' then raise exception 'keine laufende partie'; end if;
+  if me is distinct from mt.white and me is distinct from mt.black then raise exception 'nicht beteiligt'; end if;
+  if mt.commit_w is null or mt.commit_b is null then raise exception 'prüfsummen fehlen'; end if;
+  v := p_lo || jsonb_build_object('nonce', p_nonce);
+  if me = mt.white then update public.matches set setup_w = coalesce(setup_w, v), setup_at_w = coalesce(setup_at_w, now()) where id = p_match;
+  else update public.matches set setup_b = coalesce(setup_b, v), setup_at_b = coalesce(setup_at_b, now()) where id = p_match; end if;
 end $$;
 
 -- ---------- Rangliste & Kartenstatistik ----------
@@ -455,9 +465,9 @@ end $$;
 
 -- Funktionen sind in Postgres standardmäßig für PUBLIC ausführbar: erst entziehen, dann gezielt erlauben
 revoke execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.register_key(uuid, text), public.switch_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data(), public.handle_new_user() from public, anon;
+  public.register_key(uuid, text), public.switch_key(uuid, text), public.commit_setup(uuid, text), public.report_loadout(uuid, jsonb, text), public.delete_account(), public.export_my_data(), public.handle_new_user() from public, anon;
 grant execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.register_key(uuid, text), public.switch_key(uuid, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data() to authenticated;
+  public.register_key(uuid, text), public.switch_key(uuid, text), public.commit_setup(uuid, text), public.report_loadout(uuid, jsonb, text), public.delete_account(), public.export_my_data() to authenticated;
 
 -- Löschfristen (#24): die Frist steht nur hier. Signierte Züge beendeter Partien und abgebrochene/strittige Partien
 -- verfallen nach 30 Tagen; Ergebnis, Wertung und Wertungsänderung abgeschlossener Partien bleiben. Laufende Partien nie.
@@ -681,5 +691,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select '16e3f91a2eac'::text $$;
+language sql immutable set search_path = '' as $$ select 'e9544fcdd5e8'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;

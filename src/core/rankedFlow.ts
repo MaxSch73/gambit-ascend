@@ -2,14 +2,20 @@
 // Adapter: Supabase (supabase/functions/ranked/db.ts) und Speicher (tests/rankedMemory.ts).
 // Jeder Fehler eines Adapters wirft, „keine Daten“ heißt also wirklich keine. Die Uhrzeit (ms) kommt vom Aufrufer.
 
-import { other, sanitizeLoadout, type Color } from './chess.ts';
+import { other, sanitizeLoadout, type Color, type Loadout } from './chess.ts';
 import { rateGame, type Glicko } from './glicko.ts';
-import { acceptRecords, judge, mergeRecords, parseRecord, parseSeatKeys, storedAction, verifyRecord, type RankedRecord, type StoredRecord } from './ranked.ts';
+import { ABSENT_MS, NO_CLOCK_MOVE_MS, SETUP_MS, acceptRecords, judge, mergeRecords, parseRecord, parseSeatKeys, replayDraft, storedAction, verifyRecord, type RankedRecord, type StoredRecord, type Verdict } from './ranked.ts';
+import { commitLoadout, isToken } from '../lib/protocol.ts';
+import { combineMirrorSeed, draftLoadouts, draftProgress, isDraftComplete, rollMirrorLoadout } from '../lib/modes.ts';
 
 export interface MatchRow {
   id: string; white: string | null; black: string | null; status: string; tc: string; created_at: string;
   key_w: string | null; key_b: string | null; keys_w: unknown; keys_b: unknown; loadout_w: unknown; loadout_b: unknown;
   seen_w: string | null; seen_b: string | null; equivocated: Color | null;
+  format: string;
+  /** Vorab hinterlegte Prüfsummen und die Meldungen dazu ({evo, hero, champ, nonce}) samt Zeitpunkt. */
+  commit_w?: string | null; commit_b?: string | null; setup_w?: unknown; setup_b?: unknown;
+  setup_at_w?: string | null; setup_at_b?: string | null;
   result?: 'w' | 'b' | 'd' | null; reason?: string | null;
 }
 /** Gespeicherter Eintrag mit erster Ankunftszeit beim Server; `got_at`: seit wann die Gegenseite ihn haben konnte. */
@@ -37,8 +43,10 @@ export interface RankedDb {
   profiles(ids: string[]): Promise<ProfileRow[]>;
   setSeen(match: string, side: Color, at: string): Promise<void>;
   setEquivocated(match: string, by: Color): Promise<void>;
+  /** Feststehende Karten beider Seiten festhalten. */
+  setLoadouts(match: string, w: Loadout, b: Loadout): Promise<void>;
   /** Nur eine laufende Partie ohne Wertung beenden. */
-  abandon(match: string, at: string): Promise<void>;
+  abandon(match: string, at: string, reason?: string): Promise<void>;
   /** false: die Partienzahl hat sich seit dem Lesen geändert, neu lesen und rechnen. */
   applyResult(r: ApplyResult): Promise<boolean>;
 }
@@ -46,37 +54,118 @@ export interface RankedDb {
 /** Stelle im Durchlauf der laufenden Partien; offset ginge nicht, beendete fallen unterwegs heraus. */
 export type MatchCursor = Pick<MatchRow, 'created_at' | 'id'>;
 export type Settled = { status: string; ply?: number; result?: 'w' | 'b' | 'd'; reason?: string };
-/** Antwort an einen Spieler: Stand des Servers und die Einträge der Gegenseite ab dem Halbzug, den er mitschickt. */
-export type Reply = Settled & { ply: number; records: RankedRecord[] };
+/** Nonces beider Seiten, sobald beide Meldungen zur Prüfsumme passen; Karten, sobald sie feststehen. */
+export interface Cards { nonce: Record<Color, string>; loadout: Record<Color, Loadout> | null }
+/** Antwort an einen Spieler: Stand des Servers und die Einträge der Gegenseite ab dem Halbzug, den er mitschickt
+ *  (`have` unter 0: alle Einträge beider Seiten, zum Beginnen oder Wiederherstellen). */
+export type Reply = Settled & {
+  ply: number; records: RankedRecord[];
+  /** Beide Prüfsummen liegen vor: jetzt dürfen die Karten gemeldet werden. */
+  committed?: boolean;
+  cards?: Cards;
+  /** Restzeiten laut Server (ms). */
+  clock?: Record<Color, number>;
+};
 
 const ms = (t: string | null) => (t ? Date.parse(t) : null);
 const loadouts = (m: MatchRow) => (m.loadout_w && m.loadout_b ? { w: sanitizeLoadout(m.loadout_w), b: sanitizeLoadout(m.loadout_b) } : null);
 /** Stand einer nicht mehr laufenden Partie, ohne leere Felder. */
 const finished = (m: MatchRow): Settled => ({ status: m.status, ...(m.result ? { result: m.result } : {}), ...(m.reason ? { reason: m.reason } : {}) });
 
-/** Partie nachspielen und, falls entschieden, werten. Gibt den neuen Status zurück. */
-export async function settle(db: RankedDb, m: MatchRow, now: number): Promise<Settled> {
-  if (m.status !== 'active') return finished(m);
-  const lo = loadouts(m);
+const report = (raw: unknown): { loadout: Loadout; nonce: string } | null => {
+  const nonce = (raw as { nonce?: unknown } | null)?.nonce;
+  return isToken(nonce, 32) ? { loadout: sanitizeLoadout(raw), nonce } : null;
+};
+
+/** Meldungen beider Seiten gegen ihre Prüfsummen. */
+async function checkReports(m: MatchRow) {
+  const side = async (c: Color) => {
+    const r = report(m[`setup_${c}`]);
+    return r ? { ...r, ok: (await commitLoadout(r.loadout, r.nonce)) === m[`commit_${c}`] } : null;
+  };
+  return { w: await side('w'), b: await side('b') };
+}
+
+/** Karten festlegen, sobald das geht: bei Spiegelpartien aus beiden Nonces gewürfelt wie in matchStart, beim
+ *  Abwechselnd-Wählen aus den nachgespielten Schritten, sonst die gemeldeten. Schreibt sie in `m` und die Datenbank. */
+async function prepare(db: RankedDb, m: MatchRow, rows: StoredRecord[]): Promise<Cards | undefined> {
+  const { w, b } = await checkReports(m);
+  if (!w?.ok || !b?.ok) return;
+  const nonce = { w: w.nonce, b: b.nonce };
+  let lo = loadouts(m);
   if (!lo) {
-    // Ohne übereinstimmende Karten beider Seiten keine Wertung; hängende Partien räumt finalize_stale() ab.
-    return { status: m.status };
+    if (m.format === 'draft') {
+      const d = replayDraft(rows);
+      if (!isDraftComplete(d.state) || d.illegal) return { nonce, loadout: null };
+      lo = draftLoadouts(d.state);
+    } else if (m.format === 'mirror') {
+      const rolled = rollMirrorLoadout(combineMirrorSeed(w.nonce, b.nonce));
+      lo = { w: rolled, b: rolled };
+    } else lo = { w: w.loadout, b: b.loadout };
+    await db.setLoadouts(m.id, lo.w, lo.b);
+    m.loadout_w = lo.w;
+    m.loadout_b = lo.b;
   }
-  const rows = await db.records(m.id);
+  return { nonce, loadout: lo };
+}
+
+/** Urteil, solange die Karten noch nicht feststehen. */
+async function judgeSetup(m: MatchRow, rows: RecordRow[], now: number): Promise<Verdict> {
+  const open: Verdict = { result: null, ply: 0 };
+  if (m.equivocated) return { result: other(m.equivocated), reason: 'equivocation' };
+  const r = await checkReports(m);
+  const bad = (['w', 'b'] as const).filter((c) => r[c] && !r[c]!.ok);
+  if (bad.length) return bad.length > 1 ? { result: 'abort', reason: 'bad-report' } : { result: other(bad[0]), reason: 'bad-report' };
+  if (!r.w || !r.b) {
+    const one: Color | null = r.w ? 'w' : r.b ? 'b' : null;
+    if (one) return now - (ms(m[`setup_at_${one}`] ?? null) ?? now) > SETUP_MS ? { result: one, reason: 'no-report' } : open;
+    return now - Date.parse(m.created_at) > SETUP_MS ? { result: 'abort', reason: 'no-setup' } : open;
+  }
+  // Abwechselnd wählen: je Schritt gelten die Fristen eines Zugs ohne Uhr
+  const d = replayDraft(rows);
+  if (d.illegal) return { result: other(d.illegal), reason: 'illegal' };
+  const actor = draftProgress(d.state).actor;
+  if (!actor) return open;
+  const since = Math.max(ms(m.setup_at_w ?? null) ?? 0, ms(m.setup_at_b ?? null) ?? 0, ...rows.filter((x) => x.kind === 'draft').map((x) => Date.parse(x.at)));
+  const gone = (c: Color) => { const seen = ms(m[`seen_${c}`]); return seen === null || now - seen > ABSENT_MS; };
+  const absent = now - since > ABSENT_MS && gone(actor);
+  if (!absent && now - since <= NO_CLOCK_MOVE_MS) return open;
+  // Vor dem ersten Schritt zählt wie beim ersten Zug: ohne Gegenüber keine Wertung
+  if (d.state.step === 0 && gone(other(actor))) return { result: 'abort', reason: 'no-setup' };
+  return { result: other(actor), reason: absent ? 'absent' : 'timeout' };
+}
+
+/** Seit wann gezogen werden konnte: die spätere Meldung bzw. der letzte Schritt beim Wählen. */
+const readyAt = (m: MatchRow, rows: RecordRow[]) => {
+  const times = [m.setup_at_w, m.setup_at_b, ...rows.filter((r) => r.kind === 'draft').map((r) => r.at)]
+    .flatMap((t) => (t ? [Date.parse(t)] : []));
+  return times.length ? Math.max(...times) : Date.parse(m.created_at);
+};
+
+function judgeGame(m: MatchRow, lo: Record<Color, Loadout>, rows: RecordRow[], now: number): Verdict {
   const acts = rows.flatMap((r) => {
     const action = storedAction(r);
     return action ? [{ ply: r.ply, by: r.by, action, at: Date.parse(r.at), gotAt: ms(r.got_at) }] : [];
   });
   const draws = rows.filter((r) => r.kind === 'draw').map((r) => ({ ply: r.ply, by: r.by }));
-  const v = judge({
+  return judge({
     lo, acts, draws, equivocated: m.equivocated, tc: m.tc,
-    startedAt: Date.parse(m.created_at), now,
+    startedAt: readyAt(m, rows), now,
     seen: { w: ms(m.seen_w), b: ms(m.seen_b) },
   });
-  if (v.result === null) return { status: 'active', ply: v.ply };
+}
+
+/** Partie nachspielen und, falls entschieden, werten. Gibt den neuen Status zurück. */
+export async function settle(db: RankedDb, m: MatchRow, now: number): Promise<Settled & { clock?: Record<Color, number> }> {
+  if (m.status !== 'active') return finished(m);
+  const rows = await db.records(m.id);
+  await prepare(db, m, rows);
+  const lo = loadouts(m);
+  const v = lo ? judgeGame(m, lo, rows, now) : await judgeSetup(m, rows, now);
+  if (v.result === null) return { status: 'active', ply: v.ply, ...(v.left ? { clock: v.left } : {}) };
   if (v.result === 'abort') {
-    await db.abandon(m.id, new Date(now).toISOString());
-    return { status: 'abandoned' };
+    await db.abandon(m.id, new Date(now).toISOString(), v.reason);
+    return { status: 'abandoned', reason: v.reason };
   }
   // Neue Werte hier rechnen (gleiches Modul wie im Browser); die Datenbank verbucht nur und wendet Anti-Farming an.
   // Optimistisch: apply_result prüft unter Sperre, dass sich die Partienzahl seit dem Lesen nicht geändert hat (40001),
@@ -120,12 +209,14 @@ export async function store(db: RankedDb, m: MatchRow, raw: unknown[]): Promise<
   const known = await db.records(m.id);
   const { fresh, equivocated } = mergeRecords(known, valid, m.equivocated);
   await markEquivocated(db, m, equivocated);
-  const { records } = acceptRecords(known, fresh, loadouts(m));
+  // Vor den Karten nur Schritte beim Wählen (und erst, wenn beide Meldungen passen), danach nur Züge und Remis
+  const reports = loadouts(m) || m.format !== 'draft' ? null : await checkReports(m);
+  const records = reports?.w?.ok && reports.b?.ok ? replayDraft(known, fresh).records : acceptRecords(known, fresh, loadouts(m)).records;
   if (!records.length) return valid;
   await db.addRecords(m.id, records);
   // Gleichzeitige Einreichung desselben Halbzugs: Hat eine andere Anfrage vorher einen anderen Zug gespeichert,
   // ist das ebenfalls eine Doppel-Signatur.
-  const after = (await db.records(m.id)).filter((r) => r.kind === 'act');
+  const after = (await db.records(m.id)).filter((r) => r.kind !== 'draw');
   await markEquivocated(db, m, mergeRecords(after, records, m.equivocated).equivocated);
   return valid;
 }
@@ -136,8 +227,8 @@ async function markEquivocated(db: RankedDb, m: MatchRow, by: Color | null) {
   m.equivocated = by;
 }
 
-/** Aufruf eines Spielers: Lebenszeichen, Züge speichern, Fehlendes zustellen, abrechnen. `have`: so weit ist sein Brett.
- *  null: keine Partie dieses Kontos. */
+/** Aufruf eines Spielers: Lebenszeichen, Züge speichern, Fehlendes zustellen, abrechnen. `have`: so weit ist sein Brett,
+ *  unter 0: er hat noch keins. null: keine Partie dieses Kontos. */
 export async function submit(db: RankedDb, uid: string, match: string, records: unknown, now: number, have = 0): Promise<Reply | null> {
   const m = await db.match(match);
   if (!m || (m.white !== uid && m.black !== uid)) return null;
@@ -148,23 +239,29 @@ export async function submit(db: RankedDb, uid: string, match: string, records: 
   if (active) {
     await db.setSeen(m.id, side, at);
     m[`seen_${side}`] = at;
+    await prepare(db, m, await db.records(m.id)); // ohne Karten nimmt store keine Züge an
     if (Array.isArray(records)) sent = await store(db, m, records);
   }
   const rows = await db.records(m.id);
-  const missing = rows.filter((r) => r.by !== side && r.ply >= have).sort((x, y) => x.ply - y.ply);
+  const missing = rows.filter((r) => have < 0 || (r.by !== side && r.ply >= have)).sort((x, y) => x.ply - y.ply);
   if (active) {
     // Empfangen ist, was der Aufrufer selbst vorlegt oder mit dieser Antwort bekommt
-    const got = new Set([...sent.filter((r) => r.by !== side && r.kind === 'act'), ...missing.filter((r) => r.kind === 'act')].map((r) => r.ply));
-    const plies = rows.filter((r) => r.by !== side && r.kind === 'act' && !r.got_at && got.has(r.ply)).map((r) => r.ply);
+    const theirs = (r: { by: Color; kind: string }) => r.by !== side && r.kind === 'act';
+    const got = new Set([...sent.filter(theirs), ...missing.filter(theirs)].map((r) => r.ply));
+    const plies = rows.filter((r) => theirs(r) && !r.got_at && got.has(r.ply)).map((r) => r.ply);
     if (plies.length) await db.markReceived(m.id, other(side), plies, at);
   }
+  const settled = await settle(db, m, now);
+  const cards = await prepare(db, m, rows);
   return {
-    ...(await settle(db, m, now)),
+    ...settled,
     ply: acceptRecords(rows, [], loadouts(m)).ply,
     records: missing.flatMap((r) => {
       const rec = parseRecord(r);
       return rec ? [rec] : [];
     }),
+    ...(m.commit_w && m.commit_b ? { committed: true } : {}),
+    ...(cards ? { cards } : {}),
   };
 }
 

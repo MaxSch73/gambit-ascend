@@ -1,7 +1,9 @@
 // Ablauf der Edge Function (speichern, abrechnen) mit beiden Datenbank-Adaptern: node --no-warnings tests/rankedFlow.test.ts
 import assert from 'node:assert/strict';
-import type { Action, Color } from '../src/core/chess.ts';
-import { ABORT_MS, DELIVERY_BUFFER_MS, GRACE_MS, judge, newKeyPair, recordText, signText, type RankedRecord } from '../src/core/ranked.ts';
+import type { Action, Color, Loadout } from '../src/core/chess.ts';
+import { ABORT_MS, DELIVERY_BUFFER_MS, GRACE_MS, SETUP_MS, judge, newKeyPair, recordText, signText, type RankedRecord } from '../src/core/ranked.ts';
+import { commitLoadout } from '../src/lib/protocol.ts';
+import { applyDraftMove, botDraftMove, combineMirrorSeed, createDraft, draftProgress, isDraftComplete, rollMirrorLoadout } from '../src/lib/modes.ts';
 import { settle, store, submit, sweep, SWEEP_LIMIT, type MatchRow, type RankedDb } from '../src/core/rankedFlow.ts';
 import { memoryDb } from './rankedMemory.ts';
 
@@ -21,7 +23,7 @@ const keys = { w: await newKeyPair(), b: await newKeyPair() };
 const match = (over: Partial<MatchRow> = {}): MatchRow => ({
   id: 'm1', white: 'u1', black: 'u2', status: 'active', tc: '5+0', created_at: new Date(T0).toISOString(),
   key_w: keys.w.pub, key_b: keys.b.pub, keys_w: null, keys_b: null, loadout_w: NONE, loadout_b: NONE,
-  seen_w: null, seen_b: null, equivocated: null, ...over,
+  seen_w: null, seen_b: null, equivocated: null, format: 'free', ...over,
 });
 const profiles = () => ['u1', 'u2'].map((id) => ({ id, rating: 1200, rd: 100, vol: 0.06, games: 20 }));
 
@@ -314,6 +316,147 @@ await test('Supabase: Züge werden seitenweise gelesen, bis alle da sind', async
   const q = { from: () => q, select: () => q, eq: () => q, order: () => q, range: (a: number, b: number) => { ranges.push([a, b]); return Promise.resolve({ data: all.slice(a, b + 1), error: null }); } };
   assert.equal((await supabaseDb(q).records('m1')).length, 1203);
   assert.ok(ranges.every(([a, b]) => b - a < 1000));
+});
+
+// ---------- Karten: Prüfsumme, Meldung, Fristen ----------
+const LO_W: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
+const LO_B: Loadout = { evo: 'p', hero: 'r', champ: 'q' };
+const NW = 'a'.repeat(32), NB = 'b'.repeat(32);
+const sec = (s: number) => T0 + s * 1000;
+const iso = (s: number) => new Date(sec(s)).toISOString();
+/** Partie vor dem Beginn: beide Prüfsummen liegen; `reported`: wer wann gemeldet hat. */
+async function fresh(format: string, reported: Partial<Record<Color, number>> = {}, over: Partial<MatchRow> = {}) {
+  const meld = (c: Color) => (reported[c] === undefined ? {} : {
+    [`setup_${c}`]: { ...(c === 'w' ? LO_W : LO_B), nonce: c === 'w' ? NW : NB }, [`setup_at_${c}`]: iso(reported[c]!),
+  });
+  return memoryDb({
+    matches: [match({
+      format, tc: '3+0', loadout_w: null, loadout_b: null,
+      commit_w: await commitLoadout(LO_W, NW), commit_b: await commitLoadout(LO_B, NB), ...meld('w'), ...meld('b'), ...over,
+    })],
+    profiles: profiles(),
+  });
+}
+const row = (d: { matches: MatchRow[] }) => d.matches[0];
+const outcome = (r: { status: string; result?: string; reason?: string } | null) => [r!.status, r!.result, r!.reason];
+
+await test('Karten: Spiegelpartie wird aus beiden Nonces gewürfelt, freie Wahl übernimmt die Meldungen', async () => {
+  const mirror = await fresh('mirror', { w: 1, b: 1 });
+  const reply = await submit(mirror.db, 'u1', 'm1', [], sec(2), -1);
+  const rolled = rollMirrorLoadout(combineMirrorSeed(NW, NB));
+  assert.deepEqual(reply!.cards, { nonce: { w: NW, b: NB }, loadout: { w: rolled, b: rolled } });
+  assert.deepEqual([row(mirror.data).loadout_w, row(mirror.data).loadout_b], [rolled, rolled]);
+  const free = await fresh('free', { w: 1, b: 1 });
+  assert.deepEqual((await submit(free.db, 'u1', 'm1', [], sec(2), -1))!.cards!.loadout, { w: LO_W, b: LO_B });
+});
+
+await test('Karten: eine Meldung, die nicht zur Prüfsumme passt, verliert; passen beide nicht, keine Wertung', async () => {
+  const other = { ...LO_B, nonce: 'c'.repeat(32) };
+  const one = await fresh('mirror', { w: 1, b: 1 }, {});
+  row(one.data).setup_b = other;
+  assert.deepEqual(outcome(await submit(one.db, 'u1', 'm1', [], sec(2))), ['done', 'w', 'bad-report']);
+  assert.equal(row(one.data).reason, 'bad-report');
+  const both = await fresh('mirror', { w: 1, b: 1 });
+  row(both.data).setup_w = other;
+  row(both.data).setup_b = other;
+  assert.deepEqual(outcome(await submit(both.db, 'u1', 'm1', [], sec(2))), ['abandoned', undefined, 'bad-report']);
+});
+
+await test('Karten: wer zwei Minuten nach dem Gegner nicht meldet, verliert; meldet niemand, keine Wertung', async () => {
+  const one = await fresh('free', { w: 10 });
+  const early = await submit(one.db, 'u1', 'm1', [], sec(10) + SETUP_MS);
+  assert.deepEqual([early!.status, early!.committed, early!.cards], ['active', true, undefined]);
+  assert.deepEqual(outcome(await submit(one.db, 'u1', 'm1', [], sec(10) + SETUP_MS + 1)), ['done', 'w', 'no-report']);
+  const none = await fresh('free', {}, { commit_b: null });
+  assert.equal((await submit(none.db, 'u1', 'm1', [], T0 + SETUP_MS))!.status, 'active');
+  assert.deepEqual(outcome(await submit(none.db, 'u1', 'm1', [], T0 + SETUP_MS + 1)), ['abandoned', undefined, 'no-setup']);
+});
+
+await test('Karten: vorher nimmt der Server keinen Zug an', async () => {
+  const d = await fresh('free', { w: 1 });
+  const reply = await submit(d.db, 'u1', 'm1', [mate[0]], sec(2));
+  assert.deepEqual([reply!.ply, d.data.records.length], [0, 0]);
+});
+
+await test('erster Zug: ist Weiß weg oder zu langsam, verliert Weiß, solange Schwarz da ist', async () => {
+  const at = async (s: number, seen: { w: number | null; b: number | null }) => {
+    const d = await fresh('free', { w: 0, b: 0 }, { seen_w: seen.w === null ? null : iso(seen.w), seen_b: seen.b === null ? null : iso(seen.b) });
+    await sweep(d.db, sec(s));
+    return [row(d.data).status, row(d.data).result, row(d.data).reason];
+  };
+  assert.deepEqual(await at(89, { w: null, b: 89 }), ['active', undefined, undefined]);
+  assert.deepEqual(await at(91, { w: null, b: 90 }), ['done', 'b', 'no-first-move']);
+  assert.deepEqual(await at(91, { w: 80, b: 90 }), ['active', undefined, undefined]);
+  assert.deepEqual(await at(601, { w: 600, b: 600 }), ['done', 'b', 'no-first-move']);
+  assert.deepEqual(await at(601, { w: 600, b: 400 }), ['abandoned', undefined, 'no-first-move']);
+  assert.deepEqual(await at(91, { w: null, b: null }), ['abandoned', undefined, 'no-first-move']);
+});
+
+await test('Wiederherstellen: alle Einträge beider Seiten und die Restzeiten', async () => {
+  const d = await fresh('free', { w: 0, b: 0 });
+  d.data.now = sec(5);
+  await submit(d.db, 'u1', 'm1', [mate[0]], sec(5));
+  await submit(d.db, 'u2', 'm1', [], sec(10), 0);
+  d.data.now = sec(20);
+  await submit(d.db, 'u2', 'm1', [mate[1]], sec(20), 1);
+  const reply = await submit(d.db, 'u1', 'm1', [], sec(25), -1);
+  assert.deepEqual(reply!.records, [mate[0], mate[1]]);
+  assert.deepEqual(reply!.clock, { w: LIMIT - 0, b: LIMIT - 10_000 });
+});
+
+// ---------- Abwechselnd wählen ----------
+/** Ein vollständiger Ablauf, Schritt für Schritt vom jeweiligen Wähler signiert. */
+async function draftSteps(): Promise<RankedRecord[]> {
+  let state = createDraft();
+  const out: RankedRecord[] = [];
+  while (!isDraftComplete(state)) {
+    const by = draftProgress(state).actor!;
+    const step = botDraftMove(state, 0)!;
+    const r = { ply: state.step, kind: 'draft' as const, by, step };
+    out.push({ ...r, sig: await signText(keys[by].priv, recordText('m1', r)) });
+    state = applyDraftMove(state, by, step)!;
+  }
+  return out;
+}
+const steps = await draftSteps();
+const user = (c: Color) => (c === 'w' ? 'u1' : 'u2');
+
+await test('Wählen: jeder reicht seine Schritte ein, am Ende stehen die Karten fest', async () => {
+  const d = await fresh('draft', { w: 0, b: 0 });
+  let reply = null;
+  for (const [i, r] of steps.entries()) {
+    d.data.now = sec(i + 1);
+    reply = await submit(d.db, user(r.by), 'm1', [r], sec(i + 1), -1);
+  }
+  assert.equal(d.data.records.length, steps.length);
+  assert.ok(reply!.cards!.loadout, 'Karten stehen fest');
+  assert.deepEqual(reply!.records.at(-1), steps.at(-1));
+  assert.deepEqual(row(d.data).loadout_w, reply!.cards!.loadout!.w);
+  // Danach zählt die Zeit für den ersten Zug ab dem letzten Schritt
+  assert.equal((await submit(d.db, 'u2', 'm1', [], sec(steps.length + 80), -1))!.status, 'active');
+});
+
+await test('Wählen: nur wer dran ist; zwei verschiedene Schritte für denselben Platz verlieren', async () => {
+  const d = await fresh('draft', { w: 0, b: 0 });
+  const first = steps[0];
+  const wrong = { ...first, by: (first.by === 'w' ? 'b' : 'w') as Color };
+  await submit(d.db, user(wrong.by), 'm1', [{ ...wrong, sig: await signText(keys[wrong.by].priv, recordText('m1', wrong)) }], sec(1));
+  assert.equal(d.data.records.length, 0, 'fremder Schritt');
+  await submit(d.db, user(first.by), 'm1', [first], sec(2));
+  const deviant = { ...first, step: { ...first.step!, kind: first.step!.kind === 'n' ? 'b' as const : 'n' as const } };
+  // Die Gegenseite legt den abweichend signierten Schritt vor, den sie direkt bekommen hat
+  const end = await submit(d.db, user(wrong.by), 'm1', [{ ...deviant, sig: await signText(keys[first.by].priv, recordText('m1', deviant)) }], sec(3));
+  assert.deepEqual(outcome(end), ['done', wrong.by, 'equivocation']);
+});
+
+await test('Wählen: wer nicht wählt, verliert; vor dem ersten Schritt ohne Gegenüber keine Wertung', async () => {
+  const actor = steps[0].by, rest: Color = actor === 'w' ? 'b' : 'w';
+  const d = await fresh('draft', { w: 0, b: 0 });
+  assert.equal((await submit(d.db, user(rest), 'm1', [], sec(80)))!.status, 'active');
+  assert.deepEqual(outcome(await submit(d.db, user(rest), 'm1', [], sec(100))), ['done', rest, 'absent']);
+  const alone = await fresh('draft', { w: 0, b: 0 });
+  await sweep(alone.db, sec(100));
+  assert.deepEqual([row(alone.data).status, row(alone.data).reason], ['abandoned', 'no-setup']);
 });
 
 console.log(`\n${count} Ablauf-Prüfungen bestanden`);

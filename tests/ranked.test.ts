@@ -68,7 +68,8 @@ await test('Wer zwei Züge für denselben Halbzug signiert, verliert', () => {
 await test('Fremde Züge und Lücken werden nicht gewertet', () => {
   const x = input(['e2e4', 'e7e5']);
   x.acts[1] = { ...x.acts[1], by: 'w' }; // Weiß meldet einen schwarzen Zug als seinen
-  assert.deepEqual(judge(x), { result: null, ply: 1 });
+  const open = judge(x);
+  assert.deepEqual([open.result, 'ply' in open && open.ply], [null, 1]);
   const gap = input(MATE);
   gap.acts.splice(2, 1);
   assert.equal(judge(gap).result, null, 'nach der Lücke zählt nichts');
@@ -94,8 +95,10 @@ await test('Abwesenheit und Abbruch ohne ersten Zug', () => {
   assert.equal(judge({ ...x, now: at + ABSENT_MS + 1, seen: { w: at, b: at } }).result, 'w', 'Schwarz schweigt');
   assert.equal(judge({ ...x, now: at + ABSENT_MS + 1, seen: { w: at, b: at + ABSENT_MS } }).result, null, 'Schwarz lebt noch');
   const none = input([]);
-  assert.equal(judge({ ...none, now: none.startedAt + ABORT_MS - 1 }).result, null);
-  assert.equal(judge({ ...none, now: none.startedAt + ABORT_MS + 1 }).result, 'abort');
+  const there = (now: number) => ({ ...none, now, seen: { w: now, b: now } });
+  assert.equal(judge(there(none.startedAt + ABORT_MS - 1)).result, null);
+  assert.equal(judge(there(none.startedAt + ABORT_MS + 1)).result, 'b', 'Weiß eröffnet nicht');
+  assert.equal(judge({ ...none, now: none.startedAt + ABORT_MS + 1 }).result, 'abort', 'niemand mehr da');
 });
 
 await test('Einträge aus dem Netz werden geprüft', () => {

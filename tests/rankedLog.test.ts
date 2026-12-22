@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { newGame, play, type Action, type Color, type Loadout, type State } from '../src/core/chess.ts';
 import { newKeyPair, recordText, signText, verifyRecord, type RankedRecord, type SeatKeys } from '../src/core/ranked.ts';
+import { commitLoadout } from '../src/lib/protocol.ts';
 import type { Reply } from '../src/core/rankedFlow.ts';
 import { createRankedLog, type LogState, type RankedServer } from '../src/lib/rankedLog.ts';
 
@@ -20,6 +21,7 @@ function fakeServer(keys: Record<Color, SeatKeys> = { w: seat(W.pub), b: seat(B.
   let clock = 0;
   const srv = {
     keys, acts: [] as { ply: number; action: Action }[], fail: false, status: 'active',
+    failSetup: false, committed: false, commits: [] as string[], reports: [] as { lo: Loadout; nonce: string }[],
     /** Stand des Servers; ohne Angabe gilt alles als angenommen. */
     ply: undefined as number | undefined, deliver: [] as RankedRecord[], have: [] as number[],
     wait: (ms: number) => { clock += ms; },
@@ -29,11 +31,13 @@ function fakeServer(keys: Record<Color, SeatKeys> = { w: seat(W.pub), b: seat(B.
       submit: async (_m: string, recs: RankedRecord[], have: number): Promise<Reply> => {
         if (srv.fail) throw new Error('offline');
         log.push(`submit:${recs.length}`); got.push(...recs); srv.have.push(have);
-        return { status: srv.status, ply: srv.ply ?? Number.MAX_SAFE_INTEGER, records: srv.deliver };
+        return { status: srv.status, ply: srv.ply ?? Number.MAX_SAFE_INTEGER, records: srv.deliver, ...(srv.committed ? { committed: true } : {}) };
       },
       keys: async (): Promise<Record<Color, SeatKeys>> => srv.keys,
       acts: async (): Promise<{ ply: number; action: Action }[]> => srv.acts,
-      reportSetup: async () => { await Promise.resolve(); log.push('setup'); },
+      register: async () => { log.push('register'); },
+      commit: async (_m: string, commit: string) => { if (srv.failSetup) throw new Error('offline'); log.push('commit'); srv.commits.push(commit); },
+      report: async (_m: string, lo: Loadout, nonce: string) => { if (srv.failSetup) throw new Error('offline'); log.push('report'); srv.reports.push({ lo, nonce }); },
       sleep: async () => {},
       now: () => (clock += 1000), // jede Abfrage eine Sekunde später: die 500-ms-Sperre für frisches Laden greift nicht
     } satisfies RankedServer,
@@ -51,15 +55,52 @@ const [e2e4, e7e5, g1f3] = [mv('e2e4'), mv('e7e5'), mv('g1f3')];
 const after = (...as: Action[]): State => as.reduce((s, a) => play(s, a)!, newGame(LO, LO));
 const settle = () => new Promise((r) => setImmediate(r)); // Einreichen läuft nur in Microtasks, die sind dann durch
 
-await test('eigener Zug: gültige Signatur, beim Server erst nach der Kartenmeldung', async () => {
+await test('eigener Zug: gültige Signatur, sofort eingereicht', async () => {
   const f = fakeServer();
   const log = createRankedLog({ match: MATCH, color: 'w', priv: W.priv, server: f.server });
-  log.setup({ w: LO, b: LO });
   const sig = await log.own(newGame(LO, LO), e2e4);
   await settle();
   assert.ok(await verifyRecord(f.keys, MATCH, { ply: 0, kind: 'act', by: 'w', action: e2e4, sig }));
-  assert.deepEqual(f.log, ['setup', 'submit:1']);
+  assert.deepEqual(f.log, ['submit:1']);
   assert.equal(f.got[0].sig, sig);
+});
+
+await test('Beginn: Prüfsumme, dann Meldung, sobald beide liegen; nach einem Fehlschlag erneut', async () => {
+  const f = fakeServer();
+  const setup = { lo: LO, nonce: 'a'.repeat(32) };
+  const log = createRankedLog({ match: MATCH, color: 'w', priv: W.priv, pub: W.pub, setup, server: f.server });
+  f.failSetup = true;
+  await log.flush();
+  assert.deepEqual(f.log, ['register', 'submit:0'], 'das Lebenszeichen geht trotzdem raus');
+  f.failSetup = false;
+  f.log.length = 0;
+  await log.flush();
+  assert.deepEqual(f.log, ['register', 'commit', 'submit:0']);
+  assert.deepEqual(f.commits, [await commitLoadout(setup.lo, setup.nonce)]);
+  // Der Gegner hat hinterlegt: jetzt melden, und bei Fehlschlag beim nächsten Durchlauf erneut
+  f.committed = true;
+  f.failSetup = true;
+  f.log.length = 0;
+  await log.flush();
+  await settle();
+  assert.ok(f.reports.length === 0);
+  f.failSetup = false;
+  await log.flush();
+  assert.deepEqual(f.reports, [setup]);
+  f.log.length = 0;
+  await log.flush();
+  assert.deepEqual(f.log, ['submit:0'], 'Erledigtes wird nicht wiederholt');
+});
+
+await test('Beginn: solange kein Brett da ist, geht jede Antwort mit Karten an den Raum', async () => {
+  const f = fakeServer();
+  const got: Reply[] = [];
+  const submit = f.server.submit;
+  const cards = { nonce: { w: 'a'.repeat(32), b: 'b'.repeat(32) }, loadout: { w: LO, b: LO } };
+  f.server.submit = async (...a) => ({ ...(await submit(...a)), cards });
+  const log = createRankedLog({ match: MATCH, color: 'w', priv: W.priv, server: f.server, have: () => -1, deliver: (r) => void got.push(r) });
+  await log.flush();
+  assert.deepEqual(got.map((r) => r.cards), [cards]);
 });
 
 await test('Aufgabe: by ist die aufgebende Farbe, nicht die am Zug', async () => {

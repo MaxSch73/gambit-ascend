@@ -1,22 +1,22 @@
 // Gewertete Partien: Warteschlange (Regeln in queue.ts), Gerätewechsel, Rangliste; die signierten Züge führt das Zugprotokoll (rankedLog.ts).
-import { account, joinQueue, leaderboard, leaveQueue, leaveQueueOnExit, loadMatch, matchActs, matchKeys, matchResult, pollQueue, registerKey, reportSetup, runningMatch, submitRanked, switchKey } from './account.svelte';
+import { account, joinQueue, leaderboard, leaveQueue, leaveQueueOnExit, loadMatch, matchActs, matchKeys, matchResult, pollQueue, commitSetup, registerKey, reportLoadout, runningMatch, submitRanked, switchKey } from './account.svelte';
 import { keyForPly, newKeyPair, ratingChange, signText, verifyText } from '../core/ranked';
 import { createRankedLog, NO_LOG, type RankedLog, type RankedServer } from './rankedLog';
 import type { Reply } from '../core/rankedFlow';
-import type { Color } from '../core/chess';
+import { sanitizeLoadout, type Color } from '../core/chess';
 import { isToken, makeNonce } from './protocol';
 import type { GameFormat } from './modes';
 import { clockRemaining, type TimeControlId } from './clock';
 import { writeSession } from './storage';
 import { app } from './session.svelte';
-import { openRoom, hostStart } from './online.svelte';
+import { openRoom } from './online.svelte';
 import { singleFlight } from './singleFlight';
 import { createQueue } from './queue';
 // ---------- Gewertete Partie: Zugprotokoll (src/lib/rankedLog.ts) ----------
 export const rankedOn = (g: typeof app.game) => !!app.ranked?.key && !app.ranked.done && !!g?.id && g.id === app.ranked.gameId;
 
 const server: RankedServer = {
-  submit: submitRanked, keys: matchKeys, acts: matchActs, reportSetup,
+  submit: submitRanked, keys: matchKeys, acts: matchActs, register: registerKey, commit: commitSetup, report: reportLoadout,
   sleep: (ms) => new Promise((res) => setTimeout(res, ms)), now: () => Date.now(),
 };
 let inst: { id: string; pub: string; log: RankedLog } | null = null;
@@ -38,9 +38,9 @@ export function rankedLog(): RankedLog | null {
     inst = {
       id, pub,
       log: createRankedLog({
-        match: id, color: r.color, priv: r.key.priv, server, saved: r,
-        have: () => (app.game && app.game.id === app.ranked?.gameId ? app.game.s.ply : 0),
-        urgent: awaitingServer,
+        match: id, color: r.color, priv: r.key.priv, pub, setup: r.setup, server, saved: r,
+        have: () => (app.game && app.game.id === app.ranked?.gameId ? app.game.s.ply : -1),
+        urgent: () => !app.ranked?.gameId || awaitingServer(),
         deliver: (reply) => receive(id, reply),
         // Nur die aktuelle Instanz schreibt: nach einem Gerätewechsel (gleiche Partie, neuer Schlüssel) nicht mehr die alte
         onChange: (st) => { if (app.ranked?.id === id && app.ranked.key?.pub === pub) app.ranked = { ...app.ranked, ...st }; },
@@ -73,13 +73,15 @@ const queue = createQueue({
   view: app,
   server: { join: joinQueue, poll: pollQueue, leave: leaveQueue, leaveOnExit: leaveQueueOnExit, load: loadMatch },
   enter: async (m) => {
-    // Signaturschlüssel an die eigene Seite binden. Klappt das nicht, läuft die Partie, wird aber nicht gewertet.
-    const key = await newKeyPair().then(async (k) => (await registerKey(m.id, k.pub), k)).catch(() => undefined);
-    app.ranked = { ...m, key };
+    // Schlüssel und Prüfsumme gehen mit dem Protokoll an den Server (rankedLog.ts), bei Fehlschlag erneut. Ohne
+    // Schlüssel (keine Signaturen im Browser) kann die Partie nicht beginnen.
+    const key = await newKeyPair().catch(() => undefined);
+    const lo = sanitizeLoadout(m.format === 'free' ? app.loadout : {});
+    app.ranked = { ...m, key, setup: { lo, nonce: makeNonce() } };
     app.onlineFormat = m.format as GameFormat;
     app.onlineTc = m.tc as TimeControlId;
     app.c960 = false; // gewertet nur mit normaler Aufstellung (Server spielt mit newGame ohne 960 nach)
-    // Weiß eröffnet den Raum und startet die Partie automatisch
+    // Weiß eröffnet den Raum; die Partie beginnt über den Server, auch ohne Direktverbindung
     await openRoom(m.room, m.color === 'w');
   },
 });
@@ -159,15 +161,6 @@ export function initRankedEffects() {
     return () => clearInterval(iv);
   });
 
-  // Erste Partie im Raum ist die gewertete: Karten melden, sobald sie aufgedeckt sind
-  $effect(() => {
-    const g = app.game;
-    const r = app.ranked;
-    if (!r || r.gameId || !g?.id || !g.me) return;
-    app.ranked = { ...r, gameId: g.id };
-    rankedLog()?.setup(g.s.loadout);
-  });
-
   // Lebenszeichen und Abruf, auch nach Partieende, bis der Server entschieden hat; der Abstand steht in rankedLog.ts
   $effect(() => {
     if (!app.rankedLive) return;
@@ -186,12 +179,4 @@ export function initRankedEffects() {
     addEventListener('pagehide', queue.exit);
     return () => removeEventListener('pagehide', queue.exit);
   });
-
-  // Gewertete Partie: Gastgeber (Weiß) startet automatisch, sobald der Gegner da ist
-  $effect(() => {
-    if (!app.ranked || app.ranked.gameId || app.screen !== 'lobby' || !app.isHost || !app.peerConnected || app.starting || app.game) return;
-    if (app.onlineFormat !== 'draft' && !app.peerCommit) return;
-    hostStart('w');
-  });
-
 }

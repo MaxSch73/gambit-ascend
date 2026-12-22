@@ -2,7 +2,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import type { MatchRow, ProfileRow, RankedDb, RecordRow } from '../_shared/core/rankedFlow.ts';
 
-const MATCH_COLS = 'id, white, black, status, tc, created_at, key_w, key_b, keys_w, keys_b, loadout_w, loadout_b, seen_w, seen_b, equivocated, result, reason';
+const MATCH_COLS = 'id, white, black, status, tc, created_at, key_w, key_b, keys_w, keys_b, loadout_w, loadout_b, seen_w, seen_b, equivocated, result, reason, format, commit_w, commit_b, setup_w, setup_b, setup_at_w, setup_at_b';
 /** Seitengröße beim Lesen der Züge, unter der Zeilengrenze je Abfrage von PostgREST. */
 const PAGE = 500;
 
@@ -34,7 +34,7 @@ export function supabaseDb(db: SupabaseClient): RankedDb {
     },
     async addRecords(match, records) {
       ok('match_records', await db.from('match_records').upsert(
-        records.map((r) => ({ match_id: match, ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? null, sig: r.sig })),
+        records.map((r) => ({ match_id: match, ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? r.step ?? null, sig: r.sig })),
         { onConflict: 'match_id,ply,kind,by', ignoreDuplicates: true },
       ));
     },
@@ -56,8 +56,11 @@ export function supabaseDb(db: SupabaseClient): RankedDb {
     async setEquivocated(match, by) {
       ok('matches', await db.from('matches').update({ equivocated: by }).eq('id', match));
     },
-    async abandon(match, at) {
-      ok('matches', await db.from('matches').update({ status: 'abandoned', finished_at: at }).eq('id', match).eq('status', 'active'));
+    async setLoadouts(match, w, b) {
+      ok('matches', await db.from('matches').update({ loadout_w: w, loadout_b: b }).eq('id', match).eq('status', 'active'));
+    },
+    async abandon(match, at, reason) {
+      ok('matches', await db.from('matches').update({ status: 'abandoned', finished_at: at, reason: reason ?? null }).eq('id', match).eq('status', 'active'));
     },
     async applyResult(r) {
       const res = await db.rpc('apply_result', { ...r });

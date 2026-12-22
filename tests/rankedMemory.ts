@@ -23,7 +23,7 @@ export function memoryDb(seed: { matches: MatchRow[]; profiles?: ProfileRow[]; p
     async addRecords(match, records) {
       for (const r of records) {
         if (data.records.some((x) => x.match === match && x.ply === r.ply && x.kind === r.kind && x.by === r.by)) continue;
-        data.records.push({ match, ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? null, sig: r.sig, at: new Date(data.now).toISOString(), got_at: null });
+        data.records.push({ match, ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? r.step ?? null, sig: r.sig, at: new Date(data.now).toISOString(), got_at: null });
       }
     },
     async markReceived(match, by, plies, at) {
@@ -36,9 +36,13 @@ export function memoryDb(seed: { matches: MatchRow[]; profiles?: ProfileRow[]; p
     async profiles(ids) { return structuredClone(data.profiles.filter((p) => ids.includes(p.id))); },
     async setSeen(match, side, at) { find(match)![`seen_${side}`] = at; },
     async setEquivocated(match, by) { find(match)!.equivocated = by; },
-    async abandon(match, at) {
+    async setLoadouts(match, w, b) {
       const m = find(match)!;
-      if (m.status === 'active') Object.assign(m, { status: 'abandoned', finished_at: at });
+      if (m.status === 'active') Object.assign(m, { loadout_w: w, loadout_b: b });
+    },
+    async abandon(match, at, reason) {
+      const m = find(match)!;
+      if (m.status === 'active') Object.assign(m, { status: 'abandoned', finished_at: at, reason: reason ?? null });
     },
     async applyResult(r) {
       const m = find(r.p_match)!;
