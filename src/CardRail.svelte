@@ -7,7 +7,7 @@
   import Icon from './lib/Icon.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
   import CardText from './lib/CardText.svelte';
-  import { COACH_STEPS, coachText } from './lib/coach';
+  import { coachSteps, coachText } from './lib/coach';
   import { hintDue } from './lib/onboarding';
   import { hints } from './lib/onboarding.svelte';
 
@@ -89,9 +89,9 @@
           <div class="tx"><CardText {card} /></div>
         {/if}
         {#if hint?.slot === card.slot}
-          <!-- Einführung: erster Einsatz dieser Karte, die drei Schritte des Kartenkurses; die Figur leuchtet auf dem Brett -->
+          <!-- Einführung: erster Einsatz dieser Karte, die Schritte des Kartenkurses; die Figur leuchtet auf dem Brett -->
           <p class="hl">{tr.hintTitle}</p>
-          <ol class="steps">{#each COACH_STEPS[card.slot] as key}<li>{coachText(tr[key], card.name, pieceName(card.kind, prefs.lang))}</li>{/each}</ol>
+          <ol class="steps">{#each coachSteps(card.slot, card.kind) as key}<li>{coachText(tr[key], card.name, pieceName(card.kind, prefs.lang))}</li>{/each}</ol>
         {/if}
         <p class="st tnum">
           {card.status}

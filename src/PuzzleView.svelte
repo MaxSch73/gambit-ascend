@@ -12,7 +12,7 @@
   import { POOL, RUSH_LIVES, RUSH_SECONDS, dailyPuzzle, dayNumber, rushOrder } from './lib/rushPuzzles';
   import { nextTask, readBasicsSolved, readDaily, readRushBest, readSolved, recordPuzzleSolved, recordRushBest, type Daily } from './lib/progress';
   import { cardInfo, deployPlan, deployTargets, type CardSlot as Slot } from './lib/cards';
-  import { COACH_STEPS, cardUsed, coachPhase, coachRows, coachText } from './lib/coach';
+  import { coachSteps, cardUsed, coachPhase, coachRows, coachText } from './lib/coach';
   import { app } from './lib/session.svelte';
   import { abilityClick, abilityHint, gameEvents, lastActionKind, puzzleTitle, selection } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
@@ -489,7 +489,7 @@
           <div class="coach">
             <span class="task-lbl">{tr.coachTitle}</span>
             <ol>
-              {#each COACH_STEPS[puzzle.slot] as key, i}
+              {#each coachSteps(puzzle.slot, puzzle.kind) as key, i}
                 {@const r = coach.rows[i]}
                 <li class:done={r.done} class:active={r.active} aria-current={r.active ? 'step' : undefined}>
                   <span class="num" aria-hidden="true">{#if r.done}<Icon name="check" />{:else}{i + 1}{/if}</span>
