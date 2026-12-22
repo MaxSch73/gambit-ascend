@@ -219,4 +219,7 @@
   @container (max-width: 460px) {
     .preset-row { grid-template-columns: minmax(0, 1fr); }
   }
+  .col > .btn-sm { margin-bottom: 8px; }
+  /* Große Schrift: die Reiter stehen untereinander */
+  @container (max-width: 17rem) { .picker:not(.readonly) .tabs { grid-template-columns: minmax(0, 1fr); } }
 </style>

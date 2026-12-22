@@ -256,7 +256,7 @@
   @media (max-width: 399px) {
     .chips.row { display: none; }
     .icons {
-      display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--muted); cursor: pointer;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; width: 100%; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--muted); cursor: pointer;
       font: 600 var(--fs-12)/1 var(--ui); white-space: nowrap;
     }
     .ir { display: inline-flex; align-items: center; gap: 4px; }
@@ -313,4 +313,7 @@
   @media (max-width: 639px), (orientation: portrait) {
     ul { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); overflow: visible; }
   }
+  /* Im Blatt ist Platz nach unten: Namen brechen um, statt bei großer Schrift zu verschwinden */
+  .in-sheet .top { flex-wrap: wrap; }
+  .in-sheet .nm { white-space: normal; overflow-wrap: break-word; min-width: 0; }
 </style>

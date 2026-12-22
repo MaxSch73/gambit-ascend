@@ -97,7 +97,7 @@
   .strip.active { border-color: color-mix(in srgb, var(--ink) 70%, var(--line)); }
   .head { display: flex; align-items: center; gap: 4px 8px; min-width: 0; flex: 1 1 0; flex-wrap: wrap; }
   .who { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+  .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 9.375rem; }
   .muted { color: var(--muted); font-size: var(--fs-13); }
   .turn { font-size: var(--fs-12); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 8px; white-space: nowrap; }
   /* Bot denkt: drei Punkte laufen nacheinander auf */
@@ -121,9 +121,9 @@
   .adv { font-size: var(--fs-12); font-weight: 600; color: var(--ink); }
 
   .react {
-    font-size: var(--fs-12); line-height: 1.5; padding: 0 8px; border-radius: var(--r-pill); white-space: nowrap;
+    font-size: var(--fs-12); line-height: 1.5; padding: 0 8px; border-radius: var(--r-pill);
     color: var(--ink); background: var(--panel-2); border: 1px solid var(--line);
-    max-width: 140px; overflow: hidden; text-overflow: ellipsis;
+    max-width: 8.75rem;
     animation: react-fade var(--dur-hold) var(--ease) forwards;
   }
   @keyframes react-fade { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
@@ -142,8 +142,10 @@
   @media (max-width: 639px), (orientation: portrait), (max-height: 519px) {
     .strip { padding: 4px 8px; gap: 6px 8px; }
     .think { height: 14px; padding: 0 5px; }
-    .name { max-width: 110px; font-size: var(--fs-15); }
-    .react { max-width: 90px; }
+    .name { max-width: 6.875rem; font-size: var(--fs-15); }
+    .react { max-width: 5.625rem; }
     .clock { font-size: var(--fs-14); padding: 5px 6px; min-width: 52px; }
   }
+  /* Große Schrift (em folgt der Browser-Schrift): Name bricht um, statt gekürzt zu werden */
+  @media (max-width: 18em) { .name { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } .who { flex-wrap: wrap; } }
 </style>
