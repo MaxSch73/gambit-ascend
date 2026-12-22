@@ -2,7 +2,7 @@
 
 Nach jeder Änderung an `supabase/schema.sql`, in dieser Reihenfolge:
 
-1. Ganze Datei `supabase/schema.sql` ausführen (SQL Editor oder Supabase-MCP `execute_sql`). Sie ist idempotent. Wann das vor und wann nach dem Merge passiert, steht in `CLAUDE.md` („Git und Ablauf“).
+1. Ganze Datei `supabase/schema.sql` ausführen (SQL Editor oder Supabase-MCP `execute_sql`). Sie ist idempotent. Wann das vor und wann nach dem Merge passiert, steht in [EINSPIELEN.md](EINSPIELEN.md).
 2. Ganze Datei [`supabase/live-probe.sql`](../supabase/live-probe.sql) ausführen. Sie prüft Rechte und Verhalten mit eigenen Testkonten und rollt alles zurück. Gut ist die Fehlermeldung „Probe bestanden“; „Probe FEHLER: …“ nennt die Abweichung.
 3. Den Deploy-Lauf neu starten, falls er an `schema-check` hing. `schema-check` vergleicht live Spalten, RPCs und `schema_version()` mit dem Code.
 4. Die Punkte unten durchgehen, die zur Änderung passen.
