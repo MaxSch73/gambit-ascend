@@ -55,6 +55,7 @@
   let sheet = $state<CardSlot | null>(null);
   function knowGame() {
     skipOnboarding();
+    app.botId = 'wilma';
     returning = true;
   }
 </script>

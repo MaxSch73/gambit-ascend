@@ -330,13 +330,14 @@ try {
     await p2.goto(base);
     await p2.getByRole('button', { name: 'Ich kenne das Spiel schon' }).click();
     await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
+    assert.equal(await p2.getByRole('radio', { name: /Wilma/ }).getAttribute('aria-checked'), 'true', 'Wilma ist nicht vorgewählt');
     await p2.reload();
     await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
     await ctx2.close();
   });
 
   await section('Einführung: Bildschirm nach der ersten Partie', async () => {
-    // Bildschirm nach der ersten Partie: erscheint nur einmal; „Kampagne, Kapitel 1“ startet Kapitel 1, die zweite Partie endet wie bisher
+    // Bildschirm nach der ersten Partie: erscheint nur einmal; „Nochmal“ vor „Kampagne, Kapitel 1“, die zweite Partie endet wie bisher
     const ctx3 = await fresh();
     const p3 = watch(await ctx3.newPage(), 'einführung-ende');
     const resign = async () => {
@@ -355,6 +356,10 @@ try {
     for (const name of ['Veteran', 'Seher', 'Monarch']) await result.getByText(name + ':', { exact: true }).waitFor();
     await result.getByRole('link', { name: 'Oder erst den Kartenkurs ansehen' }).waitFor();
     assert.equal(await result.getByRole('button', { name: /Neue Partie|Revanche/ }).count(), 0, 'Neben dem nächsten Schritt noch eine zweite Partie-Wahl');
+    assert.equal(await result.getByRole('button', { name: 'Partie analysieren' }).count(), 0, '„Analyse“ ohne genug Züge');
+    assert.equal(await result.locator('.elo-line span').count(), 0, 'Differenz trotz vorläufiger Wertung');
+    const next = await result.locator('button.result-main, button.result-second').allTextContents();
+    assert.match(next.join('|'), /^\s*Nochmal\s*Gegen Pip[^|]*\|\s*Kampagne, Kapitel 1/, 'Reihenfolge der nächsten Schritte');
     await result.getByRole('button', { name: 'Kampagne, Kapitel 1' }).click();
     await square(p3, 'e2').waitFor();
     assert.ok(await p3.evaluate(() => (JSON.parse(localStorage.getItem('s27:saved') ?? '{}').campaign) === 0), 'Kapitel 1 nicht gestartet');
