@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { base, at, ok, section, known, watch, square, settled } from '../smoke-lib.ts';
+import { base, at, ok, section, known, watch, square, settled, shot } from '../smoke-lib.ts';
 
 // Handy 375x812: Bot, Bedenkzeit und Start ohne Scrollen sichtbar (nicht von Tab-Leiste verdeckt), Bot-Partie startet von dort
 await section('Handy-Startseite', async () => {
@@ -9,6 +9,7 @@ await section('Handy-Startseite', async () => {
   const start = page.getByRole('button', { name: 'Partie starten' });
   await start.waitFor();
   await settled(page);
+  await shot(page, 'startseite-375x812');
   // Ausgeliefert wird Englisch (index.html), bei deutscher Oberfläche stellt die App die Seitensprache um
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'de', 'Seitensprache bei deutscher Oberfläche');
   at('Startseite geladen, Sichtbarkeit');

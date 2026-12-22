@@ -5,6 +5,7 @@ import {
   cloneState, createPosition, newGame, parseAction, play, replayStates, sameAction, legalActions, evolved, inCheck, isShielded, isFrozen, covers,
   type State, type Loadout, type Action,
 } from '../src/core/chess.ts';
+import { heroCopy } from '../src/lib/i18n.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
 const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
@@ -34,8 +35,8 @@ test('Startstellung & Balance-Konstanten', () => {
   assert.equal(EVOS.r!.need, 3);
   assert.equal(CHAMPS.k.cooldown, 10);
   assert.equal(CHAMPS.q.cooldown, 14);
-  assert.ok(HEROES.n!.text.includes('Turm, Läufer oder Springer'));
-  assert.ok(HEROES.b!.text.includes('Versteinert'));
+  assert.ok(heroCopy('n', 'de')!.text.includes('Turm, Läufer oder Springer'));
+  assert.ok(heroCopy('b', 'de')!.text.includes('Versteinert'));
 });
 
 test('Schäfermatt', () => {

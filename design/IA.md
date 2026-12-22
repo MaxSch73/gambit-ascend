@@ -21,7 +21,7 @@ Die drei Jurys waren uneins (Kopfleiste, Seitenleiste und Hub-Landings je einmal
   1. Tutorial, eine Aufgabe je Karte: `#puzzles/tutorial` (Route bleibt, nur Einstieg zieht um)
   2. Kampagne (x/8): `#campaign`
   3. Rätsel: Verweis auf Gruppe Rätsel
-  - Regeln: öffnet vorhandenen `RulesDrawer` (Kartentexte aus `chess.ts`, kein neues Lexikon)
+  - Regeln: öffnet vorhandenen `RulesDrawer` (Kartentexte aus `i18n.ts`, Werte aus `chess.ts`, kein neues Lexikon)
   - Einführung wiederholen: setzt Onboarding zurück
 - Rangliste: `#leaderboard` (nur `onlineEnabled`, sonst Eintrag ganz weg)
 - Rechts in der Kopfleiste: Ton, Einstellungen (`#settings`), Regeln "?", Konto (nur `onlineEnabled`)
