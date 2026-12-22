@@ -11,7 +11,7 @@ import { RANKED_OPEN } from '../src/lib/rankedOpen.ts';
 const SUPABASE = `
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth;
-create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb not null default '{}');
+create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb not null default '{}', raw_app_meta_data jsonb not null default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth, public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
@@ -37,7 +37,7 @@ const A = '00000000-0000-0000-0000-00000000000a';
 await check('schema.sql läuft zweimal hintereinander durch', async () => {
   await db.exec(SUPABASE);
   await db.exec(schema);
-  await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values ('${A}', 'a@example.com', '{"name": "Anna"}');
+  await db.exec(`insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values ('${A}', 'a@example.com', '{"name": "Anna"}', '{"provider": "email"}');
     update public.profiles set rating = 1500, games = 7, rd = 222, vol = 0.07 where id = '${A}';`);
   await db.exec(schema);
 });
@@ -72,7 +72,7 @@ await check('authenticated: nur eigener Name schreibbar, Wertung nur über servi
 const uid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const nameOf = async (id: string) => (await db.query<{ name: string }>(`select name from public.profiles where id = '${id}'`)).rows[0].name;
 const register = async (n: number, name: string) => {
-  await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [uid(n), `${n}@example.com`, JSON.stringify({ name })]);
+  await db.query(`insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values ($1, $2, $3, '{"provider": "email"}')`, [uid(n), `${n}@example.com`, JSON.stringify({ name })]);
   return nameOf(uid(n));
 };
 const rename = (id: string, name: string) => as('authenticated', id, `update public.profiles set name = '${name}' where id = '${id}'`);
@@ -123,6 +123,46 @@ await check('Profil mit altem Namen: Wertung, andere Spalten, erneuter Lauf und 
   await rename(old, 'Joerg');
   assert.equal(await nameOf(old), 'Joerg');
   await db.exec(`delete from public.matches where id = '${id}'`);
+});
+
+// Anmeldung über Google (oder einen anderen Anbieter): Supabase legt dessen Profil in raw_user_meta_data ab.
+const google = async (id: string) => {
+  await db.query(`insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values ($1, $2, $3, '{"provider": "google"}')`,
+    [id, `erika.beispiel+${id}@example.com`, JSON.stringify({ name: 'Erika', full_name: 'Erika Beispiel', avatar_url: 'https://example.com/erika.png', email: 'erika.beispiel@example.com' })]);
+  return nameOf(id);
+};
+const pending = async (id: string) => (await as('authenticated', id, 'select public.name_pending() as x'))[0].x;
+
+await check('Google-Konto bekommt einen neutralen, eindeutigen Namen und nichts aus dem Google-Profil', async () => {
+  const first = await google(uid(500));
+  assert.match(first, /^Spieler-[0-9a-f]{4}$/);
+  // gleicher Anfang der Konto-ID: trotzdem eindeutig
+  const second = await google(uid(501));
+  assert.match(second, /^Spieler-[0-9a-f]{4}$/);
+  assert.notEqual(second, first);
+  const rows = await as('anon', null, `select id, name, rating, rd, vol, games, wins, draws, losses, created_at from public.profiles where id in ('${uid(500)}', '${uid(501)}')`);
+  assert.doesNotMatch(JSON.stringify(rows), /erika|beispiel/i);
+});
+
+await check('Namenswahl offen: nur Google-Konten, privat, erledigt durch Umbenennen oder Überspringen', async () => {
+  await register(510, 'Mailkonto');
+  assert.equal(await nameOf(uid(510)), 'Mailkonto');
+  assert.equal(await pending(uid(510)), false);
+  assert.equal(await pending(uid(500)), true);
+  assert.equal(await pending(uid(501)), true);
+  await denied('anon', null, 'select public.name_pending()');
+  await denied('anon', null, 'select name_pending from public.profiles');
+  await denied('authenticated', uid(500), 'select name_pending from public.profiles');
+  await denied('authenticated', uid(500), 'update public.profiles set name_pending = false');
+  await db.exec(schema);
+  assert.equal(await pending(uid(500)), true, 'erneuter Lauf');
+  await rename(uid(500), 'Gewaehlt');
+  assert.equal(await pending(uid(500)), false);
+  // Überspringen: der Client speichert den vorhandenen Namen noch einmal
+  const kept = await nameOf(uid(501));
+  await rename(uid(501), kept);
+  assert.equal(await pending(uid(501)), false);
+  assert.equal(await nameOf(uid(501)), kept);
 });
 
 await check('schema_info() (als anon) deckt alles, was der Code braucht (wie scripts/schema-check.ts live)', async () => {
