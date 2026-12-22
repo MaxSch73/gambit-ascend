@@ -1,12 +1,6 @@
-# Kein eigener Server: GitHub Pages, P2P und Supabase, Cloudflare TURN geplant
+# Kein eigener Server: GitHub Pages, P2P, Supabase und Cloudflare TURN
 
-Gambit Ascend ist ein Hobbyprojekt, das nichts kosten und keine Wartung eines Rechners verlangen darf. Deshalb gibt es keinen eigenen Server: Die Seite liegt auf GitHub Pages, Partien ohne Konto laufen P2P über WebRTC, Konten, gewertete Partien und Zähler über Supabase (Free-Plan, Edge Functions, pg_cron).
-
-## TURN: geplant, noch nicht in Betrieb
-
-Für Verbindungen hinter strengen NATs soll Cloudflare TURN dazukommen, dessen kurzlebige Zugangsdaten eine Supabase Edge Function ausgibt ([#6](https://github.com/MaxSch73/gambit-ascend/issues/6)). Der Code dafür ist vorbereitet (`src/lib/turn.ts`, `supabase/functions/turn`, Block „TURN“ in `supabase/schema.sql`), live gibt es noch keine Weiterleitung: Scheitert die Direktverbindung, erklärt das die Seite und bietet eine Partie gegen den Bot an. Inbetriebnahme: `docs/ONLINE.md`, „Weiterleitung“.
-
-Cloudflare verlangt dafür eine hinterlegte Zahlungsart und kennt keine harte Kostengrenze. Das wird nur in Kauf genommen, weil die Function selbst weit unter dem Freikontingent sperrt und im Zweifel nichts ausgibt (Grenzen im selben Schema-Block).
+Gambit Ascend ist ein Hobbyprojekt, das nichts kosten und keine Wartung eines Rechners verlangen darf. Deshalb gibt es keinen eigenen Server: Die Seite liegt auf GitHub Pages, Partien ohne Konto laufen P2P über WebRTC, Konten, gewertete Partien und Zähler über Supabase (Free-Plan, Edge Functions, pg_cron), und für Verbindungen hinter strengen NATs kommt Cloudflare TURN dazu, dessen kurzlebige Zugangsdaten eine Supabase Edge Function ausgibt. Cloudflare verlangt dafür eine hinterlegte Zahlungsart und kennt keine harte Kostengrenze; der Maintainer nimmt das in Kauf, weil die Function selbst weit unter dem Freikontingent sperrt und im Zweifel nichts ausgibt (Grenzen in `supabase/schema.sql`, Block „TURN“).
 
 ## Considered Options
 

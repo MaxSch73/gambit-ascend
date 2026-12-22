@@ -33,8 +33,6 @@ Die Seite läuft ohne eigenen Server. Konten, gewertete Partien und die Ranglist
 9. Optional Captcha (Cloudflare Turnstile): bei Cloudflare ein Turnstile-Widget für die Seiten-Domain anlegen. Den geheimen Schlüssel in Supabase unter **Authentication → Attack Protection → Captcha** eintragen, den Site-Key als `VITE_TURNSTILE_SITEKEY` in `.env` und als GitHub-Actions-Variable. Beides gleichzeitig: Ist das Captcha in Supabase an, aber kein Site-Key im Build, schlägt jeder Login fehl.
 
 ## Weiterleitung (TURN) für Online-Partien
-Geplant und im Code vorbereitet, noch nicht in Betrieb ([#6](https://github.com/MaxSch73/gambit-ascend/issues/6)). Die folgenden Schritte nehmen sie in Betrieb.
-
 Braucht Cloudflare Realtime (Zahlungsart nötig, abgerechnet wird erst über dem Freikontingent). Ohne die Geheimnisse gibt die Function nichts aus und das Spiel verhält sich wie ohne TURN.
 
 1. In Cloudflare unter **Realtime → TURN Server** einen TURN-Key anlegen und ein API-Token nur mit dem Recht „Account Analytics: Read“.
@@ -42,7 +40,7 @@ Braucht Cloudflare Realtime (Zahlungsart nötig, abgerechnet wird erst über dem
 3. Schema ausführen, dann `npm run fn:deploy`.
 4. Prüfen: Schritt „TURN“ in [SUPABASE-CHECKLIST.md](SUPABASE-CHECKLIST.md).
 
-Ablauf, sobald eingerichtet: Meldet trystero eine gescheiterte Direktverbindung, holt der Browser Zugangsdaten (`src/lib/turn.ts`) und betritt denselben Raum damit neu (`src/net.ts`). Solange zeigt die Lobby, dass eine Weiterleitung versucht wird; ohne Zugangsdaten oder ohne Verbindung nach zwei Minuten folgt die übliche Fehlermeldung. Zuschauer bekommen keine Weiterleitung. Die Function (`supabase/functions/turn`) braucht kein Konto; Gültigkeit 2 Stunden, die Grenzen (Verbrauch, Alter der Prüfung, Ausgaben je Tag und Anschluss) stehen in `supabase/schema.sql`. Der Cron-Job `ga-turn-sweep` fragt jede Minute den Verbrauch ab (`egressBytes` des ganzen Kontos über 31 Tage) und widerruft an der Grenze alle noch gültigen Zugangsdaten, ebenso wenn der letzte gültige Wert älter als 15 Minuten ist (kürzere Ausfälle trennen keine laufende Partie). Von Hand abschalten: `update public.turn_state set enabled = false;`.
+Ablauf: Meldet trystero eine gescheiterte Direktverbindung, holt der Browser Zugangsdaten (`src/lib/turn.ts`) und betritt denselben Raum damit neu (`src/net.ts`). Solange zeigt die Lobby, dass eine Weiterleitung versucht wird; ohne Zugangsdaten oder ohne Verbindung nach zwei Minuten folgt die übliche Fehlermeldung. Zuschauer bekommen keine Weiterleitung. Die Function (`supabase/functions/turn`) braucht kein Konto; Gültigkeit 2 Stunden, die Grenzen (Verbrauch, Alter der Prüfung, Ausgaben je Tag und Anschluss) stehen in `supabase/schema.sql`. Der Cron-Job `ga-turn-sweep` fragt jede Minute den Verbrauch ab (`egressBytes` des ganzen Kontos über 31 Tage) und widerruft an der Grenze alle noch gültigen Zugangsdaten, ebenso wenn der letzte gültige Wert älter als 15 Minuten ist (kürzere Ausfälle trennen keine laufende Partie). Von Hand abschalten: `update public.turn_state set enabled = false;`.
 
 ## Wie es funktioniert
 - **Warteschlange**: `join_queue` sucht einen Gegner mit gleicher Bedenkzeit, gleichem Format und ähnlicher Online-Wertung. Das Fenster wächst mit der Wartezeit. Wer sucht, frischt alle 2 s sein Lebenszeichen auf (`poll_queue`). Wer 20 s schweigt (Tab zu, Rechner im Ruhezustand), fällt aus der Suche; beim Schließen des Tabs verlässt man sie sofort.
