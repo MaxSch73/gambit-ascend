@@ -801,17 +801,22 @@ test('Umwandlung: frische Ladung 0 und eigene Evolution per Kampfladung erreichb
   assert.equal(p.history.at(-1), 'e7-e8=D+');
 });
 
-test('Remis: Ungenügendes Material nur bei K vs K', () => {
-  let b = createPosition({
+test('Remis: Ungenügendes Material (K vs K, K+L vs K, K+S vs K ohne Wilden Sprung)', () => {
+  const lone = (k: 'b' | 'n' | 'r', evo: 'b' | 'n' | null) => createPosition({
     pieces: [
       { sq: sq('a1'), c: 'w', k: 'k' },
-      { sq: sq('c3'), c: 'w', k: 'b', charge: 3 },
+      { sq: sq('c3'), c: 'w', k },
       { sq: sq('h8'), c: 'b', k: 'k' },
     ],
-    loadout: { w: { evo: 'b', hero: null, champ: null } },
+    loadout: { w: { evo, hero: null, champ: null } },
   });
-  b = run(b, 'c3d4');
-  assert.equal(b.result, null);
+  const dead = { winner: null, reason: 'material' };
+  assert.deepEqual(run(lone('b', null), 'c3d4').result, dead);
+  assert.deepEqual(run(lone('b', 'b'), 'c3d4').result, dead, 'auch mit Farbwechsler setzt ein Läufer nicht matt');
+  assert.deepEqual(run(lone('n', null), 'c3d5').result, dead);
+  assert.deepEqual(run(lone('n', 'b'), 'c3d5').result, dead, 'eine andere Evolution gibt dem Springer nichts');
+  assert.equal(run(lone('n', 'n'), 'c3d5').result, null, 'der Wilde Sprung ist noch erreichbar');
+  assert.equal(run(lone('r', null), 'c3c4').result, null);
 
   let k = createPosition({
     pieces: [
@@ -884,6 +889,26 @@ test('Remis: 50-Züge-Regel (inkl. Reset und Matt-Vorrang)', () => {
   h = run(h, { t: 'hero', from: sq('b2') });
   assert.equal(h.halfmove, 0);
   assert.equal(h.result, null);
+
+  // Champion ohne Schlag zählt wie ein Zug, mit Schlag beginnt die Zählung neu
+  const champ = (target: string) => {
+    const c = createPosition({
+      pieces: [
+        { sq: sq('a1'), c: 'w', k: 'k' },
+        { sq: sq('d1'), c: 'w', k: 'q' },
+        { sq: sq('h8'), c: 'b', k: 'k' },
+        { sq: sq('e3'), c: 'b', k: 'r' },
+      ],
+      ply: CHAMP_FIRST_PLY,
+      loadout: { w: { evo: null, hero: null, champ: 'q' } },
+    });
+    c.halfmove = 99;
+    return run(c, { t: 'champ', from: sq('d1'), to: sq(target) });
+  };
+  assert.equal(champ('c3').halfmove, 100);
+  assert.deepEqual(champ('c3').result, { winner: null, reason: 'fifty' });
+  assert.equal(champ('e3').halfmove, 0);
+  assert.equal(champ('e3').result, null);
 
   let m = createPosition({
     pieces: [

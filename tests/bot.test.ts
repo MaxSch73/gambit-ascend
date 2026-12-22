@@ -91,6 +91,7 @@ test('evaluate: Gambit-Ascend Fähigkeiten (Evo, Hero, Shield, Frozen, Stasis, Q
   sHeroUnused.board[sq('e1')] = { id: 1, c: 'w', k: 'k', charge: 0 };
   sHeroUnused.board[sq('e8')] = { id: 2, c: 'b', k: 'k', charge: 0 };
   sHeroUnused.board[sq('c4')] = { id: 3, c: 'w', k: 'b', charge: 0 };
+  sHeroUnused.board[sq('a2')] = { id: 4, c: 'w', k: 'p', charge: 0 }; // sonst totes Material
   const sHeroSpent: State = JSON.parse(JSON.stringify(sHeroUnused));
   sHeroSpent.heroUsed.w = true;
   assert.equal(evaluate(sHeroUnused) - evaluate(sHeroSpent), 10);
@@ -238,6 +239,18 @@ test('pickBotMove: verschenkt eigene Dame nicht in 1 Zug (Horizont-Sicherheit)',
 });
 
 // ---------- 4. Finished Games Return Null ----------
+
+test('totes Material: Bewertung 0, und der Bot tauscht seinen Vorteil nicht dorthin ab', () => {
+  // Weiß: König und Läufer gegen König und Bauer. Lxc7 ließe nur König und Läufer gegen König übrig, also remis.
+  const s = emptyBoard(NONE, NONE);
+  const put = (at: string, c: 'w' | 'b', k: Kind) => { s.board[sq(at)] = { id: s.nextId++, c, k, charge: 0 }; };
+  put('a1', 'w', 'k'); put('e5', 'w', 'b'); put('a8', 'b', 'k'); put('c7', 'b', 'p');
+  const res = pickBotMove(s, 2, { timeBudgetMs: 1e9, maxDepth: 3, seed: 0 });
+  assert.ok(res);
+  assert.ok(!(res.action.t === 'move' && res.action.to === sq('c7')), JSON.stringify(res.action));
+  s.board[sq('c7')] = null;
+  assert.equal(evaluate(s), 0);
+});
 
 test('Wiederholung: Stellung aus der Partiegeschichte zählt auch unterhalb der Wurzel als Remis', () => {
   // Weiß hat Dame gegen zwei Türme und droht Grundreihenmatt zu bekommen: Dauerschach Qf7+ Kh8 erreicht
@@ -456,9 +469,8 @@ test('pickBotMove: verbraucht den Monarchen nicht für einen Schritt, den der K�
   }
 });
 
-test('pickBotMove: gleitet, wenn der gewöhnliche Königszug die 50-Züge-Regel auslöst', () => {
-  // Weiß steht klar besser (Dame eingesperrt auf a3). Halbzug 99, Kh1 im Schach durch Th8: Kg1/Kg2 und Sh2 beenden die
-  // Partie mit Remis, nur das Gleiten nach g1/g2 setzt den Zähler zurück (f1 und f3 sind eigene Figuren).
+test('pickBotMove: verschwendet den Monarchen nicht an der 50-Züge-Grenze', () => {
+  // Halbzug 99, Kh1 im Schach durch Th8: Gleiten nach g1/g2 zählt wie der Königszug und endet ebenso remis.
   const s = emptyBoard({ evo: null, hero: null, champ: 'k' }, NONE);
   const put = (at: string, c: 'w' | 'b', k: Kind) => { s.board[sq(at)] = { id: s.nextId++, c, k, charge: 0 }; };
   put('h1', 'w', 'k'); put('f1', 'w', 'n'); put('f3', 'w', 'p'); put('a3', 'w', 'q');
@@ -467,10 +479,10 @@ test('pickBotMove: gleitet, wenn der gewöhnliche Königszug die 50-Züge-Regel 
   s.champReady = { w: 0, b: 0 };
   s.halfmove = 99;
   const simWeights = { evo: 1, hero: 0, safety: 1, attack: 0, champ: 0 };
-  for (const r of [{ level: 1 as BotLevel, maxDepth: 1, seed: 0 }, { level: 2 as BotLevel, maxDepth: 3, seed: 0 }]) {
-    const res = pickBotMove(s, r.level, { timeBudgetMs: 1e9, maxDepth: r.maxDepth, weights: simWeights, seed: r.seed });
+  for (let seed = 0; seed < 40; seed++) {
+    const res = pickBotMove(s, 1, { timeBudgetMs: 1e9, maxDepth: 1, weights: simWeights, seed });
     assert.ok(res);
-    assert.equal(res.action.t, 'champ', `Stufe ${r.level}: nimmt das Remis mit ${JSON.stringify(res.action)}`);
+    assert.notEqual(res.action.t, 'champ', `Seed ${seed}: ${JSON.stringify(res.action)}`);
   }
 });
 
