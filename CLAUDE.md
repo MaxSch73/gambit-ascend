@@ -13,7 +13,7 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - `supabase/functions/turn/`: gibt kurzlebige TURN-Zugangsdaten aus und prüft den Verbrauch, vorbereitet, noch nicht in Betrieb (#6); die Kostengrenzen stehen in `supabase/schema.sql`, Block „TURN“.
 
 ## Regeln
-- Neue Karte = Eintrag in `EVOS`/`HEROES`/`CHAMPS` plus Logik in `covers`/`pseudoMoves`/`heroTargets`/`abilityActions`/`perform` plus Test.
+- Neue Karte = Eintrag in `EVOS`/`HEROES`/`CHAMPS` plus Logik in `covers`/`pseudoMoves`/`heroTargets`/`abilityActions`/`perform` plus volle Regel in `src/lib/i18n.ts` (`EVO_COPY`/`HERO_COPY`/`CHAMP_COPY`) plus Test.
 - Kartenwerte und Kurzsätze stehen in `chess.ts`, die vollen Kartenregeln in `src/lib/i18n.ts` (Zahlen aus den Konstanten in `chess.ts`); README nennt keine Werte, sondern verweist dorthin.
 - Vor Änderungen an Netz-Nachrichten (`room.ts`, `protocol.ts`), `supabase/` oder Wertung `CODING_STANDARDS.md` lesen; Reviewer prüfen dagegen.
 
