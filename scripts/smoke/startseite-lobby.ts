@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Locator } from 'playwright';
-import { base, at, ok, section, known, watch, settled } from '../smoke-lib.ts';
+import { base, at, ok, section, known, watch, settled, headingFocused } from '../smoke-lib.ts';
 
 // Startseite in einer Spalte, „Zurück“ bei Regeln und Freier Wahl, selten genutzte Lobby-Optionen eingeklappt
 const left = async (l: Locator) => Math.round((await l.boundingBox())!.x);
@@ -39,6 +39,7 @@ await section('Startseite, Lobby und Zurück-Taste', async () => {
   const tabs = page.locator('nav.tabs');
   const rules = page.getByRole('dialog');
   const openRules = async () => {
+    await headingFocused(page);
     await tabs.getByRole('button', { name: 'Mehr' }).click();
     await tabs.getByRole('button', { name: 'Regeln' }).click();
     await rules.waitFor();
