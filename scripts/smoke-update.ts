@@ -25,7 +25,7 @@ function nextBuild(outDir: string) {
   return dir;
 }
 
-export async function smokeUpdate(browser: Browser, outDir: string, watch: (page: Page, name: string) => Page) {
+export async function smokeUpdate(browser: Browser, outDir: string, watch: (page: Page, name: string) => Page, stepMs: number, at: (what: string) => void) {
   const next = nextBuild(outDir);
   let live = outDir;
   const missing: string[] = [];
@@ -43,7 +43,7 @@ export async function smokeUpdate(browser: Browser, outDir: string, watch: (page
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
   const ctx = await browser.newContext({ locale: 'de-DE' });
-  ctx.setDefaultTimeout(15_000);
+  ctx.setDefaultTimeout(stepMs);
   try {
     const page = watch(await ctx.newPage(), 'update');
     const start = page.getByRole('button', { name: 'Erste Partie' });
@@ -51,16 +51,18 @@ export async function smokeUpdate(browser: Browser, outDir: string, watch: (page
     await start.waitFor();
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
 
+    at('Deploy eingespielt, Umschalten');
     live = next;
     await page.reload();
     // Auf der Startseite schaltet die neue Version von selbst um; beim Aktivieren löscht sie den alten Cache
     // (evaluate statt waitForFunction: das wartet asynchrone Bedingungen nicht ab; catch: die Seite lädt dabei neu)
     let keys = '';
-    for (const end = Date.now() + 15_000; keys !== 'ga-deploy2' && Date.now() < end; await page.waitForTimeout(100)) {
+    for (const end = Date.now() + stepMs; keys !== 'ga-deploy2' && Date.now() < end; await page.waitForTimeout(100)) {
       keys = await page.evaluate(async () => (await caches.keys()).join()).catch(() => '');
     }
     assert.equal(keys, 'ga-deploy2', 'Neue Version hat nicht übernommen');
 
+    at('HTTP-Cache abgelaufen');
     // Statt zehn Minuten zu warten: Seite schließen (sonst hält Chrome Skripte im Speicher), dann den HTTP-Cache leeren
     const later = watch(await ctx.newPage(), 'update-neu');
     await page.close();
@@ -73,6 +75,7 @@ export async function smokeUpdate(browser: Browser, outDir: string, watch: (page
     assert.deepEqual(missing, [], 'Fehlende Dateien nach einem Deploy');
     assert.equal(await later.locator('script[src*="main-deploy2.js"]').count(), 1, 'Nach dem Deploy läuft noch die alte Version');
 
+    at('offline neu laden');
     server.closeAllConnections();
     await new Promise((done) => server.close(done));
     await later.reload();
