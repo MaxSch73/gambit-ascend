@@ -22,15 +22,12 @@
   import SaveProgress from '../lib/SaveProgress.svelte';
   import BottomSheet from '../lib/BottomSheet.svelte';
   import CardGists from '../lib/CardGists.svelte';
+  import { returnFocus, takeFocus } from '../lib/returnFocus';
   import { readReturning } from '../lib/onboarding.svelte';
 
-  /** Ergebnis bekommt den Fokus, damit Screenreader es ansagen und Tastaturnutzer nicht das Brett durchlaufen. Nach Matt erst nach dem kippenden König (siehe .after-mate). */
-  function focusResult(el: HTMLElement) {
-    const id = setTimeout(() => el.focus({ preventScroll: true }), app.game?.s.result?.reason === 'mate' ? 800 : 50);
-    return () => clearTimeout(id);
-  }
-
   const tr = $derived(t(prefs.lang));
+  // Ergebnis- und Übergabedialog nehmen den Fokus (Screenreader sagen ihn an) und geben ihn zurück.
+  // Nach Matt erst nach dem kippenden König (siehe .after-mate).
   // Eingeladene Neulinge sehen ihre Karten vor ihrem ersten Zug: die eigenen, beim Start schon aufgedeckten
   let introSeen = $state<string>();
   const introCards = $derived.by(() => {
@@ -152,7 +149,8 @@
   </BottomSheet>
 {/if}
 {#if app.handoverLink}
-  <div class="result handover" role="dialog" aria-label={tr.handoverBtn}>
+  <div class="result handover" role="dialog" aria-label={tr.handoverBtn}
+    {@attach takeFocus('.btn-primary')} {@attach returnFocus(['.menu-open', '.board .sq[tabindex="0"]'])}>
     <h2>{tr.handoverBtn}</h2>
     <p class="warn" role="alert">{tr.handoverWarn}</p>
     <input bind:this={handoverEl} readonly value={app.handoverLink} aria-label={tr.handoverCopy} onfocus={(e) => e.currentTarget.select()} />
@@ -165,9 +163,11 @@
 {#if app.screen === 'game' && app.game.s.result && !app.hideResult}
   {@const canRestart = !app.game.start || app.isHost}
   {@const busy = !!app.game.start && (app.peerGone || app.starting)}
-  <div class="result" class:after-mate={app.game.s.result.reason === 'mate'} role="dialog" aria-label={tr.resultAria} aria-describedby="result-h">
+  <div class="result" class:after-mate={app.game.s.result.reason === 'mate'} role="dialog" aria-label={tr.resultAria} aria-describedby="result-h"
+    {@attach takeFocus('#result-h', app.game.s.result.reason === 'mate' ? 800 : 50)}
+    {@attach returnFocus(['.board .sq[tabindex="0"]'])}>
     <button type="button" class="result-x" aria-label={tr.close} title={tr.close} onclick={() => (app.hideResult = true)}>×</button>
-    <h2 id="result-h" tabindex="-1" {@attach focusResult}>{app.game.s.result.winner ? winsText(app.game.s.result.winner === 'w' ? app.gameNames.w : app.gameNames.b, prefs.lang) : tr.draw}</h2>
+    <h2 id="result-h" tabindex="-1">{app.game.s.result.winner ? winsText(app.game.s.result.winner === 'w' ? app.gameNames.w : app.gameNames.b, prefs.lang) : tr.draw}</h2>
     <p>{formatResultReason(app.game.s.result, prefs.lang)}</p>
     {#if app.game.bot?.delta !== undefined}
       <p class="elo-line tnum">{tr.botElo} <b>{botRatingText(app.botRating, tr.ratingProvisionalWord)}</b>{#if !isProvisional(app.botRating)} <span class:up={app.game.bot.delta > 0} class:down={app.game.bot.delta < 0}>({signedDelta(app.game.bot.delta)})</span>{/if}</p>
@@ -243,8 +243,10 @@
     animation: result-in var(--dur-m) var(--ease) backwards;
   }
   /* Nach Matt erst den kippenden König zeigen, dann das Ergebnis */
-  .result.after-mate { animation-delay: 750ms; }
-  @keyframes result-in { from { visibility: hidden; opacity: 0; translate: 0 12px; } }
+  .result.after-mate { animation-name: result-in-late; animation-delay: 750ms; }
+  /* Ohne Verzögerung nie unsichtbar: sonst nähme der Dialog beim Öffnen den Fokus nicht an */
+  @keyframes result-in { from { opacity: 0; translate: 0 12px; } }
+  @keyframes result-in-late { from { visibility: hidden; opacity: 0; translate: 0 12px; } }
   :global(.no-motion) .result { animation: none; }
   @media (prefers-reduced-motion: reduce) {
     .result { animation: none; }
