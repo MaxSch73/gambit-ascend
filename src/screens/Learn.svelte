@@ -3,10 +3,11 @@
   import { prefs } from '../lib/prefs.svelte';
   import CardDiagram from '../lib/CardDiagram.svelte';
   import { loadoutCards } from '../lib/cards';
-  import { achCopy, pieceName, t } from '../lib/i18n';
+  import { achCopy, pieceName, rewardName, t } from '../lib/i18n';
   import { learnProgress, readBasicsSolved, readSolved } from '../lib/progress';
   import { app } from '../lib/session.svelte';
   import { ACHIEVEMENTS, achOrder, readAch } from '../lib/achievements';
+  import { rewardsFor } from '../lib/rewards';
   import CardText from '../lib/CardText.svelte';
 
   const ach = readAch();
@@ -64,7 +65,7 @@
     {#each achOrder(ach) as id}
       {@const c = achCopy(id, prefs.lang)}
       {@const got = ach.earned[id] !== undefined}
-      <li class:got><span class="mark" aria-hidden="true">{got ? '✓' : '○'}</span><b>{c.name}</b><small>{c.desc}</small><span class="st">{got ? tr.achEarned : tr.achOpen}</span></li>
+      <li class:got><span class="mark" aria-hidden="true">{got ? '✓' : '○'}</span><b>{c.name}</b><small>{c.desc}{#each rewardsFor([id]) as r} <span class="rw">{tr.achReward} {rewardName(r, prefs.lang)}</span>{/each}</small><span class="st">{got ? tr.achEarned : tr.achOpen}</span></li>
     {/each}
   </ul>
 </section>
@@ -97,6 +98,7 @@
   .ach li.got .mark { color: var(--ok); }
   .ach b { font-weight: 700; font-size: var(--fs-16); }
   .ach small { grid-column: 2; font-size: var(--fs-13); line-height: 1.4; }
+  .ach .rw { display: block; color: var(--evo-hi); }
   .ach .st { grid-row: 1 / 3; grid-column: 3; font: 600 var(--fs-12) var(--mono); text-transform: uppercase; letter-spacing: .04em; }
   .ach li.got .st { color: var(--evo-hi); }
   .fan { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }

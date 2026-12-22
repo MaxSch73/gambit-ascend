@@ -173,7 +173,7 @@ for (const [theme, width, height] of [['walnut', 1280, 800], ['slate', 1280, 800
 }
 
 // Bot-Partie: die Karten des Gegners als Chips bzw. Icon-Zeile
-for (const [theme, width, height] of [['walnut', 390, 844], ['slate', 414, 896], ['slate', 1280, 800], ['tournament', 1280, 800], ['walnut', 1280, 800]] as const) {
+for (const [theme, width, height] of [['walnut', 390, 844], ['slate', 414, 896], ['slate', 1280, 800], ['tournament', 1280, 800], ['walnut', 1280, 800], ['sea', 390, 844]] as const) {
   const where = theme + ' ' + width;
   await axeSection('axe: Bot-Partie, ' + where, theme, width, height, async (page) => {
     await page.goto(base);
@@ -198,7 +198,7 @@ for (const [theme, width, height] of [['walnut', 390, 844], ['slate', 414, 896],
 }
 
 // „Volle Regel“ steht auch auf den Einrichtungsseiten, dort in der gedämpften Farbe
-for (const theme of ['walnut', 'slate', 'tournament']) {
+for (const theme of ['walnut', 'slate', 'tournament', 'sea']) {
   await axeSection('Kontrast: Bot-Einrichtung, ' + theme, theme, 1280, 800, async (page) => {
     await page.goto(base + '#bot');
     await page.locator('summary').first().waitFor();

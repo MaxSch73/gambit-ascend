@@ -82,13 +82,14 @@ export function isVeteran(botRatingStored: boolean): boolean {
   return readSolved().length > 0 || readCampaignDone() > 0 || botRatingStored;
 }
 
-/** Fortschritts-Eingabe für die Erfolge (Grundkurs, Kampagne, Tagesrätsel-Serie). */
-export function progressInput(campaignDone = readCampaignDone(), now = new Date()): Pick<AchInput, 'basicsDone' | 'campaignDone' | 'dailyStreak'> {
+/** Fortschritts-Eingabe für die Erfolge (Grundkurs, Kampagne, Tagesrätsel-Serie, Rush-Rekord). */
+export function progressInput(campaignDone = readCampaignDone(), now = new Date()): Omit<AchInput, 'game'> {
   const solved = new Set(readBasicsSolved());
   return {
     basicsDone: BASICS_TASKS.length > 0 && BASICS_TASKS.every((t) => solved.has(t.id)),
     campaignDone: campaignDone >= CHAPTERS.length,
     dailyStreak: dailyStatus(now).streak,
+    rushBest: readRushBest(),
   };
 }
 
@@ -107,14 +108,12 @@ export function syncProgress(opts: { campaignDone?: number; now?: Date; onTutori
   return syncProgressAchievements(campaignDone, now).next;
 }
 
-/** Bestleistung im Puzzle-Rush speichern, falls übertroffen; liefert den aktuellen Rekord. */
-export function recordRushBest(score: number): number {
+/** Bestleistung im Puzzle-Rush speichern, falls übertroffen; liefert den aktuellen Rekord und die damit neuen Erfolge. */
+export function recordRushBest(score: number): { best: number; freshAch: AchId[] } {
   const cur = readRushBest();
-  if (score > cur) {
-    writeJson(RUSH_KEY, score);
-    return score;
-  }
-  return cur;
+  if (score <= cur) return { best: cur, freshAch: [] };
+  writeJson(RUSH_KEY, score);
+  return { best: score, freshAch: syncProgressAchievements(readCampaignDone(), new Date()).fresh };
 }
 
 /** Sieg in einem Kampagnen-Kapitel festhalten; liefert den neuen Kapitelstand (`0..CHAPTERS.length`). */

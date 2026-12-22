@@ -1,5 +1,6 @@
 // Vollständige, reine Lokalisierung (DE / EN) ohne DOM-Abhängigkeiten.
 import type { AchId } from './achievements';
+import { RUSH_GOAL, type RewardId } from './rewards.ts';
 import type { Color, GameResult, Kind, Loadout, ResultReason } from '../core/chess.ts';
 import { BULWARK_TURNS, CAMEL_LEAP, EMPRESS_LIMIT_TURNS, MONARCH_RANGE, PETRIFY_TURNS, SHIELD_ALLY_TURNS, SHIELD_SELF_TURNS } from '../core/chess.ts';
 import type { BotLevel, KeyMoment } from './bot.ts';
@@ -7,7 +8,7 @@ import type { GameFormat } from './modes.ts';
 import type { TimeControlId } from './clock.ts';
 
 export type Lang = 'de' | 'en';
-export type ThemeId = 'walnut' | 'slate' | 'tournament';
+export type ThemeId = 'walnut' | 'slate' | 'tournament' | 'sea';
 export type PresetId = 'balanced' | 'attack' | 'fortress' | 'classical';
 export type NetErrorKey =
   | 'connProblem'
@@ -103,8 +104,8 @@ const CHAMP_COPY: Record<Lang, Record<'k' | 'q', { name: string; text: string; c
 };
 
 const THEME_NAMES: Record<Lang, Record<ThemeId, string>> = {
-  de: { walnut: 'Nussbaum', slate: 'Schiefer', tournament: 'Turnier' },
-  en: { walnut: 'Walnut', slate: 'Slate', tournament: 'Tournament' },
+  de: { walnut: 'Nussbaum', slate: 'Schiefer', tournament: 'Turnier', sea: 'Meer' },
+  en: { walnut: 'Walnut', slate: 'Slate', tournament: 'Tournament', sea: 'Sea' },
 };
 
 const PRESET_NAMES: Record<Lang, Record<PresetId, string>> = {
@@ -126,6 +127,7 @@ const ACH_COPY: Record<Lang, Record<AchId, { name: string; desc: string }>> = {
     daily3: { name: 'Drei Tage', desc: 'Das Tagesrätsel drei Tage in Folge gelöst.' },
     daily7: { name: 'Eine Woche', desc: 'Das Tagesrätsel sieben Tage in Folge gelöst.' },
     daily30: { name: 'Ein Monat', desc: 'Das Tagesrätsel dreißig Tage in Folge gelöst.' },
+    rush: { name: 'Schnelldenker', desc: `${RUSH_GOAL} Rätsel in einem Puzzle Rush gelöst.` },
   },
   en: {
     firstWin: { name: 'First win', desc: 'Won a game against the computer or online.' },
@@ -137,12 +139,18 @@ const ACH_COPY: Record<Lang, Record<AchId, { name: string; desc: string }>> = {
     daily3: { name: 'Three days', desc: 'Solved the daily puzzle three days in a row.' },
     daily7: { name: 'One week', desc: 'Solved the daily puzzle seven days in a row.' },
     daily30: { name: 'One month', desc: 'Solved the daily puzzle thirty days in a row.' },
+    rush: { name: 'Quick thinker', desc: `Solved ${RUSH_GOAL} puzzles in one Puzzle Rush.` },
   },
 };
 export const campaignUnlockText = (n: number, lang: Lang) => t(lang).campaignUnlock.replace('{n}', String(n));
 export const campaignMoreText = (n: number, lang: Lang) => t(lang).campaignMore.replace('{n}', String(n));
 export const watchersText = (n: number, lang: Lang) => (n === 1 ? t(lang).watchersOne : `${n} ${t(lang).watchersMany}`);
 export const achCopy = (id: AchId, lang: Lang) => ACH_COPY[lang][id];
+const REWARD_NAMES: Record<Lang, Record<RewardId, string>> = {
+  de: { fantasy: 'Figurensatz „Fantasy“', rhosgfx: 'Figurensatz „RhosGFX“', sea: 'Brett „Meer“' },
+  en: { fantasy: 'Piece set “Fantasy”', rhosgfx: 'Piece set “RhosGFX”', sea: 'Board “Sea”' },
+};
+export const rewardName = (id: RewardId, lang: Lang): string => REWARD_NAMES[lang][id];
 export const champCopy = (k: 'k' | 'q', lang: Lang) => CHAMP_COPY[lang][k];
 export const themeName = (id: ThemeId, lang: Lang): string => THEME_NAMES[lang][id];
 export const presetName = (id: PresetId, lang: Lang): string => PRESET_NAMES[lang][id];
@@ -281,7 +289,9 @@ const DE = {
   watchersOne: '1 schaut zu',
   watchersMany: 'schauen zu',
   achNew: 'Neuer Erfolg',
-  achLead: 'Für Siege, Tagesserien und besondere Züge mit Karten. Gespeichert nur in diesem Browser.',
+  achReward: 'Belohnung:',
+  rewardNew: 'Freigeschaltet:',
+  achLead: 'Für Siege, Tagesserien und besondere Züge mit Karten. Manche schalten Figuren oder ein Brett frei. Gespeichert nur in diesem Browser.',
   achEarned: 'erreicht',
   achOpen: 'offen',
   focusExit: 'Fokus beenden',
@@ -890,7 +900,9 @@ const EN: Dict = {
   watchersOne: '1 watching',
   watchersMany: 'watching',
   achNew: 'New achievement',
-  achLead: 'For wins, daily streaks and special card moves. Stored in this browser only.',
+  achReward: 'Reward:',
+  rewardNew: 'Unlocked:',
+  achLead: 'For wins, daily streaks and special card moves. Some unlock pieces or a board. Stored in this browser only.',
   achEarned: 'earned',
   achOpen: 'open',
   focusExit: 'Exit focus',

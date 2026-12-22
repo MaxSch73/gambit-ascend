@@ -1,12 +1,13 @@
 // Erfolge, rein lokal (s27:achievements). Ermittlung als reine Funktionen aus Partieverlauf und Fortschritt; Texte in i18n.ts.
 import { CHAMPS, EVOS, HEROES, evolved, type Action, type Color, type State } from '../core/chess.ts';
 import { cardStats } from './analysis.ts';
+import { RUSH_GOAL } from './rewards.ts';
 import { readJson } from './storage.ts';
 
 export const ACH_KEY = 's27:achievements';
 
 /** Reihenfolge = Anzeige. */
-export const ACHIEVEMENTS = ['firstWin', 'mateRam', 'seerQueen', 'basics', 'campaign', 'allCards', 'daily3', 'daily7', 'daily30'] as const;
+export const ACHIEVEMENTS = ['firstWin', 'mateRam', 'seerQueen', 'basics', 'campaign', 'allCards', 'daily3', 'daily7', 'daily30', 'rush'] as const;
 export type AchId = (typeof ACHIEVEMENTS)[number];
 
 /** earned: Erfolg → Tag (dayNumber), an dem er erreicht wurde. used: je eingesetzter Karte `slot:art` (z. B. `evo:r`). */
@@ -74,6 +75,7 @@ export type AchInput = {
   basicsDone?: boolean;
   campaignDone?: boolean;
   dailyStreak?: number;
+  rushBest?: number;
 };
 
 /** Neuer Stand und die dabei neu erreichten Erfolge (in Anzeigereihenfolge). Verändert `prev` nicht. */
@@ -90,6 +92,7 @@ export function updateAch(prev: AchState, input: AchInput, day: number): { next:
     daily3: streak >= 3,
     daily7: streak >= 7,
     daily30: streak >= 30,
+    rush: (input.rushBest ?? 0) >= RUSH_GOAL,
   };
   const earned = { ...prev.earned };
   const fresh = ACHIEVEMENTS.filter((id) => hit[id] && earned[id] === undefined);

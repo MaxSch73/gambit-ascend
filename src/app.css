@@ -63,10 +63,12 @@ html.no-motion *, html.no-motion ::before, html.no-motion ::after { animation-du
 [data-board='walnut'] { --sq-light: #ead8b3; --sq-dark: #916640; --coord-light: #54381e; --coord-dark: #fbf4e6; }
 [data-board='slate'] { --sq-light: #e6e2d6; --sq-dark: #61717a; --coord-light: #36454d; --coord-dark: #f8f6f0; }
 [data-board='tournament'] { --sq-light: #efede4; --sq-dark: #56745e; --coord-light: #2e4635; --coord-dark: #f7f6f0; }
+[data-board='sea'] { --sq-light: #dfe8ea; --sq-dark: #2f7486; --coord-light: #1d4a57; --coord-dark: #f5f9fa; }
 
 /* Tischfarben pro Theme (an <html data-board>); Nussbaum = Vorgabe aus :root */
 html[data-board='slate'] { --table: #141e25; --panel: #1c2a33; --panel-2: #24353f; --line: #34495a; --muted: #9aa9b3; --ink-dark: #141e25; }
 html[data-board='tournament'] { --table: #13201a; --panel: #1a2b22; --panel-2: #22372b; --line: #33503e; --muted: #9db0a1; --ink-dark: #13201a; }
+html[data-board='sea'] { --table: #0d1f25; --panel: #142c34; --panel-2: #1b3942; --line: #2a5360; --muted: #95b1b8; --ink-dark: #0d1f25; }
 
 * { box-sizing: border-box; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

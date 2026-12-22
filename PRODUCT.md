@@ -37,7 +37,7 @@ Kompetitives, faires 1-gegen-1-Schach mit Karten, die beide Seiten sehen und die
 
 ## Brand Commitments
 
-Name „Gambit Ascend“ (bis Dezember 2026 „Schach 2027“). Kartenbegriffe: Evolution, Held, Champion. Figurensets mit eigener Lizenz (cburnett, merida, chessnut, siehe README).
+Name „Gambit Ascend“ (bis Dezember 2026 „Schach 2027“). Kartenbegriffe: Evolution, Held, Champion. Figurensets mit eigener Lizenz (siehe README).
 
 ## Evidence on Hand
 

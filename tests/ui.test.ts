@@ -501,7 +501,7 @@ test('previewDrawings zeigt Pfeile live beim Ziehen, aber Kreise erst beim Losla
 
 test('jedes Figuren-Set hat alle 12 Figuren und eine Lizenz', () => {
   // ponytail: Liste gespiegelt aus PIECE_SETS (prefs.svelte.ts nutzt Runes, in node nicht ladbar)
-  for (const set of ['merida', 'chessnut', 'cburnett']) {
+  for (const set of ['merida', 'chessnut', 'cburnett', 'fantasy', 'rhosgfx']) {
     const dir = new URL(`../src/assets/pieces/${set}/`, import.meta.url);
     const files = readdirSync(dir);
     for (const c of 'wb') for (const k of 'KQRBNP') assert.ok(files.includes(`${c}${k}.svg`), `${set}/${c}${k}.svg`);

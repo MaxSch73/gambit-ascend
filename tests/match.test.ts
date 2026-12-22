@@ -34,7 +34,7 @@ function makeStore() {
     writeBotRating(r) { s.botRating = r; },
     readAch() { return s.ach; },
     writeAch(next) { s.ach = next; },
-    progressInput() { return { basicsDone: false, campaignDone: s.campaignDone >= CHAPTERS.length, dailyStreak: 0 }; },
+    progressInput() { return { basicsDone: false, campaignDone: s.campaignDone >= CHAPTERS.length, dailyStreak: 0, rushBest: 0 }; },
     onBotEnd(botId, botColor, botWon) { s.botEnds.push({ botId, botColor, botWon }); },
   };
   return { s, persist };

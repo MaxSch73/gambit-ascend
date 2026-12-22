@@ -40,7 +40,7 @@ export interface MatchPersist {
   readAch(): AchState;
   writeAch(next: AchState): void;
   /** Aktueller Fortschritt (Grundkurs, Kampagne, Tagesserie) für die Erfolgsprüfung. */
-  progressInput(now: Date): Pick<AchInput, 'basicsDone' | 'campaignDone' | 'dailyStreak'>;
+  progressInput(now: Date): Omit<AchInput, 'game'>;
   /** Bot-Spruch nach Partieende (optional). */
   onBotEnd?(botId: BotId, botColor: Color, botWon: boolean | null): void;
 }

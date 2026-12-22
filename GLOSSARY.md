@@ -116,3 +116,10 @@ _Avoid_: Tutorial
 **Einführung**:
 Schlanke Startseite für Neue mit „Erste Partie“; wiederkehrend ist man ab der ersten begonnenen Partie (`src/lib/onboarding.ts`).
 _Avoid_: Onboarding
+
+**Erfolg**:
+Einmalige Auszeichnung für eine Leistung, nur auf dem eigenen Gerät gespeichert.
+
+**Belohnung**:
+Figurensatz oder Brett, das ein bestimmter Erfolg freischaltet; ändert nur das Aussehen, nie das Spiel.
+_Avoid_: Kosmetik, Skin
