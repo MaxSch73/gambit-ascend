@@ -11,3 +11,5 @@ VITE_TURNSTILE_SECRET_KEY.txt
 design/research/shots/
 # Lighthouse-Berichte
 *.report.html
+# Einmalige Ansichten für Screenshots (scripts/smoke.ts)
+scripts/smoke/tmp-*
