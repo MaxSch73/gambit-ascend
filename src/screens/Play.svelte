@@ -281,4 +281,8 @@
   .ach-new { margin: 10px 0 0; font-size: var(--fs-14); color: var(--ink-2); }
   .ach-new span { font: 700 var(--fs-12) var(--ui); color: var(--evo-hi); margin-right: 4px; }
   .ach-new a { color: var(--muted); margin-left: 6px; }
+  @media (pointer: coarse) {
+    .result-x { width: 44px; height: 44px; }
+    .first-alt a { display: inline-block; min-height: 44px; box-sizing: border-box; align-content: center; }
+  }
 </style>
