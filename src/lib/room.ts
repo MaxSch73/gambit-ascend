@@ -74,12 +74,13 @@ function isGameFormat(x: unknown): x is GameFormat {
 }
 
 /** Stand der laufenden Online-Partie zum Speichern oder Übergeben. */
-export function currentRecord(v: Pick<RoomView, 'game' | 'clock' | 'room'>): MatchRecord | null {
+export function currentRecord(v: Pick<RoomView, 'game' | 'clock' | 'room' | 'drawOffer'>): MatchRecord | null {
   const g = v.game;
   if (!g?.id || !g.key || !g.start || !v.room) return null;
   const c = v.clock;
   return {
     id: g.id, key: g.key, start: g.start, actions: g.actions, at: g.awayAt ?? Date.now(), end: g.s.result, format: g.format, tc: g.tc,
+    ...(v.drawOffer === 'outgoing' ? { offer: g.actions.length } : {}),
     ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running } } : {}),
   };
 }
@@ -310,6 +311,8 @@ export function createRoom(o: RoomOpts) {
     if (v.clock && rec.clock) {
       v.clock = { ...v.clock, ...rec.clock, running: rec.state.result ? false : rec.clock.running, flagged: null, stopped: !!rec.state.result };
     }
+    // Die Zusage des Gegners kann noch kommen: ohne offenes Angebot würde sie abgelehnt
+    if (rec.offer !== undefined) v.drawOffer = 'outgoing';
     v.peerGone = true;
     if (!rec.state.result) v.disconnectedAt = Date.now();
     v.game = { ...v.game!, awayAt: rec.at || Date.now() };

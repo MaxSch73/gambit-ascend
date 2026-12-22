@@ -297,6 +297,8 @@ export interface MatchRecord {
   end?: State['result'];
   format?: GameFormat;
   tc?: TimeControlId;
+  /** Eigenes offenes Remis-Angebot: Zugzahl, bei der es gemacht wurde; nach einem Zug verfällt es. */
+  offer?: number;
   /** Uhrenstand beim letzten Speichern; `lastTick` ist absolut, die Zeit während des Neuladens zählt also mit. */
   clock?: SavedClock;
 }
@@ -381,5 +383,6 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
     ...(format ? { format } : {}),
     ...(tc ? { tc } : {}),
     ...(clock ? { clock } : {}),
+    ...(!state.result && raw.offer === synced.actions.length ? { offer: synced.actions.length } : {}),
   };
 }

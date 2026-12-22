@@ -635,6 +635,22 @@ await test('Ergebnis: zugesagtes Remis, das beim Anbieter nie ankam, kommt nach 
   A.room.close(); B2.room.close();
 });
 
+await test('Ergebnis: der Anbieter lädt neu, bevor die Remis-Zusage ankommt, und übernimmt das Remis trotzdem', async () => {
+  const { code, A, B } = await played(['e2e4']);
+  A.v.drawOffer = 'outgoing';
+  const r = await reopen(code, A, B, snapshot(A), snapshot(B, { end: { winner: null, reason: 'agreement' } }));
+  assert.deepEqual(r.A.v.game!.s.result, { winner: null, reason: 'agreement' });
+  r.A.room.close(); r.B.room.close();
+});
+
+await test('Ergebnis: ein Remis-Angebot, auf das schon ein Zug folgte, lebt nach dem Neuladen nicht auf', async () => {
+  const { code, A, B } = await played(['e2e4']);
+  const r = await reopen(code, A, B, snapshot(A, { offer: 0 }), snapshot(B, { end: { winner: null, reason: 'agreement' } }));
+  assert.equal(r.A.v.game!.s.result, null);
+  assert.equal(r.A.v.drawOffer, 'none');
+  r.A.room.close(); r.B.room.close();
+});
+
 await test('Ergebnis: was nicht zur eigenen Beobachtung passt, wird nicht übernommen', async () => {
   const claims: MatchRecord['end'][] = [
     { winner: 'w', reason: 'disconnect' }, // Ben war nur kurz weg
