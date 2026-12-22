@@ -492,6 +492,10 @@ await test('clock: FIDE-Zeitüberschreitung gegen König allein oder mit einer L
   const blackWins = { winner: 'b', reason: 'timeout' };
   assert.deepEqual(timeoutResult(withBlack({ sq: sq('g8'), k: 'n' }), 'w'), draw);
   assert.deepEqual(timeoutResult(withBlack({ sq: sq('c8'), k: 'b' }), 'w'), draw);
+  // Mit erreichbarem Wildem Sprung kann der Springer matt setzen
+  const wild = withBlack({ sq: sq('g8'), k: 'n' });
+  wild.loadout.b.evo = 'n';
+  assert.deepEqual(timeoutResult(wild, 'w'), blackWins);
   // Mehr Material (zwei Leichtfiguren, Bauer, Turm) gewinnt auf Zeit
   assert.deepEqual(timeoutResult(withBlack({ sq: sq('g8'), k: 'n' }, { sq: sq('b8'), k: 'n' }), 'w'), blackWins);
   assert.deepEqual(timeoutResult(withBlack({ sq: sq('c8'), k: 'b' }, { sq: sq('g8'), k: 'n' }), 'w'), blackWins);

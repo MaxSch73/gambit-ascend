@@ -1,6 +1,6 @@
 // Gemeinsamer Zustand der App (ein Objekt, reaktiv durch Svelte 5): Bildschirme, Partie, Online, gewertete Partie.
-// Logik steht in play.svelte.ts (lokal, Bot, Draft), online.svelte.ts mit room.ts (Raum, Commit-Reveal, Wiederaufnahme) und
-// ranked.svelte.ts (Warteschlange, Gerätewechsel) mit rankedLog.ts (Zugprotokoll: signierte Züge); Bildschirme in src/screens/.
+// Logik steht in play.svelte.ts (lokal, Bot, Draft) mit draw.ts (Remis-Angebot), online.svelte.ts mit room.ts (Raum, Commit-Reveal, Wiederaufnahme) und
+// ranked.svelte.ts (Warteschlange mit queue.ts, Gerätewechsel) mit rankedLog.ts (Zugprotokoll: signierte Züge); Bildschirme in src/screens/.
 
 import type { AccountErrorKey } from './accountError';
 import type { AccMode } from './accountForm';
@@ -18,6 +18,7 @@ import { BOTS, defaultBot, type BotId } from './bots';
 import { readCampaignDone, readPuzzleCount } from './progress';
 import { readJson, readSession, readText } from './storage';
 import type { PuzzleMode, Screen } from './route';
+import type { ReplayProblem } from './replay';
 export type { Screen };
 import type { AchId } from './achievements';
 /** Online-Partien tragen `id` und `key` (geheimer Partieschlüssel für den Sitz-Nachweis). */
@@ -43,6 +44,10 @@ export type GameSession = {
   ach?: AchId[];
   /** Puls am Punkt „bereit“ in den ersten zwei gestarteten Partien des Geräts. */
   pulse?: boolean;
+  /** Replay aus einer älteren Regelversion (Hinweis in der Wiedergabe). */
+  outdatedRules?: boolean;
+  /** Replay aus anderer Regelversion: ihr Fingerabdruck, damit Weiterteilen ihn behält. */
+  rulesHash?: string;
 };
 export type DraftSession =
   | { mode: 'local'; state: DraftState; tc: TimeControlId }
@@ -150,7 +155,7 @@ export class App {
   /** Zuschauer im Raum (Gastgeber zählt selbst, der Gast bekommt die Zahl per `watchers`). */
   watchers = $state(0);
   disconnectedAt = $state<number | null>(null);
-  drawOffer = $state<'none' | 'outgoing' | 'incoming'>('none');
+  drawOffer = $state<'none' | 'outgoing' | 'incoming' | 'accepted'>('none');
   emotesMuted = $state(false);
   reactions = $state<Partial<Record<Color, { text: string; seq: number }>>>({});
 
@@ -162,6 +167,8 @@ export class App {
   peerCommit = $state<string | null>(null);
   peerGone = $state(false);
   starting = $state(false);
+  /** Die Kartenwahl (online) brach ab, weil eine Seite neu geladen oder die Verbindung verloren hat. */
+  draftAborted = $state(false);
   netErrorKey = $state<NetErrorKey | null>(null);
   /** Dieses Gerät wurde per Übergabe-Link abgelöst: stumm, die Partie läuft auf einem anderen Gerät weiter. */
   handedOver = $state(false);
@@ -169,6 +176,8 @@ export class App {
   pausedNotice = $state(false);
   /** Meldung zu einem abgewiesenen Übergabe-Link (Wörterbuch-Schlüssel). */
   handoverError = $state<'handoverInvalid' | 'handoverVersion' | 'handoverStale' | 'handoverEnded' | null>(null);
+  /** Ein geöffneter Replay-Link ließ sich nicht nachspielen. */
+  replayError = $state<ReplayProblem | null>(null);
   /** Frisch erzeugter Übergabe-Link (nur im Speicher, solange der Dialog offen ist). */
   handoverLink = $state<string | null>(null);
   copyState = $state<'copied' | 'selected' | null>(null);

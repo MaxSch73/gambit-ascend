@@ -1,11 +1,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { inCheck, sqName, fileOf, rankOf, type State, type Action, type Kind, type Color, type Piece } from './core/chess';
+  import { inCheck, fileOf, rankOf, type State, type Action, type Kind, type Color, type Piece } from './core/chess';
   import { pieceUrl } from './lib/pieces';
-  import { lastAbility, lastActionKind, pieceStatus, squareAt, drawColor, toggleDrawing, previewDrawings, type Drawing } from './lib/ui';
+  import { lastAbility, lastActionKind, pieceStatus, squareAt, drawColor, toggleDrawing, previewDrawings, squareLabel, type Drawing } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
-  import { pieceName, pieceWithColor, t } from './lib/i18n';
+  import { pieceName, t } from './lib/i18n';
   import PieceView from './lib/PieceView.svelte';
+  import { returnFocus, takeFocus } from './lib/returnFocus';
 
   let {
     s,
@@ -273,6 +274,8 @@
     } else {
       snapId = null;
     }
+    // Umwandlung: der Fokus soll danach auf dem Zielfeld liegen
+    if (promo && a.t === 'move') focusSq = a.to;
     sel = null; abil = null; promo = null;
     onact(a);
   }
@@ -359,16 +362,38 @@
     e.preventDefault(); // Rechtsklick zeichnet, kein Kontextmenü auf dem Brett
     if (!promo && !abil && sel === null && !drag) return;
     drag = null;
-    if (promo) promo = null;
+    if (promo) cancelPromo();
     else if (abil) abil = null;
     else sel = null;
   }
   function key(e: KeyboardEvent) {
     if (e.key !== 'Escape') return;
     drag = null;
-    if (promo) promo = null;
+    if (promo) cancelPromo();
     else if (abil) abil = null;
     else sel = null;
+  }
+  /** Abbruch: der Fokus gehört zurück auf den Bauern. */
+  function cancelPromo() {
+    focusSq = sel ?? focusSq;
+    promo = null;
+  }
+  /** Umwandlungsmenü: Pfeile wählen (in Bildschirmrichtung), Escape und Tab brechen ab. */
+  function promoKey(e: KeyboardEvent) {
+    const menu = e.currentTarget as HTMLElement;
+    const items = [...menu.querySelectorAll('button')];
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const down = getComputedStyle(menu).flexDirection === 'column' ? 1 : -1;
+    let next: number | null = null;
+    if (e.key === 'ArrowDown') next = at + down;
+    else if (e.key === 'ArrowUp') next = at - down;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = items.length - 1;
+    else if (e.key === 'Escape' || e.key === 'Tab') cancelPromo();
+    else if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    e.stopPropagation(); // nur das Menü: Zugliste, Auswahl und Dialoge darunter bleiben
+    if (next !== null) items[(next + items.length) % items.length].focus();
   }
   function sqKey(e: KeyboardEvent, sq: number) {
     // Feldsteuerung nur bei Tastatur-Fokus (Tab); nach Mausklick gehören die Pfeile dem Zugverlauf (Game.svelte)
@@ -393,11 +418,7 @@
   }
 
   const tr = $derived(t(prefs.lang));
-  const label = (sq: number) => {
-    const p = s.board[sq];
-    const target = abil ? abilTo.has(sq) : moveTo.has(sq);
-    return sqName(sq) + (p ? ', ' + pieceWithColor(p.c, p.k, prefs.lang) : '') + (target ? ', ' + tr.sqTarget : '');
-  };
+  const label = (sq: number) => squareLabel(s, sq, prefs.lang, abil ? abilTo.has(sq) : moveTo.has(sq));
   /** Eigene, wählbare Figuren sind Schalter (gewählt oder nicht); andere Felder melden keinen Schaltzustand. */
   const pressed = (sq: number) => (sel === sq ? true : canAct && s.board[sq]?.c === me ? false : undefined);
   const promoKind = (a: Action) => (a as { promo: Kind }).promo;
@@ -503,8 +524,9 @@
   {#if promo}
     {@const to = (promo[0] as { to: number }).to}
     {@const top = row(to) === 0}
-    <button class="promo-back" aria-label={tr.cancelPromoAria} onpointerdown={(e) => e.stopPropagation()} onclick={() => (promo = null)}></button>
-    <div class="promo" style="left: {col(to) * 12.5}%; {top ? 'top: 0' : 'bottom: 0'}; flex-direction: {top ? 'column' : 'column-reverse'}" onpointerdown={(e) => e.stopPropagation()} role="menu" tabindex="-1">
+    <button class="promo-back" aria-label={tr.cancelPromoAria} onpointerdown={(e) => e.stopPropagation()} onclick={cancelPromo}></button>
+    <div class="promo" style="left: {col(to) * 12.5}%; {top ? 'top: 0' : 'bottom: 0'}; flex-direction: {top ? 'column' : 'column-reverse'}" onpointerdown={(e) => e.stopPropagation()} role="menu" tabindex="-1" onkeydown={promoKey}
+      {@attach takeFocus('button')} {@attach returnFocus(['.board .sq[tabindex="0"]'], { opener: false })}>
       {#each promo as a}
         <button role="menuitem" aria-label={pieceName(promoKind(a), prefs.lang)} onclick={() => act(a)}><img src={pieceUrl(me, promoKind(a))} alt="" /></button>
       {/each}
@@ -530,6 +552,9 @@
     box-shadow: 0 0 0 1px rgb(var(--black-rgb) / .5), 0 14px 34px rgb(var(--black-rgb) / .4);
     transition: box-shadow var(--dur-s) var(--ease);
   }
+  /* Kontrastthemen (forced-colors) ersetzen Flächen und entfernen box-shadow, das Brett wäre leer. Felder, Marker, Fokusring
+     und Figuren tragen Spielinformation und behalten darum ihre eigenen Farben. */
+  @media (forced-colors: active) { .board { forced-color-adjust: none; } }
   .board.history {
     box-shadow: 0 0 0 2px rgb(var(--stone-rgb) / .55), 0 8px 22px rgb(var(--black-rgb) / .32);
   }
@@ -562,7 +587,8 @@
   }
   /* Schach: das Königsfeld schlägt einmal aus (nur transform, kein Neuzeichnen pro Bild) */
   @keyframes check-pulse { 0% { transform: scale(.2); } 55% { transform: scale(1.4); } 100% { transform: scale(1); } }
-  .sq:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink-dark), inset 0 0 0 4px var(--ink); }
+  /* spezifischer als die Kartenmarken (.sq.spot-*), die denselben box-shadow nutzen */
+  .board .squares .sq:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink-dark), inset 0 0 0 4px var(--ink); }
 
   /* Aufgabe: gemeinte Figur (Rahmen) und Zielfelder (gestrichelter Kreis), unter den Figuren */
   .sq.task-piece::before, .sq.task-to::before { content: ''; position: absolute; pointer-events: none; border: max(3px, .7cqw) solid var(--evo); box-shadow: 0 0 0 max(1.5px, .3cqw) rgb(var(--shade-rgb) / .6), inset 0 0 0 max(1.5px, .3cqw) rgb(var(--shade-rgb) / .35); }
@@ -648,6 +674,7 @@
   .promo { position: absolute; width: 12.5%; height: 50%; display: flex; background: var(--ink); border-radius: var(--r-xs); box-shadow: 0 8px 24px rgb(var(--black-rgb) / .45); overflow: hidden; z-index: 4; }
   .promo button { flex: 1; border: 0; padding: 6%; background: transparent; cursor: pointer; }
   .promo button:hover, .promo button:focus-visible { background: var(--sq-light); }
+  .promo button:focus-visible { outline: 3px solid var(--ink-dark); outline-offset: -3px; }
   .promo img { width: 100%; height: 100%; display: block; }
 
   .ghost { position: fixed; z-index: 50; pointer-events: none; transform: translate(-50%, -50%) scale(1.08); filter: drop-shadow(0 6px 8px rgb(var(--black-rgb) / .35)); }

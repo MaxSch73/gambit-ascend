@@ -394,4 +394,7 @@
     .col-head { display: none; }
     .rule { min-height: 0; margin-top: 0; }
   }
+  @media (pointer: coarse) { .tab, .btn-ghost.btn-sm { min-height: 44px; } }
+  /* Große Schrift: die Reiter stehen untereinander (wie in Picker.svelte) */
+  @container (max-width: 17rem) { .tabs { grid-template-columns: minmax(0, 1fr); } }
 </style>

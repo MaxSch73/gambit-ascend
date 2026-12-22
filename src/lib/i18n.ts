@@ -11,6 +11,7 @@ export type PresetId = 'balanced' | 'attack' | 'fortress' | 'classical';
 export type NetErrorKey =
   | 'connProblem'
   | 'directFailed'
+  | 'relayTrying'
   | 'missingHostCommit'
   | 'hostCommitMismatch'
   | 'peerCommitMismatch'
@@ -21,7 +22,8 @@ export type NetErrorKey =
   | 'versionMismatch'
   | 'intruder'
   | 'roomBusy'
-  | 'handedOver';
+  | 'handedOver'
+  | 'otherTab';
 
 /** Erkennt die Startsprache: Deutsch für de-Locales oder leer, Englisch für alle anderen. */
 export function detectLang(navLang?: string): Lang {
@@ -403,6 +405,8 @@ const DE = {
   timeOut: 'Zeit abgelaufen',
   offerDraw: 'Remis anbieten',
   drawOffered: 'Remis angeboten',
+  drawAccepted: 'Remis zugesagt, warte auf die Bestätigung',
+  draftAborted: 'Die Kartenwahl wurde abgebrochen: Eine Seite hat neu geladen oder die Verbindung verloren. Der Gastgeber kann sie neu starten.',
   drawOfferIncoming: 'Dein Gegner bietet Remis an',
   accept: 'Annehmen',
   decline: 'Ablehnen',
@@ -419,6 +423,15 @@ const DE = {
   copyPgn: 'PGN kopieren',
   pgnCopied: 'PGN kopiert',
   replayMode: 'Wiedergabe',
+  replayOlder: 'Diese Partie stammt aus einer älteren Version der Regeln.',
+  linkInvalid: 'Dieser Link zur Partie ist ungültig, unvollständig oder verändert.',
+  linkOutdated: 'Dieser Link zur Partie stammt aus einer älteren Version der Regeln und lässt sich nicht mehr nachspielen.',
+  linkUnplayable: 'Diese Partie lässt sich nicht nachspielen: Der Link ist beschädigt oder stammt aus einer älteren Version der Regeln.',
+  savedInvalid: 'Deine gesicherte Partie ist beschädigt und lässt sich nicht fortsetzen.',
+  savedOutdated: 'Deine gesicherte Partie stammt aus einer älteren Version der Regeln und lässt sich nicht mehr fortsetzen.',
+  savedUnplayable: 'Deine gesicherte Partie passt nicht zu den heutigen Regeln: Sie ist beschädigt oder stammt aus einer älteren Version.',
+  savedOlder: 'Aus einer älteren Version der Regeln',
+  savedRemove: 'Gesicherte Partie entfernen',
   keyMoments: 'Wichtige Momente',
   analyzing: 'Partie wird ausgewertet …',
   momentBlunder: 'Grober Fehler',
@@ -544,6 +557,10 @@ const DE = {
   accGames: 'Partien',
   accWdl: 'S / R / N',
   accRename: 'Name ändern',
+  accPickTitle: 'Wähle deinen Namen',
+  accPickIntro: 'Name und Bild aus deinem Google-Konto zeigen wir nicht. Überspringst du, heißt du {name}.',
+  accPickSave: 'Namen speichern',
+  accPickSkip: 'Überspringen',
   accSaved: 'Gespeichert.',
   accExport: 'Meine Daten herunterladen',
   accDelete: 'Konto löschen',
@@ -633,6 +650,7 @@ const DE = {
   // Netzfehler
   errConnProblem: 'Die Verbindung zum Raum klappt nicht. Prüf dein Internet oder probier ein anderes Netz.',
   errDirectFailed: 'Die Direktverbindung zwischen euren Geräten kommt nicht zustande, weil eines der beiden Netze sie blockiert. Das passiert oft in Firmen-, Schul- und Mobilfunknetzen. Probiert ein anderes Netz, zum Beispiel WLAN statt mobiler Daten.',
+  errRelayTrying: 'Die direkte Verbindung klappt nicht. Jetzt wird eine Weiterleitung versucht, das kann bis zu zwei Minuten dauern.',
   errMissingHostCommit: 'Die Verbindung wurde abgelehnt. Starte eine neue Partie.',
   errHostCommitMismatch: 'Start abgelehnt: Die Karten des Gastgebers haben sich vor dem Start geändert. Starte eine neue Partie.',
   errPeerCommitMismatch: 'Start abgelehnt: Die Karten deines Gegners haben sich vor dem Start geändert. Startet noch einmal.',
@@ -644,6 +662,7 @@ const DE = {
   errIntruder: 'Jemand, der nicht zu dieser Partie gehört, wollte beitreten und wurde abgewiesen.',
   errRoomBusy: 'Der Raum ist voll, hier spielen schon zwei. Du kannst zuschauen oder selbst einen Raum erstellen.',
   errHandedOver: 'Partie auf anderem Gerät fortgesetzt. Dieses Gerät sendet nichts mehr.',
+  errOtherTab: 'Diese Partie ist schon in einem anderen Tab offen. Spiel dort weiter. Schließt du ihn, geht es hier weiter.',
   handoverBtn: 'Auf anderem Gerät fortsetzen',
   continueRanked: 'Laufende Partie fortsetzen',
   continueRankedSub: 'Deine gewertete Partie läuft noch. Hier weiterspielen; das andere Gerät hört dann auf.',
@@ -760,7 +779,7 @@ const DE = {
   navLastTitle: 'Zum aktuellen Zug (Ende)',
 
   // Regelblatt & Einstellungen
-  rulesIntro: 'Es gelten die normalen Schachregeln mit Rochade, en passant und Umwandlung. Schachmatt gewinnt. Remis ist es bei Patt, ungenügendem Material, dreifacher Stellungswiederholung und nach der 50-Züge-Regel.',
+  rulesIntro: `Es gelten die normalen Schachregeln mit Rochade, en passant und Umwandlung. Schachmatt gewinnt. Remis ist es bei Patt, ungenügendem Material, dreifacher Stellungswiederholung und nach der 50-Züge-Regel. Ungenügend ist König gegen König mit höchstens einem Läufer oder einem Springer ohne die Evolution „${EVO_COPY.de.n!.name}“. Die 50 Züge beginnen nach Bauernzug, Schlagzug oder Held neu, nicht nach einem Champion-Einsatz ohne Schlag.`,
   rulesPick: 'Vor der Partie wählt jeder bis zu drei Karten, Evolution und Held auf verschiedene Figuren.',
   rulesHeadBasics: 'Grundregeln',
   rulesHeadCards: 'Die drei Karten',
@@ -999,6 +1018,8 @@ const EN: Dict = {
   timeOut: 'Time out',
   offerDraw: 'Offer draw',
   drawOffered: 'Draw offered',
+  drawAccepted: 'Draw accepted, waiting for confirmation',
+  draftAborted: 'Card selection was cancelled: one side reloaded or lost the connection. The host can start it again.',
   drawOfferIncoming: 'Your opponent offers a draw',
   accept: 'Accept',
   decline: 'Decline',
@@ -1015,6 +1036,15 @@ const EN: Dict = {
   copyPgn: 'Copy PGN',
   pgnCopied: 'PGN copied',
   replayMode: 'Replay',
+  replayOlder: 'This game is from an older version of the rules.',
+  linkInvalid: 'This game link is invalid, incomplete or has been changed.',
+  linkOutdated: 'This game link is from an older version of the rules and can no longer be replayed.',
+  linkUnplayable: 'This game cannot be replayed: the link is damaged or from an older version of the rules.',
+  savedInvalid: 'Your saved game is damaged and cannot be resumed.',
+  savedOutdated: 'Your saved game is from an older version of the rules and can no longer be resumed.',
+  savedUnplayable: 'Your saved game does not fit the current rules: it is damaged or from an older version.',
+  savedOlder: 'From an older version of the rules',
+  savedRemove: 'Remove saved game',
   keyMoments: 'Key moments',
   analyzing: 'Analyzing the game…',
   momentBlunder: 'Blunder',
@@ -1140,6 +1170,10 @@ const EN: Dict = {
   accGames: 'Games',
   accWdl: 'W / D / L',
   accRename: 'Rename',
+  accPickTitle: 'Choose your name',
+  accPickIntro: 'We do not show the name or picture from your Google account. If you skip, you are {name}.',
+  accPickSave: 'Save name',
+  accPickSkip: 'Skip',
   accSaved: 'Saved.',
   accExport: 'Download my data',
   accDelete: 'Delete account',
@@ -1229,6 +1263,7 @@ const EN: Dict = {
   // Net errors
   errConnProblem: 'Can’t connect to the room. Check your internet or try another network.',
   errDirectFailed: 'Your two devices can’t connect directly because one of the networks blocks it. This often happens on work, school and mobile networks. Try another network, for example Wi-Fi instead of mobile data.',
+  errRelayTrying: 'The direct connection isn’t working. Now trying a relay instead, which can take up to two minutes.',
   errMissingHostCommit: 'The connection was refused. Start a new game.',
   errHostCommitMismatch: 'Start refused: the host’s cards changed before the start. Start a new game.',
   errPeerCommitMismatch: 'Start refused: your opponent’s cards changed before the start. Start again.',
@@ -1240,6 +1275,7 @@ const EN: Dict = {
   errIntruder: 'Someone who is not part of this match tried to join and was turned away.',
   errRoomBusy: 'This room is full, two people are already playing here. You can watch or create your own room.',
   errHandedOver: 'Game continued on another device. This device no longer sends anything.',
+  errOtherTab: 'This game is already open in another tab. Keep playing there. If you close it, the game continues here.',
   handoverBtn: 'Continue on another device',
   continueRanked: 'Continue running game',
   continueRankedSub: 'Your rated game is still on. Play on here; the other device stops then.',
@@ -1356,7 +1392,7 @@ const EN: Dict = {
   navLastTitle: 'Latest move (End)',
 
   // RulesDrawer & Settings
-  rulesIntro: 'Normal chess rules apply, with castling, en passant and promotion. Checkmate wins. Stalemate, insufficient material, threefold repetition and the fifty-move rule are draws.',
+  rulesIntro: `Normal chess rules apply, with castling, en passant and promotion. Checkmate wins. Stalemate, insufficient material, threefold repetition and the fifty-move rule are draws. Insufficient material means King against King with at most one Bishop or one Knight without the ${EVO_COPY.en.n!.name} Evolution. The fifty-move count restarts after a pawn move, a capture or a Hero ability, not after a Champion ability without a capture.`,
   rulesPick: 'Before the game, each player picks up to three cards, with Evolution and Hero on different pieces.',
   rulesHeadBasics: 'Basic rules',
   rulesHeadCards: 'The three cards',
@@ -1427,6 +1463,7 @@ export function netErrorText(key: NetErrorKey, lang: Lang): string {
   switch (key) {
     case 'connProblem': return d.errConnProblem;
     case 'directFailed': return d.errDirectFailed;
+    case 'relayTrying': return d.errRelayTrying;
     case 'missingHostCommit': return d.errMissingHostCommit;
     case 'hostCommitMismatch': return d.errHostCommitMismatch;
     case 'peerCommitMismatch': return d.errPeerCommitMismatch;
@@ -1438,6 +1475,7 @@ export function netErrorText(key: NetErrorKey, lang: Lang): string {
     case 'intruder': return d.errIntruder;
     case 'roomBusy': return d.errRoomBusy;
     case 'handedOver': return d.errHandedOver;
+    case 'otherTab': return d.errOtherTab;
   }
 }
 
@@ -1555,6 +1593,24 @@ export const rulesChampDescText = (firstMove: number, lang: Lang) =>
 
 export const evoMetaText = (piece: string, need: number, lang: Lang) =>
   lang === 'de' ? `${piece} · ${need} ${need === 1 ? 'Ladung' : 'Ladungen'}` : `${piece} · ${need} ${need === 1 ? 'charge' : 'charges'}`;
+
+/** Zustände einer Figur in der Feldbeschriftung (`squareLabel`). */
+export const squareStateText = (lang: Lang) => {
+  const de = lang === 'de';
+  const turns = (n: number) => (de ? `${n} ${n === 1 ? 'Zug' : 'Züge'}` : `${n} ${n === 1 ? 'move' : 'moves'}`);
+  return {
+    evolved: de ? 'entwickelt' : 'evolved',
+    charge: (cur: number, need: number) => (de ? `Ladung ${cur} von ${need}` : `charge ${cur} of ${need}`),
+    hero: de ? 'Held verfügbar' : 'Hero available',
+    champ: (wait: number) => (wait
+      ? (de ? `Champion bereit in ${turns(wait).replace('Züge', 'Zügen')}` : `Champion ready in ${turns(wait)}`)
+      : (de ? 'Champion bereit' : 'Champion ready')),
+    shield: (n: number) => (de ? `Schild noch ${n} ${n === 1 ? 'gegnerischen Zug' : 'gegnerische Züge'}` : `shield for ${n} more opponent ${n === 1 ? 'move' : 'moves'}`),
+    frozen: (n: number) => (de ? `versteinert noch ${turns(n)}` : `petrified for ${turns(n)}`),
+    kingOnly: (n: number) => (de ? `zieht noch ${turns(n)} nur wie ein König` : `moves only like a king for ${turns(n)}`),
+    check: de ? 'im Schach' : 'in check',
+  };
+};
 
 /** Begriffe für das Glossar der Regeln (Wortlaut nach GLOSSARY.md). */
 export const glossaryTerms = (lang: Lang): { term: string; text: string }[] => {

@@ -14,7 +14,8 @@ import { applyCatchup, checkSeatProof, cleanName, commitLoadout, isToken, makeNo
 import { applyDraftMove, createDraft, draftLoadouts, isDraftComplete, seatColor, type GameFormat } from './modes.ts';
 import { clockStop, isTimeControlId, type TimeControlId } from './clock.ts';
 import { isValidEmoteId } from './emotes.ts';
-import { readJson, recKey, writeJson, writeSession } from './storage.ts';
+import { peerDrawOffer, peerDrawReply, resendDraw, restoreDraw, savedDraw, type DrawPeerPort } from './draw.ts';
+import { readJson, readSession, recKey, writeJson, writeSession } from './storage.ts';
 import { connect, type Net } from '../net.ts';
 import type { App, DraftSession } from './session.svelte.ts';
 import type * as Play from './play.svelte.ts';
@@ -33,7 +34,7 @@ export type PendingGuest = { id: string; start: MatchStart; key: string; format:
 export type RoomView = Pick<App,
   | 'loadout' | 'name' | 'tr' | 'room' | 'isHost' | 'screen' | 'onlineFormat' | 'onlineTc' | 'c960'
   | 'game' | 'clock' | 'drawOffer' | 'draftSession' | 'ranked' | 'emotesMuted' | 'watchers' | 'disconnectedAt'
-  | 'peerConnected' | 'peerGone' | 'peerName' | 'peerCommit' | 'starting' | 'netErrorKey' | 'netKind' | 'handedOver'>;
+  | 'peerConnected' | 'peerGone' | 'peerName' | 'peerCommit' | 'starting' | 'draftAborted' | 'netErrorKey' | 'netKind' | 'handedOver'>;
 /** Partie-Sitzung (match.ts) plus Reaktion des Gegners anzeigen. */
 export type GamePort = Pick<Match, 'start' | 'reset' | 'finish' | 'remote' | 'catchup' | 'peerEnd' | 'remoteFlag'> & Pick<typeof Play, 'showReaction'>;
 export type RankedPort = Pick<typeof Ranked, 'log' | 'rankedLog' | 'rankedOn' | 'makeRTake' | 'checkRTake'>;
@@ -67,6 +68,7 @@ const freshClaim = makeReplayGuard();
 /** Fehler der Verbindung als Meldung: Kommt nur die Direktverbindung nicht zustande (trystero-Code), nennt sie die Ursache. */
 export function connErrorKey(err: unknown): NetErrorKey {
   const code = (err as { code?: unknown } | null)?.code;
+  if (code === 'relay-trying') return 'relayTrying'; // net.ts versucht gerade TURN (lib/turn.ts)
   return code === 'peer-connect-failed' || code === 'handshake-failed' ? 'directFailed' : 'connProblem';
 }
 
@@ -81,7 +83,7 @@ export function currentRecord(v: Pick<RoomView, 'game' | 'clock' | 'room' | 'dra
   const c = v.clock;
   return {
     id: g.id, key: g.key, start: g.start, actions: g.actions, at: g.awayAt ?? Date.now(), end: g.s.result, format: g.format, tc: g.tc,
-    ...(v.drawOffer === 'outgoing' ? { offer: g.actions.length } : {}),
+    ...savedDraw(v, g.actions.length),
     ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running } } : {}),
   };
 }
@@ -91,6 +93,7 @@ export function resetRoomView(v: RoomView) {
   clearPeer(v);
   v.peerGone = false;
   v.starting = false;
+  v.draftAborted = false;
   v.netErrorKey = null;
   v.netKind = null;
   v.handedOver = false;
@@ -134,6 +137,13 @@ export function createRoom(o: RoomOpts) {
   // Nacheinander abarbeiten: Signaturprüfung ist asynchron, ein Zug darf den nächsten nicht überholen
   let actQueue = Promise.resolve();
 
+  // Merker im Tab: Stirbt die Seite während der Kartenwahl (Neuladen), erklärt das die neu geladene
+  const draftKey = 's27:draft:' + code + (host ? ':h' : ':g');
+  function markDraft(running: boolean) {
+    writeSession(draftKey, running ? '1' : '');
+    if (running) v.draftAborted = false;
+  }
+
   const canSend = () => !closed && v.peerConnected && seatShown;
   const open = () => !closed && !!net && !net.closed;
 
@@ -171,7 +181,13 @@ export function createRoom(o: RoomOpts) {
     cur.send('resume', { match: g.id, n: g.actions.length, proof: seatProof(g.key, peerChal, v.isHost ? 'h' : 'g') });
     seatShown = true;
     maybeCatchup(cur);
+    sendOutcome(cur);
+  }
+
+  /** Nach den Zügen: eigenes Ergebnis und offenes Remis-Angebot oder offene Zusage. */
+  function sendOutcome(cur: Net) {
     sendEnd(cur);
+    resendDraw(draw);
   }
 
   /** Eigenes Ergebnis, erst wenn beide Sitze bewiesen sind und nach `resume` und den Zügen, die er zum Prüfen braucht. */
@@ -190,6 +206,14 @@ export function createRoom(o: RoomOpts) {
     cur.send('catchup', sigs.some(Boolean) ? { match: g.id, from, actions, sigs } : { match: g.id, from, actions });
     peerN = g.actions.length;
   }
+
+  const draw: DrawPeerPort = {
+    view: v, log: ranked.log, finish: game.finish, confirm: () => sendEnd(net!),
+    send: {
+      drawOffer: (p) => { if (canSend()) net?.send('draw-offer', p); },
+      drawReply: (p) => { if (canSend()) net?.send('draw-reply', p); },
+    },
+  };
 
   /** Wer seinen Gegner hat, sagt allen weiteren im Raum, dass er voll ist. */
   function turnAway(cur: Net) {
@@ -240,6 +264,8 @@ export function createRoom(o: RoomOpts) {
 
   /** Neue Partie mit dem gerade verbundenen Gegner: er kennt unseren Sitz schon. */
   function begin(start: MatchStart, id: string, key: string, format: GameFormat, tc: TimeControlId) {
+    markDraft(false);
+    v.draftAborted = false;
     game.start(start, newGame(start.w.loadout, start.b.loadout, start.p960), [], id, key, format, tc);
     seatShown = true;
     peerN = 0;
@@ -270,6 +296,7 @@ export function createRoom(o: RoomOpts) {
         hostName: myName, guestName: v.peerName ?? v.tr.defaultOpponent, hostNonce, guestNonce: '', c960: v.c960,
       };
       v.netErrorKey = null;
+      markDraft(true);
       net!.send('draft-start', { matchId, hostColor, tc: v.onlineTc, name: myName, nonce: hostNonce, c960: v.c960 });
       v.screen = 'draft';
       return;
@@ -301,6 +328,7 @@ export function createRoom(o: RoomOpts) {
 
   function close() {
     closed = true;
+    markDraft(false); // bewusst verlassen, kein Abbruch
     clearTimeout(admitTimer);
     clearTimeout(startTimer);
     clearTimeout(busyTimer);
@@ -316,6 +344,8 @@ export function createRoom(o: RoomOpts) {
   if (host) writeSession('s27:host:' + code, '1');
   o.setHash(code);
   v.screen = 'lobby';
+  v.draftAborted = readSession(draftKey) === '1';
+  writeSession(draftKey, '');
 
   // Eigene gespeicherte Partie in diesem Raum fortsetzen (komplett über play() geprüft).
   const rec = readJson(recKey(code, host), null, parseMatchRecord);
@@ -324,8 +354,9 @@ export function createRoom(o: RoomOpts) {
     if (v.clock && rec.clock) {
       v.clock = { ...v.clock, ...rec.clock, running: rec.state.result ? false : rec.clock.running, flagged: null, stopped: !!rec.state.result };
     }
-    // Die Zusage des Gegners kann noch kommen: ohne offenes Angebot würde sie abgelehnt
-    if (rec.offer !== undefined) v.drawOffer = 'outgoing';
+    restoreDraw(v, rec);
+    // Bei laufender Partie kann keine Wahl abgebrochen sein: Der Merker stammt dann aus einem duplizierten Tab (#130)
+    if (!rec.state.result) v.draftAborted = false;
     v.peerGone = true;
     if (!rec.state.result) v.disconnectedAt = Date.now();
     v.game = { ...v.game!, awayAt: rec.at || Date.now() };
@@ -361,7 +392,7 @@ export function createRoom(o: RoomOpts) {
     connNet.onError = (err) => {
       if (closed) return;
       const key = connErrorKey(err);
-      if (key === 'directFailed' && v.peerConnected) return; // ein Dritter kam nicht durch: die Partie steht
+      if ((key === 'directFailed' || key === 'relayTrying') && v.peerConnected) return; // ein Dritter kam nicht durch: die Partie steht
       v.netErrorKey = key;
     };
 
@@ -388,6 +419,8 @@ export function createRoom(o: RoomOpts) {
       pendingHost = null;
       clearTimeout(startTimer);
       if (v.draftSession?.mode === 'online') {
+        markDraft(false);
+        v.draftAborted = true;
         v.draftSession = null;
         v.screen = 'lobby';
       }
@@ -472,7 +505,7 @@ export function createRoom(o: RoomOpts) {
       const shown = seatShown;
       sendResume(connNet);
       maybeCatchup(connNet);
-      if (shown) sendEnd(connNet);
+      if (shown) sendOutcome(connNet);
       turnAway(connNet);
     });
 
@@ -659,6 +692,7 @@ export function createRoom(o: RoomOpts) {
         hostName, guestName: myName, hostNonce: d.nonce, guestNonce, c960: d.c960 === true,
       };
       v.netErrorKey = null;
+      markDraft(true);
       connNet.send('draft-ready', { matchId: d.matchId, name: myName, nonce: guestNonce });
       v.screen = 'draft';
     });
@@ -703,26 +737,9 @@ export function createRoom(o: RoomOpts) {
       game.remoteFlag(d.c); // nur innerhalb der P2P-Toleranz
     });
 
-    /** Remis-Zustimmung des Gegners für den aktuellen Halbzug (gewertet: nur mit gültiger Signatur). */
-    async function oppDrawOk(g: NonNullable<RoomView['game']>, sig: unknown): Promise<boolean> {
-      return (await ranked.log(g).foreignDraw(g.s, sig)) && v.game === g;
-    }
-
-    connNet.on('draw-offer', async (d) => {
-      const g = v.game;
-      if (closed || !v.peerConnected || !g?.id || g.s.result || !d || d.match !== g.id) return;
-      if (!(await oppDrawOk(g, d.sig))) return;
-      if (v.drawOffer === 'none') v.drawOffer = 'incoming';
-    });
-
-    connNet.on('draw-reply', async (d) => {
-      const g = v.game;
-      if (closed || !v.peerConnected || !g?.id || g.s.result || !d || d.match !== g.id) return;
-      if (v.drawOffer !== 'outgoing') return;
-      if (d.accept === true && !(await oppDrawOk(g, d.sig))) return;
-      v.drawOffer = 'none';
-      if (d.accept === true) game.finish({ winner: null, reason: 'agreement' });
-    });
+    // In der Reihe der Züge: ein Angebot gilt nur für den Halbzug, auf den es folgt
+    connNet.on('draw-offer', (d) => { actQueue = actQueue.then(async () => { if (!closed && v.peerConnected) await peerDrawOffer(draw, d); }); });
+    connNet.on('draw-reply', (d) => { actQueue = actQueue.then(async () => { if (!closed && v.peerConnected) await peerDrawReply(draw, d); }); });
 
     connNet.on('emote', (d) => {
       const g = v.game;
@@ -737,6 +754,7 @@ export function createRoom(o: RoomOpts) {
     get closed() { return closed; },
     close,
     canSend,
+    supersede,
     hostStart,
     begin,
     finishDraft,

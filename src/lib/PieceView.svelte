@@ -8,7 +8,8 @@
   let { c, k, st, lifted = false }: { c: Color; k: Kind; st: PieceStatus; lifted?: boolean } = $props();
 </script>
 
-<div class="pv" class:lifted class:frozen={st.frozen} class:shield={st.shield}>
+<!-- Nur Bild: was Screenreader wissen müssen, steht am Feld (`squareLabel`) bzw. neben dem Legendeneintrag -->
+<div class="pv" aria-hidden="true" class:lifted class:frozen={st.frozen} class:shield={st.shield}>
   {#if st.frozen}<span class="frost-hatch" aria-hidden="true"></span>{/if}
   {#if st.shield}<span class="shield-frame" aria-hidden="true"></span>{/if}
   <img src={pieceUrl(c, k)} alt="" draggable="false" />

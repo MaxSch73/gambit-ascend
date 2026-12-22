@@ -164,7 +164,7 @@ Schriftgrößen kommen aus den Tokens `--fs-12`, `--fs-13`, `--fs-14`, `--fs-15`
 
 ## Layout
 
-Inhalt mittig mit max. 780px (Einrichtung) bis 980px (breite Ansichten), Partie zweispaltig ab Desktop, darunter einspaltig mit Tab-Leiste unten. Kopfzeile 56px. Ab 720px Breite abwärts sind alle Bedienelemente mindestens 44px hoch, Kopfzeile und Menügruppen überall.
+Inhalt mittig mit max. 780px (Einrichtung) bis 980px (breite Ansichten), Partie zweispaltig ab Desktop, darunter einspaltig mit Tab-Leiste unten. Kopfzeile 56px. Mit Finger-Bedienung (`pointer: coarse`) sind in jeder Breite alle Bedienelemente mindestens 44px hoch (Brettfelder und die dicht liegenden Punkte der Bewertungskurve mindestens 24px), Kopfzeile und Menügruppen auch mit Maus.
 
 ## Elevation & Depth
 
@@ -183,7 +183,7 @@ Radien in fünf Stufen: `--r-xs` 3px (Marken, Tastenkappen, kleine Zähler), `--
 - **Primary:** Kartengold, Pille, harter Schatten, Hover hebt um 2px in `--dur-m`.
 - **Ghost / Sekundär:** `--panel` mit Rahmen `--line`, Hover `--panel-2` in `--dur-s`.
 - **Focus:** 2px Umriss in `--evo-hi`, Abstand 2px (`:focus-visible`).
-- **Klassen:** `.btn-primary` und `.btn-ghost` in `src/app.css`, dazu das Seitengerüst `.page` (Titel in Display-Größe) und die klebende Aktionsleiste `.page-actions`. Menü- und Einrichtungsseiten nutzen diese Klassen statt eigener Kopien. Für kleine Aktionen im Inhalt (Link kopieren, neu würfeln) gibt es `.btn-ghost.btn-sm` (36px, auf dem Handy 44px).
+- **Klassen:** `.btn-primary` und `.btn-ghost` in `src/app.css`, dazu das Seitengerüst `.page` (Titel in Display-Größe) und die klebende Aktionsleiste `.page-actions`. Menü- und Einrichtungsseiten nutzen diese Klassen statt eigener Kopien. Für kleine Aktionen im Inhalt (Link kopieren, neu würfeln) gibt es `.btn-ghost.btn-sm` (36px, auf dem Handy und bei Finger-Bedienung 44px).
 
 ### Chips
 - **Kartenchips:** Grund in der Mechanik-Farbe, Schrift `--on-evo` bzw. `--on-mech`, Pille, 12px fett.

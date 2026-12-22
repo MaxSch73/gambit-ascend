@@ -3,6 +3,7 @@
   import { prefs } from './lib/prefs.svelte';
   import { t } from './lib/i18n';
   import Icon from './lib/Icon.svelte';
+  import { returnFocus, takeFocus } from './lib/returnFocus';
 
   let {
     onsend,
@@ -46,6 +47,24 @@
 
   $effect(() => () => clearInterval(tickTimer));
 
+  /** Am Fenster ausgerichtet statt am Knopf: der steht am Handy mittig oder in einer flachen Seitenspalte, die das Menü beschnitte. */
+  function place(pop: HTMLElement) {
+    const at = () => {
+      const b = rootEl!.getBoundingClientRect();
+      const gap = 6, edge = 8;
+      const view = document.documentElement;
+      pop.style.left = `${Math.max(edge, Math.min(b.right - pop.offsetWidth, view.clientWidth - pop.offsetWidth - edge))}px`;
+      pop.style.top = `${Math.max(edge, Math.min(b.top - gap - pop.offsetHeight, view.clientHeight - pop.offsetHeight - edge))}px`;
+    };
+    at();
+    addEventListener('resize', at);
+    addEventListener('scroll', at, true);
+    return () => {
+      removeEventListener('resize', at);
+      removeEventListener('scroll', at, true);
+    };
+  }
+
   function toggleOpen() {
     if (triggerDisabled) return;
     open = !open;
@@ -68,21 +87,27 @@
   function onWindowKeyDown(e: KeyboardEvent) {
     if (!open) return;
     if (e.key === 'Escape') {
-      e.stopPropagation();
+      e.stopPropagation(); // nur das Menü, nicht auch den Dialog darunter
       open = false;
     }
+  }
+
+  /** Verlässt der Fokus das Menü (Tab), schließt es. */
+  function onFocusOut(e: FocusEvent) {
+    if (e.relatedTarget instanceof Node && !rootEl?.contains(e.relatedTarget)) open = false;
   }
 </script>
 
 <svelte:window onpointerdown={onWindowPointerDown} onkeydown={onWindowKeyDown} />
 
-<div class="emote-wrap" bind:this={rootEl}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="emote-wrap" bind:this={rootEl} onkeydown={onWindowKeyDown} onfocusout={onFocusOut}>
   <button
     type="button"
     class="btn"
     class:open
     class:muted
-    disabled={triggerDisabled}
+    aria-disabled={triggerDisabled}
     aria-haspopup="dialog"
     aria-expanded={open}
     aria-label={tr.emotesLabel}
@@ -100,7 +125,8 @@
   </button>
 
   {#if open}
-    <div class="pop" role="dialog" aria-label={tr.emotesLabel}>
+    <div class="pop" role="dialog" aria-label={tr.emotesLabel} {@attach place}
+      {@attach takeFocus('.item:not(:disabled)')} {@attach returnFocus(['.emote-wrap > button'])}>
       <div class="grid">
         {#each EMOTES as e}
           <button
@@ -145,21 +171,21 @@
     width: 100%;
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
   }
-  .btn:hover:not(:disabled) { background: var(--panel-2); }
+  .btn:hover:not([aria-disabled='true']) { background: var(--panel-2); }
   .btn.open { border-color: var(--muted); background: var(--panel-2); }
   .btn.muted { color: var(--muted); }
-  .btn:disabled { opacity: .5; cursor: default; }
+  .btn[aria-disabled='true'] { opacity: .5; cursor: default; }
   .glyph { font-size: var(--fs-13); line-height: 1; color: var(--muted); }
 
   .pop {
-    position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 16;
-    width: min(296px, calc(100vw - 24px));
+    position: fixed; z-index: 35; /* Lage: place(); über der Kopfzeile, weil es im flachen Querformat bis dorthin reicht */
+    width: min(296px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); overflow: auto; box-sizing: border-box;
     padding: 8px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--panel); box-shadow: 0 10px 28px rgb(var(--black-rgb) / .48);
     display: grid; gap: 8px;
   }
 
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 5px; }
   .item {
     display: flex; align-items: center; gap: 7px; text-align: left;
     padding: 7px 8px; border-radius: var(--r-s); border: 1px solid var(--line);
@@ -188,5 +214,10 @@
   .sw:hover { background: var(--panel-2); }
   .sw[aria-checked='true'] {
     background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600;
+  }
+  @media (pointer: coarse) {
+    .btn { height: auto; min-height: 44px; }
+    .item, .sw { min-height: 44px; }
+    .sw { height: auto; min-width: 44px; }
   }
 </style>

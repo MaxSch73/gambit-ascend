@@ -284,7 +284,7 @@ test('detectLang wählt Deutsch für de-Locales/leer und Englisch für internati
 
 test('Alle Netzfehler-Schlüssel sind in DE und EN hinterlegt, ohne Protokollbegriffe', () => {
   const keys: NetErrorKey[] = [
-    'connProblem', 'missingHostCommit', 'hostCommitMismatch',
+    'connProblem', 'relayTrying', 'missingHostCommit', 'hostCommitMismatch',
     'peerCommitMismatch',
     'startUnconfirmed', 'startAborted', 'startTimeout',
     'revealedAborted', 'versionMismatch', 'intruder', 'roomBusy', 'handedOver',
@@ -402,6 +402,13 @@ test('EN-Texte sind übersetzt (gleich wie DE nur bei Namen und gleichen Wörter
   const bad = Object.keys(de).filter((k) => !same.has(k) && de[k] === en[k] && /[a-zäöüß]{4,}/i.test(de[k]));
   assert.deepEqual(bad, []);
   assert.equal(DICT.en.tutorialTitle, 'Card course');
+});
+
+test('Regeltext nennt totes Material und was die 50-Züge-Zählung neu beginnt', () => {
+  assert.match(DICT.de.rulesIntro, /höchstens einem Läufer oder einem Springer ohne die Evolution „Wilder Sprung“/);
+  assert.match(DICT.de.rulesIntro, /nach Bauernzug, Schlagzug oder Held neu.*Champion-Einsatz ohne Schlag/);
+  assert.match(DICT.en.rulesIntro, /at most one Bishop or one Knight without the Wild Leap Evolution/);
+  assert.match(DICT.en.rulesIntro, /restarts after a pawn move, a capture or a Hero.*Champion ability without a capture/);
 });
 
 console.log(count + ' i18n-Tests bestanden');

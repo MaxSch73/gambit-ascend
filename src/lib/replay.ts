@@ -14,6 +14,7 @@ import {
 } from '../core/chess.ts';
 import { cardName } from './cards.ts';
 import { cleanName } from './protocol.ts';
+import { RULES_VERSION } from './rulesVersion.ts';
 import { pgnMovetext } from './san.ts';
 
 export const REPLAY_HASH_PREFIX = '#replay=';
@@ -38,6 +39,8 @@ export interface ReplayPayload {
   actions: CompactAction[];
   /** Chess960-Startstellung (fehlt = normale Aufstellung). */
   p960?: number;
+  /** Fingerabdruck der Regelversion (rulesVersion.ts); ältere Links haben keinen. */
+  h?: string;
 }
 
 export interface ReplayData {
@@ -46,7 +49,18 @@ export interface ReplayData {
   names: Record<Color, string>;
   actions: Action[];
   states: State[];
+  /** Der Link stammt aus einer anderen (älteren) Regelversion, lässt sich aber nachspielen. */
+  outdated?: boolean;
+  /** Fingerabdruck aus dem Link. */
+  h?: string;
 }
+
+/** Warum sich ein Link nicht nachspielen lässt: kaputt; aus älterer Version; ohne Fingerabdruck, also nicht zu unterscheiden. */
+export type ReplayProblem = 'invalid' | 'outdated' | 'unplayable';
+
+/** Grund, wenn ein an sich lesbarer Link nicht zu den heutigen Regeln passt (`h` = sein Fingerabdruck). */
+export const rulesProblem = (h: string | undefined): ReplayProblem =>
+  h === undefined ? 'unplayable' : h === RULES_VERSION ? 'invalid' : 'outdated';
 
 // ---------- Reines Base64url (UTF-8-sicher, Browser + Node) ----------
 
@@ -190,12 +204,15 @@ export function encodeReplay(data: {
   names?: Record<Color, string>;
   actions: Action[];
   p960?: number;
+  /** Fingerabdruck eines weitergeteilten Replays aus anderer Regelversion; sonst gilt die eigene. */
+  h?: string;
 }): string {
   const payload: ReplayPayload = {
     v: 1,
     w: sanitizeLoadout(data.w),
     b: sanitizeLoadout(data.b),
     actions: data.actions.map(packAction),
+    h: data.h ?? RULES_VERSION,
   };
   const p960 = pos960(data.p960);
   if (p960 !== undefined) payload.p960 = p960;
@@ -206,29 +223,37 @@ export function encodeReplay(data: {
   return base64UrlEncode(bytes);
 }
 
+/** Wie `readReplay`, aber `null` statt des Grundes. */
+export function decodeReplay(hashOrToken: string): ReplayData | null {
+  const rep = readReplay(hashOrToken);
+  return typeof rep === 'string' ? null : rep;
+}
+
 /**
  * Dekodiert einen Replay-Link oder -Token und spielt jede Aktion streng über `play()` nach.
- * Gibt `null` zurück bei manipulierten, korrupten oder regelwidrigen Links.
+ * Manipulierte, korrupte oder regelwidrige Links ergeben den Grund statt der Partie.
  */
-export function decodeReplay(hashOrToken: string): ReplayData | null {
+export function readReplay(hashOrToken: string): ReplayData | ReplayProblem {
   const token = extractReplayToken(hashOrToken);
-  if (!token || token.length > MAX_REPLAY_TOKEN_LEN) return null;
+  if (!token || token.length > MAX_REPLAY_TOKEN_LEN) return 'invalid';
 
   const bytes = base64UrlDecode(token);
-  if (!bytes) return null;
+  if (!bytes) return 'invalid';
 
   let parsed: unknown;
   try {
     const json = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     parsed = JSON.parse(json);
   } catch {
-    return null;
+    return 'invalid';
   }
 
-  if (!isRecord(parsed) || parsed.v !== 1) return null;
+  if (!isRecord(parsed) || parsed.v !== 1) return 'invalid';
+  const h = parsed.h;
+  if (h !== undefined && typeof h !== 'string') return 'invalid';
   const w = parseStrictLoadout(parsed.w);
   const b = parseStrictLoadout(parsed.b);
-  if (!w || !b) return null;
+  if (!w || !b) return 'invalid';
 
   let names: Record<Color, string> = { w: 'Weiß', b: 'Schwarz' };
   if (parsed.names !== undefined) {
@@ -238,7 +263,7 @@ export function decodeReplay(hashOrToken: string): ReplayData | null {
       typeof parsed.names[0] !== 'string' ||
       typeof parsed.names[1] !== 'string'
     ) {
-      return null;
+      return 'invalid';
     }
     names = {
       w: cleanName(parsed.names[0], 'Weiß'),
@@ -246,19 +271,19 @@ export function decodeReplay(hashOrToken: string): ReplayData | null {
     };
   }
 
-  if (!Array.isArray(parsed.actions) || parsed.actions.length > MAX_REPLAY_ACTIONS) return null;
+  if (!Array.isArray(parsed.actions) || parsed.actions.length > MAX_REPLAY_ACTIONS) return 'invalid';
 
-  if (parsed.p960 !== undefined && pos960(parsed.p960) === undefined) return null;
+  if (parsed.p960 !== undefined && pos960(parsed.p960) === undefined) return 'invalid';
   const actions: Action[] = [];
   for (const rawAct of parsed.actions) {
     const action = unpackAction(rawAct);
-    if (!action) return null;
+    if (!action) return 'invalid';
     actions.push(action);
   }
   const states = replayStates(w, b, actions, pos960(parsed.p960));
-  if (!states) return null;
+  if (!states) return rulesProblem(h);
 
-  return { w, b, names, actions, states };
+  return { w, b, names, actions, states, h, outdated: h !== undefined && h !== RULES_VERSION };
 }
 
 // ---------- PGN-Export ----------

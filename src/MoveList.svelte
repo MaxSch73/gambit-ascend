@@ -147,8 +147,8 @@
   .nb:disabled { opacity: .35; cursor: default; }
   .nic { width: 14px; height: 14px; display: block; }
 
-  /* Mobil/Hochformat: horizontales Band mit dezentem Kanten-Fade und ‹/›-Tasten */
-  @media (max-width: 639px), (orientation: portrait) {
+  /* Mobil hochkant und flaches Querformat: horizontales Band mit dezentem Kanten-Fade und ‹/›-Tasten */
+  @media (max-width: 639px), (orientation: portrait), (orientation: landscape) and (max-height: 519px) {
     .movelist { flex-direction: row; align-items: center; height: 34px; }
     .moves {
       display: flex; height: 100%; padding: 0 18px 0 10px; align-items: center;
@@ -165,5 +165,14 @@
     .nav { border-top: 0; border-left: 1px solid var(--line); height: 100%; }
     .nb.desk { display: none; }
     .nb { flex: none; width: 32px; height: 100%; }
+  }
+  @media (pointer: coarse) {
+    .nb { width: 44px; height: 44px; }
+    .mv { min-height: 44px; min-width: 44px; }
+  }
+  /* Das Band wächst mit seinen 44 px hohen Tasten */
+  @media (pointer: coarse) and (max-width: 639px), (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (orientation: landscape) and (max-height: 519px) {
+    .movelist { height: 46px; flex: none; }
+    .nb { height: 100%; }
   }
 </style>

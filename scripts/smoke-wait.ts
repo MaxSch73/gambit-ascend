@@ -18,9 +18,11 @@ async function onScreen(page: Page, target: Locator, what: string) {
   assert.equal(await page.evaluate(() => scrollY), 0, what + ': Seite musste scrollen');
 }
 
-/** Ein Kontext teilt sich localStorage (nötig für ?net=local): Diese Seite bekommt eigene Schlüssel wie ein eigenes Gerät,
- *  `shared` bleibt gemeinsam. */
-export const ownStorage = (page: Page, prefix: string, shared = '') => page.addInitScript(`for (const f of ['getItem', 'setItem', 'removeItem']) {
+/** Ein Kontext teilt sich localStorage und Web Locks (nötig für ?net=local): Diese Seite bekommt eigene Schlüssel und Sperren
+ *  wie ein eigenes Gerät, `shared` bleibt gemeinsam. */
+export const ownStorage = (page: Page, prefix: string, shared = '') => page.addInitScript(`const lock = LockManager.prototype.request;
+LockManager.prototype.request = function (name, ...a) { return lock.call(this, '${prefix}:' + name, ...a); };
+for (const f of ['getItem', 'setItem', 'removeItem']) {
   const real = Storage.prototype[f];
   Storage.prototype[f] = function (k, ...a) { return real.call(this, this === localStorage && k.startsWith('s27:') && k !== '${shared}' ? '${prefix}:' + k : k, ...a); };
 }`);
@@ -67,7 +69,8 @@ export async function smokeRoom(base: string, known: (o: BrowserContextOptions) 
   await ctx.close();
 }
 
-/** Die Warteschlange ist pausiert (src/lib/rankedOpen.ts): eigener Build mit offenem Schalter. */
+/** Die Warteschlange ist pausiert (src/lib/rankedOpen.ts): eigener Build mit offenem Schalter.
+ *  Derselbe Build dient dem Kontopanel, das es nur mit Supabase gibt. */
 export async function smokeQueue(browser: Browser, watch: (page: Page, name: string) => Page, stepMs: number, at: (what: string) => void) {
   const tr = t('de');
   let opened = false;
@@ -79,10 +82,12 @@ export async function smokeQueue(browser: Browser, watch: (page: Page, name: str
       ctx.setDefaultTimeout(stepMs);
       await returning(ctx, true);
       let fail = true;
+      let name = 'Smoke', namePending = false;
       await ctx.route(SUPABASE + '/**', (route) => {
         const url = route.request().url();
         if (url.includes('/rpc/join_queue') && fail) return route.fulfill({ status: 500, json: { message: 'x' } });
-        if (url.includes('/rest/v1/profiles')) return route.fulfill({ json: { id: USER.id, name: 'Smoke', rating: 1500, rd: 350, games: 0, wins: 0, draws: 0, losses: 0 } });
+        if (url.includes('/rpc/name_pending')) return route.fulfill({ json: namePending });
+        if (url.includes('/rest/v1/profiles')) return route.fulfill({ json: { id: USER.id, name, rating: 1500, rd: 350, games: 0, wins: 0, draws: 0, losses: 0 } });
         return route.fulfill({ json: null });
       });
       const page = watch(await ctx.newPage(), 'queue');
@@ -106,6 +111,36 @@ export async function smokeQueue(browser: Browser, watch: (page: Page, name: str
       await onScreen(page, bot, 'Ausweg nach 30 s');
       await bot.click();
       await page.waitForURL(/#bot$/);
+      await page.close();
+
+      // 20 breite Zeichen, die längste erlaubte Länge ohne Umbruchstelle; Kennzahlen, Namenswahl und Knöpfe bleiben erreichbar
+      name = 'W'.repeat(20);
+      for (const pick of [false, true]) {
+        namePending = pick;
+        for (const [width, height] of [[360, 640], [844, 390]]) {
+          const where = `Kontopanel${pick ? ' mit Namenswahl' : ''} bei ${width}×${height}`;
+          at(where);
+          const account = watch(await ctx.newPage(), 'account');
+          await account.setViewportSize({ width, height });
+          await account.goto(base);
+          const panel = account.locator('.panel[role=dialog]');
+          if (!pick) await account.locator('header.top .acct').click(); // die Namenswahl öffnet von selbst
+          await panel.getByText(name).first().waitFor();
+          const bad = await panel.evaluate((el: HTMLElement) => {
+            const r = el.getBoundingClientRect();
+            if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) return 'ragt aus dem Fenster';
+            if (el.scrollWidth > el.clientWidth) return `läuft seitlich über (${el.scrollWidth} statt ${el.clientWidth})`;
+            for (const c of el.querySelectorAll<HTMLElement>('button, input')) {
+              c.scrollIntoView({ block: 'nearest' });
+              const b = c.getBoundingClientRect();
+              if (!c.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))) return 'nicht erreichbar: ' + (c.textContent || c.id || c.className);
+            }
+            return null;
+          });
+          assert.equal(bad, null, `${where}: ${bad}`);
+          await account.close();
+        }
+      }
     } finally {
       await ctx.close();
     }

@@ -170,7 +170,7 @@ export function isToken(x: unknown, len: number): x is string {
  * Version des Nachrichtenformats. Zusammen mit dem Hash der Spiellogik ergibt sie das
  * Kompatibilitätskennzeichen in `hello`: nur gleiche Kennzeichen spielen miteinander.
  */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 export const compatTag = (rulesHash: string): string => `p${PROTOCOL_VERSION}:${rulesHash}`;
 
 /** Sitz in einer Partie: Gastgeber oder Gast. */
@@ -299,6 +299,8 @@ export interface MatchRecord {
   tc?: TimeControlId;
   /** Eigenes offenes Remis-Angebot: Zugzahl, bei der es gemacht wurde; nach einem Zug verfällt es. */
   offer?: number;
+  /** Zugesagtes, noch nicht bestätigtes Remis: Zugzahl der Zusage. */
+  accepted?: number;
   /** Uhrenstand beim letzten Speichern; `lastTick` ist absolut, die Zeit während des Neuladens zählt also mit. */
   clock?: SavedClock;
 }
@@ -387,5 +389,7 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
     ...(tc ? { tc } : {}),
     ...(clock ? { clock } : {}),
     ...(!state.result && raw.offer === synced.actions.length ? { offer: synced.actions.length } : {}),
+    // Nach Zeitablauf oder Abbruch zählt die Zusage weiter: das bestätigte Remis geht vor (match.ts, finish)
+    ...((!state.result || state.result.reason === 'disconnect' || state.result.reason.startsWith('timeout')) && raw.accepted === synced.actions.length ? { accepted: synced.actions.length } : {}),
   };
 }

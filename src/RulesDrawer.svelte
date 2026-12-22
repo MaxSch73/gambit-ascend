@@ -22,7 +22,8 @@
   $effect(() => {
     const head = document.querySelector<HTMLElement>('header.top');
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    top = head ? Math.round(head.getBoundingClientRect().bottom) : 0;
+    // Nie über dem Fenster: bei gescrollter Seite (klein oder stark vergrößert) liegt die Kopfzeile schon darüber
+    top = head ? Math.max(0, Math.round(head.getBoundingClientRect().bottom)) : 0;
     if (head) head.inert = true;
     sheet?.focus();
     return () => {
@@ -231,4 +232,10 @@
   }
   @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
   :global(.no-motion) .sheet { animation: none; }
+  /* Über der Tab-Leiste, sonst verdeckt sie das Ende der Regeln */
+  @media (max-width: 720px) { .back { z-index: 41; } .sheet { z-index: 42; } }
+  @media (pointer: coarse) {
+    .x { width: 44px; height: 44px; padding: 13px; }
+    .seg button, .toggle { height: auto; min-height: 44px; min-width: 44px; justify-content: center; }
+  }
 </style>

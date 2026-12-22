@@ -17,7 +17,7 @@
   import { readReturning, skipOnboarding } from '../lib/onboarding.svelte';
   import { dailyStatus } from '../lib/progress';
   import { app } from '../lib/session.svelte';
-  import { continueSaved, quickStartBot, readSavedGame, startFirstGame } from '../lib/play.svelte';
+  import { continueSaved, quickStartBot, removeSavedGame, startFirstGame, storedGame } from '../lib/play.svelte';
   import { continueRanked } from '../lib/ranked.svelte';
 
   const tr = $derived(t(prefs.lang));
@@ -34,13 +34,18 @@
     ].filter((c) => !!c),
   );
   // Gesicherte Partie: Gegner, Zugzahl, Format; kein automatischer Sprung hinein
-  const saved = readSavedGame()?.game;
+  const stored = storedGame();
+  const resumable = stored && typeof stored !== 'string' ? stored : null;
+  const saved = resumable?.game;
+  // Nicht (mehr) fortsetzbar: erklären; weg kommt sie nur über den Knopf
+  let savedProblem = $state(typeof stored === 'string' ? stored : null);
+  const PROBLEM_TEXT = { invalid: 'savedInvalid', outdated: 'savedOutdated', unplayable: 'savedUnplayable' } as const;
   const savedVs = $derived(
     !saved ? '' : saved.campaign !== undefined ? tr.modeCampaignTitle + ' · ' + tr.againChapter + ' ' + (saved.campaign + 1)
       : saved.bot?.id ? tr.againRematchVs + ' ' + botById(saved.bot.id).name : tr.modeLocalTitle,
   );
   const savedSub = $derived(
-    !saved ? '' : [tr.savedMove + ' ' + (Math.floor(saved.s.ply / 2) + 1), formatName(saved.format, prefs.lang), timeControlName(saved.tc, prefs.lang)].join(' · '),
+    !saved ? '' : [tr.savedMove + ' ' + (Math.floor(saved.s.ply / 2) + 1), formatName(saved.format, prefs.lang), timeControlName(saved.tc, prefs.lang), ...(resumable?.outdated ? [tr.savedOlder] : [])].join(' · '),
   );
   const rematch = $derived(app.lastBot ? botById(app.lastBot) : null);
   const hasAfter = $derived(again.length > 0 || !!rematch);
@@ -63,6 +68,13 @@
 <section class="home" class:two={returning && hasAfter}>
   <!-- Satzzeichen mit dem Wort zusammen (nowrap), sonst beginnt eine Zeile mit dem Komma -->
   <h1>{tr.homeH1Before}<span class="nw"><em class="evo">{tr.homeEvoPlural}</em>{tr.homeH1Mid.trimEnd()}</span>{tr.homeH1Mid.slice(tr.homeH1Mid.trimEnd().length)}<em class="hero">{tr.homeHeroPlural}</em>{tr.homeH1And}<span class="nw"><em class="champ">{tr.homeChampPlural}</em>{tr.homeH1After}</span></h1>
+
+  {#if savedProblem}
+    <div class="opt problem" role="alert">
+      <p>{tr[PROBLEM_TEXT[savedProblem]]}</p>
+      <button type="button" class="btn-ghost" onclick={() => { removeSavedGame(); savedProblem = null; }}>{tr.savedRemove}</button>
+    </div>
+  {/if}
 
   {#if !returning}
     <p class="lead">{tr.firstLead} {tr.firstChosen}</p>
@@ -157,8 +169,8 @@
 
     {#if sheet}
       <BottomSheet title={tr.homeCardsName} onclose={() => (sheet = null)}>
+        <Picker bind:loadout={app.loadout} color="w" start={sheet} cardsFirst />
         <label class="nameb">{tr.yourName} <input bind:value={app.name} maxlength="20" /></label>
-        <Picker bind:loadout={app.loadout} color="w" start={sheet} />
       </BottomSheet>
     {/if}
 
@@ -184,7 +196,7 @@
   h1 .champ { color: var(--champ-hi); }
   .h2 { font: 400 var(--fs-22)/1.2 var(--display); margin: 0 0 12px; }
   .bots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 auto 8px; max-width: 860px; }
-  .two .bots { grid-template-columns: repeat(3, 1fr); max-width: 520px; }
+  .two .bots { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 520px; }
   .bot {
     display: grid; justify-items: center; gap: 2px; padding: 10px 6px 8px; border-radius: var(--r-l); background: var(--panel); color: var(--ink);
     border: 2px solid transparent; position: relative; cursor: pointer; min-height: 44px; transition: background-color var(--dur-m) var(--ease), border-color var(--dur-m) var(--ease), transform var(--dur-m) var(--ease);
@@ -250,6 +262,8 @@
   .links :is(a, .link):hover { color: var(--ink); }
   .links :is(a, .link):focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; border-radius: var(--r-s); }
   .opt { max-width: 760px; margin: 10px auto 0; text-align: left; }
+  .problem { display: grid; justify-items: start; gap: 8px; padding: 12px 16px; margin-bottom: 18px; border-radius: var(--r-m); background: var(--panel); border: 1px solid var(--line); }
+  .problem p { margin: 0; }
   .again { margin: 0 0 18px; text-align: left; }
   .rowc { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
   .mini {
@@ -305,7 +319,7 @@
   @media (max-width: 720px) {
     h1 { font-size: var(--fs-22); margin: 2px auto 10px; }
     .h2 { font-size: var(--fs-18); margin-bottom: 8px; }
-    .bots { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .bots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .style { margin-bottom: 10px; font-size: var(--fs-13); }
     .startrow { flex-direction: column; gap: 10px; }
     .time { width: 100%; max-width: 340px; flex-direction: column; align-items: stretch; gap: 4px; }
@@ -327,4 +341,14 @@
     h1 { margin: 0 auto 6px; }
     .btn { padding-block: 10px; }
   }
+  /* Schriftgröße des Browsers zählt (rem): bei 200 % stehen die Kartenplätze untereinander */
+  @container (max-width: 18rem) { .slots { grid-template-columns: minmax(0, 1fr); } }
+  /* 320 px: Porträt wieder über dem Namen, sonst ragt die dritte Kachel hinaus */
+  @media (max-width: 359px) {
+    .bot { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+    .bot :global(svg), .bot :global(img) { grid-row: auto; }
+    .bot .nm, .bot .elo { text-align: center; }
+  }
+  /* em in der Abfrage folgt der Browser-Schrift: trifft bei 200 %, nicht am normalen Handy */
+  @media (max-width: 18em) { .bots, .two .bots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

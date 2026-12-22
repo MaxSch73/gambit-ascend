@@ -4,7 +4,7 @@ import { play, sanitizeLoadout, other, type Action, type Color, type Kind, type 
 import { cleanName, makeNonce } from './protocol';
 import { applyDraftMove, botDraftMove, draftSeat, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollLoadoutUnlike, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
 import { type TimeControlId } from './clock';
-import { createMatch, parseSavedGame } from './match';
+import { createMatch, readSavedGame } from './match';
 import { createBotClient } from './botClient';
 import { counter } from './telemetry';
 import { trackGame, type GameMode, type Live } from './counter';
@@ -20,7 +20,8 @@ import { FIRST_GAME } from './onboarding';
 import { type DraftSession, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app } from './session.svelte';
 import { canSend, finishOnlineDraft, hostStart, leave, send } from './online.svelte';
 import { log, rankedOn } from './ranked.svelte';
-import { mayOfferDraw } from './matchRules';
+import { createDraw } from './draw';
+import { onlineDraftStep } from './onlineDraft';
 
 // Web Worker Bot und Analyse
 export const botClient = createBotClient();
@@ -52,14 +53,20 @@ export const match = createMatch({
 });
 export const matchView = match.view;
 export const onact = (a: Action) => match.own(a);
+/** Remis-Angebot (draw.ts) mit `app`. */
+export const { offer: offerDraw, reply: replyDraw } = createDraw({
+  view: app,
+  matchView,
+  log: (g) => log(g),
+  finish: (r) => match.finish(r),
+  send: { drawOffer: (p) => send.drawOffer(p), drawReply: (p) => send.drawReply(p) },
+});
 
 // ---------- Hilfsfunktionen ----------
 export function cancelBot() {
   botReqGen++;
-  if (app.botThinking) {
-    app.botThinking = false;
-    botClient.cancel();
-  }
+  app.botThinking = false;
+  botClient.cancel(); // beendet auch eine laufende Partieanalyse
 }
 
 export function rerollMirror() {
@@ -96,31 +103,6 @@ export function sendEmote(id: EmoteId) {
   const col = g.me ?? g.s.turn;
   showReaction(col, id);
   if (g.id) send.emote(g.id, id);
-}
-
-export function offerDraw() {
-  const g = app.game;
-  if (!g || !mayOfferDraw(matchView(g))) return;
-  if (g.id) {
-    app.drawOffer = 'outgoing';
-    // Gewertet: Zustimmung signieren, damit der Server das Remis werten kann (ungewertet: keine Signatur)
-    void log(g).ownDraw(g.s).then((sig) => send.drawOffer(sig ? { match: g.id, sig } : { match: g.id }));
-  } else {
-    // Lokal: Banner für den Gegner zur Bestätigung
-    app.drawOffer = 'incoming';
-  }
-}
-
-export function replyDraw(accept: boolean) {
-  const g = app.game;
-  if (!g || g.s.result || app.drawOffer !== 'incoming') return;
-  app.drawOffer = 'none';
-  if (g.id) {
-    void (accept ? log(g).ownDraw(g.s) : Promise.resolve('')).then((sig) => {
-      send.drawReply(sig ? { match: g.id, accept, sig } : { match: g.id, accept });
-    });
-  }
-  if (accept) match.finish({ winner: null, reason: 'agreement' });
 }
 
 export function startCampaign(idx: number) {
@@ -211,18 +193,13 @@ export function finishDraftIfDone(ds: DraftSession) {
 function handleDraftMove(phase: 'ban' | 'pick', slot: DraftSlot, kind: Kind | null) {
   const ds = app.draftSession;
   if (!ds) return;
-  if (ds.mode === 'online' && (!app.peerConnected || app.peerGone)) return;
+  if (ds.mode === 'online') return onlineDraftStep({ view: app, send, finish: finishOnlineDraft }, phase, slot, kind);
   const by = ds.mode === 'local' ? draftProgress(ds.state).actor : draftSeat(ds, app.isHost);
   if (!by) return;
-  const prevStep = ds.state.step;
   const next = applyDraftMove(ds.state, by, { phase, slot, kind });
   if (!next) return;
   const updated = { ...ds, state: next };
   app.draftSession = updated;
-  if (ds.mode === 'online') {
-    const payload = { matchId: ds.matchId, step: prevStep, slot, kind };
-    if (phase === 'ban') send.draftBan(payload); else send.draftPick(payload);
-  }
   finishDraftIfDone(updated);
 }
 export const handleDraftBan = (slot: DraftSlot, kind: Kind) => handleDraftMove('ban', slot, kind);
@@ -234,6 +211,7 @@ export function openReplay(rep: ReplayData) {
 }
 
 export function leaveReplay() {
+  cancelBot();
   app.game = null;
   history.replaceState(null, '', location.pathname + location.search);
   app.screen = 'home';
@@ -285,12 +263,18 @@ export function toMenu() {
 }
 
 // ---------- Gesicherte Partie ----------
-/** Gesicherte Partie für die Startseite; null = keine (auch bei kaputtem oder fremdem Inhalt). */
-export const readSavedGame = () => parseSavedGame(readJson(SAVED_KEY, null));
+/** Gesicherte Partie für die Startseite: fortsetzbar, der Grund, warum nicht, oder null = keine. */
+export function storedGame() {
+  const raw = readJson(SAVED_KEY, null);
+  return raw === null ? null : readSavedGame(raw);
+}
+
+/** Nur auf Wunsch des Spielers, nachdem die Startseite erklärt hat, warum die Partie nicht mehr geht. */
+export const removeSavedGame = () => removeKey(SAVED_KEY);
 
 export function continueSaved() {
   botEval = null;
-  if (!match.resume(readJson(SAVED_KEY, null))) removeKey(SAVED_KEY);
+  match.resume(readJson(SAVED_KEY, null));
 }
 
 export function leaveDraft() {

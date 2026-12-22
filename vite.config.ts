@@ -3,10 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { licenses } from './scripts/licenses.ts';
-
-// Fingerabdruck der Spiellogik: Online spielen nur Builds mit identischer chess.ts miteinander.
-const engine = readFileSync(new URL('./src/core/chess.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const rulesHash = createHash('sha256').update(engine).digest('hex').slice(0, 16);
+// Fingerabdruck der Spiellogik (Online-Kompatibilität, Replay-Links, Gesicherte Partie)
+import { RULES_VERSION } from './src/lib/rulesVersion.ts';
 
 // Content-Security-Policy als Meta-Tag (GitHub Pages kann keine Header setzen), nur im Build: der Dev-Server braucht
 // eigene Websockets. connect-src: Supabase und die Nostr-Relays, über die trystero die P2P-Verbindung vermittelt.
@@ -44,7 +42,8 @@ export default defineConfig({
       enforce: 'post',
       generateBundle(_, bundle) {
         const pub = readdirSync(new URL('./public', import.meta.url));
-        const files = [...Object.keys(bundle).filter((f) => f !== 'index.html'), ...pub];
+        // 404.html liefert GitHub Pages selbst; vorab geladen nützt sie nichts
+        const files = [...Object.keys(bundle).filter((f) => f !== 'index.html'), ...pub.filter((f) => f !== '404.html')];
         const hash = createHash('sha256');
         for (const item of Object.values(bundle)) hash.update(item.type === 'chunk' ? item.code : item.source);
         for (const f of pub) hash.update(readFileSync(new URL('./public/' + f, import.meta.url)));
@@ -56,5 +55,5 @@ export default defineConfig({
   ],
   // Impressum und Datenschutz als eigene Seiten, damit sie Schriften und Tokens der App nutzen
   build: { rollupOptions: { input: { main: 'index.html', impressum: 'impressum.html', datenschutz: 'datenschutz.html', imprint: 'imprint.html', privacy: 'privacy.html' } } },
-  define: { __RULES_HASH__: JSON.stringify(rulesHash) },
+  define: { __RULES_HASH__: JSON.stringify(RULES_VERSION) },
 });

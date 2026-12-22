@@ -31,10 +31,15 @@ declare
   t text; r text; n int;
 begin
   -- Registrierung und Namensregel
-  insert into auth.users (id, email, raw_user_meta_data) values
-    (a, a || '@example.com', jsonb_build_object('name', name_a)), (b, b || '@example.com', '{"name": "Vorname Nachname"}'), (c, c || '@example.com', '{}');
+  insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
+    (a, a || '@example.com', '{"provider": "email"}', jsonb_build_object('name', name_a)), (b, b || '@example.com', '{"provider": "email"}', '{"name": "Vorname Nachname"}'),
+    (c, c || '@example.com', '{"provider": "google"}', '{"full_name": "Vorname"}');
   perform pg_temp.soll('Registrierung: gültiger Name', (select name from public.profiles where id = a), '^' || name_a || '$');
   perform pg_temp.soll('Registrierung: ungültiger Name', (select name from public.profiles where id = b), '^Spieler(-[0-9a-f]{4})?$');
+  perform pg_temp.soll('Registrierung per E-Mail: keine Namenswahl', (select name_pending::text from public.profiles where id = a), '^false$');
+  perform pg_temp.soll('Anmeldung über Google: neutraler Name, Namenswahl offen', (select name || ' ' || name_pending from public.profiles where id = c), '^Spieler-[0-9a-f]{4} true$');
+  perform pg_temp.soll('Name gewählt', pg_temp.als('authenticated', c, format('update public.profiles set name = name where id = %L', c)), '^ok 1$');
+  perform pg_temp.soll('Namenswahl erledigt', (select name_pending::text from public.profiles where id = c), '^false$');
   foreach t in array array['Max Muster', 'Jörg', '  ', 'Ma' || chr(8203) || 'x', 'Ma--x', 'Max-'] loop
     perform pg_temp.soll('Name ' || quote_literal(t), pg_temp.als('authenticated', a, format('update public.profiles set name = %L where id = %L', t, a)), 'namensregel verletzt');
   end loop;
@@ -54,12 +59,13 @@ begin
   perform pg_temp.soll('Schreibrechte auf Spalten', t, '^authenticated profiles.name UPDATE$');
   foreach r in array array['anon', 'authenticated'] loop
     perform pg_temp.soll(r || ' liest Namen', pg_temp.als(r, a, format('select name from public.profiles where id = %L', b)), '^ok 1$');
-    foreach t in array array['select is_admin from public.profiles', 'select * from public.daily_counts', 'select * from public.queue', 'select public.cleanup_old_data()',
-        'select public.finalize_stale()', $q$select public.apply_result(gen_random_uuid(), 'w', 1, 1, 1, 0, 1, 1, 1, 0)$q$] loop
+    foreach t in array array['select is_admin from public.profiles', 'select name_pending from public.profiles', 'select * from public.daily_counts', 'select * from public.queue', 'select public.cleanup_old_data()',
+        'select public.finalize_stale()', 'select * from public.turn_state', 'select * from public.turn_credentials', 'select * from public.turn_clients',
+        $q$select public.turn_reserve('x')$q$, $q$select public.turn_store('x', now())$q$, 'select public.turn_report(0)', $q$select public.turn_revoked('x')$q$, 'select public.turn_limit_bytes()', $q$select public.apply_result(gen_random_uuid(), 'w', 1, 1, 1, 0, 1, 1, 1, 0)$q$] loop
       perform pg_temp.soll(r || ': ' || t, pg_temp.als(r, a, t), 'permission denied');
     end loop;
   end loop;
-  foreach t in array array['select public.delete_account()', 'select public.export_my_data()', $q$select public.switch_key(gen_random_uuid(), 'x')$q$] loop
+  foreach t in array array['select public.delete_account()', 'select public.export_my_data()', 'select public.name_pending()', $q$select public.switch_key(gen_random_uuid(), 'x')$q$] loop
     perform pg_temp.soll('anon: ' || t, pg_temp.als('anon', null, t), 'permission denied');
   end loop;
   perform pg_temp.soll('Statistik ohne Admin', pg_temp.als('authenticated', a, 'select * from public.admin_stats()'), 'nur für Admins');
@@ -76,6 +82,23 @@ begin
   perform pg_temp.als('anon', null, $q$select public.count_event('error', 'RangeError: probe')$q$);
   perform pg_temp.soll('Fehlertypen begrenzt', (select count(*)::text from public.daily_counts where day = current_date and event = 'error'), '^200$');
   perform pg_temp.soll('Neuer Fehlertyp zählt', (select count(*)::text from public.daily_counts where day = current_date and key = 'RangeError: probe'), '^1$');
+
+  -- TURN: Grenzen je Anschluss und Tag, Sperre ab der Verbrauchsgrenze oder ohne frische Prüfung, dann auch Widerruf
+  update public.turn_state set enabled = true, usage_bytes = 0, checked_at = now(), day = current_date, issued = 0;
+  for i in 1..10 loop perform pg_temp.soll('TURN-Ausgabe', public.turn_reserve('probe'), '^ok$'); end loop;
+  perform pg_temp.soll('TURN: Grenze je Anschluss', public.turn_reserve('probe'), '^client$');
+  update public.turn_state set issued = 200;
+  perform pg_temp.soll('TURN: Tagesgrenze', public.turn_reserve('probe 2'), '^daily$');
+  perform pg_temp.soll('TURN: gemerkt', public.turn_store('probe', now() + interval '2 hours')::text, '^true$');
+  perform pg_temp.soll('TURN: kein Widerruf im Normalfall', ('probe' = any(public.turn_report(0)))::text, '^false$');
+  update public.turn_state set checked_at = now() - interval '6 minutes';
+  perform pg_temp.soll('TURN: Prüfung veraltet', public.turn_reserve('probe 2'), '^stale$');
+  update public.turn_state set checked_at = now() - interval '16 minutes';
+  perform pg_temp.soll('TURN: Widerruf ohne Prüfung', ('probe' = any(public.turn_report(null)))::text, '^true$');
+  perform pg_temp.soll('TURN: Widerruf an der Grenze', ('probe' = any(public.turn_report(50000000000)))::text, '^true$');
+  perform pg_temp.soll('TURN: Verbrauchsgrenze', public.turn_reserve('probe 2'), '^limit$');
+  update public.turn_state set enabled = false, usage_bytes = 0;
+  perform pg_temp.soll('TURN: abgeschaltet', public.turn_reserve('probe 2'), '^off$');
 
   -- Löschfristen
   insert into public.matches (id, white, black, room, tc, format, status, created_at, finished_at) values
@@ -131,7 +154,7 @@ begin
   perform pg_temp.soll('Indizes', n::text, '^3$');
   if to_regclass('cron.job') is not null then
     execute $q$select string_agg(jobname, ',' order by jobname) from cron.job where active and jobname like 'ga-%'$q$ into t;
-    perform pg_temp.soll('Zeitpläne', t, '^ga-cleanup-old-data,ga-finalize-stale,ga-ranked-sweep$');
+    perform pg_temp.soll('Zeitpläne', t, '^ga-cleanup-old-data,ga-finalize-stale,ga-ranked-sweep,ga-turn-sweep$');
   end if;
 
   raise exception 'Probe bestanden, alles zurückgerollt';

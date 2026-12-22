@@ -31,6 +31,15 @@
   }
 </script>
 
+{#if app.netErrorKey === 'otherTab'}
+<section class="pick">
+  <h1 class="sr">{tr.room} {app.room}</h1>
+  <p class="neterr" role="alert">{app.netError}</p>
+  <div class="page-actions">
+    <button type="button" class="btn-ghost" onclick={leave}>{tr.leave}</button>
+  </div>
+</section>
+{:else}
 <section class="pick">
   <h1 class="sr">{tr.room} {app.room}</h1>
   <p class="lobbystate">
@@ -39,7 +48,7 @@
       {#if app.conn === 'ready'}
         {app.isHost ? tr.lobbyReadyHost : app.onlineFormat === 'free' ? tr.lobbyReadyGuestFree : tr.lobbyReadyGuest}
       {:else if app.conn === 'waiting' && !app.ranked}
-        {app.isHost ? tr.lobbyWaitHint : ''}{app.isHost && app.netKind === 'p2p' ? ' ' + tr.lobbyWaitP2p : ''}
+        {app.isHost ? tr.lobbyWaitHint : ''}{app.isHost && app.netKind === 'p2p' && app.netErrorKey !== 'relayTrying' ? ' ' + tr.lobbyWaitP2p : ''}
       {/if}
       {#if app.netKind === 'local'} · {tr.lobbyLocalTest}{/if}
     </span>
@@ -79,13 +88,19 @@
   </details>
   {/if}
 
-  {#if app.netError}
+  {#if app.netErrorKey === 'relayTrying'}
+    <p class="netwait" role="status">{app.netError}</p>
+  {:else if app.netError}
     <p class="neterr" role="alert">{app.netError}</p>
+  {/if}
+
+  {#if app.draftAborted}
+    <p class="neterr" role="alert">{tr.draftAborted}</p>
   {/if}
 
   {#if app.netErrorKey === 'roomBusy'}
     <div class="wayout"><a class="btn-primary btn-link" href={'#watch=' + app.room}>{tr.waitWatch}</a></div>
-  {:else if longAlone || app.noConnection}
+  {:else if longAlone || app.noConnection || app.netErrorKey === 'relayTrying'}
     <div class="wayout">
       {#if longAlone}<p role="status">{tr.guestAlone}</p>{/if}
       <a class="btn-ghost btn-link" href="#bot">{tr.waitPlayBot}</a>
@@ -180,6 +195,7 @@
     {/if}
   </div>
 </section>
+{/if}
 
 <style>
   .loadout-h { font: 400 var(--fs-26)/1.2 var(--display); margin: 18px 0 6px; }
@@ -225,10 +241,11 @@
   .invite summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; }
   .invite summary .code { font-size: var(--fs-22); }
   .invite .share { margin-top: 10px; }
-  .neterr {
+  .neterr, .netwait {
     margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.4;
-    background: rgb(var(--danger-rgb) / .12); border: 1px solid var(--danger); color: var(--danger-ink);
+    background: var(--panel); border: 1px solid var(--line);
   }
+  .neterr { background: rgb(var(--danger-rgb) / .12); border-color: var(--danger); color: var(--danger-ink); }
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); color: var(--ink); white-space: nowrap; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
   .conn.ready i { background: var(--ok); }
@@ -240,4 +257,6 @@
   .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: var(--fs-13); }
   .wrow { display: flex; gap: 8px; flex-wrap: wrap; }
   .wrow input { flex: 1 1 200px; }
+  .lobbystate .conn { white-space: normal; }
+  @media (pointer: coarse) { .invite summary { min-height: 44px; } }
 </style>

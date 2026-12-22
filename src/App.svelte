@@ -5,7 +5,7 @@
   import { prefs } from './lib/prefs.svelte';
   import { t } from './lib/i18n';
   import { unlockAudio } from './lib/sound';
-  import { decodeReplay } from './lib/replay';
+  import { readReplay } from './lib/replay';
   import { keysWithPrefix, readJson, removeKey, writeJson, writeText } from './lib/storage';
   import { MATCH_PREFIX, app } from './lib/session.svelte';
   import { syncProgress } from './lib/progress';
@@ -53,6 +53,11 @@
   void initAccount();
   // Pfeiltasten und ein Tab-Stopp für alle Radiogruppen und Tablisten (src/lib/roving.ts)
   $effect(() => installRoving());
+
+  // Neues Google-Konto: einmal nach dem Namen fragen
+  $effect(() => {
+    if (account.namePending) untrack(() => app.openAccount());
+  });
 
   // Angemeldet: Profilname ist der Spielername
   $effect(() => {
@@ -168,6 +173,12 @@
     if (app.screen !== 'home') app.pausedNotice = false;
   });
 
+  // Dieselbe Regel für den Replay-Hinweis
+  $effect(() => {
+    if (app.screen !== 'home') app.replayError = null;
+  });
+  const REPLAY_ERRORS = { invalid: 'linkInvalid', outdated: 'linkOutdated', unplayable: 'linkUnplayable' } as const;
+
   function showRoute(r: Route, opts: { initial?: boolean } = {}) {
     if (isPausedRoute(r)) {
       app.pausedNotice = true;
@@ -175,10 +186,17 @@
     }
     if (opts.initial && r.kind === 'home') return;
     if (r.kind === 'replay') {
-      const rep = decodeReplay(r.hash);
-      if (!rep) return;
-      closeNet();
-      openReplay(rep);
+      const rep = readReplay(r.hash);
+      // Aus einem Raum (Lobby oder beendete Partie) ganz heraus, sonst bliebe er ohne Netz stehen
+      if (app.room) {
+        leave();
+        history.replaceState(null, '', urlOf(r));
+      } else closeNet();
+      if (typeof rep !== 'string') return openReplay(rep);
+      app.game = null;
+      app.screen = 'home';
+      app.replayError = rep;
+      history.replaceState(null, '', location.pathname + location.search);
     } else if (r.kind === 'handover') {
       closeNet();
       if (!acceptHandover(r.hash)) app.screen = 'home';
@@ -224,10 +242,11 @@
   // Beim Start: anfänglichen Hash über denselben Pfad wie hashchange auswerten (ohne history.back() bei #play)
   showRoute(parseHash(location.hash), { initial: true });
 
+  /** Escape schließt nur den obersten Dialog; Regeln, Blätter und Menüs behandeln es selbst. */
   function onGlobalKey(e: KeyboardEvent) {
-    if (e.key === 'Escape' && app.screen === 'game' && app.game?.s.result && !app.hideResult && !app.showRules) {
-      app.hideResult = true;
-    }
+    if (e.key !== 'Escape' || app.screen !== 'game' || app.showRules || app.showAccount) return;
+    if (app.handoverLink) app.handoverLink = null;
+    else if (app.game?.s.result) app.hideResult = true;
   }
 </script>
 
@@ -242,6 +261,9 @@
 <main class:play={app.screen === 'game' || app.screen === 'replay'} class:tabs={!isBusyScreen(app.screen)}>
   {#if app.handoverError}
     <p class="lazy-err" role="alert">{tr[app.handoverError]} <button type="button" onclick={() => (app.handoverError = null)}>{tr.handoverClose}</button></p>
+  {/if}
+  {#if app.replayError && app.screen === 'home'}
+    <p class="lazy-err" role="alert">{tr[REPLAY_ERRORS[app.replayError]]} <button type="button" onclick={() => (app.replayError = null)}>{tr.close}</button></p>
   {/if}
   {#if app.pausedNotice && app.screen === 'home'}
     <p class="lazy-err" role="alert">{tr.rankedPaused} <button type="button" onclick={() => (app.pausedNotice = false)}>{tr.close}</button></p>

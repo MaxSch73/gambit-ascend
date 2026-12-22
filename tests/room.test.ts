@@ -1,12 +1,15 @@
 // Szenario-Tests für den Raum (src/lib/room.ts): zwei oder drei Instanzen über ein nachgebautes BroadcastChannel,
 // Oberfläche als einfaches Objekt, Spielaktionen mit echter chess.ts. node --no-warnings tests/room.test.ts
 import assert from 'node:assert/strict';
-import { newGame, type Action, type Color, type Loadout } from '../src/core/chess.ts';
-import { applyDraftMove, draftOptions, draftProgress } from '../src/lib/modes.ts';
-import { commitLoadout, makeNonce, seatProof, type MatchRecord } from '../src/lib/protocol.ts';
+import { newGame, type Action, type Color, type Kind, type Loadout } from '../src/core/chess.ts';
+import { draftOptions, draftProgress, type DraftSlot } from '../src/lib/modes.ts';
+import { createDraw } from '../src/lib/draw.ts';
+import { onlineDraftStep } from '../src/lib/onlineDraft.ts';
+import { decodeHandover, encodeHandover } from '../src/lib/handover.ts';
+import { commitLoadout, makeNonce, parseMatchRecord, seatProof, type MatchRecord } from '../src/lib/protocol.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
-import { createClock } from '../src/lib/clock.ts';
+import { createClock, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
 import { connect, type Net } from '../src/net.ts';
 import { connErrorKey, createRoom, currentRecord, resetRoomView, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
 import { resolveHostColor } from '../src/lib/matchRules.ts';
@@ -66,7 +69,7 @@ function makeView(name: string, loadout: Loadout): RoomView & MatchPort {
     loadout, name, tr: { defaultPlayer: 'Spieler', defaultOpponent: 'Gegner' }, room: '', isHost: false, screen: 'home',
     onlineFormat: 'free', onlineTc: 'none', c960: false, game: null, clock: null, drawOffer: 'none', draftSession: null,
     ranked: null, emotesMuted: false, watchers: 0, disconnectedAt: null, peerConnected: false, peerGone: false, peerName: null,
-    peerCommit: null, starting: false, netErrorKey: null, netKind: null, handedOver: false,
+    peerCommit: null, starting: false, draftAborted: false, netErrorKey: null, netKind: null, handedOver: false,
     clockNow: 0, reactions: {}, reactionTimers: { w: undefined, b: undefined }, hideResult: false, flipped: false,
   } as unknown as RoomView & MatchPort;
 }
@@ -80,7 +83,10 @@ function wire(v: ReturnType<typeof makeView>, ranked: RankedPort, opts: Omit<Roo
     send: { act: (id, p) => room.send.act(id, p), flag: (id, c) => room.send.flag(id, c) },
   });
   room = createRoom({ ...opts, view: v, game: { ...match, showReaction() {} }, ranked });
-  return { v, room, match };
+  const draw = createDraw({ view: v, matchView: match.view, log: ranked.log, finish: match.finish, send: room.send });
+  const draftStep = (phase: 'ban' | 'pick', slot: DraftSlot, kind: Kind | null) =>
+    onlineDraftStep({ view: v, send: room.send, finish: room.finishDraft }, phase, slot, kind);
+  return { v, room, match, draw, draftStep };
 }
 async function side(code: string, host: boolean, name: string, lo: Loadout, extra: Partial<RoomOpts> = {}) {
   const s = wire(makeView(name, lo), unranked, { code, host, compat: 'test', setHash() {}, reopen() {}, admitMs: 400, startMs: 400, busyMs: 150, ...extra });
@@ -151,6 +157,7 @@ await test('Volle-Raum-Meldung: in der Lobby erst nach kurzer Frist, und gar nic
 await test('Fehler beim Verbinden: eine gescheiterte Direktverbindung wird als solche benannt', async () => {
   assert.equal(connErrorKey({ code: 'peer-connect-failed' }), 'directFailed');
   assert.equal(connErrorKey({ code: 'handshake-failed' }), 'directFailed');
+  assert.equal(connErrorKey({ code: 'relay-trying' }), 'relayTrying');
   assert.equal(connErrorKey({ code: 'relay-failed' }), 'connProblem');
   assert.equal(connErrorKey(new Error('x')), 'connProblem');
 });
@@ -332,20 +339,87 @@ await test('Flagge online: Takt beim Gastgeber beendet die Partie, der Gast nimm
   }
 });
 
+/** Schwarz ist am Zug und hatte 1 s; beim Gast sind davon `onB` ms vergangen, beim Gastgeber (Laufzeit) `onA`. */
+async function zeitnot(tc: RoomView['onlineTc'], onA: number, onB: number) {
+  const r = await started('free', tc);
+  move(r.A, mv('e2e4'));
+  await until(() => r.B.v.game!.actions.length === 1, 'Zug beim Gast');
+  const now = Date.now();
+  for (const [p, ago] of [[r.A, onA], [r.B, onB]] as const) p.v.clock = { ...p.v.clock!, ms: { ...p.v.clock!.ms, b: 1_000 }, lastTick: now - ago };
+  return r;
+}
+
+await test('Zeitnot: Zug in letzter Sekunde zählt auf beiden Seiten, auch wenn er nach Ablauf ankommt', async () => {
+  for (const tc of ['3+0', '5+3', '10+5', '15+10'] as const) {
+    for (const ticked of [true, false]) {
+      const { A, B } = await zeitnot(tc, 1_500, 500);
+      if (ticked) A.match.tick(Date.now());
+      move(B, mv('e7e5'));
+      await until(() => A.v.game!.actions.length === 2 || A.v.game!.s.result, 'Zug oder Ergebnis beim Gastgeber');
+      await pause();
+      assert.deepEqual([A.v.game!.s.result, B.v.game!.s.result], [null, null], tc);
+      assert.deepEqual(A.v.game!.s, B.v.game!.s, tc);
+      A.room.close(); B.room.close();
+    }
+  }
+});
+
+await test('Zeitnot: nachgeholter Zug in letzter Sekunde zählt ebenso', async () => {
+  const { A, B } = await zeitnot('10+5', 1_500, 500);
+  A.match.catchup([mv('e7e5')]);
+  assert.equal(A.v.game!.s.result, null);
+  assert.equal(A.v.game!.actions.length, 2);
+  A.room.close(); B.room.close();
+});
+
+await test('Zeitablauf: wer am Zug ist, stellt ihn sofort fest, beide haben dasselbe Ergebnis', async () => {
+  const { A, B } = await zeitnot('10+5', 1_100, 1_000);
+  B.match.tick(Date.now());
+  assert.deepEqual(B.v.game!.s.result, { winner: 'w', reason: 'timeout' });
+  await until(() => A.v.game!.s.result, 'Flagge beim Gastgeber');
+  assert.deepEqual(A.v.game!.s.result, B.v.game!.s.result);
+  A.room.close(); B.room.close();
+});
+
+await test('Zeitablauf: wer nicht mehr antwortet, verliert nach der Frist trotzdem', async () => {
+  const { A, B } = await zeitnot('15+10', 1_100, 1_100);
+  B.room.close();
+  const now = Date.now();
+  A.match.tick(now);
+  assert.equal(A.v.game!.s.result, null, 'Frist läuft noch');
+  A.match.tick(now + P2P_CLOCK_TOLERANCE_MS);
+  assert.deepEqual(A.v.game!.s.result, { winner: 'w', reason: 'timeout' });
+  A.room.close();
+});
+
 await test('Remis: Angebot kommt an, Annahme beendet die Partie auf beiden Seiten', async () => {
   const { A, B } = await started();
   move(A, mv('e2e4'));
   await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
-  const id = A.v.game!.id!;
-  A.v.drawOffer = 'outgoing'; // wie offerDraw in play.svelte.ts
-  A.room.send.drawOffer({ match: id });
+  A.draw.offer();
+  assert.equal(A.v.drawOffer, 'outgoing');
   await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
-  B.v.drawOffer = 'none'; // wie replyDraw in play.svelte.ts
-  B.room.send.drawReply({ match: id, accept: true });
-  B.match.finish({ winner: null, reason: 'agreement' });
+  B.draw.reply(true);
+  assert.equal(B.v.drawOffer, 'accepted', 'der Anbietende bestätigt');
+  await until(() => B.v.game!.s.result, 'Bestätigung beim Gast');
+  assert.equal(B.v.drawOffer, 'none');
+  assert.deepEqual(B.v.game!.s.result, { winner: null, reason: 'agreement' });
   await until(() => A.v.game!.s.result, 'Remis beim Gastgeber');
   assert.deepEqual(A.v.game!.s.result, { winner: null, reason: 'agreement' });
   assert.equal(A.v.drawOffer, 'none');
+  A.room.close(); B.room.close();
+});
+
+await test('Remis: Ablehnung schließt das Angebot, die Partie läuft weiter', async () => {
+  const { A, B } = await started();
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  A.draw.offer();
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  B.draw.reply(false);
+  await until(() => A.v.drawOffer === 'none', 'Ablehnung beim Gastgeber');
+  assert.equal(A.v.game!.s.result, null);
+  assert.equal(B.v.game!.s.result, null);
   A.room.close(); B.room.close();
 });
 
@@ -530,11 +604,7 @@ await test('Abwechselnd wählen online: Sperren und Wählen der Reihe nach, am E
     if (mine.mode !== 'online' || mine.state.step !== ds.state.step) { await pause(10); continue; }
     const m = draftOptions(mine.state)[0];
     assert.ok(m, 'kein erlaubter Schritt gefunden');
-    const upd = { ...mine, state: applyDraftMove(mine.state, prog.actor, m)! };
-    actor.v.draftSession = upd;
-    const payload = { matchId: mine.matchId, step: mine.state.step, slot: m.slot, kind: m.kind };
-    if (m.phase === 'ban') actor.room.send.draftBan(payload); else actor.room.send.draftPick(payload);
-    actor.room.finishDraft(upd);
+    actor.draftStep(m.phase, m.slot, m.kind);
     const other = actor === A ? B : A;
     await until(() => other.v.game || (other.v.draftSession?.mode === 'online' && other.v.draftSession.state.step === mine.state.step + 1), 'Schritt beim Gegner');
   }
@@ -652,7 +722,7 @@ await test('Ergebnis: ein Matt durch Zug geht vor dem Abbruch', async () => {
 
 await test('Ergebnis: zugesagtes Remis, das beim Anbieter nie ankam, kommt nach dem Wiederverbinden an', async () => {
   const { code, A, B } = await played(['e2e4']);
-  A.v.drawOffer = 'outgoing';
+  A.draw.offer();
   const rec = snapshot(B, { end: { winner: null, reason: 'agreement' } });
   B.room.close();
   await until(() => A.v.peerGone, 'Gastgeber merkt Abgang');
@@ -665,7 +735,7 @@ await test('Ergebnis: zugesagtes Remis, das beim Anbieter nie ankam, kommt nach 
 
 await test('Ergebnis: der Anbieter lädt neu, bevor die Remis-Zusage ankommt, und übernimmt das Remis trotzdem', async () => {
   const { code, A, B } = await played(['e2e4']);
-  A.v.drawOffer = 'outgoing';
+  A.draw.offer();
   const r = await reopen(code, A, B, snapshot(A), snapshot(B, { end: { winner: null, reason: 'agreement' } }));
   assert.deepEqual(r.A.v.game!.s.result, { winner: null, reason: 'agreement' });
   r.A.room.close(); r.B.room.close();
@@ -709,6 +779,245 @@ await test('Ergebnis: unbrauchbare oder erfundene Ergebnisnachrichten ändern ni
   await pause(60);
   assert.equal(A.v.game!.s.result, null);
   X.leave(); A.room.close();
+});
+
+// ---------- Remis-Angebot: nie verloren, auf beiden Seiten gleich ----------
+const AGREED = { winner: null, reason: 'agreement' };
+/** Gleiche Partie auf beiden Seiten: Ergebnis, Zugliste, kein offenes Angebot. */
+function same(a: Side, b: Side) {
+  assert.deepEqual(a.v.game!.s.result, b.v.game!.s.result);
+  assert.deepEqual(a.v.game!.actions, b.v.game!.actions);
+  assert.deepEqual([a.v.drawOffer, b.v.drawOffer], ['none', 'none']);
+}
+/** Anna bietet an, Ben hat das Angebot vor sich. */
+async function offered(moves: string[] = ['e2e4', 'e7e5']) {
+  const r = await played(moves);
+  r.A.draw.offer();
+  await until(() => r.B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  return r;
+}
+
+await test('Remis: der Empfänger lädt neu und sieht das offene Angebot wieder', async () => {
+  const { code, A, B } = await offered();
+  const rec = snapshot(B);
+  B.room.close();
+  await until(() => A.v.peerGone, 'Gast weg');
+  writeJson(recKey(code, false), rec);
+  const B2 = await side(code, false, 'Ben', L2);
+  await until(() => B2.v.drawOffer === 'incoming', 'Angebot nach dem Neuladen');
+  assert.equal(A.v.drawOffer, 'outgoing');
+  B2.draw.reply(true);
+  await until(() => B2.v.game!.s.result, 'Remis');
+  assert.deepEqual(A.v.game!.s.result, AGREED);
+  same(A, B2);
+  A.room.close(); B2.room.close();
+});
+
+await test('Remis: beide laden neu, das Angebot liegt wieder beim Empfänger', async () => {
+  for (const guestFirst of [false, true]) {
+    const { code, A, B } = await offered();
+    const r = await reopen(code, A, B, snapshot(A), snapshot(B), guestFirst);
+    await until(() => r.B.v.drawOffer === 'incoming', 'Angebot nach dem Neuladen');
+    assert.equal(r.A.v.drawOffer, 'outgoing');
+    r.A.room.close(); r.B.room.close();
+  }
+});
+
+await test('Remis: beide bieten gleichzeitig an -> bei beiden Remis', async () => {
+  const { A, B } = await played(['e2e4']);
+  A.draw.offer();
+  B.draw.offer();
+  await until(() => A.v.game!.s.result && B.v.game!.s.result, 'Remis auf beiden Seiten');
+  assert.deepEqual(A.v.game!.s.result, AGREED);
+  same(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Remis: Zusage kommt vor dem Zug des Anbieters an -> Remis, der Zug zählt nicht mehr', async () => {
+  const { A, B } = await offered();
+  B.draw.reply(true);
+  await until(() => A.v.game!.s.result, 'Zusage beim Anbieter');
+  move(A, mv('d2d4'));
+  await until(() => B.v.game!.s.result, 'Bestätigung beim Gast');
+  await pause();
+  assert.deepEqual(B.v.game!.s.result, AGREED);
+  assert.equal(A.v.game!.actions.length, 2);
+  same(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Remis: der Anbieter zieht, bevor die Zusage ankommt -> der Zug zählt, bei beiden kein Remis', async () => {
+  const { A, B } = await offered();
+  B.draw.reply(true);
+  move(A, mv('d2d4'));
+  await until(() => B.v.game!.actions.length === 3, 'Zug beim Gast');
+  await pause();
+  assert.equal(A.v.game!.s.result, null);
+  same(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Remis: wer zugesagt hat, zieht nicht, solange die Bestätigung fehlt', async () => {
+  const { A, B } = await offered(['e2e4']);
+  B.draw.reply(true);
+  move(B, mv('e7e5'));
+  await until(() => A.v.game!.s.result && B.v.game!.s.result, 'Remis auf beiden Seiten');
+  await pause();
+  assert.equal(B.v.game!.actions.length, 1);
+  same(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Remis: läuft nach der Zusage die eigene Uhr ab, entscheidet der Anbieter', async () => {
+  const { A, B } = await played(['e2e4'], '3+0');
+  A.draw.offer();
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  B.draw.reply(true);
+  B.match.tick(Date.now() + 200_000);
+  assert.equal(B.v.game!.s.result, null);
+  await until(() => A.v.game!.s.result && B.v.game!.s.result, 'Remis auf beiden Seiten');
+  assert.deepEqual(B.v.game!.s.result, AGREED);
+  same(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Remis: läuft nach der Zusage die Uhr des schweigenden Anbieters ab, verliert er erst nach langer Frist', async () => {
+  const { A, B } = await played(['e2e4', 'e7e5'], '3+0');
+  A.draw.offer();
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  A.room.close();
+  await until(() => B.v.peerGone, 'Anbieter weg');
+  B.draw.reply(true);
+  const now = Date.now();
+  B.v.clock = { ...B.v.clock!, ms: { ...B.v.clock!.ms, w: 1_000 }, lastTick: now - 1_000 };
+  B.match.tick(now + 5 * P2P_CLOCK_TOLERANCE_MS - 1);
+  assert.equal(B.v.game!.s.result, null, 'der Anbieter entscheidet noch zuerst');
+  B.match.tick(now + 5 * P2P_CLOCK_TOLERANCE_MS);
+  assert.deepEqual(B.v.game!.s.result, { winner: 'b', reason: 'timeout' });
+  // Die Zusage bleibt gemerkt, auch über ein Neuladen: hat er doch rechtzeitig bestätigt, gilt das Remis
+  assert.equal(parseMatchRecord(JSON.parse(JSON.stringify(currentRecord(B.v))))!.accepted, 2);
+  B.match.peerEnd({ winner: null, reason: 'agreement' }, 0);
+  assert.deepEqual(B.v.game!.s.result, AGREED);
+  B.room.close();
+});
+
+await test('Remis: Sieg durch Abbruch nach der Zusage weicht dem Remis, das der Anbieter schon gewertet hatte', async () => {
+  const { A, B } = await played(['e2e4', 'e7e5'], '3+0');
+  A.draw.offer();
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  A.room.close();
+  await until(() => B.v.peerGone && B.v.disconnectedAt !== null, 'Anbieter weg');
+  B.draw.reply(true);
+  B.match.tick(B.v.disconnectedAt! + 61_000);
+  assert.equal(B.v.game!.s.result?.reason, 'disconnect');
+  assert.equal(parseMatchRecord(JSON.parse(JSON.stringify(currentRecord(B.v))))!.accepted, 2, 'übersteht das Neuladen');
+  B.match.peerEnd({ winner: null, reason: 'agreement' }, 0);
+  assert.deepEqual(B.v.game!.s.result, AGREED);
+  B.room.close();
+});
+
+await test('Remis: Übergabe-Link nimmt Angebot und Zusage mit, auf beiden Seiten', async () => {
+  for (const mover of ['offerer', 'accepter'] as const) {
+    const { code, A, B } = await offered();
+    const recA = snapshot(A);
+    A.room.close();
+    await until(() => B.v.peerGone, 'Anbieter weg');
+    B.draw.reply(true);
+    const recB = snapshot(B);
+    B.room.close();
+    const host = mover === 'offerer';
+    // Der Raumcode der Testräume passt nicht ins Linkformat; für den Inhalt spielt er keine Rolle
+    const link = decodeHandover(encodeHandover(host ? recA : recB, 'abc234', host, Date.now()), Date.now());
+    assert.ok(link.ok);
+    const { state: _state, ...moved } = link.rec;
+    const r = await reopen(code, A, B, host ? moved : recA, host ? recB : moved, false);
+    await until(() => r.A.v.game!.s.result && r.B.v.game!.s.result, 'Remis nach der Übergabe (' + mover + ')');
+    assert.deepEqual(r.A.v.game!.s.result, AGREED);
+    same(r.A, r.B);
+    r.A.room.close(); r.B.room.close();
+  }
+});
+
+await test('Remis: Zusage geht verloren (Anbieter lädt neu) und kommt nach dem Neuladen an', async () => {
+  for (const guestFirst of [false, true]) {
+    const { code, A, B } = await offered();
+    const recA = snapshot(A);
+    A.room.close();
+    await until(() => B.v.peerGone, 'Anbieter weg');
+    B.draw.reply(true);
+    const r = await reopen(code, A, B, recA, snapshot(B), guestFirst);
+    await until(() => r.A.v.game!.s.result && r.B.v.game!.s.result, 'Remis auf beiden Seiten');
+    assert.deepEqual(r.A.v.game!.s.result, AGREED);
+    same(r.A, r.B);
+    r.A.room.close(); r.B.room.close();
+  }
+});
+
+await test('Remis: Zusage nach einem Zug, der die Zusagende nie erreicht hat -> nach dem Neuladen zählt der Zug', async () => {
+  for (const guestFirst of [false, true]) {
+    const { code, A, B } = await offered();
+    B.draw.reply(true);
+    const recB = snapshot(B);
+    B.room.close();
+    move(A, mv('d2d4'));
+    const r = await reopen(code, A, B, snapshot(A), recB, guestFirst);
+    await until(() => r.B.v.game!.actions.length === 3, 'Zug nachgeholt');
+    await pause();
+    assert.equal(r.A.v.game!.s.result, null);
+    same(r.A, r.B);
+    r.A.room.close(); r.B.room.close();
+  }
+});
+
+await test('Remis: ein Angebot oder eine Zusage für einen früheren Halbzug zählt nicht', async () => {
+  const { A, B } = await played(['e2e4']);
+  B.room.send.drawOffer({ match: B.v.game!.id, ply: 0 });
+  await pause();
+  assert.equal(A.v.drawOffer, 'none');
+  A.draw.offer();
+  B.room.send.drawReply({ match: B.v.game!.id, ply: 0, accept: true });
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  await pause();
+  assert.equal(A.v.game!.s.result, null);
+  assert.equal(A.v.drawOffer, 'outgoing');
+  A.room.close(); B.room.close();
+});
+
+await test('Kartenwahl: lädt eine Seite neu, steht bei beiden, dass sie abgebrochen wurde', async () => {
+  for (const reloads of ['host', 'guest'] as const) {
+    const { code, A, B } = await lobby();
+    A.v.onlineFormat = 'draft';
+    A.room.hostStart('w');
+    await until(() => B.v.draftSession && A.v.draftSession?.mode === 'online' && A.v.draftSession.guestNonce, 'Wahl begonnen');
+    const [gone, stays] = reloads === 'host' ? [A, B] : [B, A];
+    // Neuladen: die Seite stirbt ohne Verlassen, nur der Tab-Speicher bleibt
+    const tab = [...Array(sessionStorage.length)].map((_, i) => sessionStorage.key(i)!).map((k) => [k, sessionStorage.getItem(k)!] as const);
+    gone.room.close();
+    for (const [k, val] of tab) sessionStorage.setItem(k, val);
+    await until(() => stays.v.draftAborted, 'Meldung bei dem, der bleibt');
+    const back = await side(code, reloads === 'host', gone.v.name, gone.v.loadout);
+    await until(() => back.v.peerConnected && stays.v.peerConnected, 'wieder verbunden');
+    await pause();
+    assert.ok(back.v.draftAborted, 'Meldung nach dem Neuladen');
+    assert.ok(stays.v.draftAborted, 'Meldung bleibt nach dem Wiederverbinden');
+    const host = reloads === 'host' ? back : stays;
+    host.v.onlineFormat = 'draft';
+    host.room.hostStart('w');
+    await until(() => back.v.draftSession && stays.v.draftSession, 'neue Wahl');
+    assert.ok(!back.v.draftAborted && !stays.v.draftAborted);
+    back.room.close(); stays.room.close();
+  }
+});
+
+await test('Duplizierter Tab: ein mitkopierter Merker der Kartenwahl meldet keinen Abbruch, wenn die Partie läuft', async () => {
+  const { code, A, B } = await started();
+  writeJson(recKey(code, true), currentRecord(A.v));
+  A.room.close();
+  sessionStorage.setItem(`s27:draft:${code}:h`, '1'); // kopiert, als der erste Tab noch in der Kartenwahl war
+  const copy = await side(code, true, 'Anna', L1);
+  assert.ok(copy.v.game);
+  assert.equal(copy.v.draftAborted, false);
+  copy.room.close(); B.room.close();
 });
 
 console.log(`\n${count} Raum-Szenarien bestanden`);

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import {
-    account, accountStartMode, ratingLabel, type AccResult, deleteAccount, downloadMyData, rename, resendConfirm, resetPassword,
+    account, accountStartMode, keepName, ratingLabel, type AccResult, deleteAccount, downloadMyData, rename, resendConfirm, resetPassword,
     signIn, signInGoogle, signOut, signUp,
   } from './lib/account.svelte';
   import { prefs } from './lib/prefs.svelte';
@@ -15,6 +15,11 @@
   let { onclose }: { onclose: () => void } = $props();
 
   const tr = $derived(t(prefs.lang));
+  // Schließen heißt bei offener Namenswahl auch überspringen
+  function close() {
+    if (account.namePending) void keepName();
+    onclose();
+  }
   // Einstieg gibt den Reiter vor (z. B. „Konto erstellen“), sonst nach Gerät: wer hier noch nie ein Konto hatte, registriert sich meist
   let mode = $state<AccMode>(untrack(() => app.accountMode) ?? accountStartMode());
   let email = $state('');
@@ -171,13 +176,24 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
+<svelte:window onkeydown={(e) => e.key === 'Escape' && close()} />
 
-<div class="backdrop" role="presentation" onclick={onclose}></div>
+<div class="backdrop" role="presentation" onclick={close}></div>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="panel" role="dialog" aria-modal="true" aria-labelledby="acc-h" bind:this={panel} onkeydown={trap} tabindex="-1">
-  <button type="button" class="x" aria-label={tr.close} onclick={onclose}>×</button>
-  {#if account.profile}
+  <button type="button" class="x" aria-label={tr.close} onclick={close}>×</button>
+  {#if account.profile && account.namePending}
+    <h2 id="acc-h">{tr.accPickTitle}</h2>
+    <p class="muted">{tr.accPickIntro.replace('{name}', account.profile.name)}</p>
+    <form onsubmit={submitRename} novalidate>
+      <label for="field-pick">{tr.yourName}</label>
+      <input id="field-pick" bind:value={newName} maxlength={NAME_MAX} autocomplete="nickname" onfocus={(e) => e.currentTarget.select()}
+        aria-invalid={!!renameErr} aria-describedby="acc-rename-d" />
+      <small id="acc-rename-d" class:err={!!renameErr}>{renameErr ?? (RANKED_OPEN ? tr.accNameHint : tr.accNameHintPaused)}</small>
+      <button type="submit" class="primary" disabled={busy}>{tr.accPickSave}</button>
+    </form>
+    <button type="button" class="ghost" onclick={close}>{tr.accPickSkip}</button>
+  {:else if account.profile}
     {@const p = account.profile}
     {#if welcome}<p class="welcome" role="status">{tr.accWelcome.replace('{name}', p.name)}</p>{/if}
     <h2 id="acc-h">{p.name}</h2>
@@ -279,9 +295,11 @@
     position: fixed; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%);
     width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box;
     background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); padding: 22px; display: grid; gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
   }
   .panel:focus { outline: none; }
-  h2 { margin: 0; font: 400 var(--fs-22)/1.2 var(--display); }
+  h2 { margin: 0; padding-right: 32px; /* nicht unter das × */ font: 400 var(--fs-22)/1.2 var(--display); }
+  h2, p { overflow-wrap: anywhere; } /* Name und E-Mail ohne Leerzeichen brechen um */
   .muted { color: var(--muted); margin: 0; font-size: var(--fs-14); }
   .x {
     position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; display: grid; place-items: center;
@@ -343,4 +361,8 @@
   .sent { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 8px 0 4px; }
   .sent p { margin: 0; line-height: 1.45; }
   .sent-ic { width: 44px; height: 44px; padding: 11px; box-sizing: border-box; border-radius: 50%; background: var(--ok); color: var(--on-ok); }
+  @media (pointer: coarse) {
+    .tabs button, .txt, .danger { min-height: 44px; }
+    .eye { width: 44px; height: 44px; }
+  }
 </style>

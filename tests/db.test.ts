@@ -11,7 +11,7 @@ import { RANKED_OPEN } from '../src/lib/rankedOpen.ts';
 const SUPABASE = `
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth;
-create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb not null default '{}');
+create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb not null default '{}', raw_app_meta_data jsonb not null default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth, public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
@@ -37,7 +37,7 @@ const A = '00000000-0000-0000-0000-00000000000a';
 await check('schema.sql läuft zweimal hintereinander durch', async () => {
   await db.exec(SUPABASE);
   await db.exec(schema);
-  await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values ('${A}', 'a@example.com', '{"name": "Anna"}');
+  await db.exec(`insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values ('${A}', 'a@example.com', '{"name": "Anna"}', '{"provider": "email"}');
     update public.profiles set rating = 1500, games = 7, rd = 222, vol = 0.07 where id = '${A}';`);
   await db.exec(schema);
 });
@@ -72,7 +72,7 @@ await check('authenticated: nur eigener Name schreibbar, Wertung nur über servi
 const uid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const nameOf = async (id: string) => (await db.query<{ name: string }>(`select name from public.profiles where id = '${id}'`)).rows[0].name;
 const register = async (n: number, name: string) => {
-  await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [uid(n), `${n}@example.com`, JSON.stringify({ name })]);
+  await db.query(`insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values ($1, $2, $3, '{"provider": "email"}')`, [uid(n), `${n}@example.com`, JSON.stringify({ name })]);
   return nameOf(uid(n));
 };
 const rename = (id: string, name: string) => as('authenticated', id, `update public.profiles set name = '${name}' where id = '${id}'`);
@@ -125,6 +125,46 @@ await check('Profil mit altem Namen: Wertung, andere Spalten, erneuter Lauf und 
   await db.exec(`delete from public.matches where id = '${id}'`);
 });
 
+// Anmeldung über Google (oder einen anderen Anbieter): Supabase legt dessen Profil in raw_user_meta_data ab.
+const google = async (id: string) => {
+  await db.query(`insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values ($1, $2, $3, '{"provider": "google"}')`,
+    [id, `erika.beispiel+${id}@example.com`, JSON.stringify({ name: 'Erika', full_name: 'Erika Beispiel', avatar_url: 'https://example.com/erika.png', email: 'erika.beispiel@example.com' })]);
+  return nameOf(id);
+};
+const pending = async (id: string) => (await as('authenticated', id, 'select public.name_pending() as x'))[0].x;
+
+await check('Google-Konto bekommt einen neutralen, eindeutigen Namen und nichts aus dem Google-Profil', async () => {
+  const first = await google(uid(500));
+  assert.match(first, /^Spieler-[0-9a-f]{4}$/);
+  // gleicher Anfang der Konto-ID: trotzdem eindeutig
+  const second = await google(uid(501));
+  assert.match(second, /^Spieler-[0-9a-f]{4}$/);
+  assert.notEqual(second, first);
+  const rows = await as('anon', null, `select id, name, rating, rd, vol, games, wins, draws, losses, created_at from public.profiles where id in ('${uid(500)}', '${uid(501)}')`);
+  assert.doesNotMatch(JSON.stringify(rows), /erika|beispiel/i);
+});
+
+await check('Namenswahl offen: nur Google-Konten, privat, erledigt durch Umbenennen oder Überspringen', async () => {
+  await register(510, 'Mailkonto');
+  assert.equal(await nameOf(uid(510)), 'Mailkonto');
+  assert.equal(await pending(uid(510)), false);
+  assert.equal(await pending(uid(500)), true);
+  assert.equal(await pending(uid(501)), true);
+  await denied('anon', null, 'select public.name_pending()');
+  await denied('anon', null, 'select name_pending from public.profiles');
+  await denied('authenticated', uid(500), 'select name_pending from public.profiles');
+  await denied('authenticated', uid(500), 'update public.profiles set name_pending = false');
+  await db.exec(schema);
+  assert.equal(await pending(uid(500)), true, 'erneuter Lauf');
+  await rename(uid(500), 'Gewaehlt');
+  assert.equal(await pending(uid(500)), false);
+  // Überspringen: der Client speichert den vorhandenen Namen noch einmal
+  const kept = await nameOf(uid(501));
+  await rename(uid(501), kept);
+  assert.equal(await pending(uid(501)), false);
+  assert.equal(await nameOf(uid(501)), kept);
+});
+
 await check('schema_info() (als anon) deckt alles, was der Code braucht (wie scripts/schema-check.ts live)', async () => {
   const have = (await as('anon', null, 'select public.schema_info() as x'))[0].x as string[];
   const missing = needs().filter((n) => !satisfied(n, have));
@@ -161,6 +201,55 @@ await check('Datenexport: die Karten der eigenen Partie sind lesbar, fremde Part
   const sql = `select loadout_w, loadout_b, setup_w, setup_b from public.matches where room = 'raum'`;
   assert.deepEqual((await as('authenticated', A, sql))[0].setup_w, { w: lo, b: lo });
   assert.deepEqual(await as('authenticated', '00000000-0000-0000-0000-00000000000c', sql), []);
+});
+
+await check('TURN: nur service_role; ohne frischen Verbrauch, über der Grenze oder über der Tagesobergrenze gesperrt', async () => {
+  const reserve = async (client: string) => (await as('service_role', null, `select public.turn_reserve('${client}') as x`))[0].x;
+  const report = async (bytes: string) => (await as('service_role', null, `select public.turn_report(${bytes}) as x`))[0].x;
+  const store = async (name: string) => (await as('service_role', null, `select public.turn_store('${name}', now() + interval '2 hours') as x`))[0].x;
+  for (const [role, uid] of [['anon', null], ['authenticated', A]] as const) {
+    await denied(role, uid, `select public.turn_reserve('x')`);
+    await denied(role, uid, `select public.turn_store('x', now())`);
+    await denied(role, uid, 'select public.turn_report(0)');
+    await denied(role, uid, `select public.turn_revoked('x')`);
+    await denied(role, uid, 'select public.turn_limit_bytes()');
+    for (const t of ['turn_state', 'turn_credentials', 'turn_clients']) await denied(role, uid, `select * from public.${t}`);
+    await denied(role, uid, 'update public.turn_state set enabled = true');
+  }
+  assert.equal((await as('service_role', null, 'select public.turn_limit_bytes()::text as x'))[0].x, '50000000000');
+  assert.equal(await reserve('a'), 'stale', 'nie geprüft');
+  assert.deepEqual(await report('0'), []);
+  assert.equal(await reserve('a'), 'ok');
+  assert.equal(await store('u1'), true);
+  await db.exec(`update public.turn_state set checked_at = now() - interval '6 minutes'`);
+  assert.equal(await reserve('a'), 'stale');
+  assert.deepEqual(await report('null'), []);
+  assert.equal(await reserve('a'), 'stale', 'gescheiterte Prüfung zählt nicht');
+  await db.exec(`update public.turn_state set checked_at = now() - interval '14 minutes'`);
+  assert.deepEqual(await report('null'), [], 'kurzer Ausfall trennt keine Partie');
+  await db.exec(`update public.turn_state set checked_at = now() - interval '16 minutes'`);
+  assert.deepEqual(await report('null'), ['u1'], 'ab 15 Minuten ohne Prüfung widerrufen');
+  assert.deepEqual(await report('49999999999'), []);
+  for (let i = 1; i < 10; i++) assert.equal(await reserve('a'), 'ok');
+  assert.equal(await reserve('a'), 'client');
+  await db.exec(`update public.turn_state set issued = 200`);
+  assert.equal(await reserve('b'), 'daily');
+  await db.exec(`update public.turn_state set day = current_date - 1`);
+  assert.equal(await reserve('b'), 'ok');
+  assert.deepEqual(await report('50000000000'), ['u1']);
+  assert.equal(await reserve('c'), 'limit');
+  assert.equal(await store('u2'), false, 'nach der Grenze nichts mehr ausgeben');
+  assert.deepEqual(((await report('null')) as string[]).sort(), ['u1', 'u2'], 'offene Widerrufe bleiben');
+  await as('service_role', null, `select public.turn_revoked('u1')`);
+  assert.deepEqual(await report('50000000000'), ['u2']);
+  await db.exec(`update public.turn_state set enabled = false`);
+  assert.deepEqual(await report('0'), ['u2'], 'Handschalter widerruft auch');
+  assert.equal(await reserve('c'), 'off');
+  await db.exec(`update public.turn_credentials set expires_at = now() - interval '1 second'`);
+  assert.deepEqual(await report('0'), []);
+  assert.equal((await db.query('select * from public.turn_credentials')).rows.length, 0);
+  await db.exec(schema);
+  assert.equal(await reserve('c'), 'off', 'erneutes Ausführen schaltet nicht wieder ein');
 });
 
 await check('Fehlertypen: bei voller Liste ersetzt ein neuer den seltensten und zählt weiter', async () => {

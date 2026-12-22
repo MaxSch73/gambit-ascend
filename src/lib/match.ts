@@ -14,7 +14,7 @@ import { forfeitPending, type MatchView } from './matchRules.ts';
 import { pairNames, seatColor, type GameFormat } from './modes.ts';
 import { cleanName, endedByMove, mergeResults, withoutUnmoved, type MatchStart } from './protocol.ts';
 import { dayNumber } from './puzzles.ts';
-import { decodeReplay, encodeReplay, type ReplayData } from './replay.ts';
+import { encodeReplay, readReplay, rulesProblem, type ReplayData, type ReplayProblem } from './replay.ts';
 import type { App } from './session.svelte.ts';
 import type * as Ranked from './ranked.svelte.ts';
 
@@ -65,6 +65,9 @@ type Game = NonNullable<App['game']>;
  *  je Minute und bleiben erreichbar; die Toleranz fängt die Streuung dieses Takts ab. */
 const SLEEP_GAP_MS = ABANDON_TIMEOUT_MS + P2P_CLOCK_TOLERANCE_MS;
 
+/** So lange wartet, wer ein Remis zugesagt hat, nach dem Ablauf der Uhr des Anbieters auf dessen Antwort (draw.ts). */
+const ACCEPTED_FLAG_GRACE_MS = 5 * P2P_CLOCK_TOLERANCE_MS;
+
 /** Gesicherte Partie (GLOSSARY.md): die laufende lokale, Bot- oder Kampagnen-Partie im Gerätespeicher.
  *  Uhr als Restzeiten ohne Zeitstempel, sie steht also, solange die App zu ist. */
 export interface SavedGame {
@@ -80,31 +83,43 @@ export interface SavedGame {
   campaign?: number;
 }
 
-/** Gesicherte Partie aus dem Speicher (fremde Eingabe): Züge über play() (decodeReplay), sonst null = keine gesicherte Partie. */
-export function parseSavedGame(raw: unknown): { game: Game; ms?: Record<Color, number> } | null {
-  if (typeof raw !== 'object' || raw === null) return null;
+/** Fortsetzbare Gesicherte Partie; `outdated` = aus einer älteren Regelversion, aber noch nachspielbar. */
+export type ReadGame = { game: Game; ms?: Record<Color, number>; outdated: boolean };
+
+/** Gesicherte Partie aus dem Speicher (fremde Eingabe): Züge über play() (readReplay), sonst null = nicht fortsetzbar. */
+export function parseSavedGame(raw: unknown): ReadGame | null {
+  const x = readSavedGame(raw);
+  return typeof x === 'string' ? null : x;
+}
+
+/** Wie `parseSavedGame`, aber mit dem Grund, warum sich der Stand nicht fortsetzen lässt. */
+export function readSavedGame(raw: unknown): ReadGame | ReplayProblem {
+  if (typeof raw !== 'object' || raw === null) return 'invalid';
   const x = raw as Partial<Record<keyof SavedGame, unknown>>;
-  if (x.v !== 1 || typeof x.r !== 'string') return null;
-  const rep = decodeReplay(x.r);
-  const s = rep?.states[rep.states.length - 1];
-  if (!rep || !s || s.result) return null;
-  if (x.format !== 'mirror' && x.format !== 'draft' && x.format !== 'free') return null;
-  if (!isTimeControlId(x.tc) || (x.me !== null && x.me !== 'w' && x.me !== 'b')) return null;
+  if (x.v !== 1 || typeof x.r !== 'string') return 'invalid';
+  const rep = readReplay(x.r);
+  if (typeof rep === 'string') return rep;
+  const s = rep.states[rep.states.length - 1];
+  // Gesichert wird nur Laufendes: ein Ergebnis heißt, dass erst neuere Regeln die Partie beenden
+  if (s.result) return rulesProblem(rep.h);
+  if (x.format !== 'mirror' && x.format !== 'draft' && x.format !== 'free') return 'invalid';
+  if (!isTimeControlId(x.tc) || (x.me !== null && x.me !== 'w' && x.me !== 'b')) return 'invalid';
   const bot = x.bot === undefined ? undefined : BOTS.find((b) => b.id === x.bot);
-  if (bot === undefined ? x.bot !== undefined || x.me !== null : x.me === null) return null;
+  if (bot === undefined ? x.bot !== undefined || x.me !== null : x.me === null) return 'invalid';
   const campaign = x.campaign;
-  if (campaign !== undefined && !(bot && Number.isInteger(campaign) && (campaign as number) >= 0 && (campaign as number) < CHAPTERS.length)) return null;
+  if (campaign !== undefined && !(bot && Number.isInteger(campaign) && (campaign as number) >= 0 && (campaign as number) < CHAPTERS.length)) return 'invalid';
   const n = x.names;
-  if (n !== null && !(Array.isArray(n) && n.length === 2 && n.every((y) => typeof y === 'string'))) return null;
+  if (n !== null && !(Array.isArray(n) && n.length === 2 && n.every((y) => typeof y === 'string'))) return 'invalid';
   const ok = (y: unknown) => typeof y === 'number' && Number.isFinite(y) && y >= 0;
   const ms = x.ms as Record<Color, unknown> | undefined;
-  if (x.tc !== 'none' && !(typeof ms === 'object' && ms !== null && ok(ms.w) && ok(ms.b))) return null;
+  if (x.tc !== 'none' && !(typeof ms === 'object' && ms !== null && ok(ms.w) && ok(ms.b))) return 'invalid';
   const game: Game = {
     s, names: n ? { w: cleanName(n[0]), b: cleanName(n[1]) } : null, me: x.me, actions: rep.actions, format: x.format, tc: x.tc,
     ...(bot ? { bot: { level: bot.level, id: bot.id } } : {}),
     ...(campaign !== undefined ? { campaign: campaign as number } : {}),
   };
-  return x.tc !== 'none' ? { game, ms: { w: ms!.w as number, b: ms!.b as number } } : { game };
+  const outdated = !!rep.outdated;
+  return x.tc !== 'none' ? { game, ms: { w: ms!.w as number, b: ms!.b as number }, outdated } : { game, outdated };
 }
 
 export function createMatch(o: MatchOpts) {
@@ -245,7 +260,7 @@ export function createMatch(o: MatchOpts) {
   /** Geteiltes Replay schreibgeschützt öffnen (zählt nicht als neue Partie, überschreibt keine Gesicherte Partie). */
   function openReplay(rep: ReplayData, now = Date.now()) {
     beginGame(
-      { s: rep.states[rep.states.length - 1], names: rep.names, me: null, actions: rep.actions, format: 'free', tc: 'none' },
+      { s: rep.states[rep.states.length - 1], names: rep.names, me: null, actions: rep.actions, format: 'free', tc: 'none', outdatedRules: rep.outdated, rulesHash: rep.outdated ? rep.h : undefined },
       'none',
       { screen: 'replay', hideResult: true, flipped: false, countStart: false, persistNow: false },
       now,
@@ -256,7 +271,8 @@ export function createMatch(o: MatchOpts) {
     const g = v.game;
     if (!g || g.s.result) return;
     o.cancelBot();
-    v.drawOffer = 'none';
+    // Nach Zeitablauf oder Abbruch bleibt eine Remis-Zusage gemerkt: Hat der Anbieter doch bestätigt, geht sein Remis vor (peerEnd)
+    if (v.drawOffer !== 'accepted' || result.reason === 'agreement') v.drawOffer = 'none';
     if (v.clock) v.clock = clockStop(v.clock, now);
     v.game = { ...g, s: { ...g.s, result } };
     settleEnded(now);
@@ -280,7 +296,8 @@ export function createMatch(o: MatchOpts) {
   /** Eigener Zug (auch des Bots und lokal beider Seiten). Online: gewertet erst signieren, dann senden. */
   function own(a: Action, now = Date.now()) {
     const g = v.game;
-    if (!g || g.s.result || v.handedOver) return;
+    // Nach der Remis-Zusage bis zur Antwort des Anbieters kein eigener Zug (draw.ts)
+    if (!g || g.s.result || v.handedOver || v.drawOffer === 'accepted') return;
     const n = play(g.s, a);
     if (!n) return;
     if (a.t === 'resign') o.cancelBot();
@@ -296,7 +313,7 @@ export function createMatch(o: MatchOpts) {
   function remote(a: Action, next: State, ms?: number, now = Date.now()) {
     const g = v.game;
     if (!g || g.s.result) return;
-    settle(g, a, timedAction(g.s, next, a, v.clock, now, ms), now);
+    settle(g, a, timedAction(g.s, next, a, v.clock, now, ms, P2P_CLOCK_TOLERANCE_MS), now);
   }
 
   /** Nachgeholte Züge (schon geprüft): jeder zählt wie ein Zug des Gegners, auch für die Uhr. */
@@ -309,7 +326,7 @@ export function createMatch(o: MatchOpts) {
     for (const a of actions) {
       const g = v.game;
       const n = g && !g.s.result ? play(g.s, a) : null;
-      if (!g || !n || !settle(g, a, timedAction(g.s, n, a, v.clock, now), now)) return;
+      if (!g || !n || !settle(g, a, timedAction(g.s, n, a, v.clock, now, undefined, P2P_CLOCK_TOLERANCE_MS), now)) return;
     }
   }
 
@@ -333,7 +350,7 @@ export function createMatch(o: MatchOpts) {
   /** Passt ein Ergebnis ohne Zug zu dem, was dieses Gerät selbst gesehen hat? `awayMs`: so lange fehlte die Verbindung. */
   function observed(g: Game, r: GameResult, awayMs: number, now: number): boolean {
     if (r.reason === 'disconnect') return awayMs >= ABANDON_TIMEOUT_MS - P2P_CLOCK_TOLERANCE_MS;
-    if (r.reason === 'agreement') return r.winner === null && v.drawOffer === 'outgoing';
+    if (r.reason === 'agreement') return r.winner === null && (v.drawOffer === 'outgoing' || v.drawOffer === 'accepted');
     const c = v.clock;
     if (!c || c.tc === 'none') return false;
     // Ein festgestellter Abbruch hat die Uhr angehalten; für den Zeitablauf zählt sie weiter.
@@ -373,8 +390,13 @@ export function createMatch(o: MatchOpts) {
     v.clockNow = now;
     const g = v.game;
     if (!g || g.s.result) return;
-    if (v.clock?.running) {
-      const flagged = clockCheckFlag(v.clock, now);
+    // Nach der Remis-Zusage stellt nur der Anbieter den Ablauf der eigenen Uhr fest: er entscheidet, ob das Remis noch
+    // rechtzeitig kam. Schweigt er, verliert er selbst nach einer langen Frist auf Zeit.
+    const accepted = v.drawOffer === 'accepted';
+    if (v.clock?.running && !(accepted && v.clock.active === g.me)) {
+      // Online entscheidet zuerst, wer am Zug ist, der Gegner erst nach einer Frist: sein Zug kann noch unterwegs sein.
+      const grace = !g.id || v.clock.active === g.me ? 0 : accepted ? ACCEPTED_FLAG_GRACE_MS : P2P_CLOCK_TOLERANCE_MS;
+      const flagged = clockCheckFlag(v.clock, now, grace);
       if (flagged) {
         const f = flagSide(v.clock, g.s, flagged, now);
         v.clock = f.clock;

@@ -1,7 +1,7 @@
 // Online-Ablauf aus Sicht der App: Raum öffnen und verlassen, Übergabe-Link, Effekte. Die Verbindung selbst und alle
 // Netz-Nachrichten stehen im Raum (room.ts); diese Datei verdrahtet ihn mit `app`, play.svelte.ts und ranked.svelte.ts.
 import type { Color } from '../core/chess';
-import { decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX } from './handover';
+import { decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, ownStandsFirst } from './handover';
 import { compatTag, parseMatchRecord } from './protocol';
 import { readJson, readSession, readText, recKey, writeJson, writeSession } from './storage';
 import { app, type DraftSession } from './session.svelte';
@@ -9,10 +9,13 @@ import { cancelBot, match, matchView, showReaction } from './play.svelte';
 import { mayHandover } from './matchRules';
 import { log, rankedLog, rankedOn, makeRTake, checkRTake } from './ranked.svelte';
 import { createRoom, currentRecord, resetRoomView, type Room, type TakeoverClaim } from './room';
+import { createSeatLock } from './seatLock';
 
 const COMPAT = compatTag(__RULES_HASH__);
 const TAKEOVER_MS = 30_000;
 let room: Room | null = null;
+const seat = createSeatLock();
+let opening = 0; // nur das zuletzt verlangte Öffnen zählt
 let lastLoKey = '';
 // Auf diesem Gerät per Übergabe-Link geöffnet: beweist den Sitz per `takeover`, bis der Gegner uns übernommen hat.
 let takeover: TakeoverClaim | null = null;
@@ -34,6 +37,8 @@ export const send: Room['send'] = {
 
 /** Verbindung trennen, ohne den Raum zu verlassen (Wiederholung oder Übergabe-Link öffnen). */
 export function closeNet() {
+  opening++;
+  seat.release();
   room?.close();
 }
 
@@ -54,14 +59,38 @@ export function joinRoom(code: string) {
   void openRoom(code, hostTab || hostRec);
 }
 
+function setHash(code: string) {
+  if (location.hash !== '#room=' + code) history.pushState(null, '', '#room=' + code);
+}
+
 export async function openRoom(code: string, host: boolean, o: { rtakeUntil?: number } = {}) {
   room?.close();
+  room = null;
+  const turn = ++opening;
+  // Schon vor dem Warten auf den Sitz in die Lobby, sonst schreibt der Router die Adresse um
+  resetRoomView(app);
+  match.reset('none');
+  app.room = code;
+  app.isHost = host;
+  setHash(code);
+  app.screen = 'lobby';
+  // Zweiter Tab (#130): nichts laden, nichts verbinden, warten bis der Sitz frei wird
+  const mine = await seat.claim(recKey(code, host), {
+    steal: !!takeover || !!app.ranked?.resuming,
+    free: () => void openRoom(code, host, o),
+    stolen: () => room?.supersede(),
+  });
+  if (turn !== opening) return;
+  if (!mine) {
+    app.netErrorKey = 'otherTab';
+    return;
+  }
   lastLoKey = JSON.stringify(app.loadout);
   const r = createRoom({
     code, host, compat: COMPAT, view: app, rtakeUntil: o.rtakeUntil,
     game: { ...match, showReaction },
     ranked: { log, rankedLog, rankedOn, makeRTake, checkRTake },
-    setHash: (c) => { if (location.hash !== '#room=' + c) history.pushState(null, '', '#room=' + c); },
+    setHash,
     reopen: (x) => void openRoom(app.room, app.isHost, x),
     takeover, takeoverDone: () => (takeover = null),
   });
@@ -89,7 +118,7 @@ export function acceptHandover(hash: string): boolean {
   const { room: code, host, rec } = res;
   // Ein längerer eigener Stand auf diesem Gerät geht vor (Link geöffnet, obwohl hier schon weitergespielt wurde)
   const own = readJson(recKey(code, host), null, parseMatchRecord);
-  if (!(own && own.id === rec.id && own.actions.length >= rec.actions.length)) {
+  if (!ownStandsFirst(own, rec)) {
     const { state: _state, ...plain } = rec;
     writeJson(recKey(code, host), plain);
   }
@@ -101,6 +130,8 @@ export function acceptHandover(hash: string): boolean {
 }
 
 export function leave() {
+  opening++;
+  seat.release();
   room?.close();
   room = null;
   takeover = null;

@@ -45,10 +45,14 @@ create unique index if not exists profiles_name_ci on public.profiles (lower(nam
 -- gegen Namen, die nach Betreiber aussehen. Bewusst ein Trigger und kein CHECK (auch nicht „not valid“): einen CHECK prüft
 -- Postgres bei jedem Update der Zeile, damit scheiterte bei einem älteren Namen jede Wertungsänderung.
 alter table public.profiles drop constraint if exists profiles_name_ok;
+-- Noch kein eigener Name gewählt (Anmeldung über einen Anbieter, siehe handle_new_user). Privat: nicht im grant select
+-- unten, der Client fragt name_pending(). Jedes Schreiben des Namens erledigt die Frage, auch das unveränderte.
+alter table public.profiles add column if not exists name_pending boolean not null default false;
 create or replace function public.check_profile_name() returns trigger
 language plpgsql set search_path = public as $$
 begin
   if tg_op = 'UPDATE' then
+    new.name_pending := false;
     if new.name is not distinct from old.name then return new; end if;
   end if;
   if char_length(new.name) not between 2 and 20 or new.name !~ '^[A-Za-z0-9]+([_-][A-Za-z0-9]+)*$' then
@@ -64,18 +68,24 @@ drop trigger if exists profiles_name_check on public.profiles;
 create trigger profiles_name_check before insert or update of name on public.profiles
   for each row execute function public.check_profile_name();
 
--- Neues Konto bekommt automatisch ein Profil: Name aus der Registrierung, wenn der Trigger oben ihn annimmt,
--- sonst „Spieler“. Ist er vergeben, kommt ein Kürzel dran. Eine Registrierung scheitert nie am Namen.
+-- Neues Konto bekommt automatisch ein Profil. Registrierung per E-Mail: der dort gewählte Name, wenn der Trigger oben ihn
+-- annimmt, sonst „Spieler“; ist er vergeben, kommt ein Kürzel dran. Jede andere Anmeldung (Google): „Spieler“ mit Kürzel und
+-- offener Namenswahl, denn dort stammt raw_user_meta_data aus dem Profil des Anbieters. Den Anbieter (raw_app_meta_data)
+-- setzt Supabase Auth selbst, Clients können ihn nicht wählen. Eine Registrierung scheitert nie am Namen.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
   base text := trim(coalesce(new.raw_user_meta_data->>'name', new.raw_user_meta_data->>'full_name', ''));
   n text := base;
   i int := 0;
+  by_mail boolean := coalesce(new.raw_app_meta_data->>'provider', '') = 'email';
 begin
+  if not by_mail then
+    base := 'Spieler'; n := base || '-' || left(new.id::text, 4); i := 1;
+  end if;
   loop
     begin
-      insert into public.profiles (id, name) values (new.id, n) on conflict (id) do nothing;
+      insert into public.profiles (id, name, name_pending) values (new.id, n, not by_mail) on conflict (id) do nothing;
       return new;
     exception
       when check_violation then base := 'Spieler'; n := base;
@@ -498,6 +508,14 @@ $$;
 revoke execute on function public.is_admin() from public, anon;
 grant execute on function public.is_admin() to authenticated;
 
+-- Fragt der Client nach dem Anmelden noch nach einem Namen? Nur für das eigene Konto.
+create or replace function public.name_pending() returns boolean
+language sql security definer set search_path = public stable as $$
+  select coalesce((select p.name_pending from public.profiles p where p.id = auth.uid()), false)
+$$;
+revoke execute on function public.name_pending() from public, anon;
+grant execute on function public.name_pending() to authenticated;
+
 -- Zähler der letzten 30 Tage, nur für Admins; alle anderen bekommen einen Fehler.
 create or replace function public.admin_stats() returns table (day date, event text, key text, n bigint)
 language plpgsql security definer set search_path = public stable as $$
@@ -510,6 +528,101 @@ begin
 end $$;
 revoke execute on function public.admin_stats() from public, anon;
 grant execute on function public.admin_stats() to authenticated;
+-- ---------- TURN (#6) ----------
+-- Schalter und Zähler der Edge Function „turn“; alles nur für service_role. Die Grenzen stehen nur hier:
+-- 50 GB (turn_limit_bytes) ausgelieferte Daten (weit unter dem Freikontingent von Cloudflare), Verbrauch höchstens 5 Minuten alt,
+-- 200 Ausgaben je Tag, davon 10 je Anschluss. Ist die letzte Prüfung älter als 15 Minuten, werden auch die noch gültigen
+-- Zugangsdaten widerrufen (kürzere Ausfälle trennen keine laufende Partie). Ganz abschalten: update public.turn_state set enabled = false;
+create table if not exists public.turn_state (
+  id boolean primary key default true check (id),
+  enabled boolean not null default true,
+  usage_bytes bigint,
+  checked_at timestamptz,
+  day date,
+  issued int not null default 0
+);
+insert into public.turn_state (id) values (true) on conflict do nothing;
+-- Ausgegebene, noch gültige Zugangsdaten (nur der Benutzername), damit sie widerrufen werden können
+create table if not exists public.turn_credentials (
+  username text primary key,
+  expires_at timestamptz not null,
+  revoked boolean not null default false
+);
+-- Ausgaben je Anschluss und Tag; client ist ein HMAC aus Tag und IP, keine IP
+create table if not exists public.turn_clients (
+  day date not null,
+  client text not null,
+  n int not null,
+  primary key (day, client)
+);
+alter table public.turn_state enable row level security;
+alter table public.turn_credentials enable row level security;
+alter table public.turn_clients enable row level security;
+revoke all on public.turn_state, public.turn_credentials, public.turn_clients from anon, authenticated;
+
+create or replace function public.turn_limit_bytes() returns bigint language sql immutable set search_path = public as $$
+  select 50000000000::bigint
+$$;
+
+create or replace function public.turn_open() returns boolean language sql stable set search_path = public as $$
+  select coalesce((select enabled and usage_bytes < public.turn_limit_bytes() and checked_at > now() - interval '5 minutes' from public.turn_state), false)
+$$;
+
+-- Vor der Ausgabe: unter Sperre prüfen und zählen. 'ok' oder der Grund der Ablehnung.
+create or replace function public.turn_reserve(p_client text) returns text
+language plpgsql set search_path = public as $$
+declare s public.turn_state;
+begin
+  select * into s from public.turn_state for update;
+  if not found or not s.enabled then return 'off'; end if;
+  if s.usage_bytes >= public.turn_limit_bytes() then return 'limit'; end if;
+  if not public.turn_open() then return 'stale'; end if;
+  if s.day is distinct from current_date then s.issued := 0; end if;
+  if s.issued >= 200 then return 'daily'; end if;
+  if exists (select 1 from public.turn_clients where day = current_date and client = p_client and n >= 10) then return 'client'; end if;
+  insert into public.turn_clients (day, client, n) values (current_date, p_client, 1)
+    on conflict (day, client) do update set n = public.turn_clients.n + 1;
+  update public.turn_state set day = current_date, issued = s.issued + 1;
+  return 'ok';
+end $$;
+
+-- Nach dem Abruf bei Cloudflare: merken und unter derselben Sperre noch einmal prüfen (false: sofort widerrufen)
+create or replace function public.turn_store(p_username text, p_expires timestamptz) returns boolean
+language plpgsql set search_path = public as $$
+begin
+  perform 1 from public.turn_state for update;
+  insert into public.turn_credentials (username, expires_at) values (p_username, p_expires) on conflict do nothing;
+  return public.turn_open();
+end $$;
+
+-- Minutenlauf: Verbrauch eintragen (null: nicht abrufbar, der alte Stand veraltet) und die zu widerrufenden Namen holen
+create or replace function public.turn_report(p_bytes bigint) returns text[]
+language plpgsql set search_path = public as $$
+begin
+  update public.turn_state set usage_bytes = p_bytes, checked_at = now() where p_bytes is not null;
+  delete from public.turn_credentials where expires_at <= now();
+  delete from public.turn_clients where day < current_date;
+  return array(select c.username from public.turn_credentials c, public.turn_state s
+    where not c.revoked and (not s.enabled or coalesce(s.usage_bytes, 0) >= public.turn_limit_bytes()
+      or s.checked_at < now() - interval '15 minutes'));
+end $$;
+
+create or replace function public.turn_revoked(p_username text) returns void
+language sql set search_path = public as $$
+  update public.turn_credentials set revoked = true where username = p_username
+$$;
+
+revoke execute on function public.turn_limit_bytes(), public.turn_open(), public.turn_reserve(text), public.turn_store(text, timestamptz), public.turn_report(bigint), public.turn_revoked(text) from public, anon, authenticated;
+grant execute on function public.turn_limit_bytes(), public.turn_open(), public.turn_reserve(text), public.turn_store(text, timestamptz), public.turn_report(bigint), public.turn_revoked(text) to service_role;
+
+-- Verbrauch jede Minute prüfen (dieselben Vault-Einträge wie ga-ranked-sweep)
+select cron.schedule('ga-turn-sweep', '* * * * *', $cron$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'ga_project_url') || '/functions/v1/turn',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-sweep-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'ga_sweep_secret')),
+    body := '{"sweep": true}'::jsonb)
+$cron$);
 
 -- Deploy-Sperre (scripts/schema-check.ts): welche Spalten authenticated/service_role lesen und welche RPCs sie aufrufen dürfen,
 -- als „rolle col tabelle.spalte“ und „rolle rpc name(argumentnamen)“. Nur Katalogdaten, die auch in dieser Datei stehen; läuft als Aufrufer.
@@ -535,5 +648,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select '9f1e32105cb9'::text $$;
+language sql immutable set search_path = '' as $$ select '381414602e98'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;

@@ -6,6 +6,7 @@
   export type DrawControl = {
     incoming: boolean;
     outgoing: boolean;
+    accepted: boolean;
     canOffer: boolean;
     onoffer: () => void;
     onreply: (accept: boolean) => void;
@@ -60,6 +61,8 @@
     botThinking = false,
     replay = false,
     replayLabel,
+    replayNote,
+    rulesHash,
     draw = null,
     emotes = null,
     reactions = {},
@@ -94,6 +97,10 @@
     replay?: boolean;
     /** Statt „Wiedergabe“ (z. B. „Zuschauer“). */
     replayLabel?: string;
+    /** Hinweis zur Wiedergabe (ältere Regelversion). */
+    replayNote?: string;
+    /** Fingerabdruck eines Replays aus anderer Regelversion, zum Weiterteilen. */
+    rulesHash?: string;
     draw?: DrawControl | null;
     emotes?: EmoteControl | null;
     reactions?: Partial<Record<Color, Reaction>>;
@@ -297,7 +304,7 @@
     copyTimer = setTimeout(() => (copied = null), 1800);
   }
 
-  const replayUrl = () => location.origin + location.pathname + REPLAY_HASH_PREFIX + encodeReplay({ w: s.loadout.w, b: s.loadout.b, names, actions, p960: s.c960?.n });
+  const replayUrl = () => location.origin + location.pathname + REPLAY_HASH_PREFIX + encodeReplay({ w: s.loadout.w, b: s.loadout.b, names, actions, p960: s.c960?.n, h: rulesHash });
   const pgnText = () => formatS27Pgn({ w: s.loadout.w, b: s.loadout.b, names, finalState: s, actions, lang: prefs.lang });
   const copyReplay = () => void copyText(replayUrl(), 'link');
   const copyPgn = () => void copyText(pgnText(), 'pgn');
@@ -382,7 +389,8 @@
   const CONFIRM_MS = 8000;
 
   function resign() {
-    if (s.result || replay) return;
+    // Nach der Remis-Zusage wäre Aufgeben wirkungslos (match.own)
+    if (s.result || replay || draw?.accepted) return;
     if (!confirmResign) {
       confirmLeave = false;
       clearTimeout(leaveTimer);
@@ -541,7 +549,9 @@
         {#if hintMsg}<p class="ab-hint">{hintMsg}</p>{:else if deployMark}<p class="ab-hint">{tapMarkedText(deployMark.kind, prefs.lang)}</p>{/if}
       {/if}
       {#if !shortPhone.current}{@render news()}{/if}
+      {#if replayNote}<p class="ab-hint" role="note">{replayNote}</p>{/if}
       {#if draw?.outgoing && !s.result}<p class="ab-hint">{tr.drawOffered}</p>{/if}
+      {#if draw?.accepted && !s.result}<p class="ab-hint" role="status">{tr.drawAccepted}</p>{/if}
       {#if peerGone && !s.result}
         <p class="warn">{forfeitSecs !== null ? forfeitCountdownText(forfeitSecs, prefs.lang) : tr.peerDisconnected}</p>
       {/if}
@@ -578,7 +588,7 @@
         {#if onnewgame}<button type="button" class="btn primary" disabled={peerGone} onclick={onnewgame}>{tr.newGame}</button>{/if}
         {#if onshowresult}<button type="button" class="btn" onclick={onshowresult}>{tr.resultBtn}</button>{/if}
       {:else if draw}
-        <button type="button" class="btn" disabled={!draw.canOffer || draw.outgoing || draw.incoming} onclick={draw.onoffer}>
+        <button type="button" class="btn" disabled={!draw.canOffer || draw.outgoing || draw.incoming || draw.accepted} onclick={draw.onoffer}>
           {tr.offerDraw}
         </button>
       {/if}
@@ -590,7 +600,7 @@
           <span class="bic"><Icon name="flip" /></span>
         </button>
       {/if}
-      <button type="button" class="btn" aria-haspopup="dialog" onclick={() => (sheet = true)}>{tr.gameMenu}</button>
+      <button type="button" class="btn menu-open" aria-haspopup="dialog" onclick={() => (sheet = true)}>{tr.gameMenu}</button>
     </div>
   </div>
   </div>
@@ -610,7 +620,7 @@
         <button type="button" class="btn" onclick={() => { closeSheet(); onhandover?.(); }}>{tr.handoverBtn}</button>
       {/if}
       {#if !s.result && !replay}
-        <button type="button" class="btn" class:danger={confirmResign} onclick={resign}>
+        <button type="button" class="btn" class:danger={confirmResign && !draw?.accepted} disabled={draw?.accepted} onclick={resign}>
           {confirmResign ? tr.confirmResign : tr.resign}
         </button>
       {/if}
@@ -626,7 +636,7 @@
   /* Mobil/Hochformat: Gegnerleiste, Brett, eigene Leiste, Status/Fähigkeit, eigene Chips, Knöpfe, Züge: alles im ersten Bildschirm */
   .game {
     --oppH: 94px; --meH: 48px; --abH: 56px;
-    --bs: min(100vw, calc(100dvh - var(--bar) - var(--oppH) - var(--meH) - var(--abH) - 152px));
+    --bs: min(100vw, max(240px, 100dvh - var(--bar) - var(--oppH) - var(--meH) - var(--abH) - 152px));
     display: grid; justify-content: center; align-content: start; gap: 6px; padding: 6px 0 14px;
     min-height: calc(100dvh - var(--bar));
     grid-template-columns: var(--bs);
@@ -727,7 +737,7 @@
   @media (min-width: 640px) and (orientation: landscape) and (min-height: 520px) {
     .game {
       --side: clamp(270px, 34vw, 400px); --oppH: 102px; --meH: 50px; --abH: 60px;
-      --bs: min(calc(100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - var(--abH) - 30px), calc(100vw - var(--side) - 52px));
+      --bs: min(max(240px, 100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - var(--abH) - 30px), calc(100vw - var(--side) - 52px));
       gap: 10px 22px; padding: 16px; align-content: center;
       grid-template-columns: var(--bs) var(--side);
       grid-template-rows: auto auto auto auto;
@@ -754,7 +764,7 @@
   @media (min-width: 1100px) and (orientation: landscape) and (min-height: 520px) {
     .game:not(.focus) {
       --lcol: clamp(240px, 20vw, 360px);
-      --bs: min(calc(100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - var(--abH) - 30px), calc(100vw - var(--lcol) - var(--side) - 80px));
+      --bs: min(max(240px, 100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - var(--abH) - 30px), calc(100vw - var(--lcol) - var(--side) - 80px));
       grid-template-columns: var(--lcol) var(--bs) var(--side);
       grid-template-areas: 'cards opp side' 'cards board side' 'cards me side' 'cards abil side';
     }
@@ -789,7 +799,7 @@
   @media (min-width: 640px) and (orientation: landscape) and (max-height: 519px) {
     .game {
       --side: clamp(270px, 40vw, 420px); --oppH: 50px; --meH: 50px; --abH: 50px;
-      --bs: min(calc(100dvh - var(--bar) - 16px), calc(100vw - var(--side) - 40px));
+      --bs: min(max(240px, 100dvh - var(--bar) - 16px), calc(100vw - var(--side) - 40px));
       gap: 6px 14px; padding: 8px 12px; align-content: center;
       grid-template-columns: var(--bs) var(--side);
       grid-template-rows: auto minmax(0, 1fr) auto auto;
@@ -799,10 +809,17 @@
     .a-opp, .a-me, .a-abil, .a-moves, .a-actions, .a-cards { padding: 0; }
     .a-side { grid-area: side; display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; overflow: auto; }
     .a-moves { flex: none; max-height: 72px; overflow: auto; }
+    .a-moves :global(.movelist) { flex: none; }
     .a-actions, .a-cards { flex: none; }
     .opp-flat { display: block; }
     .oc { display: none; }
     .btn { min-height: 32px; font-size: var(--fs-13); padding: 0 8px; }
+    /* Status und Knöpfe nebeneinander: mit 44 px hohen Tippflächen blieben die Gegnerkarten sonst unter dem Rand */
+    .a-side, .a-actions { gap: 4px 8px; }
+    .a-moves { max-height: none; }
+    .a-actions { flex-direction: row; flex-wrap: wrap; align-items: center; }
+    .abil { flex: 1 1 8rem; }
+    .ctl { flex: 1 1 auto; }
   }
 
   /* Fokus-Modus: nur Brett, Spielerleisten, Karten-Chips, Zugliste; Fähigkeiten, Hinweise und Angebote bleiben bedienbar */
@@ -814,5 +831,5 @@
   }
   .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; color: var(--ink); }
   .focus-exit kbd { font: 600 var(--fs-12) var(--mono); padding: 1px 6px; border-radius: var(--r-xs); border: 1px solid var(--line); }
-  @media (pointer: coarse) and (min-height: 520px) { .btn, .btn.sm { min-height: 44px; } }
+  @media (pointer: coarse) { .btn, .btn.sm, .focus-exit, .hist-live { min-height: 44px; } }
 </style>
