@@ -19,7 +19,7 @@ Arbeitsweise beim Bauen: inline mit Abschluss-Review
 - [x] 1 Recherche (Bestand / Kontext / Inspiration)
 - [x] Gate A (2026-12-02)
 - [x] 2 Stile (2026-12-02): design/explore/stil-a.html (Spieltisch), stil-b.html (Kartenfächer-Arena), stil-c.html (Lesetisch), index.html (Vergleich), Screenshots in design/explore/shots/
-- [x] Gate B – gewählt: B (Kartenfächer-Arena). Begründung: Nutzerwahl 2. Dezember 2026, mit gruppierter Navigation und Onboarding (design/IA.md)
+- [x] Gate B – gewählt: B (Kartenfächer-Arena). Begründung: Nutzerwahl 2. Dezember 2026, mit gruppierter Navigation und Einführung (design/IA.md)
 - [x] 3 Prototyp (2026-12-02): design/explore/prototyp-b.html, Screenshots design/explore/shots/prototyp-*. Freigegebene Version: prototyp-b.html, Stand Gate C
 - [x] Gate C erteilt (2026-12-02): Stil B, Prototyp prototyp-b.html, Entscheidungen 1 bis 7 in design/IA.md
 - [x] 4 Bauen (2026-12-02): Plan design/PLAN-BAU.md, alle Schritte live (siehe git log)
