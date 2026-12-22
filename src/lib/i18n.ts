@@ -1590,6 +1590,9 @@ export const hintKingOnlyText = (left: number, lang: Lang) =>
     ? (left === 1 ? 'Kaiserin zieht noch 1 Zug wie ein König' : `Kaiserin zieht noch ${left} Züge wie ein König`)
     : (left === 1 ? 'Empress moves like a king for 1 more turn' : `Empress moves like a king for ${left} more turns`);
 
+export const cardUsedText = (name: string, card: string, lang: Lang) =>
+  lang === 'de' ? `${name} hat ${card} eingesetzt` : `${name} used ${card}`;
+
 export const tapMarkedText = (kind: Kind, lang: Lang) =>
   lang === 'de'
     ? `Tippe ${kind === 'q' ? 'eine markierte' : 'einen markierten'} ${PIECE_NAMES.de[kind]} an`
