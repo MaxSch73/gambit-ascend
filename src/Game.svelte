@@ -16,6 +16,7 @@
 
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import Board from './Board.svelte';
   import PlayerStrip from './PlayerStrip.svelte';
   import CardRail from './CardRail.svelte';
@@ -26,11 +27,11 @@
   import Icon from './lib/Icon.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
   import { legalActions, inCheck, newGame, replayStates, evolved, type State, type Action, type Color, type Kind } from './core/chess';
-  import { abilityClick, abilityHint, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, resolvePremove, sameLoadout, selection } from './lib/ui';
-  import { deployPlan, type CardSlot } from './lib/cards';
+  import { abilityClick, abilityHint, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, resolvePremove, sameLoadout, selection, opponentAbility, otherGist } from './lib/ui';
+  import { cardInfo, deployPlan, type CardSlot } from './lib/cards';
   import { markHintSeen } from './lib/onboarding.svelte';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
-  import { forfeitCountdownText, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
+  import { cardUsedText, forfeitCountdownText, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
   import { play as sfx } from './lib/sound';
   import { encodeReplay, formatS27Pgn, REPLAY_HASH_PREFIX } from './lib/replay';
   import Analysis from './Analysis.svelte';
@@ -187,6 +188,20 @@
     if (me === null) return s.turn === 'w' ? tr.whiteToMove : tr.blackToMove;
     return me === s.turn ? tr.yourTurn : nameToMoveText(names[s.turn], prefs.lang);
   });
+
+  // Kartenmeldungen statt der Statuszeile: was der Gegner eben eingesetzt hat, und der Hinweis, wo keine Kartenspalte steht (siehe CSS)
+  const used = $derived.by(() => {
+    const u = viewingHistory || replay ? null : opponentAbility(display, me);
+    return u && { ...u, card: cardInfo(u.slot, u.kind, prefs.lang) };
+  });
+  const due = $derived.by(() => {
+    if (!cardHint || !canAct || viewingHistory || actor !== railC) return null;
+    const kind = s.loadout[railC][cardHint.slot];
+    return kind ? cardInfo(cardHint.slot, kind, prefs.lang) : null;
+  });
+
+  /** Kurzes Handy hochkant: die Statuszeile liegt unter dem Bildschirmrand, die Meldung nimmt dort den Platz der Gegnerkarten ein. */
+  const shortPhone = new MediaQuery('(max-width: 639px) and (orientation: portrait) and (max-height: 759px)');
 
   // Bei neuem Zug oder Partieende automatisch zurück zum aktuellen Stand
   let lastLiveKey = '';
@@ -411,11 +426,22 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
+{#snippet news()}
+  <div class="news" class:check aria-live="polite">
+    {#if used}
+      <p class={used.slot}><b>{check ? tr.checkPrefix : ''}{cardUsedText(names[used.by], used.card.name, prefs.lang)}.</b> {otherGist(used.card.gist, prefs.lang)}</p>
+    {/if}
+    {#if due}
+      <p class="due {due.slot}"><b>{check && !used ? tr.checkPrefix : ''}{tr.hintTitle}: {due.name}.</b> {due.gist}</p>
+    {/if}
+  </div>
+{/snippet}
+
 <div class="game" class:mirror class:focus={prefs.focus}>
   {#if prefs.focus}
     <button type="button" class="focus-exit" title={tr.focusExitTitle} onclick={toggleFocus}>{tr.focusExit} <kbd>F</kbd></button>
   {/if}
-  <div class="a-opp">
+  <div class="a-opp" class:has-news={shortPhone.current && !!(used || due)}>
     <PlayerStrip
       s={display}
       c={top}
@@ -430,6 +456,7 @@
       {#if !mirror}
         <div class="oc"><CardRail variant="chips" row s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>
       {/if}
+      {#if shortPhone.current}<div class="opp-news">{@render news()}</div>{/if}
     </PlayerStrip>
   </div>
   <div class="a-board">
@@ -509,9 +536,10 @@
           <button type="button" class="hist-live" onclick={() => (viewPly = null)}>{tr.toLive}</button>
         </div>
       {:else}
-        <p class="status" class:check>{check ? tr.checkPrefix : ''}{status}</p>
+        <p class="status" class:check class:covered={!!used} class:hinting={!!due}>{check ? tr.checkPrefix : ''}{status}</p>
         {#if hintMsg}<p class="ab-hint">{hintMsg}</p>{:else if deployMark}<p class="ab-hint">{tapMarkedText(deployMark.kind, prefs.lang)}</p>{/if}
       {/if}
+      {#if !shortPhone.current}{@render news()}{/if}
       {#if draw?.outgoing && !s.result}<p class="ab-hint">{tr.drawOffered}</p>{/if}
       {#if peerGone && !s.result}
         <p class="warn">{forfeitSecs !== null ? forfeitCountdownText(forfeitSecs, prefs.lang) : tr.peerDisconnected}</p>
@@ -567,7 +595,7 @@
   </div>
 
   <div class="a-cards">
-    <div class="own-full"><CardRail hints={!replay && !mirror} onhint={(x) => (cardHint = x)} s={display} c={railC} name={mirror ? tr.bothSides : names[bottom]} legal={barLegal} onuse={barLegal && actor === railC ? (slot) => deploy(actor, slot) : undefined} onspot={(x) => (spot = x)} /></div>
+    <div class="own-full"><CardRail hints={!replay} onhint={(x) => (cardHint = x)} s={display} c={railC} name={mirror ? tr.bothSides : names[bottom]} legal={barLegal} onuse={barLegal && actor === railC ? (slot) => deploy(actor, slot) : undefined} onspot={(x) => (spot = x)} /></div>
     {#if mirror}<p class="mirror-note">{tr.bothSidesHint}</p>
     {:else}<div class="opp-flat"><CardRail variant="chips" s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>{/if}
   </div>
@@ -611,10 +639,18 @@
   .a-cards { display: grid; gap: 6px; min-height: 0; }
   .own-full, .opp-flat { display: none; }
   .oc { flex: 1 0 100%; order: 9; min-width: 0; }
+  .opp-news { flex: 1 0 100%; order: 10; min-width: 0; }
+  .opp-news:not(:has(p)) { position: absolute; }
+  .opp-news .news:has(p) { min-height: 44px; align-content: center; } /* so hoch wie die Kartenzeile, die sie ersetzt */
+  .opp-news .news p { font-size: var(--fs-13); }
+  /* nur die Kartenzeile selbst: ein offenes Kartenblatt darin bleibt bedienbar */
+  .has-news .oc :global(:is(.icons, .chips)) { display: none; }
   .mirror-note { margin: 0; font-size: var(--fs-13); color: var(--muted); }
   .a-board { width: var(--bs); }
   /* Handy hochkant: Brett randlos in voller Breite, der Rest darf darunter scrollen */
   @media (max-width: 639px) and (orientation: portrait) { .game { --bs: 100vw; } }
+  /* Kurzes Handy: enger, damit die Fähigkeiten-Leiste im Bild bleibt (Breakpoint wie shortPhone) */
+  @media (max-width: 639px) and (orientation: portrait) and (max-height: 759px) { .game { gap: 4px; padding-top: 4px; } }
 
   .a-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
   .abil { display: grid; gap: 5px; min-width: 0; }
@@ -622,6 +658,13 @@
   .ctl .btn { flex: 1; }
 
   .status { margin: 0; color: var(--muted); font-size: var(--fs-14); }
+  .status:is(.covered, .hinting) { display: none; }
+  .news { display: grid; gap: 5px; }
+  .news:not(:has(p)) { position: absolute; } /* leer: kein Abstand, die Live-Region bleibt aber bestehen */
+  .news p { margin: 0; font-size: var(--fs-14); line-height: 1.35; color: var(--ink-2); border-left: 3px solid; padding-left: 8px; }
+  .news .evo { border-color: var(--evo-hi); } .news .hero { border-color: var(--hero-hi); } .news .champ { border-color: var(--champ-hi); }
+  .news b { color: var(--ink); }
+  .news.check b { color: var(--danger-ink); }
   .status.check { color: var(--danger-ink); font-weight: 600; }
   .ab-hint { margin: 0; color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
   .warn { margin: 0; color: var(--evo-hi); font-size: var(--fs-13); line-height: 1.35; }
@@ -699,6 +742,10 @@
     .a-actions, .a-cards { flex: none; }
     .a-cards { display: block; max-height: 62%; overflow: auto; }
     .own-full { display: block; }
+    /* Hier steht der Hinweis an der Karte selbst */
+    .game:not(.focus) .due { display: none; }
+    /* und neben der Seitenspalte ist Platz: die Statuszeile bleibt */
+    .game:not(.focus) .status { display: block; }
   }
   /* Breiter Desktop (ab 1100 px): drei Spalten, links eigene Karten, Mitte Brett, rechts Zugliste und Menü; Fokus-Modus bleibt zweispaltig */
   @media (min-width: 1100px) and (orientation: landscape) and (min-height: 520px) {

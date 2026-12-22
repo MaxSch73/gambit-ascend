@@ -16,6 +16,16 @@
   const tr = $derived(t(prefs.lang));
   // Eingeladene Neulinge; in Spiegelpartie und Abwechselnd wählen stehen die Karten erst später fest (Play.svelte)
   const newcomer = !readReturning();
+  // Gast ohne Gegner: Nach dieser Frist erklärt die Lobby das Warten und bietet den Bot an
+  const GUEST_ALONE_MS = 8000;
+  const alone = $derived(!app.isHost && !app.ranked && !app.peerConnected && !app.netErrorKey);
+  let longAlone = $state(false);
+  $effect(() => {
+    if (!alone) return;
+    const id = setTimeout(() => (longAlone = true), GUEST_ALONE_MS);
+    return () => { clearTimeout(id); longAlone = false; };
+  });
+  const noConnection = $derived(app.netErrorKey === 'connProblem' || app.netErrorKey === 'directFailed');
   let watchCopied = $state(false);
   async function copyWatch() {
     try { await navigator.clipboard.writeText(watchLink(app.room)); watchCopied = true; setTimeout(() => (watchCopied = false), 1800); } catch { /* Feld bleibt markierbar */ }
@@ -72,6 +82,15 @@
 
   {#if app.netError}
     <p class="neterr" role="alert">{app.netError}</p>
+  {/if}
+
+  {#if app.netErrorKey === 'roomBusy'}
+    <div class="wayout"><a class="btn-primary" href={'#watch=' + app.room}>{tr.waitWatch}</a></div>
+  {:else if longAlone || noConnection}
+    <div class="wayout">
+      {#if longAlone}<p role="status">{tr.guestAlone}</p>{/if}
+      <a class="btn-ghost" href="#bot">{tr.waitPlayBot}</a>
+    </div>
   {/if}
 
   {#if newcomer && !app.isHost && !app.ranked}
@@ -216,6 +235,9 @@
   .conn.ready i { background: var(--ok); }
   .conn.waiting i, .conn.connecting i { background: var(--evo); }
   .conn.lost i { background: var(--danger); }
+  .wayout { display: grid; gap: 10px; justify-items: start; margin: 10px 0; }
+  .wayout p { margin: 0; font-size: var(--fs-15); line-height: 1.45; }
+  .wayout a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
   .lobby-actions { justify-content: space-between; }
   .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: var(--fs-13); }
   .wrow { display: flex; gap: 8px; flex-wrap: wrap; }

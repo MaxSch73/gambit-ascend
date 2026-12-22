@@ -10,6 +10,7 @@ export type ThemeId = 'walnut' | 'slate' | 'tournament';
 export type PresetId = 'balanced' | 'attack' | 'fortress' | 'classical';
 export type NetErrorKey =
   | 'connProblem'
+  | 'directFailed'
   | 'missingHostCommit'
   | 'hostCommitMismatch'
   | 'peerCommitMismatch'
@@ -217,6 +218,8 @@ export function formatResultReason(r: GameResult, lang: Lang): string {
     const whiteResigned = r.winner === 'b';
     return lang === 'de' ? (whiteResigned ? 'Weiß gibt auf' : 'Schwarz gibt auf') : (whiteResigned ? 'White resigned' : 'Black resigned');
   }
+  // Remis durch Abbruch: beide waren getrennt
+  if (r.reason === 'disconnect' && !r.winner) return lang === 'de' ? 'Verbindung auf beiden Seiten getrennt' : 'Both players disconnected';
   return RESULT_TEXT[r.reason]?.[lang] ?? r.reason;
 }
 
@@ -267,7 +270,7 @@ const DE = {
   achTitle: 'Erfolge',
   watchTag: 'Zuschauer',
   watchLeave: 'Zuschauen beenden',
-  watchWaiting: 'Warte auf die Partie. Sie erscheint, sobald der Gastgeber den Raum offen hat.',
+  watchWaiting: 'Warte auf die Partie. Sie erscheint, sobald sie läuft und der Gastgeber die Seite offen hat.',
   watchLinkLabel: 'Link zum Zuschauen',
   watchCopy: 'Zuschauer-Link kopieren',
   watchersOne: '1 schaut zu',
@@ -319,6 +322,8 @@ const DE = {
   connConnecting: 'Verbindung wird aufgebaut …',
   connLost: 'Gegner nicht verbunden',
   connWaiting: 'Warte auf deinen Gegner',
+  connFull: 'Raum ist voll',
+  connFailed: 'Keine Verbindung',
   netModeLocal: 'Lokaler Testmodus',
   netModeP2p: 'Direktverbindung',
 
@@ -615,6 +620,10 @@ const DE = {
   lobbyReadyGuestFree: 'Wähle deine Karten. Dann startet der Gastgeber die Partie.',
   lobbyWaitHint: 'Schick deinem Gegner den Link.',
   lobbyWaitP2p: 'Die Partie läuft direkt zwischen euren Geräten.',
+  guestAlone: 'Noch keine Verbindung zum Gastgeber. Er muss die Seite mit diesem Raum offen haben, ein alter Link führt ins Leere.',
+  queueLong: 'Noch kein Gegner gefunden. Such weiter oder spiel inzwischen gegen den Bot.',
+  waitPlayBot: 'Gegen den Bot spielen',
+  waitWatch: 'Zuschauen',
   lobbyLocalTest: 'Testmodus im selben Browser',
   yourLoadout: 'Deine Karten',
   sealedHint: 'Dein Gegner sieht deine Karten erst, wenn die Partie beginnt.',
@@ -622,7 +631,8 @@ const DE = {
   starting: 'Startet …',
 
   // Netzfehler
-  errConnProblem: 'Die Verbindung zum Raum klappt nicht. Prüf dein Internet oder erstelle einen neuen Raum.',
+  errConnProblem: 'Die Verbindung zum Raum klappt nicht. Prüf dein Internet oder probier ein anderes Netz.',
+  errDirectFailed: 'Die Direktverbindung zwischen euren Geräten kommt nicht zustande, weil eines der beiden Netze sie blockiert. Das passiert oft in Firmen-, Schul- und Mobilfunknetzen. Probiert ein anderes Netz, zum Beispiel WLAN statt mobiler Daten.',
   errMissingHostCommit: 'Die Verbindung wurde abgelehnt. Starte eine neue Partie.',
   errHostCommitMismatch: 'Start abgelehnt: Die Karten des Gastgebers haben sich vor dem Start geändert. Starte eine neue Partie.',
   errPeerCommitMismatch: 'Start abgelehnt: Die Karten deines Gegners haben sich vor dem Start geändert. Startet noch einmal.',
@@ -632,7 +642,7 @@ const DE = {
   errRevealedAborted: 'Der letzte Start brach ab, als dein Gegner deine Karten schon sehen konnte. Du kannst sie jetzt ändern, danach startet der Gastgeber neu.',
   errVersionMismatch: 'Ihr nutzt unterschiedliche Versionen des Spiels. Ladet beide die Seite neu.',
   errIntruder: 'Jemand, der nicht zu dieser Partie gehört, wollte beitreten und wurde abgewiesen.',
-  errRoomBusy: 'In diesem Raum läuft schon eine Partie ohne dich. Erstelle einen neuen Raum.',
+  errRoomBusy: 'Der Raum ist voll, hier spielen schon zwei. Du kannst zuschauen oder selbst einen Raum erstellen.',
   errHandedOver: 'Partie auf anderem Gerät fortgesetzt. Dieses Gerät sendet nichts mehr.',
   handoverBtn: 'Auf anderem Gerät fortsetzen',
   continueRanked: 'Laufende Partie fortsetzen',
@@ -856,7 +866,7 @@ const EN: Dict = {
   achTitle: 'Achievements',
   watchTag: 'Spectator',
   watchLeave: 'Stop watching',
-  watchWaiting: 'Waiting for the game. It appears once the host has the room open.',
+  watchWaiting: 'Waiting for the game. It appears once it has started and the host has the page open.',
   watchLinkLabel: 'Link for spectators',
   watchCopy: 'Copy spectator link',
   watchersOne: '1 watching',
@@ -908,6 +918,8 @@ const EN: Dict = {
   connConnecting: 'Connecting…',
   connLost: 'Opponent not connected',
   connWaiting: 'Waiting for your opponent',
+  connFull: 'Room is full',
+  connFailed: 'No connection',
   netModeLocal: 'Local test mode',
   netModeP2p: 'Direct connection',
 
@@ -1204,6 +1216,10 @@ const EN: Dict = {
   lobbyReadyGuestFree: 'Pick your cards. Then the host starts the game.',
   lobbyWaitHint: 'Send your opponent the link.',
   lobbyWaitP2p: 'The game runs directly between your two devices.',
+  guestAlone: 'No connection to the host yet. They need to have this room’s page open; an old link leads nowhere.',
+  queueLong: 'No opponent found yet. Keep searching or play the bot in the meantime.',
+  waitPlayBot: 'Play against the bot',
+  waitWatch: 'Watch',
   lobbyLocalTest: 'Same-browser test mode',
   yourLoadout: 'Your cards',
   sealedHint: 'Your opponent sees your cards only when the game starts.',
@@ -1211,7 +1227,8 @@ const EN: Dict = {
   starting: 'Starting…',
 
   // Net errors
-  errConnProblem: 'Can’t connect to the room. Check your internet or create a new room.',
+  errConnProblem: 'Can’t connect to the room. Check your internet or try another network.',
+  errDirectFailed: 'Your two devices can’t connect directly because one of the networks blocks it. This often happens on work, school and mobile networks. Try another network, for example Wi-Fi instead of mobile data.',
   errMissingHostCommit: 'The connection was refused. Start a new game.',
   errHostCommitMismatch: 'Start refused: the host’s cards changed before the start. Start a new game.',
   errPeerCommitMismatch: 'Start refused: your opponent’s cards changed before the start. Start again.',
@@ -1221,7 +1238,7 @@ const EN: Dict = {
   errRevealedAborted: 'The last start broke off after your opponent could already see your cards. You can change them now; then the host starts again.',
   errVersionMismatch: 'You’re on different versions of the game. Both of you, please reload the page.',
   errIntruder: 'Someone who is not part of this match tried to join and was turned away.',
-  errRoomBusy: 'A game without you is already running in this room. Create a new room.',
+  errRoomBusy: 'This room is full, two people are already playing here. You can watch or create your own room.',
   errHandedOver: 'Game continued on another device. This device no longer sends anything.',
   handoverBtn: 'Continue on another device',
   continueRanked: 'Continue running game',
@@ -1409,6 +1426,7 @@ export function netErrorText(key: NetErrorKey, lang: Lang): string {
   const d = DICT[lang];
   switch (key) {
     case 'connProblem': return d.errConnProblem;
+    case 'directFailed': return d.errDirectFailed;
     case 'missingHostCommit': return d.errMissingHostCommit;
     case 'hostCommitMismatch': return d.errHostCommitMismatch;
     case 'peerCommitMismatch': return d.errPeerCommitMismatch;
@@ -1593,6 +1611,9 @@ export const hintKingOnlyText = (left: number, lang: Lang) =>
   lang === 'de'
     ? (left === 1 ? 'Kaiserin zieht noch 1 Zug wie ein König' : `Kaiserin zieht noch ${left} Züge wie ein König`)
     : (left === 1 ? 'Empress moves like a king for 1 more turn' : `Empress moves like a king for ${left} more turns`);
+
+export const cardUsedText = (name: string, card: string, lang: Lang) =>
+  lang === 'de' ? `${name} hat ${card} eingesetzt` : `${name} used ${card}`;
 
 export const tapMarkedText = (kind: Kind, lang: Lang) =>
   lang === 'de'

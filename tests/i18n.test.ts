@@ -200,12 +200,13 @@ test('formatResultReason: Text zu jedem Ergebniscode in beiden Sprachen', () => 
     [{ winner: null, reason: 'timeout-material' }, 'Zeit abgelaufen (ungenügendes Material)', 'Time out (insufficient material)'],
     [{ winner: null, reason: 'agreement' }, 'Remis nach Vereinbarung', 'Draw by agreement'],
     [{ winner: 'w', reason: 'disconnect' }, 'Gegner getrennt', 'Opponent disconnected'],
+    [{ winner: null, reason: 'disconnect' }, 'Verbindung auf beiden Seiten getrennt', 'Both players disconnected'],
   ];
   for (const [r, de, en] of cases) {
     assert.equal(formatResultReason(r, 'de'), de);
     assert.equal(formatResultReason(r, 'en'), en);
   }
-  assert.equal(cases.length, RESULT_REASONS.length + 1, 'jeder Code getestet (Aufgabe zweimal)');
+  assert.equal(cases.length, RESULT_REASONS.length + 2, 'jeder Code getestet (Aufgabe und Abbruch zweimal)');
 });
 
 test('abilityHint liefert DE und EN Hinweise für alle Zustände (inkl. CHAMP_FIRST_PLY = 16)', () => {

@@ -29,6 +29,8 @@ export type GameSession = {
   actions: Action[];
   id?: string;
   key?: string;
+  /** Online: seit wann (ms) die Verbindung zum Gegner fehlt (eigene Beobachtung für dessen Ergebnis). */
+  awayAt?: number;
   format: GameFormat;
   tc: TimeControlId;
   /** Bot-Partie: Stärkegruppe und Bot mit Charakter (src/lib/bots.ts; fehlt bei älteren gespeicherten Partien). */
@@ -194,7 +196,11 @@ export class App {
         ? this.tr.connLost
         : this.conn === 'ready'
           ? connReadyText(this.peerName ?? this.tr.defaultOpponent, prefs.lang)
-          : this.tr.connWaiting,
+          : this.netErrorKey === 'roomBusy'
+            ? this.tr.connFull
+            : this.netErrorKey === 'directFailed' || this.netErrorKey === 'connProblem'
+              ? this.tr.connFailed
+              : this.isHost ? this.tr.connWaiting : this.tr.connConnecting,
   );
 }
 
