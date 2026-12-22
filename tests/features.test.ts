@@ -464,6 +464,35 @@ await test('clock: P2P-Latenz-Toleranz (±4000 ms) fängt Netzverzögerung ab un
   assert.equal(clockAdvanceMove(c0, 'w', 5_000, Number.POSITIVE_INFINITY).ms.w, 298_000);
 });
 
+await test('clock: die übernommene Restzeit liegt über die ganze Partie höchstens um die Toleranz über der eigenen Zählung', () => {
+  let c = clockAdvanceMove(clockAdvanceMove(createClock('5+3', 0), 'w', 0), 'b', 0);
+  // Weiß denkt je Zug 5 s und meldet jedes Mal 4 s mehr, als hier gerade gezählt wird
+  for (let i = 0, t = 0; i < 10; i++, t += 6_000) {
+    c = clockAdvanceMove(c, 'w', t + 5_000, c.ms.w - 2_000 + P2P_CLOCK_TOLERANCE_MS);
+    c = clockAdvanceMove(c, 'b', t + 6_000);
+  }
+  assert.equal(c.ms.w, 300_000 - 10 * 2_000 + P2P_CLOCK_TOLERANCE_MS);
+});
+
+await test('clock: schwankende und gleichmäßig höhere Meldungen innerhalb der Toleranz werden übernommen', () => {
+  let c = clockAdvanceMove(clockAdvanceMove(createClock('5+3', 0), 'w', 0), 'b', 0);
+  let reported = 300_000; // Stand auf dem Gerät von Weiß
+  // Laufzeit je Zug 100 bis 500 ms: hier wird mehr verbraucht gezählt, als Weiß wirklich gedacht hat
+  for (const [i, lag] of [100, 500, 200, 300, 100, 400, 200, 500, 100, 300, 200, 100].entries()) {
+    const t = i * 10_000;
+    reported += 3_000 - 5_000;
+    c = clockAdvanceMove(c, 'w', t + 5_000 + lag, reported);
+    assert.equal(c.ms.w, reported, 'Zug ' + i);
+    c = clockAdvanceMove(c, 'b', t + 10_000);
+  }
+  // Meldet Weiß danach weniger, zählt auch das, und eine einzelne Meldung hebt nie um mehr als die Toleranz
+  const own = c.ms.w - 2_000;
+  c = clockAdvanceMove(c, 'w', 125_000, own - 3_000);
+  assert.equal(c.ms.w, own - 3_000);
+  c = clockAdvanceMove(clockAdvanceMove(c, 'b', 130_000), 'w', 135_000, 999_999);
+  assert.equal(c.ms.w, own - 3_000 - 2_000 + P2P_CLOCK_TOLERANCE_MS);
+});
+
 await test('clock: FIDE-Zeitüberschreitung gegen König allein oder mit einer Leichtfigur ergibt Remis (timeoutResult)', () => {
   // Weiß läuft die Zeit ab, aber Schwarz hat NUR noch den König -> Remis!
   const loneBlackKing = createPosition({

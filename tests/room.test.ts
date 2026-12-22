@@ -701,6 +701,25 @@ await test('Ergebnis: Sieg durch Abbruch, der Gegner lädt neu und sieht dasselb
   A.room.close(); B2.room.close();
 });
 
+await test('Uhr: nach dem Neuladen gilt für die Restzeit des Gegners weiter dieselbe Obergrenze', async () => {
+  // Der Gast legt mit jedem seiner Züge weitere 4 s auf die gemeldete Restzeit (Halbzug 1: 4 s, Halbzug 3: 8 s)
+  const generous = (m: any) => (m.type === 'act' && m.data.ply % 2
+    ? [{ ...m, data: { ...m.data, ms: m.data.ms + P2P_CLOCK_TOLERANCE_MS * (m.data.ply + 1) / 2 } }] : undefined);
+  const r = await started('free', '5+0');
+  tap = generous;
+  const turn = async (p: Side, q: Side, u: string, n: number) => {
+    move(p, mv(u));
+    await until(() => q.v.game!.actions.length === n, 'Zug ' + u);
+  };
+  await turn(r.A, r.B, 'e2e4', 1);
+  await turn(r.B, r.A, 'e7e5', 2);
+  const { A, B } = await reopen(r.code, r.A, r.B, snapshot(r.A), snapshot(r.B));
+  await turn(A, B, 'g1f3', 3);
+  await turn(B, A, 'b8c6', 4);
+  assert.ok(A.v.clock!.ms.b <= 300_000 + P2P_CLOCK_TOLERANCE_MS, String(A.v.clock!.ms.b));
+  A.room.close(); B.room.close();
+});
+
 await test('Ergebnis: beide getrennt und beide haben den Abbruch festgestellt -> bei beiden Remis', async () => {
   const { code, A, B } = await played(['e2e4']);
   const r = await reopen(code, A, B,

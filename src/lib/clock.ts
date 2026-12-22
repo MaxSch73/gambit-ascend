@@ -34,7 +34,8 @@ export const TIME_CONTROLS: TimeControl[] = [
   { id: '30+0', initialMs: 30 * 60_000, incrementMs: 0, label: '30+0' },
 ];
 
-/** Maximale Abweichung bei P2P-Uhrensynchronisation (fängt Netzlatenz ab, verhindert Manipulation). */
+/** So weit darf die übernommene Restzeit des Gegners über der eigenen Zählung liegen (fängt Netzlatenz ab): je Partie
+ *  und Seite insgesamt, nicht je Zug. */
 export const P2P_CLOCK_TOLERANCE_MS = 4_000;
 
 /** Nach 60 Sekunden ohne Verbindung gilt eine Online-Partie als aufgegeben. */
@@ -48,6 +49,8 @@ export interface ClockState {
   active: Color;
   lastTick: number;
   flagged: Color | null;
+  /** Je Seite: so viel liegt `ms` durch übernommene Meldungen über der eigenen Zählung. Fehlt, solange keine kam. */
+  lead?: Record<Color, number>;
 }
 
 const TC_MAP = new Map<TimeControlId, TimeControl>(TIME_CONTROLS.map((tc) => [tc.id, tc]));
@@ -97,7 +100,8 @@ export function clockCheckFlag(c: ClockState, now: number, graceMs = 0): Color |
  * Schließt den Zug von `mover` ab:
  * 1. Zieht verstrichene Zeit ab.
  * 2. Prüft Zeitüberschreitung VOR dem Inkrement; `graceMs` duldet so viel Überziehung (Zug des Gegners, um die Laufzeit verspätet).
- * 3. Addiert Inkrement (falls nicht gefallen) und klemmt optional `remoteRemainingMs` auf ±4000 ms.
+ * 3. Addiert Inkrement (falls nicht gefallen) und übernimmt optional `remoteRemainingMs` innerhalb von
+ *    `P2P_CLOCK_TOLERANCE_MS`; nach oben zählt, was frühere Meldungen schon draufgelegt haben (`lead`), mit.
  * 4. Schaltet die Uhr auf den Gegner um.
  */
 export function clockAdvanceMove(
@@ -123,6 +127,7 @@ export function clockAdvanceMove(
   }
   if (!c.running) {
     return {
+      ...c,
       tc: c.tc,
       ms: { ...c.ms },
       running: true,
@@ -140,6 +145,7 @@ export function clockAdvanceMove(
   // Zeitüberschreitung wird streng vor dem Inkrement geprüft.
   if (beforeIncrement <= -graceMs) {
     return {
+      ...c,
       tc: c.tc,
       ms: { ...c.ms, [mover]: 0 },
       running: false,
@@ -151,13 +157,18 @@ export function clockAdvanceMove(
   }
 
   let nextMs = Math.max(0, beforeIncrement) + def.incrementMs;
+  let lead = c.lead;
   if (typeof remoteRemainingMs === 'number' && Number.isFinite(remoteRemainingMs)) {
+    const before = lead?.[mover] ?? 0;
     const lo = Math.max(0, nextMs - P2P_CLOCK_TOLERANCE_MS);
-    const hi = nextMs + P2P_CLOCK_TOLERANCE_MS;
-    nextMs = Math.round(Math.min(hi, Math.max(lo, remoteRemainingMs)));
+    const hi = nextMs + Math.min(P2P_CLOCK_TOLERANCE_MS, P2P_CLOCK_TOLERANCE_MS - before);
+    const taken = Math.round(Math.min(hi, Math.max(lo, remoteRemainingMs)));
+    lead = { w: 0, b: 0, ...lead, [mover]: before + taken - nextMs };
+    nextMs = taken;
   }
 
   return {
+    ...(lead ? { lead } : {}),
     tc: c.tc,
     ms: { ...c.ms, [mover]: nextMs },
     running: true,
