@@ -196,7 +196,11 @@ export class App {
         ? this.tr.connLost
         : this.conn === 'ready'
           ? connReadyText(this.peerName ?? this.tr.defaultOpponent, prefs.lang)
-          : this.tr.connWaiting,
+          : this.netErrorKey === 'roomBusy'
+            ? this.tr.connFull
+            : this.netErrorKey === 'directFailed' || this.netErrorKey === 'connProblem'
+              ? this.tr.connFailed
+              : this.isHost ? this.tr.connWaiting : this.tr.connConnecting,
   );
 }
 
