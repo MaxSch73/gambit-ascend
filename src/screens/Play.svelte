@@ -128,6 +128,7 @@
   clock={clockView}
   botThinking={app.botThinking}
   replay={app.screen === 'replay'}
+  replayNote={app.screen === 'replay' && app.game.outdatedRules ? tr.replayOlder : undefined}
   draw={drawControl}
   emotes={emoteControl}
   reactions={app.reactions}

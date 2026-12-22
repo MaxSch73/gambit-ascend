@@ -14,7 +14,7 @@ import { forfeitPending, type MatchView } from './matchRules.ts';
 import { pairNames, seatColor, type GameFormat } from './modes.ts';
 import { cleanName, endedByMove, mergeResults, withoutUnmoved, type MatchStart } from './protocol.ts';
 import { dayNumber } from './puzzles.ts';
-import { decodeReplay, encodeReplay, type ReplayData } from './replay.ts';
+import { encodeReplay, readReplay, rulesProblem, type ReplayData, type ReplayProblem } from './replay.ts';
 import type { App } from './session.svelte.ts';
 import type * as Ranked from './ranked.svelte.ts';
 
@@ -80,31 +80,43 @@ export interface SavedGame {
   campaign?: number;
 }
 
-/** Gesicherte Partie aus dem Speicher (fremde Eingabe): Züge über play() (decodeReplay), sonst null = keine gesicherte Partie. */
-export function parseSavedGame(raw: unknown): { game: Game; ms?: Record<Color, number> } | null {
-  if (typeof raw !== 'object' || raw === null) return null;
+/** Fortsetzbare Gesicherte Partie; `outdated` = aus einer älteren Regelversion, aber noch nachspielbar. */
+export type ReadGame = { game: Game; ms?: Record<Color, number>; outdated: boolean };
+
+/** Gesicherte Partie aus dem Speicher (fremde Eingabe): Züge über play() (readReplay), sonst null = nicht fortsetzbar. */
+export function parseSavedGame(raw: unknown): ReadGame | null {
+  const x = readSavedGame(raw);
+  return typeof x === 'string' ? null : x;
+}
+
+/** Wie `parseSavedGame`, aber mit dem Grund, warum sich der Stand nicht fortsetzen lässt. */
+export function readSavedGame(raw: unknown): ReadGame | ReplayProblem {
+  if (typeof raw !== 'object' || raw === null) return 'invalid';
   const x = raw as Partial<Record<keyof SavedGame, unknown>>;
-  if (x.v !== 1 || typeof x.r !== 'string') return null;
-  const rep = decodeReplay(x.r);
-  const s = rep?.states[rep.states.length - 1];
-  if (!rep || !s || s.result) return null;
-  if (x.format !== 'mirror' && x.format !== 'draft' && x.format !== 'free') return null;
-  if (!isTimeControlId(x.tc) || (x.me !== null && x.me !== 'w' && x.me !== 'b')) return null;
+  if (x.v !== 1 || typeof x.r !== 'string') return 'invalid';
+  const rep = readReplay(x.r);
+  if (typeof rep === 'string') return rep;
+  const s = rep.states[rep.states.length - 1];
+  // Gesichert wird nur Laufendes: ein Ergebnis heißt, dass erst neuere Regeln die Partie beenden
+  if (s.result) return rulesProblem(rep.h);
+  if (x.format !== 'mirror' && x.format !== 'draft' && x.format !== 'free') return 'invalid';
+  if (!isTimeControlId(x.tc) || (x.me !== null && x.me !== 'w' && x.me !== 'b')) return 'invalid';
   const bot = x.bot === undefined ? undefined : BOTS.find((b) => b.id === x.bot);
-  if (bot === undefined ? x.bot !== undefined || x.me !== null : x.me === null) return null;
+  if (bot === undefined ? x.bot !== undefined || x.me !== null : x.me === null) return 'invalid';
   const campaign = x.campaign;
-  if (campaign !== undefined && !(bot && Number.isInteger(campaign) && (campaign as number) >= 0 && (campaign as number) < CHAPTERS.length)) return null;
+  if (campaign !== undefined && !(bot && Number.isInteger(campaign) && (campaign as number) >= 0 && (campaign as number) < CHAPTERS.length)) return 'invalid';
   const n = x.names;
-  if (n !== null && !(Array.isArray(n) && n.length === 2 && n.every((y) => typeof y === 'string'))) return null;
+  if (n !== null && !(Array.isArray(n) && n.length === 2 && n.every((y) => typeof y === 'string'))) return 'invalid';
   const ok = (y: unknown) => typeof y === 'number' && Number.isFinite(y) && y >= 0;
   const ms = x.ms as Record<Color, unknown> | undefined;
-  if (x.tc !== 'none' && !(typeof ms === 'object' && ms !== null && ok(ms.w) && ok(ms.b))) return null;
+  if (x.tc !== 'none' && !(typeof ms === 'object' && ms !== null && ok(ms.w) && ok(ms.b))) return 'invalid';
   const game: Game = {
     s, names: n ? { w: cleanName(n[0]), b: cleanName(n[1]) } : null, me: x.me, actions: rep.actions, format: x.format, tc: x.tc,
     ...(bot ? { bot: { level: bot.level, id: bot.id } } : {}),
     ...(campaign !== undefined ? { campaign: campaign as number } : {}),
   };
-  return x.tc !== 'none' ? { game, ms: { w: ms!.w as number, b: ms!.b as number } } : { game };
+  const outdated = !!rep.outdated;
+  return x.tc !== 'none' ? { game, ms: { w: ms!.w as number, b: ms!.b as number }, outdated } : { game, outdated };
 }
 
 export function createMatch(o: MatchOpts) {
@@ -245,7 +257,7 @@ export function createMatch(o: MatchOpts) {
   /** Geteiltes Replay schreibgeschützt öffnen (zählt nicht als neue Partie, überschreibt keine Gesicherte Partie). */
   function openReplay(rep: ReplayData, now = Date.now()) {
     beginGame(
-      { s: rep.states[rep.states.length - 1], names: rep.names, me: null, actions: rep.actions, format: 'free', tc: 'none' },
+      { s: rep.states[rep.states.length - 1], names: rep.names, me: null, actions: rep.actions, format: 'free', tc: 'none', outdatedRules: rep.outdated },
       'none',
       { screen: 'replay', hideResult: true, flipped: false, countStart: false, persistNow: false },
       now,
