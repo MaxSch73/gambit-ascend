@@ -8,10 +8,10 @@ import type { Glicko } from '../core/glicko.ts';
 import { BOT_RATING, rateVsBot } from './botRating.ts';
 import { botById, BOTS, type BotId } from './bots.ts';
 import { CHAPTERS } from './campaign.ts';
-import { clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, type TimeControlId, type TimedAction } from './clock.ts';
+import { ABANDON_TIMEOUT_MS, clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, timeoutResult, type TimeControlId, type TimedAction } from './clock.ts';
 import { forfeitPending, type MatchView } from './matchRules.ts';
 import { pairNames, seatColor, type GameFormat } from './modes.ts';
-import { cleanName, type MatchStart } from './protocol.ts';
+import { cleanName, endedByMove, mergeResults, type MatchStart } from './protocol.ts';
 import { dayNumber } from './puzzles.ts';
 import { decodeReplay, encodeReplay, type ReplayData } from './replay.ts';
 import type { App } from './session.svelte.ts';
@@ -285,11 +285,56 @@ export function createMatch(o: MatchOpts) {
 
   /** Nachgeholte Züge (schon geprüft): jeder zählt wie ein Zug des Gegners, auch für die Uhr. */
   function catchup(actions: Action[], now = Date.now()) {
+    const over = v.game?.s.result;
+    if (over) {
+      if (!endedByMove(over)) overrule(actions, now);
+      return;
+    }
     for (const a of actions) {
       const g = v.game;
       const n = g && !g.s.result ? play(g.s, a) : null;
       if (!g || !n || !settle(g, a, timedAction(g.s, n, a, v.clock, now), now)) return;
     }
+  }
+
+  /** Nachgeholte Züge nach einem Ende ohne Zug: sie zählen nur, wenn sie selbst zum Ergebnis führen. */
+  function overrule(actions: Action[], now: number) {
+    const g = v.game!;
+    let s: State = { ...g.s, result: null };
+    const done: Action[] = [];
+    for (const a of actions) {
+      const n = play(s, a);
+      if (!n) return;
+      s = n;
+      done.push(a);
+      if (s.result) break;
+    }
+    if (!s.result) return;
+    v.game = { ...g, s, actions: [...g.actions, ...done] };
+    settleEnded(now);
+  }
+
+  /** Passt ein Ergebnis ohne Zug zu dem, was dieses Gerät selbst gesehen hat? `awayMs`: so lange fehlte die Verbindung. */
+  function observed(g: Game, r: GameResult, awayMs: number, now: number): boolean {
+    if (r.reason === 'disconnect') return awayMs >= ABANDON_TIMEOUT_MS - P2P_CLOCK_TOLERANCE_MS;
+    if (r.reason === 'agreement') return r.winner === null && v.drawOffer === 'outgoing';
+    const c = v.clock;
+    if (!c || c.tc === 'none') return false;
+    // Ein festgestellter Abbruch hat die Uhr angehalten; für den Zeitablauf zählt sie weiter.
+    const running = c.running || (g.s.result?.reason === 'disconnect' && g.actions.length > 0);
+    const left = c.ms[c.active] - (running ? now - c.lastTick : 0);
+    const expected = timeoutResult(g.s, c.active);
+    return left <= P2P_CLOCK_TOLERANCE_MS && r.winner === expected.winner && r.reason === expected.reason;
+  }
+
+  /** Ergebnis des Gegners nach dem Wiederverbinden (schon geprüft), nach den nachgeholten Zügen. */
+  function peerEnd(theirs: GameResult, awayMs: number, now = Date.now()) {
+    const g = v.game;
+    if (!g) return;
+    const r = mergeResults(g.s.result, theirs, observed(g, theirs, awayMs, now));
+    if (!r || r === g.s.result) return;
+    if (!g.s.result) return finish(r, now);
+    v.game = { ...g, s: { ...g.s, result: r } };
   }
 
   /** Flagge vom Gegner: nur, wenn die Uhr auch hier innerhalb der P2P-Toleranz abgelaufen ist. */
@@ -349,5 +394,5 @@ export function createMatch(o: MatchOpts) {
     return true;
   }
 
-  return { view, reset, start, startLocal, startBot, openReplay, finish, own, remote, catchup, remoteFlag, tick, save, persist, resume };
+  return { view, reset, start, startLocal, startBot, openReplay, finish, own, remote, catchup, peerEnd, remoteFlag, tick, save, persist, resume };
 }
