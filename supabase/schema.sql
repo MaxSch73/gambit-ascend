@@ -582,7 +582,7 @@ begin
   if exists (select 1 from public.turn_clients where day = current_date and client = p_client and n >= 10) then return 'client'; end if;
   insert into public.turn_clients (day, client, n) values (current_date, p_client, 1)
     on conflict (day, client) do update set n = public.turn_clients.n + 1;
-  update public.turn_state set day = current_date, issued = s.issued + 1;
+  update public.turn_state set day = current_date, issued = s.issued + 1 where id;
   return 'ok';
 end $$;
 
@@ -648,5 +648,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select '381414602e98'::text $$;
+language sql immutable set search_path = '' as $$ select 'd2560f291d1c'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;
