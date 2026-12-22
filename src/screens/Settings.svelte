@@ -1,12 +1,13 @@
 <script lang="ts">
   // Einstellungen: Desktop im Aufklappmenü der Kopfzeile, mobil als Seite #settings (dieselbe Komponente).
   import {
-    prefs, PIECE_SETS, THEMES, setBoard, setLang, setPieces, toggleCardText, toggleFigurines, toggleFocus, toggleFocusKey, toggleMotion, toggleSound, toggleVibrate, pieceSet,
+    prefs, setBoard, setLang, setPieces, toggleCardText, toggleFigurines, toggleFocus, toggleFocusKey, toggleMotion, toggleSound, toggleVibrate, pieceSet,
   } from '../lib/prefs.svelte';
   import { pieceUrl } from '../lib/pieces';
   import { hints, resetHints } from '../lib/onboarding.svelte';
   import { achCopy, t, themeName, type Lang } from '../lib/i18n';
   import { readAch } from '../lib/achievements';
+  import { PIECE_SETS, THEMES } from '../lib/looks';
   import { lockedBy } from '../lib/rewards';
   import Icon from '../lib/Icon.svelte';
 
@@ -24,7 +25,7 @@
 </script>
 
 <!-- Wodurch es die noch gesperrten Einträge gibt -->
-{#snippet locks(list: { id: string; name: string }[])}
+{#snippet locks(list: readonly { id: string; name: string }[])}
   {#each list as e}
     {@const by = lockedBy(e.id, ach)}
     {#if by}<p class="lock"><span class="ic"><Icon name="lock" /></span><span><b>{e.name}:</b> {achCopy(by, prefs.lang).desc}</span></p>{/if}
@@ -48,12 +49,12 @@
   <!-- Brett und Figurensatz als Vorschau-Kacheln: Radiogruppe, Pfeiltasten über src/lib/roving.ts -->
   <div class="pick" role="radiogroup" aria-label={tr.settingsBoard}>
     {#each THEMES as th}
-      <button type="button" role="radio" disabled={!!lockedBy(th.id, ach)} aria-checked={prefs.board === th.id} class:on={prefs.board === th.id} onclick={() => setBoard(th.id)}>
-        <i class="sw" data-board={th.id}></i><span>{themeName(th.id, prefs.lang)}</span>
+      <button type="button" role="radio" disabled={!!lockedBy(th, ach)} aria-checked={prefs.board === th} class:on={prefs.board === th} onclick={() => setBoard(th)}>
+        <i class="sw" data-board={th}></i><span>{themeName(th, prefs.lang)}</span>
       </button>
     {/each}
   </div>
-  {@render locks(THEMES.map((th) => ({ id: th.id, name: themeName(th.id, prefs.lang) })))}
+  {@render locks(THEMES.map((id) => ({ id, name: themeName(id, prefs.lang) })))}
   <div class="pick" role="radiogroup" aria-label={tr.settingsPieces}>
     {#each PIECE_SETS as p}
       <button type="button" role="radio" disabled={!!lockedBy(p.id, ach)} aria-checked={pieceSet() === p.id} class:on={pieceSet() === p.id} onclick={() => setPieces(p.id)}>

@@ -133,7 +133,7 @@ Dunkelviolette Flächen in drei Stufen, Elfenbein als Schrift, drei Mechanik-Far
 - **Kachel** (`--tile` #e2d5bb): heller Grund hinter Figurensymbolen in Chips und Spielerleiste.
 
 ### Named Rules
-**Die Mechanik-Regel.** Gold, Blau und Rot stehen für Evolution, Held und Champion und für nichts anderes (Gold zusätzlich für Hauptaktion und Fokus). Neue Farben bekommen ein Token in `src/app.css`, keine Hex-Werte in Komponenten.
+**Die Mechanik-Regel.** Gold, Blau und Rot stehen für Evolution, Held und Champion und für nichts anderes. Gold steht zusätzlich für Hauptaktion, Fokus, aktuelle Seite, Erfolg und Fortschritt (Erreichtes, „Gelöst“), das Logo und Links auf den Rechtsseiten. Neue Farben bekommen ein Token in `src/app.css`, keine Hex-Werte in Komponenten.
 
 **Die Hellton-Regel.** Icons und Rahmen der Mechaniken auf `--panel`/`--panel-2` nutzen `--hero-hi` und `--champ-hi` (mindestens 3:1 in allen Brett-Themes); die kräftigen Töne `--hero`/`--champ` nur als Fläche hinter weißer Schrift und auf dem Brett. `tests/tokens.test.ts` rechnet den Kontrast nach.
 

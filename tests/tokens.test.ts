@@ -2,6 +2,7 @@
 // Farben, Dauern und Radien stehen als Token in src/app.css; Bildschirme und Komponenten nutzen sie nur. Kontrast der Mechanik-Icons und zentrale reduzierte Bewegung.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { THEMES } from '../src/lib/looks.ts';
 
 const root = new URL('../', import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, root), 'utf8');
@@ -42,7 +43,13 @@ const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((
 const tok = (block: string, name: string) => block.match(new RegExp('--' + name + ':\\s*(#[0-9a-fA-F]{6})'))?.[1];
 const root0 = css.match(/:root\s*\{[^}]*\}/)![0];
 const themes: [string, string][] = [['walnut', root0]];
-for (const t of ['slate', 'tournament', 'sea']) themes.push([t, css.match(new RegExp("html\\[data-board='" + t + "'\\]\\s*\\{[^}]*\\}"))![0]]);
+for (const t of THEMES) {
+  assert.match(css, new RegExp("^\\[data-board='" + t + "'\\]", 'm'), 'Feldfarben fehlen: ' + t);
+  if (t === 'walnut') continue; // Tischfarben aus :root
+  const block = css.match(new RegExp("html\\[data-board='" + t + "'\\]\\s*\\{[^}]*\\}"));
+  assert.ok(block, 'Tischfarben fehlen: ' + t);
+  themes.push([t, block[0]]);
+}
 for (const [theme, block] of themes) for (const surface of ['panel', 'panel-2']) for (const c of ['hero-hi', 'champ-hi']) {
   const bg = tok(block, surface) ?? tok(root0, surface)!, fg = tok(root0, c)!;
   assert.ok(ratio(fg, bg) >= 3, `${c} auf ${surface} (${theme}) hat ${ratio(fg, bg).toFixed(2)}:1, unter 3:1`);
