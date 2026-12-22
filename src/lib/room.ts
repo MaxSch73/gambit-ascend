@@ -503,7 +503,8 @@ export function createRoom(o: RoomOpts) {
       const { awayAt, ...rest } = g;
       awayMs = awayAt === undefined ? 0 : Date.now() - awayAt;
       // Übergabe-Link: Wie lange er unterwegs war, weiß nur der Gegner sicher (die Geräteuhren können verschieden gehen).
-      // Seine Restzeit zählt bei gleichem Stand, höchstens aber die Zeit, die nach eigener Uhr vergangen ist.
+      // Seine Restzeit zählt bei gleichem Stand, begrenzt auf den Abstand zwischen Link-Zeitstempel und eigener Uhr.
+      // Der enthält deren Versatz: geht die eigene Uhr nach, bleibt etwas zu viel Restzeit; geht sie vor, ist die Grenze weiter.
       if (viaLink && v.clock?.running && peerN === g.actions.length && typeof d.ms === 'number' && Number.isFinite(d.ms)) {
         const late = clockRemaining(v.clock, v.clock.active, Date.now()) - Math.max(0, d.ms);
         v.clock = { ...v.clock, lastTick: v.clock.lastTick - Math.max(0, Math.min(late, awayMs)) };
