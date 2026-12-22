@@ -83,7 +83,7 @@ function wire(v: ReturnType<typeof makeView>, ranked: RankedPort, opts: Omit<Roo
   return { v, room, match };
 }
 async function side(code: string, host: boolean, name: string, lo: Loadout, extra: Partial<RoomOpts> = {}) {
-  const s = wire(makeView(name, lo), unranked, { code, host, compat: 'test', setHash() {}, reopen() {}, admitMs: 400, startMs: 400, ...extra });
+  const s = wire(makeView(name, lo), unranked, { code, host, compat: 'test', setHash() {}, reopen() {}, admitMs: 400, startMs: 400, busyMs: 150, ...extra });
   await s.room.ready;
   return s;
 }
@@ -118,6 +118,34 @@ await test('Dritte Person: liest „Raum ist voll“, die beiden bleiben verbund
   assert.equal(A.v.netErrorKey, null);
   assert.equal(B.v.netErrorKey, null);
   A.room.close(); B.room.close(); C.room.close();
+});
+
+await test('Volle-Raum-Meldung: wer schon eine Partie hat, ignoriert sie', async () => {
+  const { code, A, B } = await started();
+  B.room.close();
+  await until(() => A.v.peerGone, 'Gast weg');
+  const X: Net = await connect(code);
+  await pause();
+  X.send('busy', {});
+  X.sendAll('busy', {});
+  await pause(250);
+  assert.notEqual(A.v.netErrorKey, 'roomBusy');
+  X.leave(); A.room.close();
+});
+
+await test('Volle-Raum-Meldung: in der Lobby erst nach kurzer Frist, und gar nicht, wenn die Verbindung doch zustande kommt', async () => {
+  const code = newCode();
+  const G = await side(code, false, 'Ben', L2);
+  const X: Net = await connect(code);
+  await pause();
+  X.sendAll('busy', {});
+  await pause();
+  assert.equal(G.v.netErrorKey, null, 'noch nicht');
+  X.send('hello', { v: 'test', name: 'Anna', commit: 'c'.repeat(64), chal: makeNonce(), match: null, host: true });
+  await until(() => G.v.peerConnected, 'verbunden');
+  await pause(250);
+  assert.equal(G.v.netErrorKey, null);
+  X.leave(); G.room.close();
 });
 
 await test('Fehler beim Verbinden: eine gescheiterte Direktverbindung wird als solche benannt', async () => {

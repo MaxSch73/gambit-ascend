@@ -55,6 +55,7 @@ export interface RoomOpts {
   rtakeUntil?: number;
   admitMs?: number;
   startMs?: number;
+  busyMs?: number;
 }
 
 export type Room = ReturnType<typeof createRoom>;
@@ -108,6 +109,8 @@ export function createRoom(o: RoomOpts) {
   const { code, host, view: v, game, ranked } = o;
   const ADMIT_MS = o.admitMs ?? 8000;
   const START_MS = o.startMs ?? 5000;
+  const BUSY_MS = o.busyMs ?? 2000;
+  let busyTimer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
   let net: Net | null = null;
   let nonce = makeNonce();
@@ -191,6 +194,15 @@ export function createRoom(o: RoomOpts) {
   /** Wer seinen Gegner hat, sagt allen weiteren im Raum, dass er voll ist. */
   function turnAway(cur: Net) {
     if (v.peerConnected) for (const id of cur.others()) cur.sendTo(id, 'busy', {});
+  }
+
+  /** „Raum ist voll“ erst nach kurzer Frist: Ein neu ladender Gast hört das auch, solange der Gastgeber noch die alte
+   *  Verbindung hält. */
+  function roomFull() {
+    clearTimeout(busyTimer);
+    busyTimer = setTimeout(() => {
+      if (!closed && !v.peerConnected && v.netErrorKey !== 'versionMismatch') v.netErrorKey = 'roomBusy';
+    }, BUSY_MS);
   }
 
   /** Gegner ist weg: in laufender Partie beginnt die Abbruch-Frist (einmal, nicht bei jedem Abgang neu). */
@@ -291,6 +303,7 @@ export function createRoom(o: RoomOpts) {
     closed = true;
     clearTimeout(admitTimer);
     clearTimeout(startTimer);
+    clearTimeout(busyTimer);
     net?.leave();
   }
 
@@ -530,15 +543,16 @@ export function createRoom(o: RoomOpts) {
 
     // Voller Raum: Beide Spieler melden das auch einem Dritten, mit dem sie nicht verbunden sind (turnAway)
     connNet.onAny('busy', () => {
-      // Nicht beim Gerätewechsel: Der Gegner hält noch kurz das alte Gerät
-      if (closed || v.peerConnected || takeover || v.ranked?.resuming || v.netErrorKey === 'versionMismatch') return;
-      v.netErrorKey = 'roomBusy';
+      // Nicht beim Gerätewechsel (der Gegner hält noch kurz das alte Gerät) und nicht mit eigener Partie: Wer
+      // zurückkehrt, hat seinen Sitz, und jeder im Raum könnte die Meldung schicken.
+      if (closed || v.peerConnected || v.game?.id || takeover || v.ranked?.resuming) return;
+      roomFull();
     });
 
     connNet.on('busy', () => {
-      if (closed) return;
+      if (closed || v.game?.id) return;
       v.peerConnected = false;
-      if (v.netErrorKey !== 'versionMismatch') v.netErrorKey = 'roomBusy';
+      roomFull();
     });
 
     connNet.on('reveal-req', async (d) => {
