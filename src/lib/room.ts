@@ -10,7 +10,7 @@
 import type { NetErrorKey } from './i18n.ts';
 import { newGame, sanitizeLoadout, other, type Color, type Loadout } from '../core/chess.ts';
 import { checkTakeover, makeReplayGuard, makeTakeover } from './handover.ts';
-import { applyCatchup, checkSeatProof, cleanName, commitLoadout, endedByMove, isToken, makeNonce, matchStart, parseMatchRecord, parseResult, seatProof, validateRemoteAct, verifyCommit, type MatchRecord, type MatchStart, type Seat } from './protocol.ts';
+import { applyCatchup, checkSeatProof, cleanName, commitLoadout, isToken, makeNonce, matchStart, parseMatchRecord, parseResult, seatProof, validateRemoteAct, verifyCommit, withoutUnmoved, type MatchRecord, type MatchStart, type Seat } from './protocol.ts';
 import { applyDraftMove, createDraft, draftLoadouts, isDraftComplete, seatColor, type GameFormat } from './modes.ts';
 import { clockStop, isTimeControlId, type TimeControlId } from './clock.ts';
 import { isValidEmoteId } from './emotes.ts';
@@ -530,7 +530,7 @@ export function createRoom(o: RoomOpts) {
       if (closed || !v.peerConnected || !g?.id || !g.me || !d || d.match !== g.id || d.from !== g.actions.length) return;
       let raw: unknown = d.actions;
       // Nach einem Ende ohne Zug prüfen, ob die Züge des Gegners selbst zu einem Ergebnis führen (match.catchup)
-      const s = g.s.result && !endedByMove(g.s.result) ? { ...g.s, result: null } : g.s;
+      const s = withoutUnmoved(g.s);
       if (Array.isArray(raw)) {
         // Gewertet: nur der signierte Anfang zählt (ungewertet gilt alles)
         const all = applyCatchup(s, g.me, raw).actions;

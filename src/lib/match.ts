@@ -12,7 +12,7 @@ import { isFirstGame } from './onboarding.ts';
 import { ABANDON_TIMEOUT_MS, clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, timeoutResult, type TimeControlId, type TimedAction } from './clock.ts';
 import { forfeitPending, type MatchView } from './matchRules.ts';
 import { pairNames, seatColor, type GameFormat } from './modes.ts';
-import { cleanName, endedByMove, mergeResults, type MatchStart } from './protocol.ts';
+import { cleanName, endedByMove, mergeResults, withoutUnmoved, type MatchStart } from './protocol.ts';
 import { dayNumber } from './puzzles.ts';
 import { decodeReplay, encodeReplay, type ReplayData } from './replay.ts';
 import type { App } from './session.svelte.ts';
@@ -316,7 +316,7 @@ export function createMatch(o: MatchOpts) {
   /** Nachgeholte Züge nach einem Ende ohne Zug: sie zählen nur, wenn sie selbst zum Ergebnis führen. */
   function overrule(actions: Action[], now: number) {
     const g = v.game!;
-    let s: State = { ...g.s, result: null };
+    let s = withoutUnmoved(g.s);
     const done: Action[] = [];
     for (const a of actions) {
       const n = play(s, a);

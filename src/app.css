@@ -118,6 +118,8 @@ h1[tabindex="-1"]:focus { outline: none; }
 :is(.btn-primary, .btn-ghost):disabled { opacity: .4; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .btn-primary:is(:hover, :active) { transform: none; } }
 html.no-motion .btn-primary:is(:hover, :active) { transform: none; }
+/* Link in Knopfform (btn-primary/btn-ghost), etwa als Ausweg aus einem Wartezustand */
+a.btn-link { display: inline-flex; align-items: center; text-decoration: none; }
 /* Kleiner Sekundärknopf für Aktionen im Inhalt (Link kopieren, neu würfeln), nicht für die Aktionsleiste */
 .btn-ghost.btn-sm { min-height: 36px; padding: 0 14px; font-size: var(--fs-14); }
 @media (max-width: 720px) { main:not(.play) .btn-ghost.btn-sm { min-height: 44px; } }

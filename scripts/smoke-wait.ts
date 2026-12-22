@@ -21,16 +21,20 @@ async function onScreen(page: Page, target: Locator, what: string) {
   assert.equal(await page.evaluate(() => scrollY), 0, what + ': Seite musste scrollen');
 }
 
+/** Ein Kontext teilt sich localStorage (nötig für ?net=local): Diese Seite bekommt eigene Schlüssel wie ein eigenes Gerät,
+ *  `shared` bleibt gemeinsam. */
+export const ownStorage = (page: Page, prefix: string, shared = '') => page.addInitScript(`for (const f of ['getItem', 'setItem', 'removeItem']) {
+  const real = Storage.prototype[f];
+  Storage.prototype[f] = function (k, ...a) { return real.call(this, this === localStorage && k.startsWith('s27:') && k !== '${shared}' ? '${prefix}:' + k : k, ...a); };
+}`);
+
 export async function smokeRoom(base: string, known: (o: BrowserContextOptions) => Promise<BrowserContext>, watch: (page: Page, name: string) => Page, at: (what: string) => void) {
   const tr = t('de');
   const ctx = await known(PHONE);
   // ?net=local braucht einen gemeinsamen Kontext; Gäste bekommen eigene Speicherschlüssel wie auf eigenen Geräten
   const open = async (name: string, url: string, clock = false) => {
     const page = watch(await ctx.newPage(), name);
-    await page.addInitScript(`for (const f of ['getItem', 'setItem', 'removeItem']) {
-      const real = Storage.prototype[f];
-      Storage.prototype[f] = function (k, ...a) { return real.call(this, this === localStorage && k.startsWith('s27:') && k !== 's27:onboarding' ? '${name}:' + k : k, ...a); };
-    }`);
+    await ownStorage(page, name, 's27:onboarding');
     if (clock) await page.clock.install();
     await page.goto(url);
     return page;

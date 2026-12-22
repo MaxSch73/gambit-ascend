@@ -25,7 +25,6 @@
     const id = setTimeout(() => (longAlone = true), GUEST_ALONE_MS);
     return () => { clearTimeout(id); longAlone = false; };
   });
-  const noConnection = $derived(app.netErrorKey === 'connProblem' || app.netErrorKey === 'directFailed');
   let watchCopied = $state(false);
   async function copyWatch() {
     try { await navigator.clipboard.writeText(watchLink(app.room)); watchCopied = true; setTimeout(() => (watchCopied = false), 1800); } catch { /* Feld bleibt markierbar */ }
@@ -85,11 +84,11 @@
   {/if}
 
   {#if app.netErrorKey === 'roomBusy'}
-    <div class="wayout"><a class="btn-primary" href={'#watch=' + app.room}>{tr.waitWatch}</a></div>
-  {:else if longAlone || noConnection}
+    <div class="wayout"><a class="btn-primary btn-link" href={'#watch=' + app.room}>{tr.waitWatch}</a></div>
+  {:else if longAlone || app.noConnection}
     <div class="wayout">
       {#if longAlone}<p role="status">{tr.guestAlone}</p>{/if}
-      <a class="btn-ghost" href="#bot">{tr.waitPlayBot}</a>
+      <a class="btn-ghost btn-link" href="#bot">{tr.waitPlayBot}</a>
     </div>
   {/if}
 
@@ -236,9 +235,7 @@
   .conn.waiting i, .conn.connecting i { background: var(--evo); }
   .conn.lost i { background: var(--danger); }
   .wayout { display: grid; gap: 10px; justify-items: start; margin: 10px 0; }
-  .wayout p { margin: 0; font-size: var(--fs-15); line-height: 1.45; }
-  .wayout a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-  .lobby-actions { justify-content: space-between; }
+  .wayout p { margin: 0; font-size: var(--fs-15); line-height: 1.45; }  .lobby-actions { justify-content: space-between; }
   .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: var(--fs-13); }
   .wrow { display: flex; gap: 8px; flex-wrap: wrap; }
   .wrow input { flex: 1 1 200px; }

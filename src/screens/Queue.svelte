@@ -71,7 +71,7 @@
       {:else}
         <button type="button" class="btn-ghost" onclick={cancelQueue}>{tr.cancel}</button>
       {/if}
-      {#if long}<a class="btn-ghost botway" href="#bot">{tr.waitPlayBot}</a>{/if}
+      {#if long}<a class="btn-ghost btn-link" href="#bot">{tr.waitPlayBot}</a>{/if}
     </div>
   {/if}
 </section>
@@ -80,7 +80,6 @@
   h2 { font: 400 var(--fs-18)/1.2 var(--display); margin: 0; }
   .qstatus { flex-basis: 100%; margin: 0; min-height: 1.4em; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; }
   .qlong { flex-basis: 100%; font-weight: 400; font-size: var(--fs-14); }
-  .botway { display: inline-flex; align-items: center; text-decoration: none; }
   .qstatus:not(:has(.dot)) { display: none; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--evo); animation: pulse calc(var(--dur-l) * 4) var(--ease) infinite; }
   @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }

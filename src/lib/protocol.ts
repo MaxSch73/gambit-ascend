@@ -346,6 +346,9 @@ const RANK_WITHOUT_MOVE: Partial<Record<ResultReason, number>> = { disconnect: 0
 
 export const endedByMove = (r: GameResult): boolean => RANK_WITHOUT_MOVE[r.reason] === undefined;
 
+/** Stellung ohne ein Ende, das nicht durch einen Zug kam: So lassen sich die Züge des Gegners noch prüfen. */
+export const withoutUnmoved = (s: State): State => (s.result && !endedByMove(s.result) ? { ...s, result: null } : s);
+
 /**
  * Eigenes Ergebnis und das des Gegners zusammenführen, auf beiden Seiten mit demselben Ausgang: Ergebnis durch einen Zug
  * vor Remis-Einigung vor Zeitablauf vor Abbruch, bei gleichrangigem Widerspruch Remis. Ein Ergebnis durch einen Zug kommt

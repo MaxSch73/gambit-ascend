@@ -14,7 +14,7 @@ import { cardCatalog, loadoutCards } from '../src/lib/cards.ts';
 import { chipWaitText, evoChargeShortText, evoProgressText, t } from '../src/lib/i18n.ts';
 import { RANKED_OPEN } from '../src/lib/rankedOpen.ts';
 import { smokeUpdate } from './smoke-update.ts';
-import { smokeQueue, smokeRoom } from './smoke-wait.ts';
+import { ownStorage, smokeQueue, smokeRoom } from './smoke-wait.ts';
 
 const outDir = process.argv[2] ?? 'dist';
 // Keine Wartezeit ohne Grenze: ein Schritt endet nach STEP_MS, ein Abschnitt (auch Start von Server und Browser) nach SECTION_MS.
@@ -636,11 +636,7 @@ try {
     await host.waitForURL(/#room=/);
     const link = await host.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
     const guest = watch(await ctx.newPage(), 'gastlobby-guest');
-    // Eigenes Gerät: ein Kontext teilt sich localStorage (nötig für ?net=local), der Gast bekommt darum eigene Schlüssel
-    await guest.addInitScript(`for (const f of ['getItem', 'setItem', 'removeItem']) {
-      const real = Storage.prototype[f];
-      Storage.prototype[f] = function (k, ...a) { return real.call(this, this === localStorage && k.startsWith('s27:') ? 'guest:' + k : k, ...a); };
-    }`);
+    await ownStorage(guest, 'guest');
     await guest.goto(link);
     const lead = guest.getByText(t('de').firstLead);
     await lead.waitFor();
