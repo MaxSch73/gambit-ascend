@@ -58,7 +58,6 @@ assert.deepEqual([...iceServers], ['stun:stun.cloudflare.com:3478']);
 console.log('ok Verbindungsaufbau fragt nur den STUN-Server von Cloudflare');
 
 assert.ok(relays.size > 0);
-if (process.env.SHOW_RELAYS) console.log([...relays].join(' '));
 for (const page of ['datenschutz.html', 'privacy.html']) {
   const text = readFileSync(new URL('../' + page, import.meta.url), 'utf8');
   for (const host of relays) assert.ok(text.includes(host), page + ' nennt das Relay ' + host + ' nicht');
