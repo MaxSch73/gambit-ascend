@@ -43,8 +43,9 @@ const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((
 const tok = (block: string, name: string) => block.match(new RegExp('--' + name + ':\\s*(#[0-9a-fA-F]{6})'))?.[1];
 const root0 = css.match(/:root\s*\{[^}]*\}/)![0];
 const themes: [string, string][] = [['walnut', root0]];
+const styled = [...css.matchAll(/^\[data-board='([\w-]+)'\]/gm)].map((m) => m[1]);
+assert.deepEqual(styled.sort(), [...THEMES].sort(), 'Feldfarben in app.css und THEMES passen nicht zusammen');
 for (const t of THEMES) {
-  assert.match(css, new RegExp("^\\[data-board='" + t + "'\\]", 'm'), 'Feldfarben fehlen: ' + t);
   if (t === 'walnut') continue; // Tischfarben aus :root
   const block = css.match(new RegExp("html\\[data-board='" + t + "'\\]\\s*\\{[^}]*\\}"));
   assert.ok(block, 'Tischfarben fehlen: ' + t);

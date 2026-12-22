@@ -117,7 +117,7 @@ Gambit Ascend sieht nie aus wie ein Casino oder Gacha-Spiel (kein Neon, keine Lo
 Dunkelviolette Flächen in drei Stufen, Elfenbein als Schrift, drei Mechanik-Farben mit je heller und dunkler Variante.
 
 ### Primary
-- **Kartengold** (`--evo` #e8b84a): Evolutionen, Hauptknopf, Fokusring (`--evo-hi`), aktuelle Seite. Schrift darauf `--on-evo`.
+- **Kartengold** (`--evo` #e8b84a): Evolutionen, Hauptknopf, Fokusring (`--evo-hi`) und die übrigen Fälle der Mechanik-Regel. Schrift darauf `--on-evo`.
 
 ### Secondary
 - **Heldenblau** (`--hero` #2f6bd8): alles, was Helden betrifft. Helle Variante `--hero-hi` für Text auf dunklem Grund.
@@ -133,7 +133,7 @@ Dunkelviolette Flächen in drei Stufen, Elfenbein als Schrift, drei Mechanik-Far
 - **Kachel** (`--tile` #e2d5bb): heller Grund hinter Figurensymbolen in Chips und Spielerleiste.
 
 ### Named Rules
-**Die Mechanik-Regel.** Gold, Blau und Rot stehen für Evolution, Held und Champion und für nichts anderes. Gold steht zusätzlich für Hauptaktion, Fokus, aktuelle Seite, Erfolg und Fortschritt (Erreichtes, „Gelöst“), das Logo und Links auf den Rechtsseiten. Neue Farben bekommen ein Token in `src/app.css`, keine Hex-Werte in Komponenten.
+**Die Mechanik-Regel.** Gold, Blau und Rot stehen für Evolution, Held und Champion und für nichts anderes. Gold steht zusätzlich für Hauptaktion, Fokus, Auswahl, aktuelle Seite, Erfolg und Fortschritt (Erreichtes, „Gelöst“), das Logo und Links auf den Rechtsseiten. Neue Farben bekommen ein Token in `src/app.css`, keine Hex-Werte in Komponenten.
 
 **Die Hellton-Regel.** Icons und Rahmen der Mechaniken auf `--panel`/`--panel-2` nutzen `--hero-hi` und `--champ-hi` (mindestens 3:1 in allen Brett-Themes); die kräftigen Töne `--hero`/`--champ` nur als Fläche hinter weißer Schrift und auf dem Brett. `tests/tokens.test.ts` rechnet den Kontrast nach.
 
