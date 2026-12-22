@@ -530,7 +530,7 @@ revoke execute on function public.admin_stats() from public, anon;
 grant execute on function public.admin_stats() to authenticated;
 -- ---------- TURN (#6) ----------
 -- Schalter und Zähler der Edge Function „turn“; alles nur für service_role. Die Grenzen stehen nur hier:
--- 50 GB ausgelieferte Daten (weit unter dem Freikontingent von Cloudflare), Verbrauch höchstens 5 Minuten alt,
+-- 50 GB (turn_limit_bytes) ausgelieferte Daten (weit unter dem Freikontingent von Cloudflare), Verbrauch höchstens 5 Minuten alt,
 -- 200 Ausgaben je Tag, davon 10 je Anschluss. Ist die letzte Prüfung älter als 15 Minuten, werden auch die noch gültigen
 -- Zugangsdaten widerrufen (kürzere Ausfälle trennen keine laufende Partie). Ganz abschalten: update public.turn_state set enabled = false;
 create table if not exists public.turn_state (
@@ -560,8 +560,12 @@ alter table public.turn_credentials enable row level security;
 alter table public.turn_clients enable row level security;
 revoke all on public.turn_state, public.turn_credentials, public.turn_clients from anon, authenticated;
 
+create or replace function public.turn_limit_bytes() returns bigint language sql immutable set search_path = public as $$
+  select 50000000000::bigint
+$$;
+
 create or replace function public.turn_open() returns boolean language sql stable set search_path = public as $$
-  select coalesce((select enabled and usage_bytes < 50000000000 and checked_at > now() - interval '5 minutes' from public.turn_state), false)
+  select coalesce((select enabled and usage_bytes < public.turn_limit_bytes() and checked_at > now() - interval '5 minutes' from public.turn_state), false)
 $$;
 
 -- Vor der Ausgabe: unter Sperre prüfen und zählen. 'ok' oder der Grund der Ablehnung.
@@ -571,7 +575,7 @@ declare s public.turn_state;
 begin
   select * into s from public.turn_state for update;
   if not found or not s.enabled then return 'off'; end if;
-  if s.usage_bytes >= 50000000000 then return 'limit'; end if;
+  if s.usage_bytes >= public.turn_limit_bytes() then return 'limit'; end if;
   if not public.turn_open() then return 'stale'; end if;
   if s.day is distinct from current_date then s.issued := 0; end if;
   if s.issued >= 200 then return 'daily'; end if;
@@ -599,7 +603,7 @@ begin
   delete from public.turn_credentials where expires_at <= now();
   delete from public.turn_clients where day < current_date;
   return array(select c.username from public.turn_credentials c, public.turn_state s
-    where not c.revoked and (not s.enabled or coalesce(s.usage_bytes, 0) >= 50000000000
+    where not c.revoked and (not s.enabled or coalesce(s.usage_bytes, 0) >= public.turn_limit_bytes()
       or s.checked_at < now() - interval '15 minutes'));
 end $$;
 
@@ -608,8 +612,8 @@ language sql set search_path = public as $$
   update public.turn_credentials set revoked = true where username = p_username
 $$;
 
-revoke execute on function public.turn_open(), public.turn_reserve(text), public.turn_store(text, timestamptz), public.turn_report(bigint), public.turn_revoked(text) from public, anon, authenticated;
-grant execute on function public.turn_open(), public.turn_reserve(text), public.turn_store(text, timestamptz), public.turn_report(bigint), public.turn_revoked(text) to service_role;
+revoke execute on function public.turn_limit_bytes(), public.turn_open(), public.turn_reserve(text), public.turn_store(text, timestamptz), public.turn_report(bigint), public.turn_revoked(text) from public, anon, authenticated;
+grant execute on function public.turn_limit_bytes(), public.turn_open(), public.turn_reserve(text), public.turn_store(text, timestamptz), public.turn_report(bigint), public.turn_revoked(text) to service_role;
 
 -- Verbrauch jede Minute prüfen (dieselben Vault-Einträge wie ga-ranked-sweep)
 select cron.schedule('ga-turn-sweep', '* * * * *', $cron$
@@ -644,5 +648,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select '7035263547a7'::text $$;
+language sql immutable set search_path = '' as $$ select '381414602e98'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;

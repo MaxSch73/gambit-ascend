@@ -187,7 +187,11 @@
     if (opts.initial && r.kind === 'home') return;
     if (r.kind === 'replay') {
       const rep = readReplay(r.hash);
-      closeNet();
+      // Aus einem Raum (Lobby oder beendete Partie) ganz heraus, sonst bliebe er ohne Netz stehen
+      if (app.room) {
+        leave();
+        history.replaceState(null, '', urlOf(r));
+      } else closeNet();
       if (typeof rep !== 'string') return openReplay(rep);
       app.game = null;
       app.screen = 'home';

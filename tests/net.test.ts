@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newGame, play, sanitizeLoadout, type Action, type Loadout } from '../src/core/chess.ts';
 import { connect, newRoomCode, parseRoom } from '../src/net.ts';
 import { base64UrlDecode, base64UrlEncode } from '../src/lib/replay.ts';
-import { checkTakeover, decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, HANDOVER_TTL_MS, makeReplayGuard, makeTakeover, TAKEOVER_SKEW_MS } from '../src/lib/handover.ts';
+import { checkTakeover, decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, HANDOVER_TTL_MS, makeReplayGuard, makeTakeover, ownStandsFirst, TAKEOVER_SKEW_MS } from '../src/lib/handover.ts';
 import {
   applyCatchup,
   checkSeatProof,
@@ -529,6 +529,18 @@ await test('Übergabe-Link: Kodieren und Dekodieren gibt Raum, Sitz und geprüft
   }
   const h = decodeHandover(encodeHandover(rec, 'ab23cd', true, NOW), NOW);
   assert.ok(h.ok && h.host);
+});
+
+await test('Übergabe-Link: ein längerer eigener Stand geht vor, bei gleichem Stand aber nicht vor Angebot oder Zusage', () => {
+  const rec = hoRec();
+  const shorter = { ...rec, actions: rec.actions.slice(0, 1) };
+  assert.equal(ownStandsFirst(rec, rec), true);
+  assert.equal(ownStandsFirst(rec, shorter), true);
+  assert.equal(ownStandsFirst(shorter, rec), false);
+  assert.equal(ownStandsFirst(null, rec), false);
+  assert.equal(ownStandsFirst({ ...rec, id: makeNonce() }, rec), false);
+  assert.equal(ownStandsFirst(rec, { ...rec, accepted: 2 }), false);
+  assert.equal(ownStandsFirst(rec, { ...rec, offer: 2 }), false);
 });
 
 await test('Übergabe-Link: manipulierte, abgeschnittene und regelwidrige Links werden abgewiesen', () => {

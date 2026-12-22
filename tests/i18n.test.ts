@@ -405,9 +405,9 @@ test('EN-Texte sind übersetzt (gleich wie DE nur bei Namen und gleichen Wörter
 });
 
 test('Regeltext nennt totes Material und was die 50-Züge-Zählung neu beginnt', () => {
-  assert.match(DICT.de.rulesIntro, /höchstens einem Läufer oder einem Springer ohne Wilden Sprung/);
+  assert.match(DICT.de.rulesIntro, /höchstens einem Läufer oder einem Springer ohne die Evolution „Wilder Sprung“/);
   assert.match(DICT.de.rulesIntro, /nach Bauernzug, Schlagzug oder Held neu.*Champion-Einsatz ohne Schlag/);
-  assert.match(DICT.en.rulesIntro, /at most one Bishop or one Knight without Wild Leap/);
+  assert.match(DICT.en.rulesIntro, /at most one Bishop or one Knight without the Wild Leap Evolution/);
   assert.match(DICT.en.rulesIntro, /restarts after a pawn move, a capture or a Hero.*Champion ability without a capture/);
 });
 
