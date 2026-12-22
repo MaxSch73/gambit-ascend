@@ -533,7 +533,10 @@ const DE = {
   leaderboardTitle: 'Rangliste',
   onlineScore: 'Online-Wertung',
   metaDescription: 'Gambit Ascend: Schach mit Evolutionen, Helden und Champions. Lokal oder online gegeneinander.',
-  leaderboardEmpty: 'Noch keine gewerteten Partien.',
+  leaderboardEmpty: 'Noch erfüllt niemand die Bedingung.',
+  leaderboardRule: (min: number) => `In der Rangliste steht, wer gewertet gegen mindestens ${min} verschiedene Gegner gespielt hat und keine vorläufige Wertung mehr hat. Gelöschte Konten zählen zusammen als ein Gegner.`,
+  leaderboardOwn: (n: number, min: number, provisional: boolean) => (n < min ? `Dein Stand: ${n} von ${min} verschiedenen Gegnern.`
+    : provisional ? 'Du hast genug verschiedene Gegner, deine Wertung ist noch vorläufig.' : 'Du erfüllst die Bedingung.'),
   leaderboardError: 'Die Rangliste konnte nicht geladen werden. Prüfe deine Verbindung.',
   rankedPaused: 'Gewertete Partien und Rangliste werden gerade überarbeitet und kommen zurück.',
   statsTitle: 'Statistik',
@@ -1145,7 +1148,10 @@ const EN: Dict = {
   leaderboardTitle: 'Leaderboard',
   onlineScore: 'Online score',
   metaDescription: 'Gambit Ascend: chess with evolutions, heroes and champions. Play locally or online.',
-  leaderboardEmpty: 'No rated games yet.',
+  leaderboardEmpty: 'Nobody meets this yet.',
+  leaderboardRule: (min: number) => `The leaderboard lists players who have played rated games against at least ${min} different opponents and whose rating is no longer provisional. Deleted accounts count together as one opponent.`,
+  leaderboardOwn: (n: number, min: number, provisional: boolean) => (n < min ? `Your count: ${n} of ${min} different opponents.`
+    : provisional ? 'You have enough different opponents, your rating is still provisional.' : 'You meet this.'),
   leaderboardError: 'The leaderboard could not be loaded. Check your connection.',
   rankedPaused: 'Rated games and the leaderboard are being reworked and will be back.',
   statsTitle: 'Statistics',
