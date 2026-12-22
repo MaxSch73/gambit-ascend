@@ -33,7 +33,7 @@ Eine Fähigkeit darf den eigenen König nie im Schach lassen. Die einzelnen Kart
 ## Technik
 
 - Vite + TypeScript + Svelte 5. Die Spiellogik (`src/core/chess.ts`) ist reines TypeScript ohne DOM und deterministisch.
-- Online über [trystero](https://github.com/dmotz/trystero): WebRTC direkt zwischen den beiden Spielern, vermittelt über öffentliche Nostr-Relays. Es gibt keinen eigenen Server, gehostet wird statisch auf GitHub Pages.
+- Online über [trystero](https://github.com/dmotz/trystero): WebRTC direkt zwischen den beiden Spielern, vermittelt über öffentliche Nostr-Relays. Scheitert die Direktverbindung, leitet ein TURN-Server weiter (`docs/ONLINE.md`, „Weiterleitung“). Es gibt keinen eigenen Server, gehostet wird statisch auf GitHub Pages.
 - Beide Seiten rechnen dieselbe Partie. Übers Netz gehen nur Aktionen (`{ ply, a }`), jede Seite prüft sie mit `play()`, bevor sie sie übernimmt.
 - Jede Seite speichert ihre Partie lokal. Lädt ein Spieler neu oder öffnet den Link wieder, weisen sich beide gegenseitig aus und holen fehlende Züge nach (`resume`, `catchup`). Fremde mit dem Link kommen in eine laufende Partie nicht hinein.
 - Ohne Konto lässt sich eine laufende Partie mit einem Übergabe-Link auf einem anderen Gerät fortsetzen (`#handover=`, Nachricht `takeover`, siehe `src/lib/handover.ts`): Wer ihn öffnet, sitzt am Platz des Spielers; das alte Gerät wird stumm.

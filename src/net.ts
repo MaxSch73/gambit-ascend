@@ -1,4 +1,5 @@
 import type { MessageAction, Room } from 'trystero';
+import { fetchTurn, turnFallback, type IceServer } from './lib/turn.ts';
 
 // Verbindung zum Gegner. Online: trystero (WebRTC, Vermittlung über öffentliche Nostr-Relays, kein eigener Server).
 // Mit ?net=local: BroadcastChannel zwischen Tabs desselben Browsers, zum Entwickeln und Testen.
@@ -45,17 +46,21 @@ function randomId(): string {
   return hex;
 }
 
-export async function connect(room: string): Promise<Net> {
+/** Nur für Tests ersetzbar. */
+export type P2PDeps = { joinRoom?: typeof import('trystero').joinRoom; turn?: () => Promise<IceServer[] | null>; relayWaitMs?: number };
+
+export async function connect(room: string, deps: P2PDeps = {}): Promise<Net> {
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('net') === 'local') {
     return local(room);
   }
-  return p2p(room);
+  return p2p(room, deps);
 }
 
-async function p2p(room: string): Promise<Net> {
+async function p2p(room: string, deps: P2PDeps): Promise<Net> {
   let r: Room;
+  let joinRoom: NonNullable<P2PDeps['joinRoom']>;
   try {
-    const { joinRoom } = await import('trystero');
+    joinRoom = deps.joinRoom ?? (await import('trystero')).joinRoom;
     r = joinRoom(P2P, room);
   } catch (err) {
     const dead: Net = {
@@ -165,6 +170,7 @@ async function p2p(room: string): Promise<Net> {
     leave() {
       if (closed) return;
       closed = true;
+      fallback.stop();
       activePeer = null;
       handlers.clear();
       anyHandlers.clear();
@@ -187,31 +193,54 @@ async function p2p(room: string): Promise<Net> {
     }
   };
 
-  unsubs.push(
-    r.onPeerJoin(({ peerId }) => {
-      if (closed) return;
-      peers.add(peerId);
-      n.onPeer?.();
-      promote();
-    }),
-    r.onPeerLeave(({ peerId }) => {
-      if (closed) return;
-      peers.delete(peerId);
-      blocked.delete(peerId);
-      if (peerId !== activePeer) return;
-      activePeer = null;
-      n.onLeave();
-      promote();
-    }),
-    r.onError((err) => {
+  // Ereignisse und Aktionen an den Raum hängen: beim Beitritt und erneut nach dem Wechsel auf TURN
+  const wire = () => {
+    for (const type of new Set([...handlers.keys(), ...anyHandlers.keys()])) ensureAction(type);
+    unsubs.push(
+      r.onPeerJoin(({ peerId }) => {
+        if (closed) return;
+        peers.add(peerId);
+        fallback.stop();
+        n.onPeer?.();
+        promote();
+      }),
+      r.onPeerLeave(({ peerId }) => {
+        if (closed) return;
+        peers.delete(peerId);
+        blocked.delete(peerId);
+        if (peerId !== activePeer) return;
+        activePeer = null;
+        n.onLeave();
+        promote();
+      }),
+      r.onError((err) => {
+        if (!closed) fallback.error(err);
+      }),
+    );
+    void r.ready.catch((err) => {
       if (!closed) n.onError?.(err);
-    }),
-  );
+    });
+  };
 
-  void r.ready.catch((err) => {
-    if (!closed) n.onError?.(err);
+  const fallback = turnFallback({
+    request: deps.turn ?? fetchTurn,
+    idle: () => !closed && peers.size === 0,
+    report: (err) => n.onError?.(err),
+    waitMs: deps.relayWaitMs,
+    // Nur ein neuer Beitritt nimmt neue ICE-Server an: trystero baut seine Angebote beim Betreten.
+    async rejoin(servers) {
+      for (const unsub of unsubs.splice(0)) {
+        try { unsub(); } catch { /* ignore */ }
+      }
+      actions.clear();
+      await r.leave().catch(() => {});
+      if (closed) return;
+      r = joinRoom({ ...P2P, turnConfig: servers }, room);
+      wire();
+    },
   });
 
+  wire();
   return n;
 }
 

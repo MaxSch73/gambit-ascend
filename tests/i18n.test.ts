@@ -284,7 +284,7 @@ test('detectLang wählt Deutsch für de-Locales/leer und Englisch für internati
 
 test('Alle Netzfehler-Schlüssel sind in DE und EN hinterlegt, ohne Protokollbegriffe', () => {
   const keys: NetErrorKey[] = [
-    'connProblem', 'missingHostCommit', 'hostCommitMismatch',
+    'connProblem', 'relayTrying', 'missingHostCommit', 'hostCommitMismatch',
     'peerCommitMismatch',
     'startUnconfirmed', 'startAborted', 'startTimeout',
     'revealedAborted', 'versionMismatch', 'intruder', 'roomBusy', 'handedOver',
