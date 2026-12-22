@@ -46,6 +46,24 @@
 
   $effect(() => () => clearInterval(tickTimer));
 
+  /** Am Fenster ausgerichtet statt am Knopf: der steht am Handy mittig oder in einer flachen Seitenspalte, die das Menü beschnitte. */
+  function place(pop: HTMLElement) {
+    const at = () => {
+      const b = rootEl!.getBoundingClientRect();
+      const gap = 6, edge = 8;
+      const view = document.documentElement;
+      pop.style.left = `${Math.max(edge, Math.min(b.right - pop.offsetWidth, view.clientWidth - pop.offsetWidth - edge))}px`;
+      pop.style.top = `${Math.max(edge, Math.min(b.top - gap - pop.offsetHeight, view.clientHeight - pop.offsetHeight - edge))}px`;
+    };
+    at();
+    addEventListener('resize', at);
+    addEventListener('scroll', at, true);
+    return () => {
+      removeEventListener('resize', at);
+      removeEventListener('scroll', at, true);
+    };
+  }
+
   function toggleOpen() {
     if (triggerDisabled) return;
     open = !open;
@@ -100,7 +118,7 @@
   </button>
 
   {#if open}
-    <div class="pop" role="dialog" aria-label={tr.emotesLabel}>
+    <div class="pop" role="dialog" aria-label={tr.emotesLabel} {@attach place}>
       <div class="grid">
         {#each EMOTES as e}
           <button
@@ -152,8 +170,8 @@
   .glyph { font-size: var(--fs-13); line-height: 1; color: var(--muted); }
 
   .pop {
-    position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 16;
-    width: min(296px, calc(100vw - 24px));
+    position: fixed; z-index: 35; /* Lage: place(); über der Kopfzeile, weil es im flachen Querformat bis dorthin reicht */
+    width: min(296px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); overflow: auto; box-sizing: border-box;
     padding: 8px; border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--panel); box-shadow: 0 10px 28px rgb(var(--black-rgb) / .48);
     display: grid; gap: 8px;
