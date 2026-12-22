@@ -1,12 +1,8 @@
 // Smoke-Test der Wartezustände: leerer Raum, voller Raum, Warteschlange.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { Browser, BrowserContext, BrowserContextOptions, Locator, Page } from 'playwright';
-import { build, preview } from 'vite';
 import { t } from '../src/lib/i18n.ts';
+import { SUPABASE, USER, returning, withOnlineBuild } from './smoke-online.ts';
 
 // Reduzierte Bewegung: Federt ein Knopf nach dem Klick noch zurück, wiederholt Playwright den nächsten Klick und scrollt dabei selbst.
 const PHONE = { locale: 'de-DE', serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true } as const;
@@ -71,49 +67,30 @@ export async function smokeRoom(base: string, known: (o: BrowserContextOptions) 
   await ctx.close();
 }
 
-/** Die Warteschlange ist pausiert (src/lib/rankedOpen.ts): eigener Build mit offenem Schalter und erfundenem Supabase.
+/** Die Warteschlange ist pausiert (src/lib/rankedOpen.ts): eigener Build mit offenem Schalter.
  *  Derselbe Build dient dem Kontopanel, das es nur mit Supabase gibt. */
 export async function smokeQueue(browser: Browser, watch: (page: Page, name: string) => Page, stepMs: number, at: (what: string) => void) {
   const tr = t('de');
-  const dir = mkdtempSync(join(tmpdir(), 'ga-queue-'));
-  const env = { VITE_SUPABASE_URL: 'https://smoke.supabase.co', VITE_SUPABASE_ANON_KEY: 'smoke' };
-  const before = Object.keys(env).map((k) => [k, process.env[k]] as const);
-  Object.assign(process.env, env);
-  try {
-    at('Build mit offener Warteschlange');
-    let opened = false;
-    await build({
-      logLevel: 'error',
-      build: { outDir: dir, emptyOutDir: true },
-      plugins: [{
-        name: 'ranked-open', enforce: 'pre',
-        transform(code, id) {
-          if (!id.endsWith('/src/lib/rankedOpen.ts')) return;
-          opened = true;
-          return code.replace('= false', '= true');
-        },
-      }],
-    });
+  let opened = false;
+  at('Build mit offener Warteschlange');
+  await withOnlineBuild(async (base) => {
     assert.ok(opened, 'Schalter der Warteschlange nicht gefunden');
-    const server = await preview({ build: { outDir: dir }, preview: { host: '127.0.0.1', port: 0, strictPort: true, open: false }, logLevel: 'warn' });
     const ctx = await browser.newContext(PHONE);
     try {
       ctx.setDefaultTimeout(stepMs);
-      const user = { id: '00000000-0000-4000-8000-000000000001', email: 'smoke@example.com', aud: 'authenticated', role: 'authenticated' };
-      await ctx.addInitScript(`localStorage.setItem('s27:onboarding', '{"v":1,"skipped":true}');
-        localStorage.setItem('sb-smoke-auth-token', JSON.stringify({ access_token: 'a', refresh_token: 'r', token_type: 'bearer', expires_in: 1e9, expires_at: 4e9, user: ${JSON.stringify(user)} }));`);
+      await returning(ctx, true);
       let fail = true;
       let name = 'Smoke', namePending = false;
-      await ctx.route('https://smoke.supabase.co/**', (route) => {
+      await ctx.route(SUPABASE + '/**', (route) => {
         const url = route.request().url();
         if (url.includes('/rpc/join_queue') && fail) return route.fulfill({ status: 500, json: { message: 'x' } });
         if (url.includes('/rpc/name_pending')) return route.fulfill({ json: namePending });
-        if (url.includes('/rest/v1/profiles')) return route.fulfill({ json: { id: user.id, name, rating: 1500, rd: 350, games: 0, wins: 0, draws: 0, losses: 0 } });
+        if (url.includes('/rest/v1/profiles')) return route.fulfill({ json: { id: USER.id, name, rating: 1500, rd: 350, games: 0, wins: 0, draws: 0, losses: 0 } });
         return route.fulfill({ json: null });
       });
       const page = watch(await ctx.newPage(), 'queue');
       await page.clock.install();
-      await page.goto(`http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}/#ranked`);
+      await page.goto(base + '#ranked');
       const search = page.getByRole('button', { name: tr.rankedSearch });
 
       at('Fehler der Warteschlange');
@@ -143,7 +120,7 @@ export async function smokeQueue(browser: Browser, watch: (page: Page, name: str
           at(where);
           const account = watch(await ctx.newPage(), 'account');
           await account.setViewportSize({ width, height });
-          await account.goto(`http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}/`);
+          await account.goto(base);
           const panel = account.locator('.panel[role=dialog]');
           if (!pick) await account.locator('header.top .acct').click(); // die Namenswahl öffnet von selbst
           await panel.getByText(name).first().waitFor();
@@ -164,10 +141,13 @@ export async function smokeQueue(browser: Browser, watch: (page: Page, name: str
       }
     } finally {
       await ctx.close();
-      await server.close();
     }
-  } finally {
-    for (const [k, v] of before) if (v === undefined) delete process.env[k]; else process.env[k] = v;
-    rmSync(dir, { recursive: true, force: true });
-  }
+  }, [{
+    name: 'ranked-open', enforce: 'pre',
+    transform(code, id) {
+      if (!id.endsWith('/src/lib/rankedOpen.ts')) return;
+      opened = true;
+      return code.replace('= false', '= true');
+    },
+  }]);
 }
