@@ -950,4 +950,15 @@ await test('Kartenwahl: lädt eine Seite neu, steht bei beiden, dass sie abgebro
   }
 });
 
+await test('Duplizierter Tab: ein mitkopierter Merker der Kartenwahl meldet keinen Abbruch, wenn die Partie läuft', async () => {
+  const { code, A, B } = await started();
+  writeJson(recKey(code, true), currentRecord(A.v));
+  A.room.close();
+  sessionStorage.setItem(`s27:draft:${code}:h`, '1'); // kopiert, als der erste Tab noch in der Kartenwahl war
+  const copy = await side(code, true, 'Anna', L1);
+  assert.ok(copy.v.game);
+  assert.equal(copy.v.draftAborted, false);
+  copy.room.close(); B.room.close();
+});
+
 console.log(`\n${count} Raum-Szenarien bestanden`);
