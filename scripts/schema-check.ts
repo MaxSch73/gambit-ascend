@@ -77,7 +77,7 @@ async function main(): Promise<number> {
   const wanted = schemaVersion(readFileSync('supabase/schema.sql', 'utf8'));
   if (version !== wanted) {
     const text = `Live-Schema hat einen anderen Stand als supabase/schema.sql: live ${version}, Datei ${wanted}.`;
-    // Im PR nur ein Hinweis: Eingespielt wird nach dem Merge, bis dahin steht das Deploy (CLAUDE.md, „Git und Ablauf“)
+    // Im PR nur ein Hinweis: Eingespielt wird nach dem Merge, bis dahin steht das Deploy (docs/EINSPIELEN.md)
     if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
       console.log(`schema-check ok, nach dem Merge einspielen: ${text}`);
       return 0;
