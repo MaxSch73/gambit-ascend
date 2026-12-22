@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { Locator } from 'playwright';
 import { t } from '../../src/lib/i18n.ts';
-import { base, at, ok, section, known, newContext, watch, square, move, settled } from '../smoke-lib.ts';
+import { at, base, hostWhite, known, move, newContext, ok, section, settled, square, watch } from '../smoke-lib.ts';
 
 // Kleine Handys, hoch und quer: Reaktionen, Ergebnisdialog, Kartenwahl und Zugliste liegen im Bild oder lassen sich scrollen.
 const tr = t('de');
@@ -32,8 +32,7 @@ await section('Reaktionen, Ergebnis und Zugliste auf kleinen Handys', async () =
   await host.waitForURL(/#room=/);
   const guest = watch(await ctx.newPage(), 'dialoge-gast');
   await guest.goto(await host.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue());
-  await host.getByRole('button', { name: 'Weitere Optionen' }).click();
-  await host.getByRole('radio', { name: 'Weiß' }).click();
+  await hostWhite(host);
   await host.getByRole('button', { name: 'Partie starten' }).click();
   await square(host, 'e2').waitFor();
   await square(guest, 'e7').waitFor();

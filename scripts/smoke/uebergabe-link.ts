@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { base, at, ok, section, known, watch, square, boardText, move } from '../smoke-lib.ts';
+import { at, base, boardText, hostWhite, known, move, ok, section, square, watch } from '../smoke-lib.ts';
 
 // Übergabe-Link: Partie in Tab A (Weiß) gegen Tab B, Übergabe von A nach Tab C, Zug von C kommt bei B an, A schweigt
 await section('Übergabe-Link', async () => {
@@ -11,8 +11,7 @@ await section('Übergabe-Link', async () => {
   const link = await a.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
   const b = watch(await ctx.newPage(), 'ho-b');
   await b.goto(link);
-  await a.getByRole('button', { name: 'Weitere Optionen' }).click();
-  await a.getByRole('radio', { name: 'Weiß' }).click();
+  await hostWhite(a);
   const start = a.getByRole('button', { name: 'Partie starten' });
   await a.waitForFunction(() => {
     const x = [...document.querySelectorAll('button')].find((y) => y.textContent?.trim() === 'Partie starten');

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { BrowserContext, BrowserContextOptions, Page } from 'playwright';
 import { formatName, t } from '../../src/lib/i18n.ts';
 import { encodeReplay, REPLAY_HASH_PREFIX } from '../../src/lib/replay.ts';
-import { STEP_MS, base, at, browser, ok, section, known, watch, square, settled, shot } from '../smoke-lib.ts';
+import { at, base, browser, hostWhite, known, ok, section, settled, shot, square, STEP_MS, watch } from '../smoke-lib.ts';
 import { SUPABASE, USER, returning, withOnlineBuild } from '../smoke-online.ts';
 
 // Schmales Fenster, große Browser-Schrift und 400 % Zoom: nichts endet außerhalb des Fensters, das Brett behält seine Größe,
@@ -142,8 +142,7 @@ async function room(ctx: BrowserContext, page: Page, font: number, check: (what:
   await check('Warteraum');
   const guest = await open(ctx, 'raum-gast', font);
   await guest.goto(await page.locator('input[readonly]').first().inputValue());
-  await page.getByRole('button', { name: tr.lobbyMore }).click();
-  await page.getByRole('radio', { name: tr.white, exact: true }).click();
+  await hostWhite(page);
   await check('Warteraum mit Gast');
   await page.getByRole('button', { name: tr.startMatch, exact: true }).click();
   await square(page, 'e2').waitFor();

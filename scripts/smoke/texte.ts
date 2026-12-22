@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { legalActions, newGame, play, type Action, type Loadout } from '../../src/core/chess.ts';
 import { encodeReplay } from '../../src/lib/replay.ts';
-import { base, at, ok, section, known, newContext, watch, square, move, shot } from '../smoke-lib.ts';
+import { at, base, hostWhite, known, move, newContext, ok, section, shot, square, watch } from '../smoke-lib.ts';
 
 const phone = { locale: 'de-DE', serviceWorkers: 'block' as const, viewport: { width: 390, height: 844 } };
 
@@ -54,8 +54,7 @@ await section('Texte: Abwechselnd wählen ohne Namen, Zuschauer und Sieg', async
   const guest = watch(await ctx.newPage(), 'texte-gast');
   await guest.goto(link);
   await host.getByRole('radio', { name: 'Abwechselnd wählen' }).click();
-  await host.getByRole('button', { name: 'Weitere Optionen' }).click();
-  await host.getByRole('radio', { name: 'Weiß' }).click();
+  await hostWhite(host);
   await host.getByRole('button', { name: 'Partie starten' }).click();
   at('Wahl offen');
   await guest.getByText(/^Weiß sperrt eine Karte/).waitFor();

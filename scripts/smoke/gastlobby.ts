@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { loadoutCards } from '../../src/lib/cards.ts';
 import { t } from '../../src/lib/i18n.ts';
 import { ownStorage } from '../smoke-wait.ts';
-import { base, newContext, at, ok, section, known, watch, move } from '../smoke-lib.ts';
+import { at, base, hostWhite, known, move, newContext, ok, section, watch } from '../smoke-lib.ts';
 
 // Eingeladener Neuling: Einführungssatz, Weg zu den Regeln, eigene Karten in der Lobby und vor dem ersten Zug; Wiederkehrende ohne Satz
 await section('Gastlobby für Neue', async () => {
@@ -32,8 +32,7 @@ await section('Gastlobby für Neue', async () => {
   // Spiegelpartie: die Karten stehen erst beim Start fest
   await host.getByRole('radio', { name: 'Spiegelpartie' }).click();
   await lobbyCards.first().waitFor({ state: 'detached' });
-  await host.getByRole('button', { name: 'Weitere Optionen' }).click();
-  await host.getByRole('radio', { name: 'Weiß' }).click();
+  await hostWhite(host);
   const start = host.getByRole('button', { name: 'Partie starten' });
   await start.click();
   at('Karten vor dem ersten Zug');

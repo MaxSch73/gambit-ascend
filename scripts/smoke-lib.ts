@@ -3,6 +3,7 @@ import { chromium, type BrowserContextOptions, type Page } from 'playwright';
 import { preview } from 'vite';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { t } from '../src/lib/i18n.ts';
 
 export const outDir = process.argv.find((a) => a.startsWith('--dist='))?.slice(7) ?? 'dist';
 // Keine Wartezeit ohne Grenze: ein Schritt endet nach STEP_MS, ein Abschnitt (auch Start von Server und Browser) nach SECTION_MS.
@@ -97,6 +98,13 @@ export async function shot(page: Page, name: string) {
 // ein vorher geöffnetes Menü verlöre ihn dabei und schlösse sich wieder
 export const headingFocused = (page: Page) =>
   page.waitForFunction(() => document.activeElement?.matches('main h1'), null, { timeout: 2500 }).catch(() => {});
+
+/** Gastgeber spielt Weiß (Voreinstellung ist Zufall); die Farbwahl liegt unter „Weitere Optionen“. */
+export async function hostWhite(host: Page) {
+  const tr = t('de');
+  await host.getByRole('button', { name: tr.lobbyMore }).click();
+  await host.getByRole('radio', { name: tr.white, exact: true }).click();
+}
 
 export async function move(page: Page, from: string, to: string) {
   await square(page, from).click();
