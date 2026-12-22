@@ -1,6 +1,6 @@
 // Gemeinsamer Zustand der App (ein Objekt, reaktiv durch Svelte 5): Bildschirme, Partie, Online, gewertete Partie.
-// Logik steht in play.svelte.ts (lokal, Bot, Draft), online.svelte.ts mit room.ts (Raum, Commit-Reveal, Wiederaufnahme) und
-// ranked.svelte.ts (Warteschlange, Gerätewechsel) mit rankedLog.ts (Zugprotokoll: signierte Züge); Bildschirme in src/screens/.
+// Logik steht in play.svelte.ts (lokal, Bot, Draft) mit draw.ts (Remis-Angebot), online.svelte.ts mit room.ts (Raum, Commit-Reveal, Wiederaufnahme) und
+// ranked.svelte.ts (Warteschlange mit queue.ts, Gerätewechsel) mit rankedLog.ts (Zugprotokoll: signierte Züge); Bildschirme in src/screens/.
 
 import type { AccountErrorKey } from './accountError';
 import type { AccMode } from './accountForm';
