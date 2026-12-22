@@ -18,9 +18,11 @@ async function onScreen(page: Page, target: Locator, what: string) {
   assert.equal(await page.evaluate(() => scrollY), 0, what + ': Seite musste scrollen');
 }
 
-/** Ein Kontext teilt sich localStorage (nötig für ?net=local): Diese Seite bekommt eigene Schlüssel wie ein eigenes Gerät,
- *  `shared` bleibt gemeinsam. */
-export const ownStorage = (page: Page, prefix: string, shared = '') => page.addInitScript(`for (const f of ['getItem', 'setItem', 'removeItem']) {
+/** Ein Kontext teilt sich localStorage und Web Locks (nötig für ?net=local): Diese Seite bekommt eigene Schlüssel und Sperren
+ *  wie ein eigenes Gerät, `shared` bleibt gemeinsam. */
+export const ownStorage = (page: Page, prefix: string, shared = '') => page.addInitScript(`const lock = LockManager.prototype.request;
+LockManager.prototype.request = function (name, ...a) { return lock.call(this, '${prefix}:' + name, ...a); };
+for (const f of ['getItem', 'setItem', 'removeItem']) {
   const real = Storage.prototype[f];
   Storage.prototype[f] = function (k, ...a) { return real.call(this, this === localStorage && k.startsWith('s27:') && k !== '${shared}' ? '${prefix}:' + k : k, ...a); };
 }`);

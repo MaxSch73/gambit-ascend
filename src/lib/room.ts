@@ -350,6 +350,8 @@ export function createRoom(o: RoomOpts) {
       v.clock = { ...v.clock, ...rec.clock, running: rec.state.result ? false : rec.clock.running, flagged: null, stopped: !!rec.state.result };
     }
     restoreDraw(v, rec);
+    // Bei laufender Partie kann keine Wahl abgebrochen sein: Der Merker stammt dann aus einem duplizierten Tab (#130)
+    if (!rec.state.result) v.draftAborted = false;
     v.peerGone = true;
     if (!rec.state.result) v.disconnectedAt = Date.now();
     v.game = { ...v.game!, awayAt: rec.at || Date.now() };
@@ -750,6 +752,7 @@ export function createRoom(o: RoomOpts) {
     get closed() { return closed; },
     close,
     canSend,
+    supersede,
     hostStart,
     begin,
     finishDraft,
