@@ -14,6 +14,7 @@ import { applyCatchup, checkSeatProof, cleanName, commitLoadout, isToken, makeNo
 import { applyDraftMove, createDraft, draftLoadouts, isDraftComplete, seatColor, type GameFormat } from './modes.ts';
 import { clockStop, isTimeControlId, type TimeControlId } from './clock.ts';
 import { isValidEmoteId } from './emotes.ts';
+import { peerDrawOffer, peerDrawReply, restoreDraw, savedDraw, type DrawPeerPort } from './draw.ts';
 import { readJson, recKey, writeJson, writeSession } from './storage.ts';
 import { connect, type Net } from '../net.ts';
 import type { App, DraftSession } from './session.svelte.ts';
@@ -81,7 +82,7 @@ export function currentRecord(v: Pick<RoomView, 'game' | 'clock' | 'room' | 'dra
   const c = v.clock;
   return {
     id: g.id, key: g.key, start: g.start, actions: g.actions, at: g.awayAt ?? Date.now(), end: g.s.result, format: g.format, tc: g.tc,
-    ...(v.drawOffer === 'outgoing' ? { offer: g.actions.length } : {}),
+    ...savedDraw(v, g.actions.length),
     ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running } } : {}),
   };
 }
@@ -324,8 +325,7 @@ export function createRoom(o: RoomOpts) {
     if (v.clock && rec.clock) {
       v.clock = { ...v.clock, ...rec.clock, running: rec.state.result ? false : rec.clock.running, flagged: null, stopped: !!rec.state.result };
     }
-    // Die Zusage des Gegners kann noch kommen: ohne offenes Angebot würde sie abgelehnt
-    if (rec.offer !== undefined) v.drawOffer = 'outgoing';
+    restoreDraw(v, rec);
     v.peerGone = true;
     if (!rec.state.result) v.disconnectedAt = Date.now();
     v.game = { ...v.game!, awayAt: rec.at || Date.now() };
@@ -703,26 +703,9 @@ export function createRoom(o: RoomOpts) {
       game.remoteFlag(d.c); // nur innerhalb der P2P-Toleranz
     });
 
-    /** Remis-Zustimmung des Gegners für den aktuellen Halbzug (gewertet: nur mit gültiger Signatur). */
-    async function oppDrawOk(g: NonNullable<RoomView['game']>, sig: unknown): Promise<boolean> {
-      return (await ranked.log(g).foreignDraw(g.s, sig)) && v.game === g;
-    }
-
-    connNet.on('draw-offer', async (d) => {
-      const g = v.game;
-      if (closed || !v.peerConnected || !g?.id || g.s.result || !d || d.match !== g.id) return;
-      if (!(await oppDrawOk(g, d.sig))) return;
-      if (v.drawOffer === 'none') v.drawOffer = 'incoming';
-    });
-
-    connNet.on('draw-reply', async (d) => {
-      const g = v.game;
-      if (closed || !v.peerConnected || !g?.id || g.s.result || !d || d.match !== g.id) return;
-      if (v.drawOffer !== 'outgoing') return;
-      if (d.accept === true && !(await oppDrawOk(g, d.sig))) return;
-      v.drawOffer = 'none';
-      if (d.accept === true) game.finish({ winner: null, reason: 'agreement' });
-    });
+    const draw: DrawPeerPort = { view: v, log: ranked.log, finish: game.finish };
+    connNet.on('draw-offer', (d) => { if (!closed && v.peerConnected) void peerDrawOffer(draw, d); });
+    connNet.on('draw-reply', (d) => { if (!closed && v.peerConnected) void peerDrawReply(draw, d); });
 
     connNet.on('emote', (d) => {
       const g = v.game;
