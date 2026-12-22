@@ -189,7 +189,7 @@ await test('Nachgeliefertes geht vor dem Ende an den Empf채nger', async () => {
   assert.equal(done, true);
 });
 
-await test('Takt: sonst alle 20 s; alle 3 s ohne Gegner oder solange Z체ge nur 체ber den Server kommen', async () => {
+await test('Takt: sonst alle 10 s, ohne Gegner alle 3 s', async () => {
   const f = fakeServer();
   let urgent = false;
   const log = createRankedLog({ match: MATCH, color: 'b', priv: B.priv, server: f.server, urgent: () => urgent });
@@ -202,18 +202,34 @@ await test('Takt: sonst alle 20 s; alle 3 s ohne Gegner oder solange Z체ge nur �
   };
   assert.equal(await beats(0), true, 'gleich beim ersten Mal');
   assert.equal(await beats(5000), false);
-  assert.equal(await beats(15_000), true);
+  assert.equal(await beats(5000), true);
   urgent = true;
   assert.equal(await beats(3000), true);
   urgent = false;
   assert.equal(await beats(3000), false);
+});
+
+await test('kam ein Zug nur 체ber den Server, bleibt es beim schnellen Abruf, auch nach dem Neuladen', async () => {
+  const f = fakeServer();
+  let saved: LogState | undefined;
+  const make = () => createRankedLog({ match: MATCH, color: 'b', priv: B.priv, server: f.server, saved, onChange: (st) => (saved = st) });
+  let log = make();
+  const beats = async (ms: number) => {
+    const before = f.log.length;
+    f.wait(ms);
+    log.beat();
+    await settle();
+    return f.log.length > before;
+  };
   f.deliver = [{ ply: 0, kind: 'act', by: 'w', action: e2e4, sig: await signAs(W, 0, 'w', 'act', e2e4) }];
-  assert.equal(await beats(20_000), true);
+  await beats(0);
   f.deliver = [];
-  assert.equal(await beats(3000), true, 'P2P f채llt offenbar aus');
   assert.equal(await log.foreign(after(e2e4, e7e5), g1f3, await signAs(W, 2, 'w', 'act', g1f3)), true);
   await settle();
-  assert.equal(await beats(3000), false, 'P2P geht wieder');
+  assert.equal(await beats(3000), true, 'ein direkt angekommener Zug 채ndert daran nichts');
+  log = make();
+  await beats(0);
+  assert.equal(await beats(3000), true, 'auch nach dem Neuladen');
 });
 
 console.log(`\n${count} Zugprotokoll-Tests bestanden`);

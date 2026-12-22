@@ -163,7 +163,7 @@ export const GRACE_MS = 15_000;
 /** So viel Zustellverzug deckt der Server je Seite über die ganze Partie: Bedenkzeit läuft erst, wenn die Seite den Zug
  *  des Gegners haben konnte, spätestens aber, wenn dieser Puffer aufgebraucht ist. Eine Summe, weil man sonst durch
  *  verspätetes Einreichen fremder Züge je Zug Zeit gewänne. */
-export const DELIVERY_BUFFER_MS = 60_000;
+export const DELIVERY_BUFFER_MS = 30_000;
 /** Ohne Bedenkzeit: so lange darf ein einzelner Zug dauern. */
 export const NO_CLOCK_MOVE_MS = 10 * 60_000;
 /** Wer am Zug ist und so lange kein Lebenszeichen schickt, hat die Partie verlassen. */

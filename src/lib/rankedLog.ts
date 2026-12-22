@@ -22,7 +22,11 @@ export interface RankedServer {
 }
 
 /** Was zum Neuladen gespeichert wird (in app.ranked gespiegelt). */
-export interface LogState { recs: RankedRecord[]; sent: number; done: boolean; keys?: Record<Color, SeatKeys> }
+export interface LogState {
+  recs: RankedRecord[]; sent: number; done: boolean; keys?: Record<Color, SeatKeys>;
+  /** Ein Zug des Gegners kam nur über den Server: bis zum Ende schnell abrufen. */
+  viaServer?: boolean;
+}
 
 export interface RankedLog {
   /** Eigenen Zug signieren, merken, einreichen; die Signatur geht mit `act` an den Gegner. */
@@ -52,7 +56,7 @@ const byOf = (s: State, a: Action): Color => (a.t === 'resign' ? a.c : s.turn);
 const sigOf = (x: unknown) => (typeof x === 'string' ? x : '');
 
 /** Abstand der Abrufe: normal, und wenn auf den Server gewartet wird (Gegner weg, Züge kommen nur darüber, Uhr abgelaufen). */
-const BEAT_MS = 20_000;
+const BEAT_MS = 10_000;
 const URGENT_BEAT_MS = 3000;
 
 export function createRankedLog(o: {
@@ -65,13 +69,12 @@ export function createRankedLog(o: {
   deliver?: (reply: Reply) => Promise<void> | void;
 }): RankedLog {
   const { match, color, server } = o;
-  const st: LogState = { recs: o.saved?.recs ?? [], sent: o.saved?.sent ?? 0, done: o.saved?.done ?? false, keys: o.saved?.keys };
+  const st: LogState = { recs: o.saved?.recs ?? [], sent: o.saved?.sent ?? 0, done: o.saved?.done ?? false, keys: o.saved?.keys, viaServer: o.saved?.viaServer };
   let setupSent: Promise<void> = Promise.resolve();
   let flushing = false;
   let freshAt = -Infinity;
   let serverPly = Infinity; // Stand beim Server: was ab hier liegt, hat er noch nicht angenommen
   let submitAt = -Infinity;
-  let viaServer = false; // Züge des Gegners kamen zuletzt nur über den Server
   const changed = () => o.onChange?.({ ...st, recs: [...st.recs] });
 
   function add(recs: RankedRecord[]) {
@@ -127,7 +130,7 @@ export function createRankedLog(o: {
       serverPly = reply.ply;
       done = reply.status !== 'active';
       const news = reply.records.filter((r) => r.kind === 'act' && !st.recs.some((x) => x.kind === 'act' && x.ply === r.ply && x.by === r.by));
-      if (news.length) viaServer = true;
+      if (news.length) st.viaServer = true;
       if (news.length || done) await o.deliver?.(reply);
       st.done = done;
       changed();
@@ -145,7 +148,6 @@ export function createRankedLog(o: {
     async foreign(s, a, sig) {
       const rec: RankedRecord = { ply: s.ply, kind: 'act', by: byOf(s, a), action: a, sig: sigOf(sig) };
       if (!(await check(rec))) return false;
-      viaServer = false; // kam direkt vom Gegner
       add([rec]);
       return true;
     },
@@ -185,7 +187,7 @@ export function createRankedLog(o: {
     },
     setup(lo) { setupSent = server.reportSetup(match, lo).catch(() => {}); },
     flush,
-    beat() { if (server.now() - submitAt >= (viaServer || o.urgent?.() ? URGENT_BEAT_MS : BEAT_MS)) void flush(); },
+    beat() { if (server.now() - submitAt >= (st.viaServer || o.urgent?.() ? URGENT_BEAT_MS : BEAT_MS)) void flush(); },
     seatKeys,
   };
 }

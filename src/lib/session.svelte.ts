@@ -82,7 +82,7 @@ export const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
  *  die Partie fort und wartet auf den Spielstand. */
 export type RankedState = RankedMatch & {
   key?: { pub: string; priv: JsonWebKey }; keys?: Record<Color, SeatKeys>; resuming?: boolean; gameId?: string;
-  recs?: RankedRecord[]; sent?: number; done?: boolean;
+  recs?: RankedRecord[]; sent?: number; done?: boolean; viaServer?: boolean;
 };
 
 /** Gewertete Partie übersteht Neuladen des Tabs (sessionStorage, nur für denselben Raum). */

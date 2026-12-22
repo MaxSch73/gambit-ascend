@@ -695,6 +695,20 @@ await test('Gewertet, P2P fällt in einer Richtung aus: die Züge kommen über d
   A.room.close(); B.room.close();
 });
 
+await test('Gewertet: scheitert ein Schritt in der Reihe der Züge, laufen die folgenden trotzdem', async () => {
+  const { A, B } = await serverGame();
+  const bad = { get records(): never { throw new Error('kaputt'); }, status: 'active', ply: 0 };
+  const errors = console.error;
+  console.error = () => {}; // der Raum meldet den Fehler, hier ist er gewollt
+  await assert.rejects(A.room.deliver(MATCH, bad));
+  console.error = errors;
+  move(A, mv('e2e4'));
+  await until(() => moves(B) === 1, 'Zug beim Gast');
+  move(B, mv('e7e5'));
+  await until(() => moves(A) === 2, 'Antwort kommt an');
+  A.room.close(); B.room.close();
+});
+
 await test('Gewertet, P2P fällt ganz aus: beide spielen über den Server weiter, kein Abbruch; dann kommt P2P zurück', async () => {
   const { code, A, B } = await serverGame();
   const ids: string[] = []; // Kennungen im lokalen Netz: Weiß, Schwarz

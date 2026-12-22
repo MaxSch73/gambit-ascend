@@ -135,6 +135,12 @@ export function createRoom(o: RoomOpts) {
   let admitTimer: ReturnType<typeof setTimeout> | undefined;
   // Nacheinander abarbeiten: Signaturprüfung ist asynchron, ein Zug darf den nächsten nicht überholen
   let actQueue = Promise.resolve();
+  /** Hinten anstellen. Ein gescheiterter Schritt meldet sich beim Aufrufer, die Reihe läuft weiter. */
+  function queue(step: () => unknown): Promise<void> {
+    const run = actQueue.then(step).then(() => {});
+    actQueue = run.catch((e) => console.error(e));
+    return run;
+  }
 
   // Merker im Tab: Stirbt die Seite während der Kartenwahl (Neuladen), erklärt das die neu geladene
   const draftKey = 's27:draft:' + code + (host ? ':h' : ':g');
@@ -546,7 +552,7 @@ export function createRoom(o: RoomOpts) {
       turnAway(connNet);
     });
 
-    connNet.on('end', (d) => { actQueue = actQueue.then(() => onEnd(d)); });
+    connNet.on('end', (d) => { void queue(() => onEnd(d)); });
     function onEnd(d: any) {
       const g = v.game;
       if (closed || !v.peerConnected || !g?.id || d?.match !== g.id) return;
@@ -594,7 +600,7 @@ export function createRoom(o: RoomOpts) {
       claimSeat(connNet, peerId, seat === (v.isHost ? 'h' : 'g'));
     });
 
-    connNet.on('catchup', (d) => { actQueue = actQueue.then(() => onCatchup(d)); });
+    connNet.on('catchup', (d) => { void queue(() => onCatchup(d)); });
     async function onCatchup(d: any) {
       const g = v.game;
       if (closed || !v.peerConnected || !g?.id || !g.me || !d || d.match !== g.id || d.from !== g.actions.length) return;
@@ -746,7 +752,7 @@ export function createRoom(o: RoomOpts) {
     connNet.on('draft-ban', onDraftStep('ban'));
     connNet.on('draft-pick', onDraftStep('pick'));
 
-    connNet.on('act', (d) => { actQueue = actQueue.then(() => onRemoteAct(d)); });
+    connNet.on('act', (d) => { void queue(() => onRemoteAct(d)); });
     async function onRemoteAct(d: any) {
       const g = v.game;
       if (closed || !v.peerConnected || !g?.id || !g.me) return;
@@ -765,8 +771,8 @@ export function createRoom(o: RoomOpts) {
     });
 
     // In der Reihe der Züge: ein Angebot gilt nur für den Halbzug, auf den es folgt
-    connNet.on('draw-offer', (d) => { actQueue = actQueue.then(async () => { if (!closed && v.peerConnected) await peerDrawOffer(draw, d); }); });
-    connNet.on('draw-reply', (d) => { actQueue = actQueue.then(async () => { if (!closed && v.peerConnected) await peerDrawReply(draw, d); }); });
+    connNet.on('draw-offer', (d) => { void queue(async () => { if (!closed && v.peerConnected) await peerDrawOffer(draw, d); }); });
+    connNet.on('draw-reply', (d) => { void queue(async () => { if (!closed && v.peerConnected) await peerDrawReply(draw, d); }); });
 
     connNet.on('emote', (d) => {
       const g = v.game;
@@ -780,7 +786,7 @@ export function createRoom(o: RoomOpts) {
     ready,
     /** In der Reihe der Züge vom Gegner: Signaturprüfung ist asynchron, nichts darf sich überholen. */
     deliver(match: string, reply: Reply): Promise<void> {
-      return (actQueue = actQueue.then(() => onDelivery(match, reply)));
+      return queue(() => onDelivery(match, reply));
     },
     get closed() { return closed; },
     close,

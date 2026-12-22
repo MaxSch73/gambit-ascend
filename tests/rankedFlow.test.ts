@@ -289,19 +289,23 @@ await test('nimmt die Gegenseite nichts an, läuft ihre Uhr spätestens nach dem
   assert.deepEqual([after!.status, after!.result], ['done', 'b']);
 });
 
+await test('der Zustellpuffer ist 30 s', () => {
+  assert.equal(DELIVERY_BUFFER_MS, 30_000);
+});
+
 await test('der Zustellpuffer gilt je Seite für die ganze Partie', () => {
   const lo = { w: NONE, b: NONE };
-  // Weiß bekommt jeden Zug von Schwarz erst 40 s später und zieht dann sofort
+  // Weiß bekommt jeden Zug von Schwarz erst 20 s später und zieht dann sofort
   const acts = [
     { ply: 0, by: 'w' as const, action: mv('g1f3'), at: 0, gotAt: 0 },
-    { ply: 1, by: 'b' as const, action: mv('g8f6'), at: 0, gotAt: 40_000 },
-    { ply: 2, by: 'w' as const, action: mv('f3g1'), at: 40_000, gotAt: 40_000 },
-    { ply: 3, by: 'b' as const, action: mv('f6g8'), at: 40_000, gotAt: 80_000 },
+    { ply: 1, by: 'b' as const, action: mv('g8f6'), at: 0, gotAt: 20_000 },
+    { ply: 2, by: 'w' as const, action: mv('f3g1'), at: 20_000, gotAt: 20_000 },
+    { ply: 3, by: 'b' as const, action: mv('f6g8'), at: 20_000, gotAt: 40_000 },
   ];
-  // Vom zweiten Verzug sind nur noch 20 s gedeckt, die übrigen 20 s gehen von der Uhr ab
+  // Vom zweiten Verzug sind nur noch 10 s gedeckt, die übrigen 10 s gehen von der Uhr ab
   const verdict = (now: number) => judge({ lo, acts, draws: [], equivocated: null, tc: '3+0', startedAt: 0, now, seen: { w: now, b: now } });
-  assert.equal(verdict(80_000 - 20_000 + LIMIT + GRACE_MS).result, null);
-  assert.equal(verdict(80_000 - 20_000 + LIMIT + GRACE_MS + 1).result, 'b');
+  assert.equal(verdict(30_000 + LIMIT + GRACE_MS).result, null);
+  assert.equal(verdict(30_000 + LIMIT + GRACE_MS + 1).result, 'b');
 });
 
 await test('Supabase: Züge werden seitenweise gelesen, bis alle da sind', async () => {
