@@ -1,4 +1,4 @@
-// Gewertete Partien: Warteschlange, Gerätewechsel, Rangliste; die signierten Züge führt das Zugprotokoll (rankedLog.ts).
+// Gewertete Partien: Warteschlange (Regeln in queue.ts), Gerätewechsel, Rangliste; die signierten Züge führt das Zugprotokoll (rankedLog.ts).
 import { account, joinQueue, leaderboard, leaveQueue, leaveQueueOnExit, loadMatch, matchActs, matchKeys, matchResult, pollQueue, registerKey, reportSetup, runningMatch, submitRanked, switchKey } from './account.svelte';
 import { keyForPly, newKeyPair, ratingChange, signText, verifyText } from '../core/ranked';
 import { createRankedLog, NO_LOG, type RankedLog, type RankedServer } from './rankedLog';
@@ -7,10 +7,10 @@ import { isToken, makeNonce } from './protocol';
 import type { GameFormat } from './modes';
 import type { TimeControlId } from './clock';
 import { writeSession } from './storage';
-import { accountErrorKey } from './accountError';
 import { app } from './session.svelte';
 import { openRoom, hostStart } from './online.svelte';
 import { singleFlight } from './singleFlight';
+import { createQueue } from './queue';
 // ---------- Gewertete Partie: Zugprotokoll (src/lib/rankedLog.ts) ----------
 export const rankedOn = (g: typeof app.game) => !!app.ranked?.key && !app.ranked.done && !!g?.id && g.id === app.ranked.gameId;
 
@@ -57,37 +57,23 @@ export async function watchRatingChange() {
   if (watching === r.id) watching = null;
 }
 
-export async function startQueue() {
-  app.queueErr = null;
-  try {
-    app.queueSince = Date.now();
-    const id = await joinQueue(app.rankTc, app.rankFormat);
-    if (id) await enterRanked(id);
-  } catch (e) {
-    app.queueSince = null;
-    app.queueErr = accountErrorKey(e);
-  }
-}
-
-export async function cancelQueue() {
-  app.queueSince = null;
-  await leaveQueue().catch(() => {});
-}
-
-/** Partie aus der Warteschlange betreten. Läuft je Partie nur einmal gleichzeitig (Takt der Warteschlange, siehe singleFlight.ts). */
-export const enterRanked = singleFlight((id: string) => id, async (id: string) => {
-  const m = await loadMatch(id);
-  if (!m) return;
-  app.queueSince = null;
-  // Signaturschlüssel an die eigene Seite binden. Klappt das nicht, läuft die Partie, wird aber nicht gewertet.
-  const key = await newKeyPair().then(async (k) => (await registerKey(m.id, k.pub), k)).catch(() => undefined);
-  app.ranked = { ...m, key };
-  app.onlineFormat = m.format as GameFormat;
-  app.onlineTc = m.tc as TimeControlId;
-  app.c960 = false; // gewertet nur mit normaler Aufstellung (Server spielt mit newGame ohne 960 nach)
-  // Weiß eröffnet den Raum und startet die Partie automatisch
-  await openRoom(m.room, m.color === 'w');
+/** Warteschlange (queue.ts) mit `app`. */
+const queue = createQueue({
+  view: app,
+  server: { join: joinQueue, poll: pollQueue, leave: leaveQueue, leaveOnExit: leaveQueueOnExit, load: loadMatch },
+  enter: async (m) => {
+    // Signaturschlüssel an die eigene Seite binden. Klappt das nicht, läuft die Partie, wird aber nicht gewertet.
+    const key = await newKeyPair().then(async (k) => (await registerKey(m.id, k.pub), k)).catch(() => undefined);
+    app.ranked = { ...m, key };
+    app.onlineFormat = m.format as GameFormat;
+    app.onlineTc = m.tc as TimeControlId;
+    app.c960 = false; // gewertet nur mit normaler Aufstellung (Server spielt mit newGame ohne 960 nach)
+    // Weiß eröffnet den Raum und startet die Partie automatisch
+    await openRoom(m.room, m.color === 'w');
+  },
 });
+export const startQueue = () => queue.start();
+export const cancelQueue = () => queue.cancel();
 
 // ---------- Gerätewechsel (#34) ----------
 // Neues Gerät: neuen Schlüssel registrieren (gilt ab dem nächsten Halbzug), im Raum per `rtake` beweisen, dass man ihn
@@ -152,20 +138,13 @@ export function initRankedEffects() {
   // Warteschlange: alle 2 s nachsehen, ob ein Gegner gefunden wurde
   $effect(() => {
     if (app.queueSince === null || app.screen !== 'queue') return;
-    const iv = setInterval(async () => {
-      try {
-        const id = await pollQueue();
-        if (id && app.queueSince !== null) await enterRanked(id);
-      } catch {
-        // nächster Versuch in 2 s
-      }
-    }, 2000);
+    const iv = setInterval(() => void queue.poll(), 2000);
     return () => clearInterval(iv);
   });
 
   $effect(() => {
     if (app.queueSince === null) return;
-    const iv = setInterval(() => (app.queueNow = Date.now()), 1000);
+    const iv = setInterval(() => queue.tick(), 1000);
     return () => clearInterval(iv);
   });
 
@@ -193,9 +172,8 @@ export function initRankedEffects() {
 
   // Tab zu während der Suche: sofort aus der Warteschlange
   $effect(() => {
-    const exit = () => { if (app.queueSince !== null) leaveQueueOnExit(); };
-    addEventListener('pagehide', exit);
-    return () => removeEventListener('pagehide', exit);
+    addEventListener('pagehide', queue.exit);
+    return () => removeEventListener('pagehide', queue.exit);
   });
 
   // Gewertete Partie: Gastgeber (Weiß) startet automatisch, sobald der Gegner da ist

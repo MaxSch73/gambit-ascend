@@ -8,7 +8,7 @@
   import { DICT, t } from './lib/i18n';
   import { RANKED_OPEN } from './lib/rankedOpen';
   import { accountErrorKey } from './lib/accountError';
-  import { checkAccountForm, suggestName, NAME_MAX, PW_MIN, type AccField, type AccMode } from './lib/accountForm';
+  import { checkAccountForm, isValidName, suggestName, NAME_MAX, PW_MIN, type AccField, type AccMode } from './lib/accountForm';
   import { app } from './lib/session.svelte';
   import Icon from './lib/Icon.svelte';
 
@@ -26,6 +26,10 @@
   /** Nach erfolgreicher Registrierung ohne Sitzung: Hinweis auf die Bestätigungsmail statt Formular. */
   let sentTo = $state<string | null>(null);
   let newName = $state('');
+  let renameTried = $state(false);
+  // Der unveränderte Name gilt immer: ältere Namen müssen die Regel nicht erfüllen
+  const renameBad = $derived(newName.trim() !== account.profile?.name && !isValidName(newName.trim()));
+  const renameErr = $derived(renameTried && renameBad ? tr.accErrName : null);
   let confirmDelete = $state(false);
   let tried = $state(false);
   let touched = $state<Partial<Record<AccField, boolean>>>({});
@@ -132,6 +136,13 @@
     touched = {};
   }
 
+  function submitRename(e: SubmitEvent) {
+    e.preventDefault();
+    renameTried = true;
+    if (renameBad) { msg = null; return; }
+    void run(() => rename(newName.trim()), tr.accSaved);
+  }
+
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     tried = true;
@@ -176,10 +187,11 @@
       <div><b>{p.games}</b><small>{tr.accGames}</small></div>
       <div><b>{p.wins} / {p.draws} / {p.losses}</b><small>{tr.accWdl}</small></div>
     </div>
-    <form class="row" onsubmit={(e) => { e.preventDefault(); void run(() => rename(newName.trim()), tr.accSaved); }}>
-      <input bind:value={newName} minlength="2" maxlength={NAME_MAX} aria-label={tr.yourName} />
-      <button type="submit" class="ghost" disabled={busy || newName.trim().length < 2}>{tr.accRename}</button>
+    <form class="row" onsubmit={submitRename} novalidate>
+      <input bind:value={newName} maxlength={NAME_MAX} aria-label={tr.yourName} aria-invalid={!!renameErr} aria-describedby="acc-rename-d" />
+      <button type="submit" class="ghost" disabled={busy}>{tr.accRename}</button>
     </form>
+    <small id="acc-rename-d" class:err={!!renameErr}>{renameErr ?? (RANKED_OPEN ? tr.accNameHint : tr.accNameHintPaused)}</small>
     <button type="button" class="ghost" onclick={() => void run(async () => (await signOut(), null))}>{tr.accSignOut}</button>
     <button type="button" class="ghost" disabled={busy} onclick={() => void run(downloadMyData)}>{tr.accExport}</button>
     {#if confirmDelete}

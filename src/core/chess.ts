@@ -36,7 +36,7 @@ export interface State {
   history: string[];
   /** Felder der letzten Aktion, zum Hervorheben. */
   last: number[];
-  /** Halbzüge seit letztem Bauernzug, Schlagzug oder Fähigkeit (50-Züge-Regel). */
+  /** Halbzüge seit letztem Bauernzug, Schlagzug oder Heldeneinsatz (50-Züge-Regel). */
   halfmove: number;
   /** Häufigkeit jeder normalisierten Stellung (dreifache Wiederholung). */
   posCounts: Record<string, number>;
@@ -356,13 +356,19 @@ export function positionKey(s: State, epLegal: boolean): string {
   return `${cells.join(',')}|${s.turn}|${ca}|${epLegal ? s.ep : '-'}|${hu}|${cw},${cb}|${qw},${qb}`;
 }
 
-/** Nur König gegen König ist bei allen Evolutionen garantiert nicht mattsetzbar. */
-function insufficientMaterial(s: State): boolean {
+/** Kann diese Figur, allein mit ihrem König, gegen einen König nie mattsetzen? Der Wilde Sprung macht den Springer mattfähig. */
+export const cannotMate = (s: State, p: Piece) => p.k === 'b' || (p.k === 'n' && s.loadout[p.c].evo !== 'n');
+
+/** Totes Material: König gegen König mit höchstens einer weiteren Figur, die nicht mattsetzen kann. */
+export function insufficientMaterial(s: State): boolean {
+  let lone: Piece | null = null;
   for (let i = 0; i < 64; i++) {
     const p = s.board[i];
-    if (p && p.k !== 'k') return false;
+    if (!p || p.k === 'k') continue;
+    if (lone) return false;
+    lone = p;
   }
-  return true;
+  return !lone || cannotMate(s, lone);
 }
 
 /** Hat diese Figur ihre Evolution freigeschaltet? */
@@ -914,7 +920,9 @@ function step(s: State, a: Exclude<Action, { t: 'resign' }>, shared: boolean): S
   const isEp = a.t === 'move' && moved.k === 'p' && a.to === s.ep && rankOf(a.from) !== rankOf(a.to);
   const target = a.t === 'hero' ? null : s.board[a.to];
   const captured = a.t === 'move' ? (!!target && target.c !== moved.c) || isEp : a.t === 'champ' && !!target;
-  n.halfmove = a.t !== 'move' || moved.k === 'p' || captured ? 0 : (s.halfmove ?? 0) + 1;
+  // Champions sind wiederholbar und zählen ohne Schlag wie ein Zug; Helden gibt es nur einmal.
+  const restarts = a.t === 'hero' || captured || (a.t === 'move' && moved.k === 'p');
+  n.halfmove = restarts ? 0 : (s.halfmove ?? 0) + 1;
   n.last = a.t === 'hero' ? (a.target !== undefined ? [a.from, a.target] : [a.from]) : [a.from, a.to];
   n.turn = other(s.turn);
   n.ply = s.ply + 1;
