@@ -46,7 +46,7 @@ create unique index if not exists profiles_name_ci on public.profiles (lower(nam
 -- Postgres bei jedem Update der Zeile, damit scheiterte bei einem älteren Namen jede Wertungsänderung.
 alter table public.profiles drop constraint if exists profiles_name_ok;
 create or replace function public.check_profile_name() returns trigger
-language plpgsql security definer set search_path = public as $$
+language plpgsql set search_path = public as $$
 begin
   if tg_op = 'UPDATE' then
     if new.name is not distinct from old.name then return new; end if;
@@ -535,5 +535,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select 'e85c1b97ef8d'::text $$;
+language sql immutable set search_path = '' as $$ select '9f1e32105cb9'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;

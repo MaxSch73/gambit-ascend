@@ -201,16 +201,16 @@ await check('Katalogprobe: keine Schreibrechte auf Tabellen in public außer pro
 
 await check('Tabellenrechte: anon und authenticated schreiben nirgends außer im eigenen Namen', async () => {
   for (const role of ['anon', 'authenticated']) {
-    const uid = role === 'anon' ? null : A;
+    const user = role === 'anon' ? null : A;
     for (const [t, col] of [['profiles', 'rating'], ['queue', 'tc'], ['matches', 'tc'], ['match_records', 'sig'], ['daily_counts', 'n']]) {
-      await denied(role, uid, `insert into public.${t} default values`);
-      await denied(role, uid, `update public.${t} set ${col} = ${col}`);
-      await denied(role, uid, `delete from public.${t}`);
-      await denied(role, uid, `truncate public.${t} cascade`);
+      await denied(role, user, `insert into public.${t} default values`);
+      await denied(role, user, `update public.${t} set ${col} = ${col}`);
+      await denied(role, user, `delete from public.${t}`);
+      await denied(role, user, `truncate public.${t} cascade`);
     }
-    await denied(role, uid, 'select * from public.queue');
-    await as(role, uid, 'select * from public.matches');
-    await as(role, uid, 'select * from public.match_records');
+    await denied(role, user, 'select * from public.queue');
+    await as(role, user, 'select * from public.matches');
+    await as(role, user, 'select * from public.match_records');
   }
 });
 
