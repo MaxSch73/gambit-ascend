@@ -21,6 +21,9 @@
   import { watchRatingChange } from '../lib/ranked.svelte';
   import { createHandoverLink } from '../lib/online.svelte';
   import SaveProgress from '../lib/SaveProgress.svelte';
+  import BottomSheet from '../lib/BottomSheet.svelte';
+  import CardGists from '../lib/CardGists.svelte';
+  import { readReturning } from '../lib/onboarding.svelte';
 
   /** Ergebnis bekommt den Fokus, damit Screenreader es ansagen und Tastaturnutzer nicht das Brett durchlaufen. Nach Matt erst nach dem kippenden König (siehe .after-mate). */
   function focusResult(el: HTMLElement) {
@@ -29,6 +32,15 @@
   }
 
   const tr = $derived(t(prefs.lang));
+  // Eingeladene Neulinge sehen ihre Karten vor ihrem ersten Zug: die eigenen, beim Start schon aufgedeckten
+  let introSeen = $state<string>();
+  const introCards = $derived.by(() => {
+    const g = app.game;
+    if (app.screen !== 'game' || !g?.start || !g.me || app.isHost || app.ranked) return null;
+    if (g.id === introSeen || g.s.result || g.actions.length > (g.me === 'w' ? 0 : 1) || readReturning(1)) return null;
+    const cards = loadoutCards(g.s.loadout[g.me], prefs.lang);
+    return cards.length ? cards : null;
+  });
   // Gewertete Partie zu Ende: Wertungsänderung holen, sobald der Server sie verbucht hat
   $effect(() => {
     const g = app.game;
@@ -133,6 +145,11 @@
   onshowresult={app.screen === 'game' && app.hideResult ? () => (app.hideResult = false) : undefined}
   bind:this={app.gameView}
 />
+{#if introCards}
+  <BottomSheet title={tr.yourLoadout} onclose={() => (introSeen = app.game?.id)}>
+    <CardGists cards={introCards} />
+  </BottomSheet>
+{/if}
 {#if app.handoverLink}
   <div class="result handover" role="dialog" aria-label={tr.handoverBtn}>
     <h2>{tr.handoverBtn}</h2>

@@ -5,8 +5,9 @@ import { isVeteran, readGamesStarted } from './progress';
 import { readJson, readText, writeJson } from './storage';
 import { BOT_ELO_KEY } from './session.svelte';
 
-export const readReturning = () =>
-  isReturning({ gamesStarted: readGamesStarted(), veteran: isVeteran(readText(BOT_ELO_KEY, '') !== ''), stored: readJson<unknown>(ONB_KEY, null) });
+/** `running`: schon mitgezählte laufende Partie, die nicht als frühere gilt. */
+export const readReturning = (running = 0) =>
+  isReturning({ gamesStarted: readGamesStarted() - running, veteran: isVeteran(readText(BOT_ELO_KEY, '') !== ''), stored: readJson<unknown>(ONB_KEY, null) });
 
 /** Gesehene Hinweise (Karte eingesetzt), reaktiv. */
 export const hints = $state({ seen: readJson<CardSlot[]>(HINTS_KEY, [], sanitizeSeen) });
