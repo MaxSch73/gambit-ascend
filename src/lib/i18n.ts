@@ -21,7 +21,8 @@ export type NetErrorKey =
   | 'versionMismatch'
   | 'intruder'
   | 'roomBusy'
-  | 'handedOver';
+  | 'handedOver'
+  | 'otherTab';
 
 /** Erkennt die Startsprache: Deutsch für de-Locales oder leer, Englisch für alle anderen. */
 export function detectLang(navLang?: string): Lang {
@@ -653,6 +654,7 @@ const DE = {
   errIntruder: 'Jemand, der nicht zu dieser Partie gehört, wollte beitreten und wurde abgewiesen.',
   errRoomBusy: 'Der Raum ist voll, hier spielen schon zwei. Du kannst zuschauen oder selbst einen Raum erstellen.',
   errHandedOver: 'Partie auf anderem Gerät fortgesetzt. Dieses Gerät sendet nichts mehr.',
+  errOtherTab: 'Diese Partie ist schon in einem anderen Tab offen. Spiel dort weiter. Schließt du ihn, geht es hier weiter.',
   handoverBtn: 'Auf anderem Gerät fortsetzen',
   continueRanked: 'Laufende Partie fortsetzen',
   continueRankedSub: 'Deine gewertete Partie läuft noch. Hier weiterspielen; das andere Gerät hört dann auf.',
@@ -1258,6 +1260,7 @@ const EN: Dict = {
   errIntruder: 'Someone who is not part of this match tried to join and was turned away.',
   errRoomBusy: 'This room is full, two people are already playing here. You can watch or create your own room.',
   errHandedOver: 'Game continued on another device. This device no longer sends anything.',
+  errOtherTab: 'This game is already open in another tab. Keep playing there. If you close it, the game continues here.',
   handoverBtn: 'Continue on another device',
   continueRanked: 'Continue running game',
   continueRankedSub: 'Your rated game is still on. Play on here; the other device stops then.',
@@ -1456,6 +1459,7 @@ export function netErrorText(key: NetErrorKey, lang: Lang): string {
     case 'intruder': return d.errIntruder;
     case 'roomBusy': return d.errRoomBusy;
     case 'handedOver': return d.errHandedOver;
+    case 'otherTab': return d.errOtherTab;
   }
 }
 

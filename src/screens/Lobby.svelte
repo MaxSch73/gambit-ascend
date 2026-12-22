@@ -31,6 +31,15 @@
   }
 </script>
 
+{#if app.netErrorKey === 'otherTab'}
+<section class="pick">
+  <h1 class="sr">{tr.room} {app.room}</h1>
+  <p class="neterr" role="alert">{app.netError}</p>
+  <div class="page-actions">
+    <button type="button" class="btn-ghost" onclick={leave}>{tr.leave}</button>
+  </div>
+</section>
+{:else}
 <section class="pick">
   <h1 class="sr">{tr.room} {app.room}</h1>
   <p class="lobbystate">
@@ -180,6 +189,7 @@
     {/if}
   </div>
 </section>
+{/if}
 
 <style>
   .loadout-h { font: 400 var(--fs-26)/1.2 var(--display); margin: 18px 0 6px; }

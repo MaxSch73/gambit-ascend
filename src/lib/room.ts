@@ -720,6 +720,7 @@ export function createRoom(o: RoomOpts) {
     get closed() { return closed; },
     close,
     canSend,
+    supersede,
     hostStart,
     begin,
     finishDraft,
