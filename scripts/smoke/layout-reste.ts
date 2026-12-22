@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { t } from '../../src/lib/i18n.ts';
+import { leaderboardOwnText, leaderboardRuleText, t } from '../../src/lib/i18n.ts';
 import { SUPABASE, returning, withOnlineBuild } from '../smoke-online.ts';
 import { LEADERBOARD_OPPONENTS } from '../../src/lib/rankedOpen.ts';
 import { STEP_MS, base, browser, at, ok, section, known, watch, square, settled, shot } from '../smoke-lib.ts';
@@ -222,8 +222,8 @@ await section('Rangliste am Handy', () => withOnlineBuild(async (online) => {
     const page = watch(await ctx.newPage(), 'leaderboard-handy');
     await page.goto(online + '#leaderboard');
     await page.locator('.lb tbody tr').first().waitFor();
-    await page.getByText(tr.leaderboardRule(LEADERBOARD_OPPONENTS)).waitFor();
-    await page.getByText(tr.leaderboardOwn(7, LEADERBOARD_OPPONENTS, false)).waitFor();
+    await page.getByText(leaderboardRuleText(LEADERBOARD_OPPONENTS, 'de')).waitFor();
+    await page.getByText(leaderboardOwnText(7, LEADERBOARD_OPPONENTS, false, 'de')).waitFor();
     await settled(page);
     await shot(page, 'rangliste-handy');
     const size = await page.locator('.lb-wrap').evaluate((el) => [el.scrollWidth, el.clientWidth, document.documentElement.scrollWidth, innerWidth]);

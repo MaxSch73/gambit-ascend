@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { isProvisional } from '../core/glicko';
+  import { PROVISIONAL_RD } from '../core/glicko';
   import { account, myOpponentCount } from '../lib/account.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { t } from '../lib/i18n';
+  import { leaderboardOwnText, leaderboardRuleText, t } from '../lib/i18n';
   import { openLeaderboard } from '../lib/ranked.svelte';
   import { LEADERBOARD_OPPONENTS } from '../lib/rankedOpen';
   import { app } from '../lib/session.svelte';
@@ -14,14 +14,14 @@
     opponents = null;
     if (account.userId) void myOpponentCount().then((n) => (opponents = n), () => {});
   });
-  const provisional = $derived(account.profile?.rd !== undefined && isProvisional({ rd: account.profile.rd }));
+  const provisional = $derived((account.profile?.rd ?? 0) > PROVISIONAL_RD);
 </script>
 
 <section class="page">
   <h1>{tr.leaderboardTitle}</h1>
-  <p class="muted">{tr.leaderboardRule(LEADERBOARD_OPPONENTS)}</p>
+  <p class="muted">{leaderboardRuleText(LEADERBOARD_OPPONENTS, prefs.lang)}</p>
   {#if account.userId && opponents !== null}
-    <p class="own">{tr.leaderboardOwn(opponents, LEADERBOARD_OPPONENTS, provisional)}</p>
+    <p class="own">{leaderboardOwnText(opponents, LEADERBOARD_OPPONENTS, provisional, prefs.lang)}</p>
   {/if}
   {#if app.boardError}
     <p class="muted" role="alert">{tr.leaderboardError}</p>
