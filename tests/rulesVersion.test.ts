@@ -62,6 +62,13 @@ test('Replay-Link trägt den Fingerabdruck; nur ein anderer zählt als ältere V
   assert.equal(decodeReplay(bare(short))!.outdated, false, 'Link ohne Fingerabdruck bleibt nutzbar');
 });
 
+test('Weiterteilen behält den Fingerabdruck eines Replays aus anderer Regelversion', () => {
+  const rep = decodeReplay(older(short))!;
+  const again = encodeReplay({ w: rep.w, b: rep.b, actions: rep.actions, h: rep.h });
+  assert.equal(payload(again).h, rep.h);
+  assert.equal(decodeReplay(again)!.outdated, true);
+});
+
 test('Replay-Link: ungültig, aus älterer Version oder ohne Fingerabdruck nicht nachspielbar', () => {
   assert.equal(readReplay('#replay=kaputt'), 'invalid');
   assert.equal(readReplay('#replay='), 'invalid');
@@ -94,6 +101,7 @@ test('404-Seite: eigenständig, zweisprachig, feste Adressen, ohne Skript und oh
   assert.match(html, /lang="de"/);
   assert.match(html, /lang="en"/);
   assert.match(html, /Content-Security-Policy/);
+  assert.doesNotMatch(html, /font(-size)?:[^;}]*\dpx/, 'Schriftgrößen folgen der Browser-Einstellung');
   assert.doesNotMatch(html, /<script/i);
   // falsche Adressen liegen beliebig tief, relative Pfade gingen dort ins Leere
   const urls = [...html.matchAll(/(?:href|src)="([^"]*)"/g)].map((m) => m[1]);

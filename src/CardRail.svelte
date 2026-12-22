@@ -190,6 +190,10 @@
   .tg :global(svg) { transform: rotate(90deg); transition: transform var(--dur-s) var(--ease); }
   .tg[aria-pressed='true'] :global(svg) { transform: rotate(-90deg); }
   .tg:hover { color: var(--ink); background: var(--panel-2); }
+  @media (pointer: coarse) {
+    .tg { position: relative; }
+    .tg::after { content: ''; position: absolute; inset: -8px; } /* Tippfläche 44 px */
+  }
   .none { margin: 0; font-size: var(--fs-14); color: var(--muted); }
 
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; align-content: start; overflow: auto; min-height: 0; }
