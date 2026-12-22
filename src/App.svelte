@@ -54,6 +54,11 @@
   // Pfeiltasten und ein Tab-Stopp für alle Radiogruppen und Tablisten (src/lib/roving.ts)
   $effect(() => installRoving());
 
+  // Neues Google-Konto: einmal nach dem Namen fragen
+  $effect(() => {
+    if (account.namePending) untrack(() => app.openAccount());
+  });
+
   // Angemeldet: Profilname ist der Spielername
   $effect(() => {
     const n = account.profile?.name;

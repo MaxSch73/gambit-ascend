@@ -83,6 +83,10 @@
     <p class="neterr" role="alert">{app.netError}</p>
   {/if}
 
+  {#if app.draftAborted}
+    <p class="neterr" role="alert">{tr.draftAborted}</p>
+  {/if}
+
   {#if app.netErrorKey === 'roomBusy'}
     <div class="wayout"><a class="btn-primary btn-link" href={'#watch=' + app.room}>{tr.waitWatch}</a></div>
   {:else if longAlone || app.noConnection}

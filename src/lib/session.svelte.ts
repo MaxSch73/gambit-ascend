@@ -153,7 +153,7 @@ export class App {
   /** Zuschauer im Raum (Gastgeber zählt selbst, der Gast bekommt die Zahl per `watchers`). */
   watchers = $state(0);
   disconnectedAt = $state<number | null>(null);
-  drawOffer = $state<'none' | 'outgoing' | 'incoming'>('none');
+  drawOffer = $state<'none' | 'outgoing' | 'incoming' | 'accepted'>('none');
   emotesMuted = $state(false);
   reactions = $state<Partial<Record<Color, { text: string; seq: number }>>>({});
 
@@ -165,6 +165,8 @@ export class App {
   peerCommit = $state<string | null>(null);
   peerGone = $state(false);
   starting = $state(false);
+  /** Die Kartenwahl (online) brach ab, weil eine Seite neu geladen oder die Verbindung verloren hat. */
+  draftAborted = $state(false);
   netErrorKey = $state<NetErrorKey | null>(null);
   /** Dieses Gerät wurde per Übergabe-Link abgelöst: stumm, die Partie läuft auf einem anderen Gerät weiter. */
   handedOver = $state(false);
