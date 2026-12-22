@@ -45,10 +45,14 @@ create unique index if not exists profiles_name_ci on public.profiles (lower(nam
 -- gegen Namen, die nach Betreiber aussehen. Bewusst ein Trigger und kein CHECK (auch nicht „not valid“): einen CHECK prüft
 -- Postgres bei jedem Update der Zeile, damit scheiterte bei einem älteren Namen jede Wertungsänderung.
 alter table public.profiles drop constraint if exists profiles_name_ok;
+-- Noch kein eigener Name gewählt (Anmeldung über einen Anbieter, siehe handle_new_user). Privat: nicht im grant select
+-- unten, der Client fragt name_pending(). Jedes Schreiben des Namens erledigt die Frage, auch das unveränderte.
+alter table public.profiles add column if not exists name_pending boolean not null default false;
 create or replace function public.check_profile_name() returns trigger
 language plpgsql set search_path = public as $$
 begin
   if tg_op = 'UPDATE' then
+    new.name_pending := false;
     if new.name is not distinct from old.name then return new; end if;
   end if;
   if char_length(new.name) not between 2 and 20 or new.name !~ '^[A-Za-z0-9]+([_-][A-Za-z0-9]+)*$' then
@@ -64,18 +68,24 @@ drop trigger if exists profiles_name_check on public.profiles;
 create trigger profiles_name_check before insert or update of name on public.profiles
   for each row execute function public.check_profile_name();
 
--- Neues Konto bekommt automatisch ein Profil: Name aus der Registrierung, wenn der Trigger oben ihn annimmt,
--- sonst „Spieler“. Ist er vergeben, kommt ein Kürzel dran. Eine Registrierung scheitert nie am Namen.
+-- Neues Konto bekommt automatisch ein Profil. Registrierung per E-Mail: der dort gewählte Name, wenn der Trigger oben ihn
+-- annimmt, sonst „Spieler“; ist er vergeben, kommt ein Kürzel dran. Jede andere Anmeldung (Google): „Spieler“ mit Kürzel und
+-- offener Namenswahl, denn dort stammt raw_user_meta_data aus dem Profil des Anbieters. Den Anbieter (raw_app_meta_data)
+-- setzt Supabase Auth selbst, Clients können ihn nicht wählen. Eine Registrierung scheitert nie am Namen.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
   base text := trim(coalesce(new.raw_user_meta_data->>'name', new.raw_user_meta_data->>'full_name', ''));
   n text := base;
   i int := 0;
+  by_mail boolean := coalesce(new.raw_app_meta_data->>'provider', '') = 'email';
 begin
+  if not by_mail then
+    base := 'Spieler'; n := base || '-' || left(new.id::text, 4); i := 1;
+  end if;
   loop
     begin
-      insert into public.profiles (id, name) values (new.id, n) on conflict (id) do nothing;
+      insert into public.profiles (id, name, name_pending) values (new.id, n, not by_mail) on conflict (id) do nothing;
       return new;
     exception
       when check_violation then base := 'Spieler'; n := base;
@@ -498,6 +508,14 @@ $$;
 revoke execute on function public.is_admin() from public, anon;
 grant execute on function public.is_admin() to authenticated;
 
+-- Fragt der Client nach dem Anmelden noch nach einem Namen? Nur für das eigene Konto.
+create or replace function public.name_pending() returns boolean
+language sql security definer set search_path = public stable as $$
+  select coalesce((select p.name_pending from public.profiles p where p.id = auth.uid()), false)
+$$;
+revoke execute on function public.name_pending() from public, anon;
+grant execute on function public.name_pending() to authenticated;
+
 -- Zähler der letzten 30 Tage, nur für Admins; alle anderen bekommen einen Fehler.
 create or replace function public.admin_stats() returns table (day date, event text, key text, n bigint)
 language plpgsql security definer set search_path = public stable as $$
@@ -535,5 +553,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select '9f1e32105cb9'::text $$;
+language sql immutable set search_path = '' as $$ select 'c6759ded0beb'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;
