@@ -21,8 +21,20 @@
     <h2>Visiting the site</h2>
     <p>The site is hosted on GitHub Pages (GitHub, Inc.). When you load it, GitHub processes technically necessary data such as your IP address, see <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>. There are no ads, no analytics tools and no cookies.</p>
 
+    <h2>Services and countries</h2>
+    <p>Depending on what you use, your browser connects to these services. Each of them sees your IP address:</p>
+    <ul>
+      <li>GitHub Pages (GitHub, Inc., USA): serves the site.</li>
+      <li>Supabase (Supabase, Inc., USA): anonymous counters, account and rated games. The database is located in the EU (Ireland, hosted by Amazon Web Services).</li>
+      <li>Cloudflare (Cloudflare, Inc., USA): STUN server for online games and Turnstile when you sign in.</li>
+      <li>Nostr relays: connection setup for online games (see below).</li>
+      <li>Google (Google, USA): only if you send me an email, because my mailbox is there.</li>
+    </ul>
+    <p>Data can therefore reach the USA and other countries outside the EU.</p>
+
     <h2>Storage in your browser</h2>
-    <p>Settings and progress (language, campaign, puzzles, bot rating, achievements, introduction progress, last chosen opponent, unfinished games) are kept in your browser's local storage and never leave it. They only make the game work and remember where you are. You can delete them at any time in your browser settings.</p>
+    <p>Settings and progress (language, player name, chosen cards, campaign, puzzles, bot rating, achievements, introduction progress, last chosen opponent, unfinished games including the key for reconnecting) are kept in your browser's storage. They only make the game work and remember where you are. In online games your player name, your cards and the course of the game go from there to your opponent and spectators; everything else stays on your device. The browser also keeps the game files so that the site starts without a network.</p>
+    <p>If you sign in, the sign-in session is kept in local storage too (entries starting with "sb-": access tokens, email address and account ID) until you sign out. With it, the site connects to Supabase as soon as you open it. During a rated game, the tab's session storage also holds your private signing key. You can delete all of this at any time in your browser settings.</p>
 
     <h2>Anonymous counters</h2>
     <p>So that I can see whether the game is used and where it breaks, the site counts a few events: game started, finished or abandoned (with mode and format, such as "against the bot, free choice") and errors in the browser (only the rough type of error, without addresses, names or numbers). For each day and event only a number is stored, for example "12 December, game started, online, 8". There is no identifier, no cookie and nothing written to browser storage; individual visits cannot be told apart.</p>
@@ -30,16 +42,19 @@
     <p>Measuring whether someone returns is currently switched off.</p>
 
     <h2>Online games without an account</h2>
-    <p>Online games connect both browsers directly (WebRTC). Your opponent technically sees your IP address, just as you see theirs; the same applies to spectators. To set up the connection, the browsers exchange encrypted messages through public Nostr relays and ask a Cloudflare STUN server for their own public address. No server stores the game. The link "Continue on another device" contains your seat in the game; it is not stored anywhere and only passed on by you.</p>
+    <p>Online games connect both browsers directly (WebRTC). Your opponent technically sees your IP address, just as you see theirs; the same applies to spectators. To set up the connection, the browsers ask the Cloudflare STUN server (stun.cloudflare.com) for their own public address and exchange encrypted messages through public Nostr relays: relay.guggero.org, relay.masize.com, nostr.liberty.fans, nostr.sathoarder.com and yabu.me. These relays see your IP address, the time and an identifier derived from the room, but not the content of the messages. They are run by third parties, some outside the EU; what they log and for how long is up to their operators. No server stores the game. The link "Continue on another device" contains your seat in the game; it is not stored anywhere and only passed on by you.</p>
 
     <h2>Account and rated games (optional)</h2>
-    <p>If you create an account, the service Supabase stores your data: email address, password (only as a hash), display name, online rating, game statistics, your games with result and rating change, and the signed moves of rated games. Display name and rating are visible to everyone in the leaderboard. At sign-up and sign-in, Cloudflare Turnstile checks that you are not a bot. The legal basis is providing the account you ask for (Art. 6(1)(b) GDPR).</p>
+    <p>Rated games and the leaderboard may be switched off at times; what this page says about them applies whenever they are offered, and to data already stored.</p>
+    <p>If you create an account, the service Supabase stores your data: email address, password (only as a hash), sign-in times, display name, online rating and game statistics. For every rated game it adds result and rating change, the chosen cards, the public signing keys, the signed moves and timestamps; while you are looking for an opponent also time control, format and rating. Supabase also technically logs the IP address of requests. Account emails, for example to confirm your address or set a new password, are sent by Supabase.</p>
+    <p><strong>Publicly readable</strong> is every profile, even without a single game and regardless of the leaderboard: display name, rating with its calculation values, number of games, wins, draws and losses, time of sign-up and an internal ID. Email address and password are not included. Your opponent in a rated game can also read that game's data, meaning moves, cards and public keys.</p>
+    <p>At sign-up, sign-in and password reset, Cloudflare Turnstile checks that you are not a bot. The legal basis is providing the account you ask for (Art. 6(1)(b) GDPR).</p>
 
     <h2>How long data stays</h2>
     <ul>
       <li>Signed moves of finished rated games: 30 days after the game ends, then deleted automatically.</li>
       <li>Abandoned or disputed games: 30 days after they end, then deleted with their moves.</li>
-      <li>Result, rating and rating change of finished games, and your profile: as long as your account exists.</li>
+      <li>Result, rating, rating change, cards and public keys of finished games, and your profile: as long as your account exists.</li>
       <li>After you delete your account, finished games stay for your opponent's rating, but without any link to you.</li>
       <li>Anonymous daily numbers: no time limit (not personal data).</li>
     </ul>

@@ -30,6 +30,8 @@ export interface Net {
 // Alter Projektname bleibt absichtlich: eine neue ID trennt Räume von älteren Builds.
 const APP_ID = 'schach-2027';
 const ROOM_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
+// Ohne eigene Liste fragt trystero auch STUN-Server von Google. Wer hier etwas ändert, ändert auch die Datenschutztexte.
+const P2P = { appId: APP_ID, rtcConfig: { iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] } };
 
 /** Nur reines JSON aufs Netz (Svelte-Zustand ist ein Proxy). */
 const plain = (x: unknown) => JSON.parse(JSON.stringify(x ?? null));
@@ -52,7 +54,7 @@ async function p2p(room: string): Promise<Net> {
   let r: Room;
   try {
     const { joinRoom } = await import('trystero');
-    r = joinRoom({ appId: APP_ID }, room);
+    r = joinRoom(P2P, room);
   } catch (err) {
     const dead: Net = {
       kind: 'p2p',
@@ -372,7 +374,7 @@ export async function connectCast(room: string): Promise<Cast> {
   let r: Room;
   try {
     const { joinRoom } = await import('trystero');
-    r = joinRoom({ appId: APP_ID }, id);
+    r = joinRoom(P2P, id);
   } catch {
     return { send: () => {}, on: () => {}, onCount: () => {}, get count() { return 0; }, leave: () => {} };
   }
