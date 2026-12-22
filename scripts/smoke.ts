@@ -197,6 +197,8 @@ try {
     const start = page.getByRole('button', { name: 'Partie starten' });
     await start.waitFor();
     await settled(page);
+    // Ausgeliefert wird Englisch (index.html), bei deutscher Oberfläche stellt die App die Seitensprache um
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'de', 'Seitensprache bei deutscher Oberfläche');
     at('Startseite geladen, Sichtbarkeit');
     for (const [what, loc] of [
       ['Bot-Wahl', page.getByRole('radio', { name: /Kasimir/ })],
