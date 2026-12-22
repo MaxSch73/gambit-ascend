@@ -9,6 +9,7 @@
 import { chromium, type Page } from 'playwright';
 import { preview } from 'vite';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { PIECE_SETS } from '../src/lib/looks.ts';
 
 const outDir = process.argv[2] ?? 'docs/measure/wqhd';
 mkdirSync(outDir, { recursive: true });
@@ -84,7 +85,7 @@ async function snapped(p: Page, name: string) {
 }
 
 const rows: Record<string, unknown>[] = [];
-for (const set of ['merida', 'chessnut', 'cburnett', 'fantasy', 'rhosgfx'] as const) {
+for (const { id: set } of PIECE_SETS) {
   for (const dpr of [1, 1.25, 1.5]) {
     const ctx = await browser.newContext({
       viewport: { width: Math.round(2560 / dpr), height: Math.round(1440 / dpr) },

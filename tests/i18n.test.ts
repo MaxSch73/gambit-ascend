@@ -15,8 +15,9 @@ import {
   evoCopy, forfeitCountdownText, formatDesc, formatName, formatNotation, formatResultReason,
   heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, presetName,
   puzzleProgressText, slotChampRuleText, themeName, timeControlName, watchersText,
-  type Lang, type NetErrorKey, type PresetId, type ThemeId,
+  type Lang, type NetErrorKey, type PresetId,
 } from '../src/lib/i18n.ts';
+import { THEMES } from '../src/lib/looks.ts';
 import { abilityHint, parseNotation } from '../src/lib/ui.ts';
 import type { GameFormat } from '../src/lib/modes.ts';
 import type { TimeControlId } from '../src/lib/clock.ts';
@@ -53,7 +54,7 @@ test('DE und EN Wörterbücher haben identische, nicht-leere Schlüssel', () => 
   }
 });
 
-test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert und spiegeln die GM-Regeln', () => {
+test('Alle 10 Karten, 6 Figuren, alle Bretter und 4 Vorlagen sind lokalisiert und spiegeln die GM-Regeln', () => {
   const kinds: Kind[] = ['p', 'n', 'b', 'r', 'q', 'k'];
   const expectedEnPieces: Record<Kind, string> = {
     p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King',
@@ -118,9 +119,10 @@ test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert und sp
   assert.match(slotChampRuleText(firstMove, 'de'), /9\. Zug/);
   assert.match(slotChampRuleText(firstMove, 'en'), /move 9/);
 
-  for (const id of ['walnut', 'slate', 'tournament'] as ThemeId[]) {
+  for (const id of THEMES) {
     assert.ok(themeName(id, 'de').length > 0);
     assert.ok(themeName(id, 'en').length > 0);
+    assert.notEqual(themeName(id, 'en'), themeName(id, 'de'), id);
   }
   assert.equal(themeName('walnut', 'en'), 'Walnut');
   assert.equal(themeName('slate', 'en'), 'Slate');

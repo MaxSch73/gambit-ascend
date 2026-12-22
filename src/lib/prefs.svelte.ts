@@ -1,24 +1,7 @@
 // Einstellungen pro Gerät. localStorage kann fehlen (privates Fenster), dann gelten die Vorgaben.
-import { detectLang, type Lang, type ThemeId } from './i18n';
+import { detectLang, type Lang } from './i18n';
+import { PIECE_SETS, THEMES, type PieceSet, type ThemeId } from './looks';
 import { readText, writeText } from './storage';
-
-export type BoardTheme = ThemeId;
-export const THEMES: { id: BoardTheme; name: string }[] = [
-  { id: 'walnut', name: 'Nussbaum' },
-  { id: 'slate', name: 'Schiefer' },
-  { id: 'tournament', name: 'Turnier' },
-  { id: 'sea', name: 'Meer' },
-];
-
-// Figuren-Sets, unabhängig vom Brett-Theme wählbar (Vorgabe: Merida). Welche Sets und Bretter erst ein Erfolg freischaltet: rewards.ts.
-export type PieceSet = 'merida' | 'chessnut' | 'cburnett' | 'fantasy' | 'rhosgfx';
-export const PIECE_SETS: { id: PieceSet; name: string }[] = [
-  { id: 'merida', name: 'Merida' },
-  { id: 'chessnut', name: 'Chessnut' },
-  { id: 'cburnett', name: 'Cburnett' },
-  { id: 'fantasy', name: 'Fantasy' },
-  { id: 'rhosgfx', name: 'RhosGFX' },
-];
 
 const storedTheme = readText('s27:board', '');
 const storedPieces = readText('s27:pieces', '');
@@ -29,7 +12,7 @@ const initialLang: Lang =
     : detectLang(typeof navigator !== 'undefined' ? navigator.language : undefined);
 
 export const prefs = $state({
-  board: (THEMES.some((t) => t.id === storedTheme) ? storedTheme : 'walnut') as BoardTheme,
+  board: (THEMES.some((t) => t === storedTheme) ? storedTheme : 'walnut') as ThemeId,
   sound: readText('s27:sound', 'on') !== 'off',
   motion: readText('s27:motion', 'on') !== 'off',
   /** Kurzes Vibrieren bei Schlag und Schach (nur Geräte mit navigator.vibrate). */
@@ -46,7 +29,7 @@ export const prefs = $state({
   pieces: (PIECE_SETS.some((p) => p.id === storedPieces) ? storedPieces : 'merida') as PieceSet,
 });
 
-export function setBoard(t: BoardTheme) { prefs.board = t; writeText('s27:board', t); }
+export function setBoard(t: ThemeId) { prefs.board = t; writeText('s27:board', t); }
 export const pieceSet = (): PieceSet => prefs.pieces;
 export function setPieces(p: PieceSet) { prefs.pieces = p; writeText('s27:pieces', p); }
 export function toggleSound() { prefs.sound = !prefs.sound; writeText('s27:sound', prefs.sound ? 'on' : 'off'); }

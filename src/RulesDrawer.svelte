@@ -7,7 +7,8 @@
   import { pieceUrl } from './lib/pieces';
   import { readAch } from './lib/achievements';
   import { isUnlocked } from './lib/rewards';
-  import { prefs, THEMES, PIECE_SETS, pieceSet, setPieces, setBoard, setLang, toggleMotion, toggleSound, toggleVibrate, toggleFigurines } from './lib/prefs.svelte';
+  import { PIECE_SETS, THEMES } from './lib/looks';
+  import { prefs, pieceSet, setPieces, setBoard, setLang, toggleMotion, toggleSound, toggleVibrate, toggleFigurines } from './lib/prefs.svelte';
   const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
   import { formatDesc, formatName, glossaryTerms, rulesChampDescText, t, themeName } from './lib/i18n';
   import { FORMATS } from './lib/modes';
@@ -157,7 +158,7 @@
     <div class="set">
       <span>{tr.settingBoard}</span>
       <div class="seg" role="group" aria-label={tr.settingBoard}>
-        {#each THEMES.filter((e) => isUnlocked(e.id, ach)) as th}<button type="button" class:on={prefs.board === th.id} aria-pressed={prefs.board === th.id} onclick={() => setBoard(th.id)}><i class="sw" data-board={th.id}></i>{themeName(th.id, prefs.lang)}</button>{/each}
+        {#each THEMES.filter((e) => isUnlocked(e, ach)) as th}<button type="button" class:on={prefs.board === th} aria-pressed={prefs.board === th} onclick={() => setBoard(th)}><i class="sw" data-board={th}></i>{themeName(th, prefs.lang)}</button>{/each}
       </div>
     </div>
     <div class="set">
