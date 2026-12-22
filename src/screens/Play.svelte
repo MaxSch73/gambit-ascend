@@ -5,7 +5,7 @@
   import Game, { type ClockView, type DrawControl, type EmoteControl } from '../Game.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import FeedbackLink from '../lib/FeedbackLink.svelte';
-  import { achCopy, botLevelName, champCopy, evoCopy, formatName, formatResultReason, heroCopy, t, timeControlName, winsText } from '../lib/i18n';
+  import { achCopy, botLevelName, botStrength, champCopy, evoCopy, formatName, formatResultReason, heroCopy, t, timeControlName, winsText } from '../lib/i18n';
   import { abandonRemaining, clockRemaining } from '../lib/clock';
   import { botById } from '../lib/bots';
   import { newGame, other, replayStates } from '../core/chess';
@@ -198,14 +198,14 @@
       </ul>
       <button type="button" class="btn-primary result-main" onclick={() => restart(false, first.next.id)}>
         <b>{tr.firstEndAgain}</b>
-        <small>{tr.againRematchVs} {first.next.name} ({first.next.elo})</small>
+        <small>{tr.againRematchVs} {first.next.name} ({botStrength(first.next, prefs.lang)})</small>
       </button>
       <button type="button" id="first-next" class="btn-ghost result-second" onclick={() => startCampaign(0)}>{tr.firstEndNext}</button>
       <p class="first-alt"><a href="#puzzles/tutorial">{tr.firstEndCourse}</a></p>
     {:else if canRestart}
       <button type="button" class="btn-primary result-main" disabled={busy} onclick={() => restart(false)}>
         <b>{app.starting ? tr.starting : app.game.campaign !== undefined ? (app.game.s.result.winner !== app.game.me ? tr.campaignRetry : app.game.campaign + 1 < CHAPTERS.length ? tr.campaignNext : tr.campaignFinish) : tr.newGame}</b>
-        <small>{[formatName(app.game.format, prefs.lang), timeControlName(app.game.tc, prefs.lang), app.game.bot ? (app.game.bot.id ? `${botById(app.game.bot.id).name} (${botById(app.game.bot.id).elo})` : `Bot ${botLevelName(app.game.bot.level, prefs.lang)}`) : null].filter(Boolean).join(' · ')}</small>
+        <small>{[formatName(app.game.format, prefs.lang), timeControlName(app.game.tc, prefs.lang), app.game.bot ? (app.game.bot.id ? `${botById(app.game.bot.id).name} (${botStrength(botById(app.game.bot.id), prefs.lang)})` : `Bot ${botLevelName(app.game.bot.level, prefs.lang)}`) : null].filter(Boolean).join(' · ')}</small>
       </button>
     {:else}
       <p class="muted">{tr.hostCanRematch}</p>

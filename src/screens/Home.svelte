@@ -8,7 +8,7 @@
   import BotPortrait from '../lib/BotPortrait.svelte';
   import { rankedShown } from '../lib/account.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { formatName, t, timeControlName } from '../lib/i18n';
+  import { botStrength, formatName, t, timeControlName } from '../lib/i18n';
   import { CARD_SLOTS, cardName, slotIcon, type CardSlot } from '../lib/cards';
   import type { Kind } from '../core/chess';
   import { BOTS, botById } from '../lib/bots';
@@ -102,11 +102,12 @@
           <button type="button" class="bot" style="--i:{i}" role="radio" aria-checked={app.botId === b.id} onclick={() => (app.botId = b.id)}>
             <BotPortrait bot={b} size={44} />
             <span class="nm">{b.name}</span>
-            <span class="elo">{b.elo}</span>
+            <span class="elo">{botStrength(b, prefs.lang)}</span>
           </button>
         {/each}
       </div>
       <p class="style">{botById(app.botId).style[prefs.lang]}</p>
+      <p class="scale">{tr.botScaleNote}</p>
 
       <div class="loadout" role="group" aria-labelledby="home-cards">
         <div class="lhead">
@@ -198,14 +199,15 @@
   .bots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 auto 8px; max-width: 860px; }
   .two .bots { grid-template-columns: repeat(3, 1fr); max-width: 520px; }
   .bot {
-    display: grid; justify-items: center; gap: 2px; padding: 10px 6px 8px; border-radius: var(--r-l); background: var(--panel); color: var(--ink);
+    min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 10px 6px 8px; border-radius: var(--r-l); background: var(--panel); color: var(--ink);
     border: 2px solid transparent; position: relative; cursor: pointer; min-height: 44px; transition: background-color var(--dur-m) var(--ease), border-color var(--dur-m) var(--ease), transform var(--dur-m) var(--ease);
   }
   .bot:hover { background: var(--panel-2); }
   .bot[aria-checked='true'] { border-color: var(--evo); background: var(--panel-2); }
   .nm { font-weight: 700; }
   .elo { font: 500 var(--fs-12) var(--mono); color: var(--muted); }
-  .style { color: var(--muted); font-size: var(--fs-14); margin: 0 0 18px; min-height: 1.4em; }
+  .style { color: var(--muted); font-size: var(--fs-14); margin: 0; min-height: 1.4em; }
+  .scale { color: var(--muted); font-size: var(--fs-12); margin: 0 0 18px; }
   /* Deine Karten: drei Plätze in den Mechanik-Farben, direkt über dem Start */
   .lbl { font: 600 var(--fs-13) var(--ui); color: var(--muted); margin: 0; }
   .loadout { max-width: 520px; margin: 0 auto 18px; text-align: left; }
@@ -325,7 +327,8 @@
     h1 { font-size: var(--fs-22); margin: 2px auto 10px; }
     .h2 { font-size: var(--fs-18); margin-bottom: 8px; }
     .bots { grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .style { margin-bottom: 10px; font-size: var(--fs-13); }
+    .style { font-size: var(--fs-13); }
+    .scale { margin-bottom: 10px; }
     .startrow { flex-direction: column; gap: 10px; }
     .time { width: 100%; flex-direction: column; align-items: stretch; gap: 4px; }
     .time div { gap: 4px; justify-content: space-between; }
@@ -338,10 +341,18 @@
   }
   /* Niedrige Bildschirme: kompakte Bot-Kacheln, damit der Start ohne Scrollen sichtbar bleibt */
   @media (max-height: 699px) {
-    .bot { grid-template-columns: auto 1fr; justify-items: start; align-items: center; column-gap: 8px; padding: 6px 8px; }
-    .bot :global(svg), .bot :global(img) { grid-row: 1 / 3; width: 32px; height: 32px; }
-    .bot .nm, .bot .elo { text-align: left; }
-    .style { margin-bottom: 6px; min-height: 0; }
+    .bot { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; column-gap: 6px; padding: 6px 4px; }
+    .bot :global(svg), .bot :global(img) { width: 32px; height: 32px; }
+    .bot .nm { text-align: left; }
+    /* Stufe und Zahl brauchen die ganze Kachelbreite */
+    .bot .elo { grid-column: 1 / -1; justify-self: center; text-align: center; }
+    @media (max-width: 360px) {
+      .bot { column-gap: 4px; }
+      .bot :global(svg), .bot :global(img) { width: 28px; height: 28px; }
+      .bot .nm { font-size: var(--fs-13); }
+    }
+    .style { min-height: 0; }
+    .scale { margin-bottom: 6px; }
     h1 { margin: 0 auto 6px; }
     .btn { padding-block: 10px; }
   }

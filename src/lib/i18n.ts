@@ -1,6 +1,7 @@
 // Vollständige, reine Lokalisierung (DE / EN) ohne DOM-Abhängigkeiten.
 import type { AchId } from './achievements';
 import type { Color, GameResult, Kind, Loadout, ResultReason } from '../core/chess.ts';
+import { BULWARK_TURNS, CAMEL_LEAP, EMPRESS_LIMIT_TURNS, MONARCH_RANGE, PETRIFY_TURNS, SHIELD_ALLY_TURNS, SHIELD_SELF_TURNS } from '../core/chess.ts';
 import type { BotLevel, KeyMoment } from './bot.ts';
 import type { GameFormat } from './modes.ts';
 import type { TimeControlId } from './clock.ts';
@@ -39,16 +40,21 @@ const PIECE_NAMES: Record<Lang, Record<Kind, string>> = {
   en: { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' },
 };
 
+// Zahlen in den Kartenregeln kommen aus den Kartenwerten in chess.ts.
+const deFoes = (n: number) => (n === 1 ? '1 gegnerischen Zug' : `${n} gegnerische Züge`);
+const enFoes = (n: number) => (n === 1 ? '1 enemy turn' : `${n} enemy turns`);
+const LEAP = CAMEL_LEAP.join('+');
+
 const EVO_COPY: Record<Lang, Partial<Record<Kind, { name: string; text: string }>>> = {
   de: {
     p: { name: 'Veteran', text: 'Darf einmal pro Ladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).' },
-    n: { name: 'Wilder Sprung', text: 'Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).' },
+    n: { name: 'Wilder Sprung', text: `Springt zusätzlich ${LEAP} Felder weit (Kamel-Sprung).` },
     b: { name: 'Farbwechsler', text: 'Darf zusätzlich 1 Feld gerade auf ein leeres Feld ziehen und so die Feldfarbe wechseln.' },
-    r: { name: 'Rammbock', text: 'Darf beim Ziehen über genau eine eigene Figur hinweg.' },
+    r: { name: 'Rammbock', text: 'Darf beim Ziehen auf Reihe oder Linie über genau eine eigene Figur hinweg.' },
   },
   en: {
     p: { name: 'Veteran', text: 'May step 1 square sideways onto an empty square once per charge (not on the 7th rank).' },
-    n: { name: 'Wild Leap', text: 'May also make a 3+1 camel leap.' },
+    n: { name: 'Wild Leap', text: `May also make a ${LEAP} camel leap.` },
     b: { name: 'Colorchanger', text: 'May also step 1 square orthogonally onto an empty square, switching square color.' },
     r: { name: 'Battering Ram', text: 'May leap over exactly one friendly piece along a rank or file.' },
   },
@@ -56,16 +62,16 @@ const EVO_COPY: Record<Lang, Partial<Record<Kind, { name: string; text: string }
 
 const HERO_COPY: Record<Lang, Partial<Record<Kind, { name: string; text: string }>>> = {
   de: {
-    p: { name: 'Schildträger', text: 'Schützt sich selbst für 2 gegnerische Züge und eigene Figuren (nicht den König) direkt links und rechts für 1 gegnerischen Zug.' },
+    p: { name: 'Schildträger', text: `Schützt sich selbst für ${deFoes(SHIELD_SELF_TURNS)} und eigene Figuren (nicht den König) direkt links und rechts für ${deFoes(SHIELD_ALLY_TURNS)}.` },
     n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (auch versteinert, ohne Schach).' },
-    b: { name: 'Seher', text: 'Versteinert die erste gegnerische Figur (nicht den König) auf einer Diagonale für 3 gegnerische Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.' },
-    r: { name: 'Bollwerk', text: 'Unschlagbar für die nächsten 2 gegnerischen Züge.' },
+    b: { name: 'Seher', text: `Versteinert die erste Figur auf einer Diagonale, wenn sie gegnerisch und nicht der König ist, für ${deFoes(PETRIFY_TURNS)}: Sie zieht nicht, greift nicht an und ist unschlagbar.` },
+    r: { name: 'Bollwerk', text: `Unschlagbar für die nächsten ${BULWARK_TURNS} gegnerischen Züge.` },
   },
   en: {
-    p: { name: 'Shieldbearer', text: 'Shields itself for 2 enemy turns and non-king allies directly to its left and right for 1 enemy turn.' },
+    p: { name: 'Shieldbearer', text: `Shields itself for ${enFoes(SHIELD_SELF_TURNS)} and non-king allies directly to its left and right for ${enFoes(SHIELD_ALLY_TURNS)}.` },
     n: { name: 'Scout', text: 'Swaps places with a friendly Rook, Bishop, or Knight within knight’s reach (even if petrified, without giving check).' },
-    b: { name: 'Seer', text: 'Petrifies the first enemy non-king piece along a diagonal for 3 enemy turns: it cannot move, attack, or be captured.' },
-    r: { name: 'Bulwark', text: 'Cannot be captured for the opponent’s next 2 turns.' },
+    b: { name: 'Seer', text: `Petrifies the first piece along a diagonal, if it is an enemy other than the king, for ${enFoes(PETRIFY_TURNS)}: it cannot move, attack, or be captured.` },
+    r: { name: 'Bulwark', text: `Cannot be captured for the opponent’s next ${BULWARK_TURNS} turns.` },
   },
 };
 
@@ -73,25 +79,25 @@ const CHAMP_COPY: Record<Lang, Record<'k' | 'q', { name: string; text: string; c
   de: {
     k: {
       name: 'Monarch',
-      text: 'Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld, ohne zu springen. Geht auch aus dem Schach heraus.',
+      text: `Gleitet bis zu ${MONARCH_RANGE} Felder gerade oder diagonal auf ein freies, sicheres Feld, ohne zu springen. Geht auch aus dem Schach heraus.`,
       cost: 'Gleitet er vor der Rochade, ist sie verloren.',
     },
     q: {
       name: 'Kaiserin',
       text: 'Springt in diesem Zug wie ein Springer (auch schlagend, ohne Schach).',
-      cost: 'Danach zieht sie 2 eigene Züge lang nur wie ein König.',
+      cost: `Danach ziehen alle deine Damen ${EMPRESS_LIMIT_TURNS} eigene Züge lang nur wie ein König. Nach der Sperre greifen sie wieder normal an: Dann kann Schach entstehen, ohne dass eine Dame zieht.`,
     },
   },
   en: {
     k: {
       name: 'Monarch',
-      text: 'Slides up to 2 squares straight or diagonally to an empty, safe square without jumping, even out of check.',
+      text: `Slides up to ${MONARCH_RANGE} squares straight or diagonally to an empty, safe square without jumping, even out of check.`,
       cost: 'Sliding before castling gives up castling.',
     },
     q: {
       name: 'Empress',
       text: 'Leaps like a knight for this turn (move or capture, without giving check).',
-      cost: 'Moves only like a king for your next 2 turns.',
+      cost: `Afterwards all your queens move only like a king for your next ${EMPRESS_LIMIT_TURNS} turns. When that ends they attack normally again, so check can appear without a queen moving.`,
     },
   },
 };
@@ -359,6 +365,7 @@ const DE = {
   modeBotTitle: 'Gegen den Computer',
   modeBotDesc: 'Bots mit eigenem Stil, sofort los',
   botLevelLabel: 'Gegner',
+  botScaleNote: 'Eigene Skala, nicht vergleichbar',
   botLevel1: 'Einsteiger',
   botLevel2: 'Verein',
   botLevel3: 'Meister',
@@ -377,7 +384,8 @@ const DE = {
   rerollMirror: 'Neu würfeln',
   mirrorLoadoutTitle: 'Eure Karten',
   oneCardPerPiece: 'Diese Figur hat schon eine Karte',
-  evoHeroConflict: 'Evolution und Held müssen auf verschiedene Figuren.',
+  evoHeroConflict: 'In der Spiegelpartie und beim Abwechselnd wählen müssen Evolution und Held auf verschiedene Figuren.',
+  freeClashNote: 'In der Freien Wahl ist das erlaubt.',
   draftPhaseBan: 'Sperren',
   draftPhasePick: 'Wählen',
   draftPhaseDone: 'Alle Karten gewählt',
@@ -782,7 +790,7 @@ const DE = {
 
   // Regelblatt & Einstellungen
   rulesIntro: 'Es gelten die normalen Schachregeln mit Rochade, en passant und Umwandlung. Schachmatt gewinnt. Remis ist es bei Patt, ungenügendem Material, dreifacher Stellungswiederholung und nach der 50-Züge-Regel. Ungenügend ist König gegen König mit höchstens einem Läufer oder einem Springer ohne Wilden Sprung. Die 50 Züge beginnen nach Bauernzug, Schlagzug oder Held neu, nicht nach einem Champion-Einsatz ohne Schlag.',
-  rulesPick: 'Vor der Partie wählt jeder bis zu drei Karten, Evolution und Held auf verschiedene Figuren.',
+  rulesPick: 'Vor der Partie hat jeder bis zu drei Karten.',
   rulesHeadBasics: 'Grundregeln',
   rulesHeadCards: 'Die drei Karten',
   rulesHeadLimits: 'Einschränkungen',
@@ -974,6 +982,7 @@ const EN: Dict = {
   modeBotTitle: 'Play the computer',
   modeBotDesc: 'Bots with their own style, start right away',
   botLevelLabel: 'Opponent',
+  botScaleNote: 'Own scale, not comparable',
   botLevel1: 'Casual',
   botLevel2: 'Club',
   botLevel3: 'Master',
@@ -992,7 +1001,8 @@ const EN: Dict = {
   rerollMirror: 'Reroll',
   mirrorLoadoutTitle: 'Your shared cards',
   oneCardPerPiece: 'This piece already has a card',
-  evoHeroConflict: 'Evolution and Hero must go on different pieces.',
+  evoHeroConflict: 'With “Same cards” and “Take turns picking”, Evolution and Hero must go on different pieces.',
+  freeClashNote: 'Free choice allows this.',
   draftPhaseBan: 'Ban',
   draftPhasePick: 'Pick',
   draftPhaseDone: 'All cards picked',
@@ -1397,7 +1407,7 @@ const EN: Dict = {
 
   // RulesDrawer & Settings
   rulesIntro: 'Normal chess rules apply, with castling, en passant and promotion. Checkmate wins. Stalemate, insufficient material, threefold repetition and the fifty-move rule are draws. Insufficient material means King against King with at most one Bishop or one Knight without Wild Leap. The fifty-move count restarts after a pawn move, a capture or a Hero ability, not after a Champion ability without a capture.',
-  rulesPick: 'Before the game, each player picks up to three cards, with Evolution and Hero on different pieces.',
+  rulesPick: 'Before the game, each player has up to three cards.',
   rulesHeadBasics: 'Basic rules',
   rulesHeadCards: 'The three cards',
   rulesHeadLimits: 'Limits',
@@ -1500,6 +1510,9 @@ export function formatDesc(format: GameFormat, lang: Lang): string {
     case 'free': return d.formatFreeDesc;
   }
 }
+
+/** Bot-Stärke in der Oberfläche: immer die Stufe vor der Zahl. */
+export const botStrength = (b: { level: BotLevel; elo: number }, lang: Lang) => `${botLevelName(b.level, lang)} · ${b.elo}`;
 
 export function botLevelName(level: BotLevel, lang: Lang): string {
   const d = DICT[lang];
