@@ -24,7 +24,7 @@
   /* Farbanteile (R G B) für Flächen mit Deckkraft: rgb(var(--hero-rgb) / .12). Müssen zu den Hex-Tönen oben passen (tests/tokens.test.ts) */
   --black-rgb: 0 0 0; --shade-rgb: 27 23 20; --paper-rgb: 241 233 218; --stone-rgb: 163 150 138; --scrim-rgb: 10 6 14;
   --evo-rgb: 217 162 58; --evo-hi-rgb: 244 200 96; --hero-rgb: 47 107 216; --hero-hi-rgb: 157 189 246; --champ-rgb: 178 42 64;
-  --danger-rgb: 216 67 47; --danger-ink-rgb: 244 164 152; --premove-rgb: 200 60 60;
+  --danger-rgb: 216 67 47; --premove-rgb: 200 60 60;
   --glow: #4a2a4f; /* Schein am oberen Rand der Seite */
 
   /* Zeichenfarben auf dem Brett (Pfeile und Felder per Rechtsklick) und Marken der Analyse */
@@ -72,7 +72,7 @@ html[data-board='tournament'] { --table: #13201a; --panel: #1a2b22; --panel-2: #
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Touch-Ziele: auf schmalen Schirmen mindestens 44 px (Partie ausgenommen, dort ist die Höhe knapp bemessen) */
 @media (max-width: 720px) {
-  main:not(.play) :where(.pill, .preset, .opt, .btn, .ghost, .btn-sm, .back-btn, .sm-btn, .seg-card) { min-height: 44px; }
+  main:not(.play) :where(.pill, .preset, .opt, .btn, .ghost, .btn-sm, .back-btn, .seg-card) { min-height: 44px; }
 }
 /* Und auf Touch-Geräten in jeder Breite, auch in Blättern außerhalb von <main> */
 @media (pointer: coarse) {

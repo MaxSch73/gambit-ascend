@@ -103,7 +103,6 @@ export const CHAMPS: Record<'k' | 'q', { name: string; cooldown: number; gist: G
 /** Ab diesem Halbzug sind Champions erstmals bereit (beide Seiten haben dann 8 Züge gemacht). */
 export const CHAMP_FIRST_PLY = 16;
 
-export const NAMES: Record<Kind, string> = { p: 'Bauer', n: 'Springer', b: 'Läufer', r: 'Turm', q: 'Dame', k: 'König' };
 const LETTER: Record<Kind, string> = { p: '', n: 'S', b: 'L', r: 'T', q: 'D', k: 'K' };
 
 // ---------- Hilfen ----------

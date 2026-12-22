@@ -1,11 +1,11 @@
 // Gambit-Ascend Chess Bot: Negamax + Alpha-Beta + Iterative Deepening + Quiescence
-// + Ability-Aware Evaluation + Fast Post-Game Key-Moment Review.
+// + Ability-Aware Evaluation + Post-Game Key-Moment Review.
 // Pure TypeScript, zero DOM dependencies, deterministic when seeded.
 
 import {
   insufficientMaterial,
-  castleOf, play, playKnown, searchStep, positionKey, cloneState, legalActions, sameAction, inCheck, evolved, isShielded, isFrozen,
-  EVOS, fileOf, rankOf, other, covers,
+  castleOf, playKnown, searchStep, positionKey, cloneState, legalActions, sameAction, inCheck, evolved, isShielded, isFrozen,
+  EVOS, fileOf, rankOf, other,
   type State, type Action, type Color, type Kind,
 } from '../core/chess.ts';
 
@@ -37,7 +37,7 @@ export interface BotOptions {
 }
 
 /** Stil über Bewertungsgewichte: Faktoren auf Evolution, unbenutzten Helden und Bauernschild, Angriff in cp je Figur am gegnerischen König. */
-import type { KeyMoment } from './analysis.ts';
+import { winChance, type KeyMoment } from './analysis.ts';
 export type { KeyMoment };
 
 export interface EvalWeights {
@@ -1153,243 +1153,19 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   };
 }
 
-// ---------- Fast Tactical Lookahead & Post-Game Key-Moment Review ----------
-
-const KNIGHT_DIRS: readonly [number, number][] = [
-  [1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2],
-];
-const CAMEL_DIRS: readonly [number, number][] = [
-  [1, 3], [3, 1], [3, -1], [1, -3], [-1, -3], [-3, -1], [-3, 1], [-1, 3],
-];
-const ORTHO_DIRS: readonly [number, number][] = [
-  [1, 0], [-1, 0], [0, 1], [0, -1],
-];
-const DIAG_DIRS: readonly [number, number][] = [
-  [1, 1], [1, -1], [-1, 1], [-1, -1],
-];
-const ALL8_DIRS: readonly [number, number][] = [...ORTHO_DIRS, ...DIAG_DIRS];
-
-function inBounds(f: number, r: number): boolean {
-  return f >= 0 && f < 8 && r >= 0 && r < 8;
-}
+// ---------- Post-Game Key-Moment Review ----------
 
 /**
- * Computes the cheapest piece value of `by` that attacks `targetSq` (ignoring frozen pieces,
- * respecting evolved abilities and Empress queenLimit). Returns Infinity if not attacked.
- * Zero allocations — runs in microseconds!
- */
-function lowestAttackerValue(s: State, targetSq: number, by: Color): number {
-  const board = s.board;
-  let lowest = Infinity;
-
-  for (let sq = 0; sq < 64; sq++) {
-    const p = board[sq];
-    if (!p || p.c !== by || isFrozen(s, p)) continue;
-
-    const val = p.k === 'k' ? 20000 : PIECE_VALUE[p.k];
-    if (val >= lowest) continue;
-
-    if (pieceAttacksSquare(s, sq, targetSq)) {
-      lowest = val;
-    }
-  }
-  return lowest;
-}
-
-/** Deckt die Figur auf `sq` das Feld? Regel aus `covers`, dazu der Schlag per Kaiserin-Sprung. */
-function pieceAttacksSquare(s: State, sq: number, targetSq: number): boolean {
-  if (covers(s, sq, targetSq)) return true;
-  const p = s.board[sq]!;
-  if (p.k !== 'q' || s.ply < s.queenLimit[p.c] || s.loadout[p.c].champ !== 'q' || s.ply < s.champReady[p.c]) return false;
-  const adf = Math.abs((targetSq & 7) - (sq & 7)), adr = Math.abs((targetSq >> 3) - (sq >> 3));
-  return (adf === 1 && adr === 2) || (adf === 2 && adr === 1);
-}
-
-/**
- * Fast shallow tactical evaluation (~0.05ms per state, zero cloning):
- * Combines static `evaluate(s)` with immediate hanging-piece / capture-threat /
- * promotion / double-attack (fork) lookahead for `s.turn`, so a 60-ply game
- * finishes full review well under 150ms while pinpointing blunders on the exact ply!
- */
-function fastTacticalEval(s: State): number {
-  if (s.result) return evaluate(s);
-
-  const base = evaluate(s);
-  const mover = s.turn;
-  const opp = other(mover);
-  const moverSign = mover === 'w' ? 1 : -1;
-  const board = s.board;
-
-  // Estimate best immediate capture or promotion gain for the side to move.
-  let bestMoverGain = 0;
-
-  for (let sq = 0; sq < 64; sq++) {
-    const p = board[sq];
-    if (!p || p.c !== mover || isFrozen(s, p)) continue;
-
-    const f = fileOf(sq);
-    const r = rankOf(sq);
-    const attVal = p.k === 'k' ? 20000 : PIECE_VALUE[p.k];
-    const attShielded = isShielded(s, p);
-
-    const considerTarget = (tSq: number, isEmpressJump = false) => {
-      const victim = board[tSq];
-      if (!victim || victim.c === mover || victim.k === 'k' || isShielded(s, victim)) return;
-      const vVal = PIECE_VALUE[victim.k];
-      const defVal = lowestAttackerValue(s, tSq, opp);
-      let gain: number;
-      if (defVal === Infinity || attShielded) {
-        gain = vVal;
-      } else {
-        if (p.k === 'k') return; // King cannot take a defended piece
-        gain = vVal - attVal;
-      }
-      if (isEmpressJump) gain -= 120; // Account for Empress king-only drawback
-      if (gain > bestMoverGain) bestMoverGain = gain;
-    };
-
-    const evo = evolved(s, p);
-    const effectiveKind: Kind = p.k === 'q' && s.ply < s.queenLimit[mover] ? 'k' : p.k;
-
-    if (effectiveKind === 'p') {
-      const dir = mover === 'w' ? 1 : -1;
-      const promoRank = mover === 'w' ? 7 : 0;
-      const nr = r + dir;
-      if (inBounds(f, nr)) {
-        // Immediate open promotion push.
-        if (nr === promoRank && !board[(nr << 3) | f]) {
-          const defVal = lowestAttackerValue(s, (nr << 3) | f, opp);
-          const gain = defVal === Infinity ? 800 : Math.max(0, 800 - 900);
-          if (gain > bestMoverGain) bestMoverGain = gain;
-        }
-        for (const df of [-1, 1]) {
-          const nf = f + df;
-          if (!inBounds(nf, nr)) continue;
-          const tSq = (nr << 3) | nf;
-          if (board[tSq]) {
-            const victim = board[tSq]!;
-            if (victim.c !== mover && victim.k !== 'k' && !isShielded(s, victim)) {
-              const promoBonus = nr === promoRank ? 800 : 0;
-              const defVal = lowestAttackerValue(s, tSq, opp);
-              const gain = defVal === Infinity || attShielded
-                ? PIECE_VALUE[victim.k] + promoBonus
-                : PIECE_VALUE[victim.k] + promoBonus - (promoBonus ? 900 : PIECE_VALUE.p);
-              if (gain > bestMoverGain) bestMoverGain = gain;
-            }
-          } else if (tSq === s.ep) {
-            const epVictim = board[(r << 3) | nf];
-            if (epVictim && epVictim.c !== mover && !isShielded(s, epVictim)) {
-              const defVal = lowestAttackerValue(s, tSq, opp);
-              const gain = defVal === Infinity || attShielded ? PIECE_VALUE.p : 0;
-              if (gain > bestMoverGain) bestMoverGain = gain;
-            }
-          }
-        }
-      }
-    } else if (effectiveKind === 'n') {
-      const dirs = evo ? [...KNIGHT_DIRS, ...CAMEL_DIRS] : KNIGHT_DIRS;
-      for (const [df, dr] of dirs) {
-        if (inBounds(f + df, r + dr)) considerTarget(((r + dr) << 3) | (f + df));
-      }
-    } else if (effectiveKind === 'b') {
-      for (const [df, dr] of DIAG_DIRS) {
-        for (let i = 1; ; i++) {
-          const nf = f + df * i, nr = r + dr * i;
-          if (!inBounds(nf, nr)) break;
-          const tSq = (nr << 3) | nf;
-          if (board[tSq]) { considerTarget(tSq); break; }
-        }
-      }
-      if (evo) {
-        for (const [df, dr] of ORTHO_DIRS) {
-          if (inBounds(f + df, r + dr)) considerTarget(((r + dr) << 3) | (f + df));
-        }
-      }
-    } else if (effectiveKind === 'r') {
-      for (const [df, dr] of ORTHO_DIRS) {
-        let jumped = !evo;
-        for (let i = 1; ; i++) {
-          const nf = f + df * i, nr = r + dr * i;
-          if (!inBounds(nf, nr)) break;
-          const tSq = (nr << 3) | nf;
-          const q = board[tSq];
-          if (!q) continue;
-          if (q.c !== mover) { considerTarget(tSq); break; }
-          if (jumped) break;
-          jumped = true;
-        }
-      }
-    } else if (effectiveKind === 'q') {
-      for (const [df, dr] of ALL8_DIRS) {
-        for (let i = 1; ; i++) {
-          const nf = f + df * i, nr = r + dr * i;
-          if (!inBounds(nf, nr)) break;
-          const tSq = (nr << 3) | nf;
-          if (board[tSq]) { considerTarget(tSq); break; }
-        }
-      }
-      if (s.loadout[mover].champ === 'q' && s.ply >= s.champReady[mover]) {
-        for (const [df, dr] of KNIGHT_DIRS) {
-          if (inBounds(f + df, r + dr)) considerTarget(((r + dr) << 3) | (f + df), true);
-        }
-      }
-    } else if (effectiveKind === 'k') {
-      for (const [df, dr] of ALL8_DIRS) {
-        if (inBounds(f + df, r + dr)) considerTarget(((r + dr) << 3) | (f + df));
-      }
-    }
-  }
-
-  // Also detect opponent forks against the side to move: if >= 2 of `mover`'s pieces
-  // are simultaneously hanging, `mover` can rescue at most one of them!
-  let topOppThreat = 0;
-  let secondOppThreat = 0;
-  for (let sq = 0; sq < 64; sq++) {
-    const p = board[sq];
-    if (!p || p.c !== mover || p.k === 'k' || isShielded(s, p)) continue;
-    const oppAtt = lowestAttackerValue(s, sq, opp);
-    if (oppAtt === Infinity) continue;
-    const myDef = lowestAttackerValue(s, sq, mover);
-    const loss = myDef === Infinity
-      ? PIECE_VALUE[p.k]
-      : Math.max(0, PIECE_VALUE[p.k] - oppAtt);
-    if (loss > topOppThreat) {
-      secondOppThreat = topOppThreat;
-      topOppThreat = loss;
-    } else if (loss > secondOppThreat) {
-      secondOppThreat = loss;
-    }
-  }
-
-  const tacticalAdj = Math.round(bestMoverGain * 0.9 - secondOppThreat * 0.65);
-  return base + moverSign * tacticalAdj;
-}
-
-/** Win-chance curve (0..1) so decisive turning points outrank garbage-time swings. */
-function winChance(cp: number): number {
-  const clamped = Math.max(-2000, Math.min(2000, cp));
-  return 1 / (1 + Math.exp(-0.00368208 * clamped));
-}
-
-/**
- * Analyzes a completed (or in-progress) game's state list and returns the top
- * `maxMoments` decisive evaluation swings (>= 180cp), ordered chronologically.
- * Runs in well under 150ms for a full 60+ ply game.
- * `given`: Bewertungen je Stellung aus einer tieferen Analyse (review.ts) statt der schnellen Taktikbewertung.
- * `moves`: je Zug die Bewertung aus derselben Suche wie `given` und seine Fehlerstufe; dann gibt es nur Momente zu markierten Zügen.
+ * Die `maxMoments` größten Bewertungssprünge (>= 180cp) unter den markierten Zügen, chronologisch.
+ * `evals`: Bewertung je Stellung; `moves`: je Zug die Bewertung aus derselben Suche wie `evals` und seine Fehlerstufe (review.ts).
  */
 export function findKeyMoments(
   states: State[],
-  maxMoments = 3,
-  given?: number[],
-  moves?: { after: number[]; marks: (string | null)[] },
+  maxMoments: number,
+  evals: number[],
+  moves: { after: number[]; marks: (string | null)[] },
 ): KeyMoment[] {
   if (states.length < 2 || maxMoments <= 0) return [];
-
-  const scores = new Array<number>(states.length);
-  for (let i = 0; i < states.length; i++) {
-    scores[i] = given?.[i] ?? fastTacticalEval(states[i]);
-  }
 
   interface Candidate {
     moment: KeyMoment;
@@ -1399,12 +1175,11 @@ export function findKeyMoments(
   const candidates: Candidate[] = [];
 
   for (let i = 1; i < states.length; i++) {
-    const prev = states[i - 1];
+    if (!moves.marks[i - 1]) continue;
     const curr = states[i];
-    const mover = prev.turn;
-    const scoreBefore = scores[i - 1];
-    const scoreAfter = moves ? moves.after[i - 1] : scores[i];
-    if (moves && !moves.marks[i - 1]) continue;
+    const mover = states[i - 1].turn;
+    const scoreBefore = evals[i - 1];
+    const scoreAfter = moves.after[i - 1];
 
     // Cap raw mate scores for swing magnitude comparison so garbage-time mates
     // don't drown out real middlegame blunders, while preserving exact scoreBefore/scoreAfter.
@@ -1413,25 +1188,16 @@ export function findKeyMoments(
     const effectiveSwing = Math.abs(capAfter - capBefore);
     if (effectiveSwing < 180) continue;
 
-    // Delta from the mover's perspective: negative = blunder/mistake, positive = brilliant.
-    const moverDelta = mover === 'w' ? capAfter - capBefore : capBefore - capAfter;
     const signFlipped =
       (capBefore >= 100 && capAfter <= -100) ||
       (capBefore <= -100 && capAfter >= 100);
+    // Eine Marke heißt, der Zug hat Gewinnchance gekostet: der Sprung geht immer gegen den Ziehenden.
+    const kind: KeyMoment['kind'] =
+      moves.marks[i - 1] === 'blunder' || effectiveSwing >= 320 ? 'blunder' : signFlipped ? 'turning' : 'mistake';
 
-    let kind: KeyMoment['kind'];
-    if (moves?.marks[i - 1] === 'blunder' || moverDelta <= -320) {
-      kind = 'blunder';
-    } else if (moverDelta <= -180) {
-      kind = signFlipped ? 'turning' : 'mistake';
-    } else if (signFlipped) {
-      kind = 'turning';
-    } else {
-      kind = 'brilliant';
-    }
-
+    // `winChance` läuft von -1 bis 1, daher Faktor 500.
     const wpSwing = Math.abs(winChance(scoreAfter) - winChance(scoreBefore));
-    const importance = wpSwing * 1000 + effectiveSwing * 0.25;
+    const importance = wpSwing * 500 + effectiveSwing * 0.25;
 
     candidates.push({
       moment: {

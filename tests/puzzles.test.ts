@@ -21,7 +21,6 @@ import {
 import {
   PUZZLES,
   buildPuzzleState,
-  getPuzzle,
   judgeStep,
   parseSq,
   solve,
@@ -32,6 +31,8 @@ import {
 import { MARGIN, actionValue, forcesMate, rival } from './solver.ts';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { POOL, dailyPuzzle, nextStreak, rushOrder } from '../src/lib/rushPuzzles.ts';
+
+const getPuzzle = (id: string) => PUZZLES.find((p) => p.id === id);
 
 let count = 0;
 const test = (name: string, fn: () => void) => {
@@ -55,7 +56,7 @@ test('Vollständige Kartenabdeckung: jede Karte (4 Evo, 4 Held, 2 Champion) hat 
   assert.deepEqual([...keys].sort(), [...expected].sort());
 
   for (const p of PUZZLES) {
-    assert.equal(getPuzzle(p.id), p);
+    assert.equal(getPuzzle(p.id), p, `${p.id}: ID doppelt`);
     assert.equal(p.setup.loadout[p.setup.turn][p.slot], p.kind, `${p.id}: Loadout passt zur Karte`);
   }
 });
