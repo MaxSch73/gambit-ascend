@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import Board from './Board.svelte';
   import AbilityBar from './AbilityBar.svelte';
   import CardDiagram from './lib/CardDiagram.svelte';
@@ -79,6 +80,10 @@
   let replyTimer: ReturnType<typeof setTimeout> | undefined;
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /** Einspaltig oder Handy quer; dieselben Bedingungen wie in den Media-Queries unten. */
+  const narrow = new MediaQuery('(max-width: 779px), (orientation: landscape) and (max-height: 519px)');
+  const compact = $derived(narrow.current);
+  const rushIdle = $derived(mode === 'rush' && (rushEnd === 0 || rushOver));
   const tr = $derived(t(prefs.lang));
   const puzzle = $derived(list[activeIdx]);
   const isSolvedEver = $derived(solvedIds.includes(puzzle.id));
@@ -342,6 +347,47 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
+{#snippet rushBox()}
+  <div class="card-box mode-box">
+    <h2>{rushOver ? tr.rushOver : tr.rushTitle}</h2>
+    {#if rushOver}
+      <p class="big-num tnum">{rushScore}</p>
+      <p class="prompt">{rushScore >= rushBest && rushScore > 0 ? tr.rushNewBest : `${tr.rushBest} ${rushBest}`}</p>
+    {:else}
+      <p class="prompt">{tr.rushDesc}</p>
+    {/if}
+    <button type="button" class="btn primary next-btn" onclick={startRush}>{rushOver ? tr.rushAgain : tr.rushStart}</button>
+  </div>
+{/snippet}
+
+{#snippet feedbackBox()}
+  <!-- Dauerhafte Live-Region: frisch eingefügte role=status-Knoten sagen viele Screenreader nicht an -->
+  <div class="fb-live" aria-live="polite">
+  {#if feedback === 'wrong' && mode !== 'rush'}
+    <p class="fb wrong">{#if wrongWhy}<b>{tr.puzzleWrongWhy}</b> {wrongWhy[prefs.lang]}{:else}{tr.puzzleWrong}{/if}</p>
+  {:else if feedback === 'solved'}
+    <div class="fb ok">
+      <div class="ok-head">
+        <span class="ok-ic"><Icon name="check" /></span>
+        <b>{tr.puzzleCompleted}</b>
+      </div>
+      <p>{puzzle.success[prefs.lang]}</p>
+      {#if mode === 'daily'}
+        <p class="all-done">{tr.dailyStreak} {streak}. {tr.dailyComeBack}</p>
+      {:else if allSolved && mode !== 'rush'}
+        <p class="all-done">{mode === 'basics' ? tr.basicsDone : mode === 'tutorial' ? tr.tutorialDone : tr.puzzleAllSolved}</p>
+      {/if}
+      {#if mode !== 'daily' && mode !== 'rush'}
+      <button type="button" class="btn primary next-btn" onclick={nextPuzzle}>
+        <span>{tr.puzzleNextFull}</span>
+        <span class="bic"><Icon name="next" /></span>
+      </button>
+      {/if}
+    </div>
+  {/if}
+  </div>
+{/snippet}
+
 <div class="pz-page">
   <header class="pz-top">
     <button type="button" class="btn back-btn" onclick={onback}>
@@ -360,17 +406,16 @@
         </span>
       {/if}
     </div>
+    {#if mode === 'rush'}
+      <div class="rush-bar tnum" role="status">
+        <span class="rush-time" class:low={rushEnd > 0 && rushLeft <= 20}>{Math.floor(rushLeft / 60)}:{String(rushLeft % 60).padStart(2, '0')}</span>
+        <span class="rush-score">{tr.rushScore} <b>{rushScore}</b></span>
+        <span class="rush-lives" aria-label="{rushLives} / {RUSH_LIVES}">
+          {#each Array(RUSH_LIVES) as _, i}<i class:lost={i >= rushLives}></i>{/each}
+        </span>
+      </div>
+    {/if}
   </header>
-
-  {#if mode === 'rush'}
-    <div class="rush-bar tnum" role="status">
-      <span class="rush-time" class:low={rushEnd > 0 && rushLeft <= 20}>{Math.floor(rushLeft / 60)}:{String(rushLeft % 60).padStart(2, '0')}</span>
-      <span class="rush-score">{tr.rushScore} <b>{rushScore}</b></span>
-      <span class="rush-lives" aria-label="{rushLives} / {RUSH_LIVES}">
-        {#each Array(RUSH_LIVES) as _, i}<i class:lost={i >= rushLives}></i>{/each}
-      </span>
-    </div>
-  {/if}
 
   {#if mode === 'all' || mode === 'tutorial'}
   <nav class="strip" aria-label={tr.puzzleListAria}>
@@ -404,7 +449,10 @@
   {:else}
   <div class="workspace">
     <div class="board-col">
-      {#if mode !== 'rush'}<h2 class="task-big">{puzzle.prompt[prefs.lang]}</h2>{/if}
+      <!-- Schmal oder niedrig: Rush-Start und Rückmeldung stehen am Brett, sonst lägen sie unter dem Bildschirmrand -->
+      {#if compact && rushIdle}{@render rushBox()}{/if}
+      {#if compact && mode !== 'rush'}{@render feedbackBox()}{/if}
+      {#if mode !== 'rush' && !(compact && (feedback === 'wrong' || feedback === 'solved'))}<h2 class="task-big">{puzzle.prompt[prefs.lang]}</h2>{/if}
       <Board
         s={shown}
         legal={canAct && !demoBusy ? legal : []}
@@ -445,17 +493,8 @@
     </div>
 
     <aside class="side">
-      {#if mode === 'rush' && (rushEnd === 0 || rushOver)}
-        <div class="card-box mode-box">
-          <h2>{rushOver ? tr.rushOver : tr.rushTitle}</h2>
-          {#if rushOver}
-            <p class="big-num tnum">{rushScore}</p>
-            <p class="prompt">{rushScore >= rushBest && rushScore > 0 ? tr.rushNewBest : `${tr.rushBest} ${rushBest}`}</p>
-          {:else}
-            <p class="prompt">{tr.rushDesc}</p>
-          {/if}
-          <button type="button" class="btn primary next-btn" onclick={startRush}>{rushOver ? tr.rushAgain : tr.rushStart}</button>
-        </div>
+      {#if rushIdle}
+        {#if !compact}{@render rushBox()}{/if}
       {:else if puzzle.generic}
         <div class="card-box">
           {#if lesson}
@@ -523,31 +562,7 @@
       {#if mode === 'daily' && dailyDone && feedback !== 'solved'}
         <p class="fb ok" role="status">{tr.dailyDone}</p>
       {/if}
-      <!-- Dauerhafte Live-Region: frisch eingefügte role=status-Knoten sagen viele Screenreader nicht an -->
-      <div class="fb-live" aria-live="polite">
-      {#if feedback === 'wrong' && mode !== 'rush'}
-        <p class="fb wrong">{#if wrongWhy}<b>{tr.puzzleWrongWhy}</b> {wrongWhy[prefs.lang]}{:else}{tr.puzzleWrong}{/if}</p>
-      {:else if feedback === 'solved'}
-        <div class="fb ok">
-          <div class="ok-head">
-            <span class="ok-ic"><Icon name="check" /></span>
-            <b>{tr.puzzleCompleted}</b>
-          </div>
-          <p>{puzzle.success[prefs.lang]}</p>
-          {#if mode === 'daily'}
-            <p class="all-done">{tr.dailyStreak} {streak}. {tr.dailyComeBack}</p>
-          {:else if allSolved && mode !== 'rush'}
-            <p class="all-done">{mode === 'basics' ? tr.basicsDone : mode === 'tutorial' ? tr.tutorialDone : tr.puzzleAllSolved}</p>
-          {/if}
-          {#if mode !== 'daily' && mode !== 'rush'}
-          <button type="button" class="btn primary next-btn" onclick={nextPuzzle}>
-            <span>{tr.puzzleNextFull}</span>
-            <span class="bic"><Icon name="next" /></span>
-          </button>
-          {/if}
-        </div>
-      {/if}
-      </div>
+      {#if !compact || mode === 'rush'}{@render feedbackBox()}{/if}
 
       <div aria-live="polite">
         {#if showHint && feedback !== 'solved'}
@@ -586,7 +601,7 @@
 </div>
 
 <style>
-  .rush-bar { display: flex; align-items: center; gap: 18px; font-size: var(--fs-15); }
+  .rush-bar { display: flex; align-items: center; gap: 18px; flex-basis: 100%; font-size: var(--fs-15); }
   .rush-time { font: 400 var(--fs-26)/1 var(--display); min-width: 3.2em; }
   .rush-time.low { color: var(--danger-ink); }
   .rush-score b { font-size: var(--fs-18); }
@@ -639,6 +654,8 @@
     grid-template-columns: var(--bs);
   }
   .board-col { width: var(--bs); position: relative; display: grid; gap: 8px; align-content: start; }
+  /* Leere Live-Region nimmt keine Zeile ein, bleibt aber im Baum */
+  .board-col .fb-live:not(:has(*)) { position: absolute; }
   .abar { min-width: 0; }
 
 
@@ -753,7 +770,14 @@
   }
 
   @media (max-width: 480px) {
-    .pz-page { padding: 10px 10px 20px; }
+    /* Kopf einzeilig und Aufgabe klein, damit das Brett ganz über der Tab-Leiste steht */
+    .pz-page { padding: 0 10px 20px; margin-top: -8px; gap: 8px; }
+    .pz-top { gap: 8px; }
+    .pz-top .back-btn { position: relative; width: 44px; padding: 0; }
+    .back-btn span:not(.bic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .pz-title-wrap h1 { font-size: var(--fs-22); }
+    .task-big { font-size: var(--fs-15); }
+    .board-col .fb.wrong { font-size: var(--fs-14); line-height: 1.4; padding-block: 8px; }
     .workspace { --bs: 100%; }
     /* Chips umbrechen statt abzuschneiden; Brett randlos in voller Breite */
     .strip { flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; }
@@ -761,8 +785,27 @@
     .pill .pn { overflow: hidden; text-overflow: ellipsis; }
     .board-col { margin-inline: -24px; width: auto; } /* main 14 px + pz-page 10 px */
     .abar { padding-inline: 10px; }
+    .task-big, .board-col .fb-live { padding-inline: 14px; }
+    .board-col .mode-box { margin-inline: 14px; }
     .ctl .btn { padding: 0 8px; }
     .strip { order: 1; }
+  }
+  /* Handy quer: Brett nach der Fensterhöhe, Aufgabe, Rückmeldung und Karte rechts daneben */
+  @media (min-width: 640px) and (orientation: landscape) and (max-height: 519px) {
+    .pz-page { margin-top: -16px; padding-block: 8px; gap: 8px; }
+    .rush-bar { flex-basis: auto; }
+    .strip { order: 1; }
+    .workspace {
+      --bs: max(260px, calc(100dvh - var(--bar) - 72px));
+      grid-template-columns: var(--bs) minmax(0, 420px);
+      grid-template-rows: repeat(4, auto) 1fr;
+      gap: 8px 16px;
+      align-items: start;
+    }
+    .board-col { display: contents; }
+    .board-col > :global(*) { grid-column: 2; }
+    .board-col > :global(.board) { grid-column: 1; grid-row: 1 / -1; width: var(--bs); }
+    .side { grid-column: 2; }
   }
   @media (pointer: coarse) and (min-height: 520px) { .btn, .btn.sm { min-height: 44px; } }
 </style>
