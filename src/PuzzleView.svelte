@@ -7,6 +7,8 @@
   import CardText from './lib/CardText.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import CourseDone from './lib/CourseDone.svelte';
+  import RewardNote from './lib/RewardNote.svelte';
+  import type { AchId } from './lib/achievements';
   import { evolved, inCheck, legalActions, play, type Action, type Kind, type State } from './core/chess';
   import { BASICS_TASKS, lessonOf } from './lib/basics';
   import { PUZZLES, TUTORIAL_PUZZLES, buildPuzzleState, demoAction, judgeStep, taskMarks, type CardSlot, type LocalizedText, type Puzzle } from './lib/puzzles';
@@ -47,6 +49,8 @@
   let rushNow = $state(Date.now());
   let rushOver = $state(false);
   let rushBest = $state(readRushBest());
+  /** Erfolge aus dem letzten Tagesrätsel oder Rush, für die Meldung der Belohnung. */
+  let freshAch = $state<AchId[]>([]);
   const rushLeft = $derived(Math.max(0, Math.ceil((rushEnd - rushNow) / 1000)));
 
   let solvedIds = $state<string[]>(mode === 'basics' ? readBasicsSolved() : readSolved());
@@ -183,7 +187,7 @@
 
   function endRush() {
     rushOver = true;
-    rushBest = recordRushBest(rushScore);
+    ({ best: rushBest, freshAch } = recordRushBest(rushScore));
   }
 
   $effect(() => {
@@ -208,6 +212,7 @@
     });
     solvedIds = res.solved;
     daily = res.daily;
+    freshAch = res.freshAch;
   }
 
   function handleAct(a: Action) {
@@ -359,6 +364,7 @@
     {#if rushOver}
       <p class="big-num tnum">{rushScore}</p>
       <p class="prompt">{rushScore >= rushBest && rushScore > 0 ? tr.rushNewBest : `${tr.rushBest} ${rushBest}`}</p>
+      <RewardNote ach={freshAch} />
     {:else}
       <p class="prompt">{tr.rushDesc}</p>
     {/if}
@@ -380,6 +386,7 @@
       <p>{puzzle.success[prefs.lang]}</p>
       {#if mode === 'daily'}
         <p class="all-done">{tr.dailyStreak} {streak}. {tr.dailyComeBack}</p>
+        <RewardNote ach={freshAch} />
       {:else if allSolved && mode !== 'rush'}
         <p class="all-done">{mode === 'basics' ? tr.basicsDone : mode === 'tutorial' ? tr.tutorialDone : tr.puzzleAllSolved}</p>
       {/if}

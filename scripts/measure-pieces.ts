@@ -1,6 +1,6 @@
 // Misst die Schärfe der Figuren auf WQHD (Ticket #85, Eltern #66). Ändert keinen Produktcode.
 // Aufruf: `npx vite build && node --no-warnings scripts/measure-pieces.ts [Ausgabeordner]`
-// Je Figurenset (merida, chessnut, cburnett) x Skalierung (1, 1.25, 1.5) x Zeitpunkt (stand, anim, danach):
+// Je Figurensatz x Skalierung (1, 1.25, 1.5) x Zeitpunkt (stand, anim, danach):
 // Bildschirm = 2560 x 1440 physische Pixel (CSS-Fenster = 2560 / Skalierung, wie unter Windows), Zug g1-f3.
 // Je Aufnahme: Ausschnitt um den Springer in Originalauflösung (<set>-<dpr>-<zeit>.png), 4x vergrößert ohne Glättung,
 // (Zusatz: scale-Animation auf dem Bild, nur als Zahl.) Dazu Messwerte (Brüche der Gerätepixel-Lage, Kantenenergie) als Tabelle auf stdout und in messwerte.json.
@@ -84,7 +84,7 @@ async function snapped(p: Page, name: string) {
 }
 
 const rows: Record<string, unknown>[] = [];
-for (const set of ['merida', 'chessnut', 'cburnett'] as const) {
+for (const set of ['merida', 'chessnut', 'cburnett', 'fantasy', 'rhosgfx'] as const) {
   for (const dpr of [1, 1.25, 1.5]) {
     const ctx = await browser.newContext({
       viewport: { width: Math.round(2560 / dpr), height: Math.round(1440 / dpr) },

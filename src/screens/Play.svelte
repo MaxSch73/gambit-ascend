@@ -20,6 +20,7 @@
   import { watchRatingChange } from '../lib/ranked.svelte';
   import { createHandoverLink } from '../lib/online.svelte';
   import SaveProgress from '../lib/SaveProgress.svelte';
+  import RewardNote from '../lib/RewardNote.svelte';
   import BottomSheet from '../lib/BottomSheet.svelte';
   import CardGists from '../lib/CardGists.svelte';
   import { returnFocus, takeFocus } from '../lib/returnFocus';
@@ -189,6 +190,7 @@
     {/if}
     {#if app.game.ach?.length}
       <p class="ach-new"><span>{tr.achNew}</span> {app.game.ach.map((id) => achCopy(id, prefs.lang).name).join(' · ')} <a href="#learn">{tr.achTitle}</a></p>
+      <RewardNote ach={app.game.ach} />
     {/if}
     {#if app.netError}<p class="neterr small" role="alert">{app.netError}</p>{/if}
     {#if first}

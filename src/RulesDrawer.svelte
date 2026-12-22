@@ -5,6 +5,8 @@
   import { CHAMP_FIRST_PLY, EVOS, type Loadout, type Kind } from './core/chess';
   import type { PieceStatus } from './lib/ui';
   import { pieceUrl } from './lib/pieces';
+  import { readAch } from './lib/achievements';
+  import { isUnlocked } from './lib/rewards';
   import { prefs, THEMES, PIECE_SETS, pieceSet, setPieces, setBoard, setLang, toggleMotion, toggleSound, toggleVibrate, toggleFigurines } from './lib/prefs.svelte';
   const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
   import { formatDesc, formatName, glossaryTerms, rulesChampDescText, t, themeName } from './lib/i18n';
@@ -14,6 +16,7 @@
   const NONE: Loadout = { evo: null, hero: null, champ: null };
   const firstMove = CHAMP_FIRST_PLY / 2 + 1;
   const tr = $derived(t(prefs.lang));
+  const ach = readAch();
   let sheet: HTMLDivElement | undefined = $state();
   let top = $state(0);
 
@@ -154,13 +157,13 @@
     <div class="set">
       <span>{tr.settingBoard}</span>
       <div class="seg" role="group" aria-label={tr.settingBoard}>
-        {#each THEMES as th}<button type="button" class:on={prefs.board === th.id} aria-pressed={prefs.board === th.id} onclick={() => setBoard(th.id)}><i class="sw" data-board={th.id}></i>{themeName(th.id, prefs.lang)}</button>{/each}
+        {#each THEMES.filter((e) => isUnlocked(e.id, ach)) as th}<button type="button" class:on={prefs.board === th.id} aria-pressed={prefs.board === th.id} onclick={() => setBoard(th.id)}><i class="sw" data-board={th.id}></i>{themeName(th.id, prefs.lang)}</button>{/each}
       </div>
     </div>
     <div class="set">
       <span>{tr.settingPieces}</span>
       <div class="seg" role="group" aria-label={tr.settingPieces}>
-        {#each PIECE_SETS as ps}<button type="button" class:on={pieceSet() === ps.id} aria-pressed={pieceSet() === ps.id} onclick={() => setPieces(ps.id)}><img class="pc" src={pieceUrl('w', 'n', ps.id)} alt="" />{ps.name}</button>{/each}
+        {#each PIECE_SETS.filter((e) => isUnlocked(e.id, ach)) as ps}<button type="button" class:on={pieceSet() === ps.id} aria-pressed={pieceSet() === ps.id} onclick={() => setPieces(ps.id)}><img class="pc" src={pieceUrl('w', 'n', ps.id)} alt="" />{ps.name}</button>{/each}
       </div>
     </div>
     <div class="set"><span>{tr.settingSound}</span><button type="button" class="toggle" role="switch" aria-checked={prefs.sound} onclick={toggleSound}>{prefs.sound ? tr.on : tr.off}</button></div>

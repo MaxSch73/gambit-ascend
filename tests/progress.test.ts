@@ -8,6 +8,7 @@ import {
   recordCampaignWin, recordGameStarted, recordPuzzleSolved, recordRushBest, syncProgress,
 } from '../src/lib/progress.ts';
 import { ACH_KEY, readAch } from '../src/lib/achievements.ts';
+import { isUnlocked, rewardsFor } from '../src/lib/rewards.ts';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { PUZZLES, TUTORIAL_PUZZLES, dayNumber } from '../src/lib/puzzles.ts';
 import { CHAPTERS, chapterAfter, offerSaveProgress, visibleChapters } from '../src/lib/campaign.ts';
@@ -94,9 +95,17 @@ try {
   assert.equal(readGamesStarted(), 2);
 
   // Rush-Rekord speichert nur Verbesserungen
-  assert.equal(recordRushBest(5), 5);
-  assert.equal(recordRushBest(3), 5);
-  assert.equal(recordRushBest(9), 9);
+  assert.equal(recordRushBest(5).best, 5);
+  assert.equal(recordRushBest(3).best, 5);
+  assert.equal(recordRushBest(9).best, 9);
+
+  // Belohnungen: ohne Erfolg gesperrt, der Rush-Rekord von 10 schaltet genau einmal frei; das Übrige ist immer frei
+  assert.ok(!isUnlocked('rhosgfx', readAch()), '9 gelöste Rätsel reichen nicht');
+  assert.deepEqual(recordRushBest(10).freshAch, ['rush']);
+  assert.deepEqual(recordRushBest(12).freshAch, []);
+  assert.ok(isUnlocked('rhosgfx', readAch()));
+  assert.ok(!isUnlocked('fantasy', readAch()) && !isUnlocked('sea', readAch()));
+  for (const id of ['merida', 'chessnut', 'cburnett', 'walnut', 'slate', 'tournament']) assert.ok(isUnlocked(id, { earned: {}, used: [] }), id);
 
   // Kartenkurs komplett lösen löst den Einführungsschritt atomar aus
   let lastCount = 0;
@@ -151,6 +160,10 @@ try {
   assert.ok(synced.earned.basics !== undefined);
   assert.ok(synced.earned.campaign !== undefined);
   assert.ok(synced.earned.daily3 !== undefined);
+  // Kampagne und alter Rush-Rekord zählen nachträglich, auch für die Belohnung
+  assert.ok(isUnlocked('fantasy', synced) && isUnlocked('rhosgfx', synced));
+  assert.ok(!isUnlocked('sea', synced), 'drei Tage Serie reichen nicht für das Brett');
+  assert.deepEqual(rewardsFor(['firstWin', 'daily7', 'campaign']), ['fantasy', 'sea']);
 } finally {
   globalThis.localStorage = prevLs;
 }

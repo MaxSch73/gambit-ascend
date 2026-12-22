@@ -5,10 +5,14 @@
   } from '../lib/prefs.svelte';
   import { pieceUrl } from '../lib/pieces';
   import { hints, resetHints } from '../lib/onboarding.svelte';
-  import { t, themeName, type Lang, type ThemeId } from '../lib/i18n';
+  import { achCopy, t, themeName, type Lang } from '../lib/i18n';
+  import { readAch } from '../lib/achievements';
+  import { lockedBy } from '../lib/rewards';
+  import Icon from '../lib/Icon.svelte';
 
   let { inMenu = false }: { inMenu?: boolean } = $props();
   const tr = $derived(t(prefs.lang));
+  const ach = readAch();
   const switches = $derived([
     [tr.settingsMotion, prefs.motion, toggleMotion],
     [tr.settingsVibrate, prefs.vibrate, toggleVibrate],
@@ -18,6 +22,14 @@
     [tr.settingsFocusKey, prefs.focusKey, toggleFocusKey],
   ] as const);
 </script>
+
+<!-- Wodurch es die noch gesperrten Einträge gibt -->
+{#snippet locks(list: { id: string; name: string }[])}
+  {#each list as e}
+    {@const by = lockedBy(e.id, ach)}
+    {#if by}<p class="lock"><span class="ic"><Icon name="lock" /></span><span><b>{e.name}:</b> {achCopy(by, prefs.lang).desc}</span></p>{/if}
+  {/each}
+{/snippet}
 
 <section class="set" class:inmenu={inMenu}>
   {#if !inMenu}<h1>{tr.settingsTitle}</h1>{/if}
@@ -36,18 +48,20 @@
   <!-- Brett und Figurensatz als Vorschau-Kacheln: Radiogruppe, Pfeiltasten über src/lib/roving.ts -->
   <div class="pick" role="radiogroup" aria-label={tr.settingsBoard}>
     {#each THEMES as th}
-      <button type="button" role="radio" aria-checked={prefs.board === th.id} class:on={prefs.board === th.id} onclick={() => setBoard(th.id)}>
+      <button type="button" role="radio" disabled={!!lockedBy(th.id, ach)} aria-checked={prefs.board === th.id} class:on={prefs.board === th.id} onclick={() => setBoard(th.id)}>
         <i class="sw" data-board={th.id}></i><span>{themeName(th.id, prefs.lang)}</span>
       </button>
     {/each}
   </div>
+  {@render locks(THEMES.map((th) => ({ id: th.id, name: themeName(th.id, prefs.lang) })))}
   <div class="pick" role="radiogroup" aria-label={tr.settingsPieces}>
     {#each PIECE_SETS as p}
-      <button type="button" role="radio" aria-checked={pieceSet() === p.id} class:on={pieceSet() === p.id} onclick={() => setPieces(p.id)}>
+      <button type="button" role="radio" disabled={!!lockedBy(p.id, ach)} aria-checked={pieceSet() === p.id} class:on={pieceSet() === p.id} onclick={() => setPieces(p.id)}>
         <img src={pieceUrl('w', 'n', p.id)} alt="" /><span>{p.name}</span>
       </button>
     {/each}
   </div>
+  {@render locks(PIECE_SETS)}
   <ul class="switches">
     {#each switches as [label, on, toggle]}
       <li><label><input type="checkbox" role="switch" checked={on} onchange={toggle} /><span>{label}</span></label></li>
@@ -70,6 +84,10 @@
     display: grid; justify-items: center; gap: 4px; min-width: 64px; min-height: 44px; padding: 8px 10px; border-radius: var(--r-m);
     border: 2px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-13); cursor: pointer;
   }
+  .pick button:disabled { cursor: not-allowed; border-style: dashed; color: var(--muted); }
+  .pick button:disabled :is(img, .sw) { opacity: .45; }
+  .lock { display: flex; gap: 8px; align-items: baseline; margin: -10px 0 0; font-size: var(--fs-13); color: var(--muted); }
+  .lock .ic { width: 12px; height: 12px; flex: none; }
   .pick button.on { border-color: var(--evo-hi); background: var(--panel); }
   .pick button:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
   .pick .sw { width: 40px; height: 40px; border-radius: var(--r-s); background: conic-gradient(var(--sq-light) 0 25%, var(--sq-dark) 0 50%, var(--sq-light) 0 75%, var(--sq-dark) 0); }

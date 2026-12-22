@@ -7,14 +7,17 @@ export const THEMES: { id: BoardTheme; name: string }[] = [
   { id: 'walnut', name: 'Nussbaum' },
   { id: 'slate', name: 'Schiefer' },
   { id: 'tournament', name: 'Turnier' },
+  { id: 'sea', name: 'Meer' },
 ];
 
-// Figuren-Sets, unabhängig vom Brett-Theme wählbar (Vorgabe: Merida).
-export type PieceSet = 'merida' | 'chessnut' | 'cburnett';
+// Figuren-Sets, unabhängig vom Brett-Theme wählbar (Vorgabe: Merida). Welche Sets und Bretter erst ein Erfolg freischaltet: rewards.ts.
+export type PieceSet = 'merida' | 'chessnut' | 'cburnett' | 'fantasy' | 'rhosgfx';
 export const PIECE_SETS: { id: PieceSet; name: string }[] = [
   { id: 'merida', name: 'Merida' },
   { id: 'chessnut', name: 'Chessnut' },
   { id: 'cburnett', name: 'Cburnett' },
+  { id: 'fantasy', name: 'Fantasy' },
+  { id: 'rhosgfx', name: 'RhosGFX' },
 ];
 
 const storedTheme = readText('s27:board', '');
