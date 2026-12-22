@@ -7,6 +7,7 @@ import type { Action, Color, Loadout } from '../core/chess.ts';
 import { parseRecord, parseSeatKeys, type RankedRecord, type SeatKeys } from '../core/ranked.ts';
 import { accountErrorKey, type AccountErrorKey } from './accountError.ts';
 import { needsAccountCheck } from './route.ts';
+import { withMyCards, type CardRow } from './dataExport.ts';
 import { keysWithPrefix, readText, writeText } from './storage.ts';
 import { RANKED_OPEN } from './rankedOpen.ts';
 import { HAD_ACCOUNT_KEY, defaultAccMode, type AccMode } from './accountForm.ts';
@@ -129,9 +130,19 @@ export async function signOut(): Promise<void> {
 
 /** Alle eigenen Daten (RPC export_my_data) als JSON-Datei herunterladen. */
 export async function downloadMyData(): Promise<AccResult> {
-  const { data, error } = await (await sb()).rpc('export_my_data');
+  const c = await sb();
+  const { data, error } = await c.rpc('export_my_data');
   if (error) return accountErrorKey(error);
-  const url = URL_.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  // Karten stehen nicht in export_my_data; die Leseregel gibt nur eigene Partien frei. In Seiten, weil die Schnittstelle Antworten kürzt.
+  const PAGE = 1000;
+  const cards: CardRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = await c.from('matches').select('id, loadout_w, loadout_b, setup_w, setup_b').order('id').range(from, from + PAGE - 1);
+    if (page.error) return accountErrorKey(page.error);
+    cards.push(...(page.data as CardRow[]));
+    if (page.data.length < PAGE) break;
+  }
+  const url = URL_.createObjectURL(new Blob([JSON.stringify(withMyCards(data, cards), null, 2)], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = 'gambit-ascend-daten.json';

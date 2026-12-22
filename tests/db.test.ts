@@ -98,5 +98,13 @@ await check('beim Ausführen wartende Suchen verfallen nur in der Pause, laufend
   await as('authenticated', A, `select public.switch_key('${id}', '${KEY}')`);
 });
 
+await check('Datenexport: die Karten der eigenen Partie sind lesbar, fremde Partien nicht', async () => {
+  const lo = { evo: 'n', hero: 'b', champ: 'k' };
+  await as('authenticated', A, `select public.report_setup(id, '${JSON.stringify({ w: lo, b: lo })}') from public.matches where room = 'raum'`);
+  const sql = `select loadout_w, loadout_b, setup_w, setup_b from public.matches where room = 'raum'`;
+  assert.deepEqual((await as('authenticated', A, sql))[0].setup_w, { w: lo, b: lo });
+  assert.deepEqual(await as('authenticated', '00000000-0000-0000-0000-00000000000c', sql), []);
+});
+
 await db.close();
 console.log(`\n${count} Datenbank-Prüfungen bestanden`);
