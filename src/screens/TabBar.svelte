@@ -1,6 +1,6 @@
 <script lang="ts">
   // Mobile Tab-Leiste unten: Spielen, Lernen, Mehr. Desktop zeigt sie nicht (CSS), die Kopfzeile übernimmt.
-  import { account, onlineEnabled } from '../lib/account.svelte';
+  import { account, onlineEnabled, rankedShown } from '../lib/account.svelte';
   import Icon, { type IconName } from '../lib/Icon.svelte';
   import FeedbackLink from '../lib/FeedbackLink.svelte';
   import NavMenu from '../lib/NavMenu.svelte';
@@ -28,7 +28,7 @@
   </NavMenu>
   <NavMenu label={tr.navMore} cur={moreCur} plain>
     {#snippet trigger()}<span class="ico"><Icon name="more" /></span>{tr.navMore}{/snippet}
-    {#if onlineEnabled}<a href="#leaderboard"><b>{tr.leaderboardTitle}</b></a>{/if}
+    {#if rankedShown}<a href="#leaderboard"><b>{tr.leaderboardTitle}</b></a>{/if}
     {#if account.isAdmin}<a href="#stats"><b>{tr.statsTitle}</b></a>{/if}
     <a href="#settings"><b>{tr.settingsTitle}</b></a>
     <!-- Regeln und Konto sind Aktionen, keine Seiten: als Link-Attrappe mit Rolle Button wäre falsch, daher echte Tasten unten -->

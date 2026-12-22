@@ -6,7 +6,7 @@
   import CardDiagram from '../lib/CardDiagram.svelte';
   import Icon, { type IconName } from '../lib/Icon.svelte';
   import BotPortrait from '../lib/BotPortrait.svelte';
-  import { onlineEnabled } from '../lib/account.svelte';
+  import { rankedShown } from '../lib/account.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { formatName, t, timeControlName } from '../lib/i18n';
   import { CARD_SLOTS, cardName, slotIcon, type CardSlot } from '../lib/cards';
@@ -129,7 +129,7 @@
         <div class="list">
           <a class="li" href="#online"><b>{tr.modeOnlineTitle}</b><small>{tr.modeOnlineDesc}</small></a>
           <a class="li" href="#local"><b>{tr.modeLocalTitle}</b><small>{tr.modeLocalDesc}</small></a>
-          {#if onlineEnabled}<a class="li" href="#ranked"><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>{/if}
+          {#if rankedShown}<a class="li" href="#ranked"><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>{/if}
         </div>
       </div>
     </div>

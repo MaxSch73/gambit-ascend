@@ -4,6 +4,7 @@
 import { t, type DictKey, type Lang } from './i18n.ts';
 import { REPLAY_HASH_PREFIX } from './replay.ts';
 import { HANDOVER_HASH_PREFIX } from './handover.ts';
+import { RANKED_OPEN } from './rankedOpen.ts';
 
 export type PuzzleMode = 'all' | 'tutorial' | 'daily' | 'rush' | 'basics';
 export type MenuPage = 'localSetup' | 'botSetup' | 'campaign' | 'queue' | 'leaderboard' | 'puzzles' | 'learn' | 'settings' | 'online' | 'stats';
@@ -45,6 +46,10 @@ const MODES: readonly PuzzleMode[] = ['all', 'tutorial', 'daily', 'rush', 'basic
 /** Partie, Lobby, Auswahl, Übergabe und Draft: Kopf-Menü und Tab-Leiste sind dort ausgeblendet. */
 export const BUSY_SCREENS: readonly Screen[] = ['game', 'lobby', 'draft', 'pickW', 'pickB', 'handoff', 'watch'];
 export const isBusyScreen = (s: Screen): boolean => BUSY_SCREENS.includes(s);
+
+/** Warteschlange oder Rangliste, solange sie pausieren (rankedOpen.ts): Die Adresse führt dann zur Startseite. */
+export const isPausedRoute = (r: Route, open = RANKED_OPEN): boolean =>
+  !open && r.kind === 'menu' && (r.page === 'queue' || r.page === 'leaderboard');
 
 /** `play` steht für alles Flüchtige (Partie, Auswahl, Übergabe, Draft): ohne laufende Partie führt es zum Start. */
 export function parseHash(hash: string): Route {

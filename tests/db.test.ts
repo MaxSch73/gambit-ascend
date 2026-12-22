@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { needs, satisfied } from '../scripts/schema-check.ts';
+import { RANKED_OPEN } from '../src/lib/rankedOpen.ts';
 
 // ponytail: Nachbau nur dessen, was schema.sql von Supabase braucht (Rollen, auth, Standardrechte, cron).
 // pg_cron/pg_net gibt es in PGlite nicht: die create-extension-Zeilen fallen weg, cron.schedule ist ein Stub.
@@ -72,6 +73,29 @@ await check('schema_info() (als anon) deckt alles, was der Code braucht (wie scr
   const missing = needs().filter((n) => !satisfied(n, have));
   assert.deepEqual(missing, []);
   assert.ok(!have.includes('authenticated col profiles.is_admin'), 'is_admin lesbar');
+});
+
+const B = '00000000-0000-0000-0000-00000000000b';
+const KEY = 'A'.repeat(100);
+
+await check('gewertete Partien: Server nimmt neue Suchen nur an, wenn auch die Oberfläche sie anbietet', async () => {
+  const search = () => as('authenticated', A, `select public.join_queue('5+0', 'mirror') as id`);
+  if (RANKED_OPEN) await search();
+  else await assert.rejects(search(), /pausieren/);
+  assert.equal((await db.query(`select * from public.queue`)).rows.length, RANKED_OPEN ? 1 : 0);
+  assert.equal((await as('anon', null, 'select public.ranked_open() as x'))[0].x, RANKED_OPEN, 'Schalter in Client und Server');
+});
+
+await check('beim Ausführen wartende Suchen verfallen nur in der Pause, laufende Partien bleiben spielbar', async () => {
+  await db.exec(`insert into auth.users (id, email) values ('${B}', 'b@example.com');
+    delete from public.queue;
+    insert into public.queue (user_id, tc, format, rating) values ('${B}', '5+0', 'mirror', 1500);
+    insert into public.matches (white, black, room, tc, format) values ('${A}', '${B}', 'raum', '5+0', 'mirror');`);
+  await db.exec(schema);
+  assert.equal((await db.query(`select * from public.queue`)).rows.length, RANKED_OPEN ? 1 : 0);
+  const [{ id }] = (await db.query<{ id: string }>(`select id from public.matches where room = 'raum' and status = 'active'`)).rows;
+  await as('authenticated', A, `select public.register_key('${id}', '${KEY}')`);
+  await as('authenticated', A, `select public.switch_key('${id}', '${KEY}')`);
 });
 
 await db.close();

@@ -8,6 +8,7 @@ import { parseRecord, parseSeatKeys, type RankedRecord, type SeatKeys } from '..
 import { accountErrorKey, type AccountErrorKey } from './accountError.ts';
 import { needsAccountCheck } from './route.ts';
 import { keysWithPrefix, readText, writeText } from './storage.ts';
+import { RANKED_OPEN } from './rankedOpen.ts';
 import { HAD_ACCOUNT_KEY, defaultAccMode, type AccMode } from './accountForm.ts';
 
 const URL_ = globalThis.URL; // `URL` ist unten die Projektadresse
@@ -16,6 +17,8 @@ const URL_ = globalThis.URL; // `URL` ist unten die Projektadresse
 const URL = (import.meta.env?.VITE_SUPABASE_URL as string | undefined) ?? '';
 const KEY = (import.meta.env?.VITE_SUPABASE_ANON_KEY as string | undefined) ?? '';
 export const onlineEnabled = !!(URL && KEY);
+/** Zeigt die Oberfläche Einstiege zu gewerteten Partien und Rangliste? */
+export const rankedShown = onlineEnabled && RANKED_OPEN;
 
 export interface Profile { id: string; name: string; rating: number; /** Unsicherheit; über PROVISIONAL_RD = vorläufig. Fehlt in Ranglisten-Zeilen (dort nur sichere). */ rd?: number; games: number; wins: number; draws: number; losses: number }
 export interface RankedMatch { id: string; room: string; tc: string; format: string; color: Color; opponent: Profile }

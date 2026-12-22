@@ -6,6 +6,7 @@
   } from './lib/account.svelte';
   import { prefs } from './lib/prefs.svelte';
   import { DICT, t } from './lib/i18n';
+  import { RANKED_OPEN } from './lib/rankedOpen';
   import { accountErrorKey } from './lib/accountError';
   import { checkAccountForm, suggestName, NAME_MAX, PW_MIN, type AccField, type AccMode } from './lib/accountForm';
   import { app } from './lib/session.svelte';
@@ -207,7 +208,9 @@
       <button type="button" role="tab" id="tab-in" aria-selected={mode === 'in'} aria-controls="acc-form" onclick={() => switchMode('in')}>{tr.accSignIn}</button>
     </div>
     <h2 id="acc-h">{mode === 'up' ? tr.accUpTitle : tr.accInTitle}</h2>
-    {#if mode === 'up'}
+    {#if !RANKED_OPEN}
+      <p class="muted">{tr.accWhyPaused}</p>
+    {:else if mode === 'up'}
       <ul class="perks">
         <li><span class="pi"><Icon name="check" /></span>{tr.accPerk1}</li>
         <li><span class="pi"><Icon name="check" /></span>{tr.accPerk2}</li>
@@ -226,7 +229,7 @@
         <label for="field-name">{tr.yourName}</label>
         <input id="field-name" bind:value={name} maxlength={NAME_MAX} autocomplete="nickname" aria-invalid={!!nameErr} aria-describedby="acc-name-d"
           onblur={() => (touched = { ...touched, name: true })} />
-        <small id="acc-name-d" class:err={!!nameErr}>{nameErr ?? tr.accNameHint}</small>
+        <small id="acc-name-d" class:err={!!nameErr}>{nameErr ?? (RANKED_OPEN ? tr.accNameHint : tr.accNameHintPaused)}</small>
       {/if}
       <label for="field-email">{tr.accEmail}</label>
       <input id="field-email" type="email" bind:value={email} autocomplete="email" inputmode="email" aria-invalid={!!emailErr} aria-describedby={emailErr ? 'acc-email-d' : undefined}

@@ -1,7 +1,7 @@
 // Tests des Hash-Routers und der Seiten-Metadaten: node --no-warnings tests/route.test.ts
 import assert from 'node:assert/strict';
 import {
-  BUSY_SCREENS, MENU_PAGES, docTitle, formatHash, isBusyScreen, needsAccountCheck, parseHash, routeOfScreen,
+  BUSY_SCREENS, MENU_PAGES, docTitle, formatHash, isBusyScreen, isPausedRoute, needsAccountCheck, parseHash, routeOfScreen,
   type Route, type Screen,
 } from '../src/lib/route.ts';
 import { REPLAY_HASH_PREFIX } from '../src/lib/replay.ts';
@@ -47,6 +47,13 @@ check('format ist die Umkehrung von parse für alle Menüseiten und Routen', () 
     { kind: 'menu', page: 'puzzles', mode: 'rush' }, { kind: 'menu', page: 'puzzles', mode: 'basics' },
   ];
   for (const r of routes) assert.deepEqual(parseHash(formatHash(r)), r, formatHash(r));
+});
+check('gewertete Partien pausiert: nur Warteschlange und Rangliste sind gesperrt', () => {
+  for (const h of ['#ranked', '#leaderboard']) {
+    assert.equal(isPausedRoute(parseHash(h), false), true, h);
+    assert.equal(isPausedRoute(parseHash(h), true), false, h);
+  }
+  for (const h of ['', '#bot', '#online', '#stats', '#room=abc123']) assert.equal(isPausedRoute(parseHash(h), false), false, h);
 });
 check('routeOfScreen Roundtrip und isBusyScreen', () => {
   const ctx = { room: '', watchRoom: 'w1234', puzzleMode: 'daily' as const, hash: '#replay=abc' };

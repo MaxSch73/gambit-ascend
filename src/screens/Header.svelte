@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { account, onlineEnabled, ratingLabel } from '../lib/account.svelte';
+  import { account, onlineEnabled, rankedShown, ratingLabel } from '../lib/account.svelte';
   import Icon from '../lib/Icon.svelte';
   import FeedbackLink from '../lib/FeedbackLink.svelte';
   import NavMenu from '../lib/NavMenu.svelte';
@@ -52,14 +52,14 @@
         <a href="#bot" aria-current={scr === 'botSetup' ? 'page' : undefined}><b>{tr.modeBotTitle}</b><small>{tr.modeBotDesc}</small></a>
         <a href="#local" aria-current={scr === 'localSetup' ? 'page' : undefined}><b>{tr.modeLocalTitle}</b><small>{tr.modeLocalDesc}</small></a>
         <a href="#online" aria-current={scr === 'online' ? 'page' : undefined}><b>{tr.modeOnlineTitle}</b><small>{tr.modeOnlineDesc}</small></a>
-        {#if onlineEnabled}
+        {#if rankedShown}
           <a href="#ranked" aria-current={scr === 'queue' ? 'page' : undefined}><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>
         {/if}
       </NavMenu>
       <NavMenu label={tr.navLearn} cur={curLearn} color="var(--champ-hi)">
         <LearnLinks />
       </NavMenu>
-      {#if onlineEnabled}
+      {#if rankedShown}
         <a class="lk" class:cur={scr === 'leaderboard'} style="--g: var(--ok)" href="#leaderboard" aria-current={scr === 'leaderboard' ? 'page' : undefined}>{tr.leaderboardTitle}</a>
       {/if}
       {#if account.isAdmin}
