@@ -85,18 +85,18 @@ export function clockRemaining(c: ClockState, color: Color, now: number): number
   return Math.max(0, c.ms[color] - elapsed);
 }
 
-/** Prüft, ob die aktive Uhr zum Zeitpunkt `now` abgelaufen ist. */
-export function clockCheckFlag(c: ClockState, now: number): Color | null {
+/** Prüft, ob die aktive Uhr zum Zeitpunkt `now` abgelaufen ist; `graceMs`: Frist darüber hinaus, die ihr noch bleibt. */
+export function clockCheckFlag(c: ClockState, now: number, graceMs = 0): Color | null {
   if (c.tc === 'none') return null;
   if (c.flagged !== null) return c.flagged;
   if (!c.running) return null;
-  return clockRemaining(c, c.active, now) <= 0 ? c.active : null;
+  return Math.max(0, now - c.lastTick) >= c.ms[c.active] + graceMs ? c.active : null;
 }
 
 /**
  * Schließt den Zug von `mover` ab:
  * 1. Zieht verstrichene Zeit ab.
- * 2. Prüft Zeitüberschreitung VOR dem Inkrement.
+ * 2. Prüft Zeitüberschreitung VOR dem Inkrement; `graceMs` duldet so viel Überziehung (Zug des Gegners, um die Laufzeit verspätet).
  * 3. Addiert Inkrement (falls nicht gefallen) und klemmt optional `remoteRemainingMs` auf ±4000 ms.
  * 4. Schaltet die Uhr auf den Gegner um.
  */
@@ -105,6 +105,7 @@ export function clockAdvanceMove(
   mover: Color,
   now: number,
   remoteRemainingMs?: number,
+  graceMs = 0,
 ): ClockState {
   if (c.tc === 'none') {
     return {
@@ -137,7 +138,7 @@ export function clockAdvanceMove(
   const beforeIncrement = c.ms[mover] - elapsed;
 
   // Zeitüberschreitung wird streng vor dem Inkrement geprüft.
-  if (beforeIncrement <= 0) {
+  if (beforeIncrement <= -graceMs) {
     return {
       tc: c.tc,
       ms: { ...c.ms, [mover]: 0 },
@@ -149,7 +150,7 @@ export function clockAdvanceMove(
     };
   }
 
-  let nextMs = beforeIncrement + def.incrementMs;
+  let nextMs = Math.max(0, beforeIncrement) + def.incrementMs;
   if (typeof remoteRemainingMs === 'number' && Number.isFinite(remoteRemainingMs)) {
     const lo = Math.max(0, nextMs - P2P_CLOCK_TOLERANCE_MS);
     const hi = nextMs + P2P_CLOCK_TOLERANCE_MS;
@@ -229,13 +230,13 @@ export interface TimedAction {
 /**
  * Eine schon geprüfte Aktion `a` (`next` = play(s, a)) mit der Uhr zum Zeitpunkt `now` abwickeln, für eigene und fremde Züge gleich.
  * Aufgabe hält die Uhr an. Ein Zug schaltet sie weiter (mit `remoteMs` des Gegners, auf die P2P-Toleranz geklemmt);
- * war die Zeit des Ziehenden schon um, endet die Partie auf Zeit und der Zug zählt nicht. Partieende hält die Uhr an.
+ * war die Zeit des Ziehenden schon um (beim Gegner online: um mehr als `graceMs`), endet die Partie auf Zeit und der Zug zählt nicht. Partieende hält die Uhr an.
  */
-export function timedAction(s: State, next: State, a: Action, clock: ClockState | null, now: number, remoteMs?: number): TimedAction {
+export function timedAction(s: State, next: State, a: Action, clock: ClockState | null, now: number, remoteMs?: number, graceMs = 0): TimedAction {
   if (a.t === 'resign') return { state: next, clock: clock && clockStop(clock, now), flagged: null };
   if (!clock || clock.tc === 'none') return { state: next, clock, flagged: null };
   const mover = s.turn;
-  const adv = clockAdvanceMove(clock, mover, now, remoteMs);
+  const adv = clockAdvanceMove(clock, mover, now, remoteMs, graceMs);
   if (adv.flagged) return { state: { ...s, result: timeoutResult(s, adv.flagged) }, clock: clockStop(adv, now), flagged: adv.flagged };
   return { state: next, clock: next.result ? clockStop(adv, now) : adv, flagged: null, ms: adv.ms[mover] };
 }
