@@ -1,10 +1,11 @@
 // Datenexport: die gewählten Karten kommen zu dem dazu, was export_my_data liefert: node --no-warnings tests/dataExport.test.ts
 import assert from 'node:assert/strict';
+import type { Loadout } from '../src/core/chess.ts';
 import { withMyCards } from '../src/lib/dataExport.ts';
 
-const mine = { evo: 'n', hero: 'b', champ: 'k' };
-const theirs = { evo: 'p', hero: 'r', champ: 'q' };
-const data = { email: 'a@example.org', matches: [{ id: '1', color: 'w' }, { id: '2', color: 'b' }, { id: '3', color: 'w' }] };
+const mine: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
+const theirs: Loadout = { evo: 'p', hero: 'r', champ: 'q' };
+const data = { email: 'a@example.org', matches: [{ id: '1', color: 'w' as const }, { id: '2', color: 'b' as const }, { id: '3', color: 'w' as const }] };
 const none = { loadout_w: null, loadout_b: null, setup_w: null, setup_b: null };
 
 const out = withMyCards(data, [
