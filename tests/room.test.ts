@@ -156,6 +156,7 @@ await test('Volle-Raum-Meldung: in der Lobby erst nach kurzer Frist, und gar nic
 await test('Fehler beim Verbinden: eine gescheiterte Direktverbindung wird als solche benannt', async () => {
   assert.equal(connErrorKey({ code: 'peer-connect-failed' }), 'directFailed');
   assert.equal(connErrorKey({ code: 'handshake-failed' }), 'directFailed');
+  assert.equal(connErrorKey({ code: 'relay-trying' }), 'relayTrying');
   assert.equal(connErrorKey({ code: 'relay-failed' }), 'connProblem');
   assert.equal(connErrorKey(new Error('x')), 'connProblem');
 });

@@ -63,5 +63,14 @@ for (const page of ['datenschutz.html', 'privacy.html']) {
   for (const host of relays) assert.ok(text.includes(host), page + ' nennt das Relay ' + host + ' nicht');
 }
 console.log('ok beide Datenschutztexte nennen jedes kontaktierte Relay');
+for (const page of ['datenschutz.html', 'privacy.html']) {
+  const text = readFileSync(new URL('../' + page, import.meta.url), 'utf8');
+  assert.ok(text.includes('turn.cloudflare.com'), page + ' nennt die Weiterleitung nicht');
+}
+console.log('ok beide Datenschutztexte nennen die Weiterleitung');
+for (const page of ['datenschutz.html', 'privacy.html']) {
+  assert.doesNotMatch(readFileSync(new URL('../' + page, import.meta.url), 'utf8'), /<p> /, page + ': Leerzeichen am Absatzanfang');
+}
+console.log('ok kein Absatz beginnt mit Leerzeichen');
 net.leave();
 process.exit(0);

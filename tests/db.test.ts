@@ -203,6 +203,53 @@ await check('Datenexport: die Karten der eigenen Partie sind lesbar, fremde Part
   assert.deepEqual(await as('authenticated', '00000000-0000-0000-0000-00000000000c', sql), []);
 });
 
+await check('TURN: nur service_role; ohne frischen Verbrauch, über der Grenze oder über der Tagesobergrenze gesperrt', async () => {
+  const reserve = async (client: string) => (await as('service_role', null, `select public.turn_reserve('${client}') as x`))[0].x;
+  const report = async (bytes: string) => (await as('service_role', null, `select public.turn_report(${bytes}) as x`))[0].x;
+  const store = async (name: string) => (await as('service_role', null, `select public.turn_store('${name}', now() + interval '2 hours') as x`))[0].x;
+  for (const [role, uid] of [['anon', null], ['authenticated', A]] as const) {
+    await denied(role, uid, `select public.turn_reserve('x')`);
+    await denied(role, uid, `select public.turn_store('x', now())`);
+    await denied(role, uid, 'select public.turn_report(0)');
+    await denied(role, uid, `select public.turn_revoked('x')`);
+    for (const t of ['turn_state', 'turn_credentials', 'turn_clients']) await denied(role, uid, `select * from public.${t}`);
+    await denied(role, uid, 'update public.turn_state set enabled = true');
+  }
+  assert.equal(await reserve('a'), 'stale', 'nie geprüft');
+  assert.deepEqual(await report('0'), []);
+  assert.equal(await reserve('a'), 'ok');
+  assert.equal(await store('u1'), true);
+  await db.exec(`update public.turn_state set checked_at = now() - interval '6 minutes'`);
+  assert.equal(await reserve('a'), 'stale');
+  assert.deepEqual(await report('null'), []);
+  assert.equal(await reserve('a'), 'stale', 'gescheiterte Prüfung zählt nicht');
+  await db.exec(`update public.turn_state set checked_at = now() - interval '14 minutes'`);
+  assert.deepEqual(await report('null'), [], 'kurzer Ausfall trennt keine Partie');
+  await db.exec(`update public.turn_state set checked_at = now() - interval '16 minutes'`);
+  assert.deepEqual(await report('null'), ['u1'], 'ab 15 Minuten ohne Prüfung widerrufen');
+  assert.deepEqual(await report('49999999999'), []);
+  for (let i = 1; i < 10; i++) assert.equal(await reserve('a'), 'ok');
+  assert.equal(await reserve('a'), 'client');
+  await db.exec(`update public.turn_state set issued = 200`);
+  assert.equal(await reserve('b'), 'daily');
+  await db.exec(`update public.turn_state set day = current_date - 1`);
+  assert.equal(await reserve('b'), 'ok');
+  assert.deepEqual(await report('50000000000'), ['u1']);
+  assert.equal(await reserve('c'), 'limit');
+  assert.equal(await store('u2'), false, 'nach der Grenze nichts mehr ausgeben');
+  assert.deepEqual(((await report('null')) as string[]).sort(), ['u1', 'u2'], 'offene Widerrufe bleiben');
+  await as('service_role', null, `select public.turn_revoked('u1')`);
+  assert.deepEqual(await report('50000000000'), ['u2']);
+  await db.exec(`update public.turn_state set enabled = false`);
+  assert.deepEqual(await report('0'), ['u2'], 'Handschalter widerruft auch');
+  assert.equal(await reserve('c'), 'off');
+  await db.exec(`update public.turn_credentials set expires_at = now() - interval '1 second'`);
+  assert.deepEqual(await report('0'), []);
+  assert.equal((await db.query('select * from public.turn_credentials')).rows.length, 0);
+  await db.exec(schema);
+  assert.equal(await reserve('c'), 'off', 'erneutes Ausführen schaltet nicht wieder ein');
+});
+
 await check('Fehlertypen: bei voller Liste ersetzt ein neuer den seltensten und zählt weiter', async () => {
   const rows = async (where: string) => (await db.query(`select day::text, event, key, n::int from public.daily_counts where ${where} order by 1, 2, 3`)).rows;
   const today = `day = current_date and event = 'error'`;
