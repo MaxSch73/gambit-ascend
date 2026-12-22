@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { base, at, ok, section, known, watch, square, move } from '../smoke-lib.ts';
+import { at, base, hostWhite, known, move, ok, section, square, watch } from '../smoke-lib.ts';
 
 await section('Kontrastmodus: Brett', async () => {
   for (const colorScheme of ['dark', 'light'] as const) {
@@ -96,8 +96,7 @@ await section('Fokus: Reaktionen und Übergabe', async () => {
   const link = await a.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
   const b = watch(await ctx.newPage(), 'fokus-b');
   await b.goto(link);
-  await a.getByRole('button', { name: 'Weitere Optionen' }).click();
-  await a.getByRole('radio', { name: 'Weiß' }).click();
+  await hostWhite(a);
   await a.getByRole('button', { name: 'Partie starten' }).click(); // wartet, bis der Gast da ist
   await square(a, 'e2').waitFor();
 

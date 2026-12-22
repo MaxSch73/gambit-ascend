@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { base, at, ok, section, known, watch, square, boardText, move } from '../smoke-lib.ts';
+import { at, base, boardText, hostWhite, known, move, ok, section, square, watch } from '../smoke-lib.ts';
 
 // Zweiter Tab desselben Spielers (#130): Er sagt nur Bescheid, ändert nichts und übernimmt erst, wenn der erste zu ist.
 await section('Zweiter Tab', async () => {
@@ -12,8 +12,7 @@ await section('Zweiter Tab', async () => {
   const link = await host.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
   const guest = watch(await ctx.newPage(), 'tab-guest');
   await guest.goto(link);
-  await host.getByRole('button', { name: 'Weitere Optionen' }).click();
-  await host.getByRole('radio', { name: 'Weiß' }).click();
+  await hostWhite(host);
   await host.waitForFunction(() => {
     const b = [...document.querySelectorAll('button')].find((x) => x.textContent?.trim() === 'Partie starten');
     return b && !(b as HTMLButtonElement).disabled;

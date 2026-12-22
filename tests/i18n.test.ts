@@ -1,6 +1,6 @@
 // Tests der Lokalisierung (DE / EN): node --no-warnings tests/i18n.test.ts
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   CHAMPS, CHAMP_FIRST_PLY, EVOS, HEROES, newGame, play, legalActions, RESULT_REASONS,
   type GameResult, type Kind, type Loadout, type State,
@@ -32,6 +32,13 @@ const empty = (s: State) => {
 
 let count = 0;
 const test = (name: string, fn: () => void) => { fn(); count++; void name; };
+
+test('Jeder Text im Wörterbuch wird benutzt', () => {
+  const src = new URL('../src/', import.meta.url);
+  const code = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.(svelte|ts)$/.test(f))
+    .map((f) => readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8')).join('\n').replace(/^  \w+:/gm, '');
+  assert.deepEqual(Object.keys(DICT.de).filter((k) => !new RegExp(`\\.${k}\\b|['"]${k}['"]`).test(code)), []);
+});
 
 test('DE und EN Wörterbücher haben identische, nicht-leere Schlüssel', () => {
   const deKeys = Object.keys(DICT.de).sort();

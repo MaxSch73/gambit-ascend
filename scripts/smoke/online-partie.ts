@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { base, at, ok, section, known, watch, square, move } from '../smoke-lib.ts';
+import { at, base, hostWhite, known, move, ok, section, square, watch } from '../smoke-lib.ts';
 
 // Online in zwei Tabs: Gastgeber öffnet Raum, Gast tritt per Link bei, Weiß zieht, Schwarz sieht den Zug
 await section('Online-Partie und Zuschauer', async () => {
@@ -11,8 +11,7 @@ await section('Online-Partie und Zuschauer', async () => {
   const link = await host.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
   const guest = watch(await ctx.newPage(), 'guest');
   await guest.goto(link);
-  await host.getByRole('button', { name: 'Weitere Optionen' }).click();
-  await host.getByRole('radio', { name: 'Weiß' }).click(); // Voreinstellung ist Zufall
+  await hostWhite(host);
   const start = host.getByRole('button', { name: 'Partie starten' });
   await start.waitFor();
   await host.waitForFunction(() => {

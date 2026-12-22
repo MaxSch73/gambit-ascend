@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { t } from '../../src/lib/i18n.ts';
 import { encodeReplay, REPLAY_HASH_PREFIX } from '../../src/lib/replay.ts';
-import { base, known, ok, section, shot, square, watch, move } from '../smoke-lib.ts';
+import { base, hostWhite, known, move, ok, section, shot, square, watch } from '../smoke-lib.ts';
 
 const tr = t('de');
 const desktop = { locale: 'de-DE', serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } } as const;
@@ -24,8 +24,7 @@ async function lobby() {
 await section('Remis-Zusage ohne Antwort', async () => {
   const { ctx, host, join } = await lobby();
   const guest = await join();
-  await host.getByRole('button', { name: tr.lobbyMore }).click();
-  await host.getByRole('radio', { name: tr.white, exact: true }).click();
+  await hostWhite(host);
   await host.getByRole('button', { name: tr.startMatch, exact: true }).click();
   await square(guest, 'e2').waitFor();
   await move(host, 'e2', 'e4');
