@@ -65,6 +65,9 @@ type Game = NonNullable<App['game']>;
  *  je Minute und bleiben erreichbar; die Toleranz fängt die Streuung dieses Takts ab. */
 const SLEEP_GAP_MS = ABANDON_TIMEOUT_MS + P2P_CLOCK_TOLERANCE_MS;
 
+/** So lange wartet, wer ein Remis zugesagt hat, nach dem Ablauf der Uhr des Anbieters auf dessen Antwort (draw.ts). */
+const ACCEPTED_FLAG_GRACE_MS = 5 * P2P_CLOCK_TOLERANCE_MS;
+
 /** Gesicherte Partie (GLOSSARY.md): die laufende lokale, Bot- oder Kampagnen-Partie im Gerätespeicher.
  *  Uhr als Restzeiten ohne Zeitstempel, sie steht also, solange die App zu ist. */
 export interface SavedGame {
@@ -257,7 +260,7 @@ export function createMatch(o: MatchOpts) {
   /** Geteiltes Replay schreibgeschützt öffnen (zählt nicht als neue Partie, überschreibt keine Gesicherte Partie). */
   function openReplay(rep: ReplayData, now = Date.now()) {
     beginGame(
-      { s: rep.states[rep.states.length - 1], names: rep.names, me: null, actions: rep.actions, format: 'free', tc: 'none', outdatedRules: rep.outdated },
+      { s: rep.states[rep.states.length - 1], names: rep.names, me: null, actions: rep.actions, format: 'free', tc: 'none', outdatedRules: rep.outdated, rulesHash: rep.outdated ? rep.h : undefined },
       'none',
       { screen: 'replay', hideResult: true, flipped: false, countStart: false, persistNow: false },
       now,
@@ -386,15 +389,19 @@ export function createMatch(o: MatchOpts) {
     v.clockNow = now;
     const g = v.game;
     if (!g || g.s.result) return;
-    // Nach der Remis-Zusage stellt nur der Anbieter einen Zeitablauf fest: er entscheidet, ob das Remis noch rechtzeitig kam
-    if (v.clock?.running && v.drawOffer !== 'accepted') {
+    // Nach der Remis-Zusage stellt nur der Anbieter den Ablauf der eigenen Uhr fest: er entscheidet, ob das Remis noch
+    // rechtzeitig kam. Schweigt er, verliert er selbst nach einer langen Frist auf Zeit.
+    const accepted = v.drawOffer === 'accepted';
+    if (v.clock?.running && !(accepted && v.clock.active === g.me)) {
       // Online entscheidet zuerst, wer am Zug ist, der Gegner erst nach einer Frist: sein Zug kann noch unterwegs sein.
-      const grace = g.id && v.clock.active !== g.me ? P2P_CLOCK_TOLERANCE_MS : 0;
+      const grace = !g.id || v.clock.active === g.me ? 0 : accepted ? ACCEPTED_FLAG_GRACE_MS : P2P_CLOCK_TOLERANCE_MS;
       const flagged = clockCheckFlag(v.clock, now, grace);
       if (flagged) {
         const f = flagSide(v.clock, g.s, flagged, now);
         v.clock = f.clock;
         finish(f.result, now);
+        // Die Zusage bleibt gemerkt: Hat der Anbieter doch rechtzeitig bestätigt, geht sein Remis vor (peerEnd)
+        if (accepted) v.drawOffer = 'accepted';
         if (g.id) o.send.flag(g.id, flagged);
         return;
       }

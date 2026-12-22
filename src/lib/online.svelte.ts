@@ -1,7 +1,7 @@
 // Online-Ablauf aus Sicht der App: Raum öffnen und verlassen, Übergabe-Link, Effekte. Die Verbindung selbst und alle
 // Netz-Nachrichten stehen im Raum (room.ts); diese Datei verdrahtet ihn mit `app`, play.svelte.ts und ranked.svelte.ts.
 import type { Color } from '../core/chess';
-import { decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX } from './handover';
+import { decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, ownStandsFirst } from './handover';
 import { compatTag, parseMatchRecord } from './protocol';
 import { readJson, readSession, readText, recKey, writeJson, writeSession } from './storage';
 import { app, type DraftSession } from './session.svelte';
@@ -118,7 +118,7 @@ export function acceptHandover(hash: string): boolean {
   const { room: code, host, rec } = res;
   // Ein längerer eigener Stand auf diesem Gerät geht vor (Link geöffnet, obwohl hier schon weitergespielt wurde)
   const own = readJson(recKey(code, host), null, parseMatchRecord);
-  if (!(own && own.id === rec.id && own.actions.length >= rec.actions.length)) {
+  if (!ownStandsFirst(own, rec)) {
     const { state: _state, ...plain } = rec;
     writeJson(recKey(code, host), plain);
   }

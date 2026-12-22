@@ -5,7 +5,8 @@ import { newGame, type Action, type Color, type Kind, type Loadout } from '../sr
 import { draftOptions, draftProgress, type DraftSlot } from '../src/lib/modes.ts';
 import { createDraw } from '../src/lib/draw.ts';
 import { onlineDraftStep } from '../src/lib/onlineDraft.ts';
-import { commitLoadout, makeNonce, seatProof, type MatchRecord } from '../src/lib/protocol.ts';
+import { decodeHandover, encodeHandover } from '../src/lib/handover.ts';
+import { commitLoadout, makeNonce, parseMatchRecord, seatProof, type MatchRecord } from '../src/lib/protocol.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
 import { createClock, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
@@ -878,6 +879,48 @@ await test('Remis: läuft nach der Zusage die eigene Uhr ab, entscheidet der Anb
   assert.deepEqual(B.v.game!.s.result, AGREED);
   same(A, B);
   A.room.close(); B.room.close();
+});
+
+await test('Remis: läuft nach der Zusage die Uhr des schweigenden Anbieters ab, verliert er erst nach langer Frist', async () => {
+  const { A, B } = await played(['e2e4', 'e7e5'], '3+0');
+  A.draw.offer();
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  A.room.close();
+  await until(() => B.v.peerGone, 'Anbieter weg');
+  B.draw.reply(true);
+  const now = Date.now();
+  B.v.clock = { ...B.v.clock!, ms: { ...B.v.clock!.ms, w: 1_000 }, lastTick: now - 1_000 };
+  B.match.tick(now + 5 * P2P_CLOCK_TOLERANCE_MS - 1);
+  assert.equal(B.v.game!.s.result, null, 'der Anbieter entscheidet noch zuerst');
+  B.match.tick(now + 5 * P2P_CLOCK_TOLERANCE_MS);
+  assert.deepEqual(B.v.game!.s.result, { winner: 'b', reason: 'timeout' });
+  // Die Zusage bleibt gemerkt, auch über ein Neuladen: hat er doch rechtzeitig bestätigt, gilt das Remis
+  assert.equal(parseMatchRecord(JSON.parse(JSON.stringify(currentRecord(B.v))))!.accepted, 2);
+  B.match.peerEnd({ winner: null, reason: 'agreement' }, 0);
+  assert.deepEqual(B.v.game!.s.result, AGREED);
+  B.room.close();
+});
+
+await test('Remis: Übergabe-Link nimmt Angebot und Zusage mit, auf beiden Seiten', async () => {
+  for (const mover of ['offerer', 'accepter'] as const) {
+    const { code, A, B } = await offered();
+    const recA = snapshot(A);
+    A.room.close();
+    await until(() => B.v.peerGone, 'Anbieter weg');
+    B.draw.reply(true);
+    const recB = snapshot(B);
+    B.room.close();
+    const host = mover === 'offerer';
+    // Der Raumcode der Testräume passt nicht ins Linkformat; für den Inhalt spielt er keine Rolle
+    const link = decodeHandover(encodeHandover(host ? recA : recB, 'abc234', host, Date.now()), Date.now());
+    assert.ok(link.ok);
+    const { state: _state, ...moved } = link.rec;
+    const r = await reopen(code, A, B, host ? moved : recA, host ? recB : moved, false);
+    await until(() => r.A.v.game!.s.result && r.B.v.game!.s.result, 'Remis nach der Übergabe (' + mover + ')');
+    assert.deepEqual(r.A.v.game!.s.result, AGREED);
+    same(r.A, r.B);
+    r.A.room.close(); r.B.room.close();
+  }
 });
 
 await test('Remis: Zusage geht verloren (Anbieter lädt neu) und kommt nach dem Neuladen an', async () => {

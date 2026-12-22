@@ -389,6 +389,7 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
     ...(tc ? { tc } : {}),
     ...(clock ? { clock } : {}),
     ...(!state.result && raw.offer === synced.actions.length ? { offer: synced.actions.length } : {}),
-    ...(!state.result && raw.accepted === synced.actions.length ? { accepted: synced.actions.length } : {}),
+    // Nach einem Zeitablauf zählt die Zusage weiter: das rechtzeitig bestätigte Remis geht vor (match.ts, tick)
+    ...((!state.result || state.result.reason.startsWith('timeout')) && raw.accepted === synced.actions.length ? { accepted: synced.actions.length } : {}),
   };
 }

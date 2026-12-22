@@ -46,6 +46,8 @@ export type GameSession = {
   pulse?: boolean;
   /** Replay aus einer älteren Regelversion (Hinweis in der Wiedergabe). */
   outdatedRules?: boolean;
+  /** Replay aus anderer Regelversion: ihr Fingerabdruck, damit Weiterteilen ihn behält. */
+  rulesHash?: string;
 };
 export type DraftSession =
   | { mode: 'local'; state: DraftState; tc: TimeControlId }
