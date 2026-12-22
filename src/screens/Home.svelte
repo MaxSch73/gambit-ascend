@@ -15,7 +15,8 @@
   import { CHAPTERS } from '../lib/campaign';
   import { TIME_CONTROLS } from '../lib/clock';
   import { readReturning, skipOnboarding } from '../lib/onboarding.svelte';
-  import { dailyStatus } from '../lib/progress';
+  import { dailyStatus, readGamesStarted } from '../lib/progress';
+  import { isFirstGame } from '../lib/onboarding';
   import { app } from '../lib/session.svelte';
   import { continueSaved, quickStartBot, removeSavedGame, startFirstGame, storedGame } from '../lib/play.svelte';
   import { continueRanked } from '../lib/ranked.svelte';
@@ -44,8 +45,10 @@
     !saved ? '' : saved.campaign !== undefined ? tr.modeCampaignTitle + ' · ' + tr.againChapter + ' ' + (saved.campaign + 1)
       : saved.bot?.id ? tr.againRematchVs + ' ' + botById(saved.bot.id).name : tr.modeLocalTitle,
   );
+  // Erste Partie: Format und Karten standen fest, „Freie Wahl“ wäre gelogen
+  const noChoice = saved?.format === 'free' && isFirstGame(readGamesStarted());
   const savedSub = $derived(
-    !saved ? '' : [tr.savedMove + ' ' + (Math.floor(saved.s.ply / 2) + 1), formatName(saved.format, prefs.lang), timeControlName(saved.tc, prefs.lang), ...(resumable?.outdated ? [tr.savedOlder] : [])].join(' · '),
+    !saved ? '' : [tr.savedMove + ' ' + (Math.floor(saved.s.ply / 2) + 1), ...(noChoice ? [] : [formatName(saved.format, prefs.lang)]), timeControlName(saved.tc, prefs.lang), ...(resumable?.outdated ? [tr.savedOlder] : [])].join(' · '),
   );
   const rematch = $derived(app.lastBot ? botById(app.lastBot) : null);
   const hasAfter = $derived(again.length > 0 || !!rematch);
