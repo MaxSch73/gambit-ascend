@@ -105,8 +105,8 @@ export const PUZZLES: readonly Puzzle[] = [
       en: 'A pawn captures diagonally forward. From d5 it hits the Knight on c6 and the Rook on e6, and your Rook on d1 covers it.',
     },
     success: {
-      de: 'Gabel. Nach e5-d5 kann Schwarz nicht beide Figuren retten, und dein Bauer holt sich eine davon.',
-      en: 'Fork. After e5-d5 Black can’t save both pieces, and your pawn takes one of them.',
+      de: 'Gabel. Nach e5-d5 kann Schwarz nicht beide Figuren retten, und du gewinnst Material.',
+      en: 'Fork. After e5-d5 Black can’t save both pieces, and you win material.',
     },
     setup: {
       pieces: [
@@ -789,8 +789,8 @@ export const PUZZLES: readonly Puzzle[] = [
     steps: [{
       accept: [hero('b2')],
       wrong: [
-        wrongMove(hero('a2'), 'Als Nachbar ist b2 nur einen Zug lang geschützt. Schwarz wartet, etwa mit Lg4-h5, und setzt danach trotzdem mit D×b2 matt.', 'As a neighbor, b2 is shielded for one turn only. Black waits, for example with Bg4-h5, and then still mates with Q×b2.'),
-        wrongMove(hero('c2'), 'Als Nachbar ist b2 nur einen Zug lang geschützt. Schwarz wartet, etwa mit Lg4-h5, und setzt danach trotzdem mit D×b2 matt.', 'As a neighbor, b2 is shielded for one turn only. Black waits, for example with Bg4-h5, and then still mates with Q×b2.'),
+        wrongMove(hero('a2'), 'Als Nachbar ist b2 nur einen Zug lang geschützt. Schwarz wartet, etwa mit Lg4-h5, und schlägt danach trotzdem mit D×b2 zu: Du wirst sofort oder einen Zug später matt.', 'As a neighbor, b2 is shielded for one turn only. Black waits, for example with Bg4-h5, and then still strikes with Q×b2: you are mated at once or one move later.'),
+        wrongMove(hero('c2'), 'Als Nachbar ist b2 nur einen Zug lang geschützt. Schwarz wartet, etwa mit Lg4-h5, und schlägt danach trotzdem mit D×b2 zu: Du wirst sofort oder einen Zug später matt.', 'As a neighbor, b2 is shielded for one turn only. Black waits, for example with Bg4-h5, and then still strikes with Q×b2: you are mated at once or one move later.'),
       ],
     }],
   },
