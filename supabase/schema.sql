@@ -20,7 +20,8 @@ drop policy if exists "profiles lesbar" on public.profiles;
 create policy "profiles lesbar" on public.profiles for select using (true);
 drop policy if exists "eigener name" on public.profiles;
 create policy "eigener name" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
-revoke update on public.profiles from anon, authenticated;
+-- Alle Rechte weg (auch Spaltenrechte, truncate, references, trigger), dann nur das Nötige. Die Leserechte stehen weiter unten.
+revoke all on public.profiles from anon, authenticated;
 grant update (name) on public.profiles to authenticated;
 
 -- Glicko-2 (#32): Unsicherheit (rd) und Volatilität (vol). Bestehende Profile behalten ihre Zahl,
@@ -70,6 +71,7 @@ create table if not exists public.queue (
 -- Lebenszeichen: poll_queue frischt es auf; wer länger als 20 s schweigt (Tab zu), fällt aus der Suche
 alter table public.queue add column if not exists last_seen timestamptz not null default now();
 alter table public.queue enable row level security; -- keine Policies: nur über Funktionen
+revoke all on public.queue from anon, authenticated;
 
 create table if not exists public.matches (
   id uuid primary key default gen_random_uuid(),
@@ -114,6 +116,8 @@ create index if not exists matches_status on public.matches (status, finished_at
 alter table public.matches enable row level security;
 drop policy if exists "eigene partien" on public.matches;
 create policy "eigene partien" on public.matches for select using (auth.uid() in (white, black));
+revoke all on public.matches from anon, authenticated;
+grant select on public.matches to anon, authenticated;
 
 -- Signierte Züge gewerteter Partien. Schreiben darf nur die Edge Function „ranked“ (service_role), lesen die Beteiligten.
 create table if not exists public.match_records (
@@ -130,6 +134,8 @@ alter table public.match_records enable row level security;
 drop policy if exists "eigene zuege" on public.match_records;
 create policy "eigene zuege" on public.match_records for select
   using (exists (select 1 from public.matches m where m.id = match_id and auth.uid() in (m.white, m.black)));
+revoke all on public.match_records from anon, authenticated;
+grant select on public.match_records to anon, authenticated;
 
 -- Gewertete Partie verbuchen und abschließen. Die Edge Function „ranked“ rechnet die neuen Werte mit
 -- src/core/glicko.ts (rateGame); hier wird nur gespeichert. Anti-Farming bleibt hier: dieselbe Paarung zählt
@@ -424,20 +430,26 @@ create table if not exists public.daily_counts (
 alter table public.daily_counts enable row level security;
 revoke all on public.daily_counts from anon, authenticated;
 
--- Feste Ereignisliste; Spielschlüssel sind Modus/Format, Fehlerschlüssel gekürzter Fehlertyp (counter.ts). Zählt nur hoch.
+-- Feste Ereignisliste; Spielschlüssel sind Modus/Format, Fehlerschlüssel gekürzter Fehlertyp (counter.ts).
 create or replace function public.count_event(p_event text, p_key text default '') returns void
 language plpgsql security definer set search_path = public as $$
-declare k text := coalesce(p_key, '');
+declare k text := coalesce(p_key, ''); start bigint := 1;
 begin
   if not (
     (p_event in ('game_start', 'game_end', 'game_abort') and k ~ '^(local|bot|online|ranked)/(mirror|draft|free)$')
     or (p_event = 'error' and k ~ '^[A-Za-z]{1,30}(: [^\n]{1,48})?$')
     or (p_event = 'return_visit' and k = '')
   ) then raise exception 'unbekanntes Ereignis'; end if;
-  -- Fehlertypen pro Tag begrenzen, damit niemand die Tabelle mit Zufallstexten füllt
+  -- Fehlertypen pro Tag begrenzen, damit niemand die Tabelle mit Zufallstexten füllt. Ist die Liste voll, ersetzt ein neuer
+  -- Typ den seltensten und zählt ab dessen Anzahl weiter (Space-Saving): häufige Typen bleiben, n Ersetzter ist eine Obergrenze.
   if p_event = 'error' and not exists (select 1 from public.daily_counts where day = current_date and event = p_event and key = k)
-     and (select count(*) from public.daily_counts where day = current_date and event = 'error') >= 200 then return; end if;
-  insert into public.daily_counts (day, event, key, n) values (current_date, p_event, k, 1)
+     and (select count(*) from public.daily_counts where day = current_date and event = 'error') >= 200 then
+    delete from public.daily_counts where (day, event, key) = (select day, event, key from public.daily_counts
+      where day = current_date and event = 'error' order by n limit 1 for update skip locked)
+      returning n + 1 into start;
+    if not found then return; end if; -- alle Zeilen gerade gesperrt
+  end if;
+  insert into public.daily_counts (day, event, key, n) values (current_date, p_event, k, start)
     on conflict (day, event, key) do update set n = public.daily_counts.n + 1;
 end $$;
 revoke execute on function public.count_event(text, text) from public;
@@ -494,5 +506,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select '1b4dc7ae430c'::text $$;
+language sql immutable set search_path = '' as $$ select '967d7c789a38'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;

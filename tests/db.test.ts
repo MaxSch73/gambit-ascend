@@ -106,5 +106,56 @@ await check('Datenexport: die Karten der eigenen Partie sind lesbar, fremde Part
   assert.deepEqual(await as('authenticated', '00000000-0000-0000-0000-00000000000c', sql), []);
 });
 
+await check('Fehlertypen: bei voller Liste ersetzt ein neuer den seltensten und zählt weiter', async () => {
+  const rows = async (where: string) => (await db.query(`select day::text, event, key, n::int from public.daily_counts where ${where} order by 1, 2, 3`)).rows;
+  const today = `day = current_date and event = 'error'`;
+  const n = async (key: string) => (await db.query<{ n: number }>(`select n::int from public.daily_counts where ${today} and key = '${key}'`)).rows[0]?.n;
+  const report = (key: string) => as('anon', null, `select public.count_event('error', '${key}')`);
+  await db.exec(`insert into public.daily_counts (day, event, key, n)
+    select current_date, 'error', 'TypeError: voll ' || i, case when i = 1 then 2 else 3 end from generate_series(1, 200) i;
+    insert into public.daily_counts (day, event, key, n) values (current_date - 1, 'error', 'TypeError: gestern', 1)`);
+  const others = await rows(`not (${today})`);
+  await report('RangeError: oft');
+  assert.equal(await n('RangeError: oft'), 3, 'Anzahl des ersetzten + 1');
+  assert.equal(await n('TypeError: voll 1'), undefined, 'der seltenste weicht');
+  for (let i = 0; i < 9; i++) await report('RangeError: oft');
+  for (let i = 0; i < 250; i++) await report(`SyntaxError: einmal ${i}`);
+  assert.equal(await n('RangeError: oft'), 12, 'häufiger Typ bleibt');
+  assert.equal((await rows(today)).length, 200, 'Liste wächst nicht');
+  assert.deepEqual(await rows(`not (${today})`), others, 'andere Ereignisse und Tage unberührt');
+});
+
+await check('Katalogprobe: keine Schreibrechte auf Tabellen in public außer profiles.name', async () => {
+  // MAINTAIN gibt es erst ab Postgres 17
+  const [{ v }] = (await db.query<{ v: number }>(`select current_setting('server_version_num')::int as v`)).rows;
+  const tablePrivs = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', ...(v >= 170000 ? ['MAINTAIN'] : [])];
+  const { rows } = await db.query<{ x: string }>(`
+    with t as (select c.oid, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f')),
+      r(rol) as (values ('anon'), ('authenticated'))
+    select rol || ' ' || relname || ' ' || p as x from r, t, unnest(array['${tablePrivs.join("','")}']) p
+      where has_table_privilege(rol, t.oid, p)
+    union all
+    select rol || ' ' || relname || ' ' || p || ' ' || a.attname from r, t, unnest(array['INSERT', 'UPDATE', 'REFERENCES']) p, pg_attribute a
+      where a.attrelid = t.oid and a.attnum > 0 and not a.attisdropped and has_column_privilege(rol, t.oid, a.attnum, p)
+    order by 1`);
+  assert.deepEqual(rows.map((r) => r.x), ['authenticated profiles UPDATE name']);
+});
+
+await check('Tabellenrechte: anon und authenticated schreiben nirgends außer im eigenen Namen', async () => {
+  for (const role of ['anon', 'authenticated']) {
+    const uid = role === 'anon' ? null : A;
+    for (const [t, col] of [['profiles', 'rating'], ['queue', 'tc'], ['matches', 'tc'], ['match_records', 'sig'], ['daily_counts', 'n']]) {
+      await denied(role, uid, `insert into public.${t} default values`);
+      await denied(role, uid, `update public.${t} set ${col} = ${col}`);
+      await denied(role, uid, `delete from public.${t}`);
+      await denied(role, uid, `truncate public.${t} cascade`);
+    }
+    await denied(role, uid, 'select * from public.queue');
+    await as(role, uid, 'select * from public.matches');
+    await as(role, uid, 'select * from public.match_records');
+  }
+});
+
 await db.close();
 console.log(`\n${count} Datenbank-Prüfungen bestanden`);
