@@ -4,7 +4,7 @@ import { play, sanitizeLoadout, other, type Action, type Color, type Kind, type 
 import { cleanName, makeNonce } from './protocol';
 import { applyDraftMove, botDraftMove, draftSeat, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollLoadoutUnlike, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
 import { type TimeControlId } from './clock';
-import { createMatch, parseSavedGame } from './match';
+import { createMatch, readSavedGame } from './match';
 import { createBotClient } from './botClient';
 import { counter } from './telemetry';
 import { trackGame, type GameMode, type Live } from './counter';
@@ -65,10 +65,8 @@ export const { offer: offerDraw, reply: replyDraw } = createDraw({
 // ---------- Hilfsfunktionen ----------
 export function cancelBot() {
   botReqGen++;
-  if (app.botThinking) {
-    app.botThinking = false;
-    botClient.cancel();
-  }
+  app.botThinking = false;
+  botClient.cancel(); // beendet auch eine laufende Partieanalyse
 }
 
 export function rerollMirror() {
@@ -213,6 +211,7 @@ export function openReplay(rep: ReplayData) {
 }
 
 export function leaveReplay() {
+  cancelBot();
   app.game = null;
   history.replaceState(null, '', location.pathname + location.search);
   app.screen = 'home';
@@ -264,12 +263,18 @@ export function toMenu() {
 }
 
 // ---------- Gesicherte Partie ----------
-/** Gesicherte Partie für die Startseite; null = keine (auch bei kaputtem oder fremdem Inhalt). */
-export const readSavedGame = () => parseSavedGame(readJson(SAVED_KEY, null));
+/** Gesicherte Partie für die Startseite: fortsetzbar, der Grund, warum nicht, oder null = keine. */
+export function storedGame() {
+  const raw = readJson(SAVED_KEY, null);
+  return raw === null ? null : readSavedGame(raw);
+}
+
+/** Nur auf Wunsch des Spielers, nachdem die Startseite erklärt hat, warum die Partie nicht mehr geht. */
+export const removeSavedGame = () => removeKey(SAVED_KEY);
 
 export function continueSaved() {
   botEval = null;
-  if (!match.resume(readJson(SAVED_KEY, null))) removeKey(SAVED_KEY);
+  match.resume(readJson(SAVED_KEY, null));
 }
 
 export function leaveDraft() {

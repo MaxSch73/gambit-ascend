@@ -8,6 +8,9 @@ assert.equal(k({ code: 'invalid_credentials', message: 'Invalid login credential
 assert.equal(k({ message: 'Invalid login credentials' }), 'accErrLogin');
 assert.equal(k({ code: '23505' }), 'accNameTaken');
 assert.equal(k({ code: '23514' }), 'accNameBlocked');
+// gleicher Code für Regel und Sperrliste, die Meldung des Triggers unterscheidet sie (supabase/schema.sql)
+assert.equal(k({ code: '23514', message: 'namensregel verletzt' }), 'accErrName');
+assert.equal(k({ code: '23514', message: 'name gesperrt' }), 'accNameBlocked');
 assert.equal(k({ code: 'user_already_exists' }), 'accErrExists');
 assert.equal(k({ code: 'email_not_confirmed' }), 'accErrUnconfirmed');
 assert.equal(k({ message: 'Email not confirmed' }), 'accErrUnconfirmed');

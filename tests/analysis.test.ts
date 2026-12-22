@@ -1,7 +1,7 @@
 // Tests für SAN/PGN (src/lib/san.ts), Eröffnungsnamen (src/lib/openings.ts) und Partieanalyse (src/lib/analysis.ts, src/lib/review.ts).
 // node --no-warnings tests/analysis.test.ts
 import assert from 'node:assert/strict';
-import { createPosition, legalActions, newGame, play, replayStates, type Action, type Kind, type Loadout, type State } from '../src/core/chess.ts';
+import { createPosition, legalActions, newGame, play, replayStates, sameAction, type Action, type Kind, type Loadout, type State } from '../src/core/chess.ts';
 import { displaySan, pgnMovetext, pgnToken, sanList } from '../src/lib/san.ts';
 import { detectOpening } from '../src/lib/openings.ts';
 import {
@@ -140,7 +140,7 @@ test('Analyse: Bewertung je Stellung, Patzer markiert, beste Alternative', () =>
   // 3. Dh5?? verliert nicht, aber 3... Sf6?? lässt Matt zu: 4. Dxf7#
   const acts = ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'].map(mv);
   const st = game(NONE, NONE, acts);
-  const r = reviewGame(st, { msPerPly: 40, maxDepth: 3 });
+  const r = reviewGame(st);
   assert.equal(r.evals.length, st.length);
   assert.equal(r.best.length, st.length);
   assert.equal(r.marks.length, acts.length);
@@ -152,6 +152,45 @@ test('Analyse: Bewertung je Stellung, Patzer markiert, beste Alternative', () =>
   assert.ok(m5, '...Sf6 ist ein Schlüsselmoment');
   assert.equal(m5.scoreAfter, r.evals[6]);
   assert.equal(r.best[st.length - 1], null, 'nach Partieende kein Zug');
+});
+
+/** Weiß spielt ohne den Springer g1 und steht damit die ganze Partie über verloren. */
+function lostGame(): { states: State[]; actions: Action[] } {
+  const start = newGame(NONE, NONE);
+  start.board[sq('g1')] = null;
+  const actions = ('h1g1 a7a6 d2d4 h7h6 c1f4 g7g5 f4e3 d7d5 c2c4 g8f6 b2b3 d5c4 b3c4 c8f5 d1b3 b7b6 d4d5 d8d6 h2h3 e7e6 b1c3 b8d7 e1c1 d6h2 f2f3 d7c5 b3b2 e6d5 c4d5 e8c8 c3e4 f5e4 b2f6 c5d7 f6c3 e4g6 e3d4 f8c5 e2e3 b6b5 f1b5 a6b5 d4h8 b5b4').split(' ').map(mv);
+  const states = [start];
+  for (const a of actions) {
+    const n = play(states[states.length - 1], a);
+    assert.ok(n, 'alle Züge müssen erlaubt sein');
+    states.push(n);
+  }
+  return { states, actions };
+}
+
+test('Analyse: verlorene Stellungsfolge ohne Kette von Patzer-Marken', () => {
+  const { states, actions } = lostGame();
+  const r = reviewGame(states);
+  const blunders = r.marks.flatMap((m, i) => (m === 'blunder' ? [i] : []));
+  assert.ok(blunders.length <= 1, 'Patzer bei Halbzug ' + blunders.join(', '));
+  r.marks.forEach((m, i) => {
+    if (m) assert.ok(r.best[i] && !sameAction(r.best[i], actions[i]), `Halbzug ${i}: gespielter Zug als bessere Alternative`);
+  });
+  for (const m of r.moments) assert.ok(r.marks[m.ply - 1], `Schlüsselmoment ohne Marke bei Halbzug ${m.ply}`);
+});
+
+test('Analyse: gleiches Ergebnis auf schnellem und langsamem Gerät, ganz oder häppchenweise', () => {
+  const { states } = lostGame();
+  const part = states.slice(26, 36);
+  const fast = reviewGame(part);
+  const real = performance.now;
+  let clock = 0;
+  performance.now = () => (clock += 1000);
+  try {
+    assert.deepEqual(reviewGame(part), fast);
+  } finally {
+    performance.now = real;
+  }
 });
 
 test('SAN: Veteran-Seitenschritt eindeutig und nie als Schlag (Fuzz-Befund)', () => {

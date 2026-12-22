@@ -1,6 +1,6 @@
 // Reine Schachuhr-Logik mit Inkrement, Zeitüberschreitung, P2P-Toleranz und 60s-Abbruchtimer.
 // Vollständig deterministisch über explizite `now`-Zeitstempel (kein DOM, kein Date.now()).
-import { other, type Action, type Color, type GameResult, type State } from '../core/chess.ts';
+import { cannotMate, other, type Action, type Color, type GameResult, type State } from '../core/chess.ts';
 
 export type TimeControlId =
   | 'none'
@@ -181,12 +181,12 @@ export function clockStop(c: ClockState, now: number): ClockState {
   };
 }
 
-/** Ergebnis bei Zeitüberschreitung (FIDE): Hat der Gegner nur König oder König plus einen Läufer/Springer, ist es Remis. */
+/** Ergebnis bei Zeitüberschreitung (FIDE): Hat der Gegner nur König oder König plus eine Figur, die nicht mattsetzen kann (`cannotMate`), ist es Remis. */
 // ponytail: zählt nur das Material des Gegners; dass K+S gegen eigene Bauern theoretisch noch matt setzen kann (FIDE-Feinheit), bleibt außen vor.
 export function timeoutResult(s: State, flagged: Color): GameResult {
   const opp = other(flagged);
   const rest = s.board.filter((p) => p !== null && p.c === opp && p.k !== 'k');
-  const oppHasMaterial = rest.length > 1 || (rest.length === 1 && rest[0]!.k !== 'b' && rest[0]!.k !== 'n');
+  const oppHasMaterial = rest.length > 1 || (rest.length === 1 && !cannotMate(s, rest[0]!));
   return oppHasMaterial
     ? { winner: opp, reason: 'timeout' }
     : { winner: null, reason: 'timeout-material' };

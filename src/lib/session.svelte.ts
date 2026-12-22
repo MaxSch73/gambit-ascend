@@ -18,6 +18,7 @@ import { BOTS, defaultBot, type BotId } from './bots';
 import { readCampaignDone, readPuzzleCount } from './progress';
 import { readJson, readSession, readText } from './storage';
 import type { PuzzleMode, Screen } from './route';
+import type { ReplayProblem } from './replay';
 export type { Screen };
 import type { AchId } from './achievements';
 /** Online-Partien tragen `id` und `key` (geheimer Partieschlüssel für den Sitz-Nachweis). */
@@ -43,6 +44,8 @@ export type GameSession = {
   ach?: AchId[];
   /** Puls am Punkt „bereit“ in den ersten zwei gestarteten Partien des Geräts. */
   pulse?: boolean;
+  /** Replay aus einer älteren Regelversion (Hinweis in der Wiedergabe). */
+  outdatedRules?: boolean;
 };
 export type DraftSession =
   | { mode: 'local'; state: DraftState; tc: TimeControlId }
@@ -171,6 +174,8 @@ export class App {
   pausedNotice = $state(false);
   /** Meldung zu einem abgewiesenen Übergabe-Link (Wörterbuch-Schlüssel). */
   handoverError = $state<'handoverInvalid' | 'handoverVersion' | 'handoverStale' | 'handoverEnded' | null>(null);
+  /** Ein geöffneter Replay-Link ließ sich nicht nachspielen. */
+  replayError = $state<ReplayProblem | null>(null);
   /** Frisch erzeugter Übergabe-Link (nur im Speicher, solange der Dialog offen ist). */
   handoverLink = $state<string | null>(null);
   copyState = $state<'copied' | 'selected' | null>(null);

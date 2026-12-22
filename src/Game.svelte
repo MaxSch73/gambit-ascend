@@ -61,6 +61,7 @@
     botThinking = false,
     replay = false,
     replayLabel,
+    replayNote,
     draw = null,
     emotes = null,
     reactions = {},
@@ -95,6 +96,8 @@
     replay?: boolean;
     /** Statt „Wiedergabe“ (z. B. „Zuschauer“). */
     replayLabel?: string;
+    /** Hinweis zur Wiedergabe (ältere Regelversion). */
+    replayNote?: string;
     draw?: DrawControl | null;
     emotes?: EmoteControl | null;
     reactions?: Partial<Record<Color, Reaction>>;
@@ -542,6 +545,7 @@
         {#if hintMsg}<p class="ab-hint">{hintMsg}</p>{:else if deployMark}<p class="ab-hint">{tapMarkedText(deployMark.kind, prefs.lang)}</p>{/if}
       {/if}
       {#if !shortPhone.current}{@render news()}{/if}
+      {#if replayNote}<p class="ab-hint" role="note">{replayNote}</p>{/if}
       {#if draw?.outgoing && !s.result}<p class="ab-hint">{tr.drawOffered}</p>{/if}
       {#if draw?.accepted && !s.result}<p class="ab-hint" role="status">{tr.drawAccepted}</p>{/if}
       {#if peerGone && !s.result}

@@ -175,12 +175,19 @@ export function createBotClient(options?: BotClientOptions): BotClient {
     return worker;
   };
 
+  // Eine laufende Analyse ist überholt, sobald ein Zug oder eine neue Analyse gefragt ist: sonst wartete die Anfrage
+  // im Worker dahinter, und der Watchdog hielte ihn für hängen geblieben.
+  const dropAnalysis = () => {
+    for (const entry of pending.values()) if (entry.req.type === 'analyze') return client.cancel();
+  };
+
   const computeWatchdogMs = (req: BotWorkerRequest): number => {
     if (req.type === 'move' && typeof req.timeBudgetMs === 'number' && Number.isFinite(req.timeBudgetMs)) {
       return Math.max(baseWatchdogMs, Math.ceil(req.timeBudgetMs) + 2500);
     }
     // Analyse einer langen Partie darf im Worker dauern; ein zu früher Fallback würde den Haupt-Thread blockieren
-    return req.type === 'analyze' ? Math.max(baseWatchdogMs, 120000) : baseWatchdogMs;
+    // Die Suche hat feste Tiefe statt Zeitbudget: auf langsamen Geräten wächst die Dauer mit der Partielänge
+    return req.type === 'analyze' ? Math.max(baseWatchdogMs, 120000, req.states.length * 2000) : baseWatchdogMs;
   };
 
   const send = <T>(req: BotWorkerRequest): Promise<T> => {
@@ -226,9 +233,10 @@ export function createBotClient(options?: BotClientOptions): BotClient {
     });
   };
 
-  return {
+  const client: BotClient = {
     requestMove(state, level, opts) {
       if (disposed) return Promise.resolve(null);
+      dropAnalysis();
       try {
         const req: BotWorkerRequest = {
           id: nextId++,
@@ -247,6 +255,7 @@ export function createBotClient(options?: BotClientOptions): BotClient {
 
     analyzeGame(states, maxMoments) {
       if (disposed) return Promise.resolve(null);
+      dropAnalysis();
       try {
         const req: BotWorkerRequest = {
           id: nextId++,
@@ -275,4 +284,5 @@ export function createBotClient(options?: BotClientOptions): BotClient {
       settleAllCancelled();
     },
   };
+  return client;
 }

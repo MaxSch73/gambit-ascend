@@ -20,7 +20,8 @@ drop policy if exists "profiles lesbar" on public.profiles;
 create policy "profiles lesbar" on public.profiles for select using (true);
 drop policy if exists "eigener name" on public.profiles;
 create policy "eigener name" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
-revoke update on public.profiles from anon, authenticated;
+-- Alle Rechte weg (auch Spaltenrechte, truncate, references, trigger), dann nur das Nötige. Die Leserechte stehen weiter unten.
+revoke all on public.profiles from anon, authenticated;
 grant update (name) on public.profiles to authenticated;
 
 -- Glicko-2 (#32): Unsicherheit (rd) und Volatilität (vol). Bestehende Profile behalten ihre Zahl,
@@ -40,21 +41,50 @@ alter table public.profiles alter column vol set default 0.06, alter column vol 
 update public.profiles p set name = left(p.name, 15) || '-' || left(p.id::text, 4)
   where exists (select 1 from public.profiles q where lower(q.name) = lower(p.name) and q.created_at < p.created_at);
 create unique index if not exists profiles_name_ci on public.profiles (lower(name));
--- Kurze Sperrliste gegen Namen, die nach Betreiber aussehen. Gilt für neue Namen (not valid).
+-- Neue und geänderte Namen: A-Z, a-z, Ziffern, dazwischen einzeln _ oder -, 2 bis 20 Zeichen; dazu eine kurze Sperrliste
+-- gegen Namen, die nach Betreiber aussehen. Bewusst ein Trigger und kein CHECK (auch nicht „not valid“): einen CHECK prüft
+-- Postgres bei jedem Update der Zeile, damit scheiterte bei einem älteren Namen jede Wertungsänderung.
 alter table public.profiles drop constraint if exists profiles_name_ok;
-alter table public.profiles add constraint profiles_name_ok
-  check (name !~* '(admin|moderat|support|offiziell|official|system|gambit.?ascend)') not valid;
+create or replace function public.check_profile_name() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' then
+    if new.name is not distinct from old.name then return new; end if;
+  end if;
+  if char_length(new.name) not between 2 and 20 or new.name !~ '^[A-Za-z0-9]+([_-][A-Za-z0-9]+)*$' then
+    raise exception 'namensregel verletzt' using errcode = '23514';
+  end if;
+  if new.name ~* '(admin|moderat|support|offiziell|official|system|gambit.?ascend)' then
+    raise exception 'name gesperrt' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.check_profile_name() from public, anon, authenticated;
+drop trigger if exists profiles_name_check on public.profiles;
+create trigger profiles_name_check before insert or update of name on public.profiles
+  for each row execute function public.check_profile_name();
 
--- Neues Konto bekommt automatisch ein Profil (Name aus der Registrierung oder „Spieler-xxxx“)
+-- Neues Konto bekommt automatisch ein Profil: Name aus der Registrierung, wenn der Trigger oben ihn annimmt,
+-- sonst „Spieler“. Ist er vergeben, kommt ein Kürzel dran. Eine Registrierung scheitert nie am Namen.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare n text := left(trim(coalesce(new.raw_user_meta_data->>'name', new.raw_user_meta_data->>'full_name', '')), 20);
+declare
+  base text := trim(coalesce(new.raw_user_meta_data->>'name', new.raw_user_meta_data->>'full_name', ''));
+  n text := base;
+  i int := 0;
 begin
-  if char_length(n) < 2 or n ~* '(admin|moderat|support|offiziell|official|system|gambit.?ascend)' then n := 'Spieler'; end if;
-  -- Name vergeben? Dann Kürzel aus der Konto-ID anhängen
-  if exists (select 1 from public.profiles where lower(name) = lower(n)) then n := left(n, 15) || '-' || left(new.id::text, 4); end if;
-  insert into public.profiles (id, name) values (new.id, n) on conflict (id) do nothing;
-  return new;
+  loop
+    begin
+      insert into public.profiles (id, name) values (new.id, n) on conflict (id) do nothing;
+      return new;
+    exception
+      when check_violation then base := 'Spieler'; n := base;
+      when unique_violation then
+        -- erst die Konto-ID, falls auch das vergeben ist eine Prüfsumme daraus; rtrim: kein „--“ nach dem Kürzen
+        n := rtrim(left(base, 15), '_-') || '-' || left(case when i = 0 then new.id::text else md5(new.id::text || i) end, 4);
+        i := i + 1;
+    end;
+  end loop;
 end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
@@ -70,6 +100,7 @@ create table if not exists public.queue (
 -- Lebenszeichen: poll_queue frischt es auf; wer länger als 20 s schweigt (Tab zu), fällt aus der Suche
 alter table public.queue add column if not exists last_seen timestamptz not null default now();
 alter table public.queue enable row level security; -- keine Policies: nur über Funktionen
+revoke all on public.queue from anon, authenticated;
 
 create table if not exists public.matches (
   id uuid primary key default gen_random_uuid(),
@@ -114,6 +145,8 @@ create index if not exists matches_status on public.matches (status, finished_at
 alter table public.matches enable row level security;
 drop policy if exists "eigene partien" on public.matches;
 create policy "eigene partien" on public.matches for select using (auth.uid() in (white, black));
+revoke all on public.matches from anon, authenticated;
+grant select on public.matches to anon, authenticated;
 
 -- Signierte Züge gewerteter Partien. Schreiben darf nur die Edge Function „ranked“ (service_role), lesen die Beteiligten.
 create table if not exists public.match_records (
@@ -130,6 +163,8 @@ alter table public.match_records enable row level security;
 drop policy if exists "eigene zuege" on public.match_records;
 create policy "eigene zuege" on public.match_records for select
   using (exists (select 1 from public.matches m where m.id = match_id and auth.uid() in (m.white, m.black)));
+revoke all on public.match_records from anon, authenticated;
+grant select on public.match_records to anon, authenticated;
 
 -- Gewertete Partie verbuchen und abschließen. Die Edge Function „ranked“ rechnet die neuen Werte mit
 -- src/core/glicko.ts (rateGame); hier wird nur gespeichert. Anti-Farming bleibt hier: dieselbe Paarung zählt
@@ -424,20 +459,26 @@ create table if not exists public.daily_counts (
 alter table public.daily_counts enable row level security;
 revoke all on public.daily_counts from anon, authenticated;
 
--- Feste Ereignisliste; Spielschlüssel sind Modus/Format, Fehlerschlüssel gekürzter Fehlertyp (counter.ts). Zählt nur hoch.
+-- Feste Ereignisliste; Spielschlüssel sind Modus/Format, Fehlerschlüssel gekürzter Fehlertyp (counter.ts).
 create or replace function public.count_event(p_event text, p_key text default '') returns void
 language plpgsql security definer set search_path = public as $$
-declare k text := coalesce(p_key, '');
+declare k text := coalesce(p_key, ''); start bigint := 1;
 begin
   if not (
     (p_event in ('game_start', 'game_end', 'game_abort') and k ~ '^(local|bot|online|ranked)/(mirror|draft|free)$')
     or (p_event = 'error' and k ~ '^[A-Za-z]{1,30}(: [^\n]{1,48})?$')
     or (p_event = 'return_visit' and k = '')
   ) then raise exception 'unbekanntes Ereignis'; end if;
-  -- Fehlertypen pro Tag begrenzen, damit niemand die Tabelle mit Zufallstexten füllt
+  -- Fehlertypen pro Tag begrenzen, damit niemand die Tabelle mit Zufallstexten füllt. Ist die Liste voll, ersetzt ein neuer
+  -- Typ den seltensten und zählt ab dessen Anzahl weiter (Space-Saving): häufige Typen bleiben, n Ersetzter ist eine Obergrenze.
   if p_event = 'error' and not exists (select 1 from public.daily_counts where day = current_date and event = p_event and key = k)
-     and (select count(*) from public.daily_counts where day = current_date and event = 'error') >= 200 then return; end if;
-  insert into public.daily_counts (day, event, key, n) values (current_date, p_event, k, 1)
+     and (select count(*) from public.daily_counts where day = current_date and event = 'error') >= 200 then
+    delete from public.daily_counts where (day, event, key) = (select day, event, key from public.daily_counts
+      where day = current_date and event = 'error' order by n limit 1 for update skip locked)
+      returning n + 1 into start;
+    if not found then return; end if; -- alle Zeilen gerade gesperrt
+  end if;
+  insert into public.daily_counts (day, event, key, n) values (current_date, p_event, k, start)
     on conflict (day, event, key) do update set n = public.daily_counts.n + 1;
 end $$;
 revoke execute on function public.count_event(text, text) from public;
@@ -494,5 +535,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select '1b4dc7ae430c'::text $$;
+language sql immutable set search_path = '' as $$ select '9f1e32105cb9'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;
