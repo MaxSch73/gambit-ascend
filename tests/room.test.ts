@@ -6,7 +6,7 @@ import { applyDraftMove, draftOptions, draftProgress } from '../src/lib/modes.ts
 import { commitLoadout, makeNonce, seatProof, type MatchRecord } from '../src/lib/protocol.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
-import { createClock } from '../src/lib/clock.ts';
+import { createClock, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
 import { connect, type Net } from '../src/net.ts';
 import { connErrorKey, createRoom, currentRecord, resetRoomView, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
 import { resolveHostColor } from '../src/lib/matchRules.ts';
@@ -330,6 +330,59 @@ await test('Flagge online: Takt beim Gastgeber beendet die Partie, der Gast nimm
     assert.deepEqual(B.v.game!.s.result, inTolerance ? { winner: 'w', reason: 'timeout' } : null);
     A.room.close(); B.room.close();
   }
+});
+
+/** Schwarz ist am Zug und hatte 1 s; beim Gast sind davon `onB` ms vergangen, beim Gastgeber (Laufzeit) `onA`. */
+async function zeitnot(tc: RoomView['onlineTc'], onA: number, onB: number) {
+  const r = await started('free', tc);
+  move(r.A, mv('e2e4'));
+  await until(() => r.B.v.game!.actions.length === 1, 'Zug beim Gast');
+  const now = Date.now();
+  for (const [p, ago] of [[r.A, onA], [r.B, onB]] as const) p.v.clock = { ...p.v.clock!, ms: { ...p.v.clock!.ms, b: 1_000 }, lastTick: now - ago };
+  return r;
+}
+
+await test('Zeitnot: Zug in letzter Sekunde zählt auf beiden Seiten, auch wenn er nach Ablauf ankommt', async () => {
+  for (const tc of ['3+0', '5+3', '10+5', '15+10'] as const) {
+    for (const ticked of [true, false]) {
+      const { A, B } = await zeitnot(tc, 1_500, 500);
+      if (ticked) A.match.tick(Date.now());
+      move(B, mv('e7e5'));
+      await until(() => A.v.game!.actions.length === 2 || A.v.game!.s.result, 'Zug oder Ergebnis beim Gastgeber');
+      await pause();
+      assert.deepEqual([A.v.game!.s.result, B.v.game!.s.result], [null, null], tc);
+      assert.deepEqual(A.v.game!.s, B.v.game!.s, tc);
+      A.room.close(); B.room.close();
+    }
+  }
+});
+
+await test('Zeitnot: nachgeholter Zug in letzter Sekunde zählt ebenso', async () => {
+  const { A, B } = await zeitnot('10+5', 1_500, 500);
+  A.match.catchup([mv('e7e5')]);
+  assert.equal(A.v.game!.s.result, null);
+  assert.equal(A.v.game!.actions.length, 2);
+  A.room.close(); B.room.close();
+});
+
+await test('Zeitablauf: wer am Zug ist, stellt ihn sofort fest, beide haben dasselbe Ergebnis', async () => {
+  const { A, B } = await zeitnot('10+5', 1_100, 1_000);
+  B.match.tick(Date.now());
+  assert.deepEqual(B.v.game!.s.result, { winner: 'w', reason: 'timeout' });
+  await until(() => A.v.game!.s.result, 'Flagge beim Gastgeber');
+  assert.deepEqual(A.v.game!.s.result, B.v.game!.s.result);
+  A.room.close(); B.room.close();
+});
+
+await test('Zeitablauf: wer nicht mehr antwortet, verliert nach der Frist trotzdem', async () => {
+  const { A, B } = await zeitnot('15+10', 1_100, 1_100);
+  B.room.close();
+  const now = Date.now();
+  A.match.tick(now);
+  assert.equal(A.v.game!.s.result, null, 'Frist läuft noch');
+  A.match.tick(now + P2P_CLOCK_TOLERANCE_MS);
+  assert.deepEqual(A.v.game!.s.result, { winner: 'w', reason: 'timeout' });
+  A.room.close();
 });
 
 await test('Remis: Angebot kommt an, Annahme beendet die Partie auf beiden Seiten', async () => {
