@@ -584,7 +584,7 @@ try {
     await ctx.close();
   }
 
-  await smokeUpdate(browser, outDir);
+  await smokeUpdate(browser, outDir, watch);
 
   assert.deepEqual(errors, [], 'Fehler in der Seite');
   console.log('\nSmoke-Test ok');

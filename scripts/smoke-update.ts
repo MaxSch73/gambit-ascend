@@ -1,12 +1,12 @@
 // Smoke-Test für den Service Worker: Erstbesuch, kurz darauf ein Deploy, dann läuft der HTTP-Cache ab.
 // Eigener Server statt `vite preview`, weil GitHub Pages alles mit max-age=600 ausliefert und genau das den Fehler auslöst.
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
-import type { Browser } from 'playwright';
+import type { Browser, Page } from 'playwright';
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 
@@ -25,14 +25,14 @@ function nextBuild(outDir: string) {
   return dir;
 }
 
-export async function smokeUpdate(browser: Browser, outDir: string) {
+export async function smokeUpdate(browser: Browser, outDir: string, watch: (page: Page, name: string) => Page) {
   const next = nextBuild(outDir);
   let live = outDir;
   const missing: string[] = [];
   const server = createServer((req, res) => {
-    const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+    const path = new URL(req.url ?? '/', 'http://localhost').pathname; // nicht dekodieren: %2f würde aus dem Ordner führen
     const file = join(live, path === '/' ? 'index.html' : path);
-    if (!existsSync(file)) {
+    if (!statSync(file, { throwIfNoEntry: false })?.isFile()) {
       missing.push(path);
       res.writeHead(404).end();
       return;
@@ -40,11 +40,11 @@ export async function smokeUpdate(browser: Browser, outDir: string) {
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'max-age=600' });
     res.end(readFileSync(file));
   });
-  await new Promise<void>((done) => server.listen(0, done));
-  const url = `http://localhost:${(server.address() as AddressInfo).port}/`;
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
   const ctx = await browser.newContext({ locale: 'de-DE' });
   try {
-    const page = await ctx.newPage();
+    const page = watch(await ctx.newPage(), 'update');
     const start = page.getByRole('button', { name: 'Erste Partie' });
     await page.goto(url);
     await start.waitFor();
@@ -61,7 +61,7 @@ export async function smokeUpdate(browser: Browser, outDir: string) {
     assert.equal(keys, 'ga-deploy2', 'Neue Version hat nicht übernommen');
 
     // Statt zehn Minuten zu warten: Seite schließen (sonst hält Chrome Skripte im Speicher), dann den HTTP-Cache leeren
-    const later = await ctx.newPage();
+    const later = watch(await ctx.newPage(), 'update-neu');
     await page.close();
     await (await ctx.newCDPSession(later)).send('Network.clearBrowserCache');
     missing.length = 0;
