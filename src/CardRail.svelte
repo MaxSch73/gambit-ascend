@@ -241,7 +241,8 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   .chip {
     --c: var(--evo); --f: var(--on-evo); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; justify-items: start; text-align: left;
-    min-height: 44px; padding: 4px 10px; border-radius: var(--r-m); border: 2px solid var(--c); background: transparent; color: var(--ink); cursor: pointer; min-width: 0;  }
+    min-height: 44px; padding: 4px 10px; border-radius: var(--r-m); border: 2px solid var(--c); background: transparent; color: var(--ink); cursor: pointer; min-width: 0;
+  }
   .chip.hero { --c: var(--hero); --f: var(--on-mech); } .chip.champ { --c: var(--champ); --f: var(--on-mech); }
   .chip.on { background: var(--c); color: var(--f); }
   .chip:hover { filter: brightness(1.1); }
