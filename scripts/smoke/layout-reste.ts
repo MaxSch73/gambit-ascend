@@ -155,6 +155,53 @@ await section('Rätselnamen, Bot-Wahl, Rush-Ende', async () => {
   await ctx.close();
 });
 
+await section('Startseite mit gesicherter Partie, Bot-Kacheln', async () => {
+  const ctx = await known({ ...DE, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = watch(await ctx.newPage(), 'layout-start');
+  await startBot(page);
+  await square(page, 'e2').click();
+  await square(page, 'e4').click();
+  await page.goto(base);
+  await page.reload();
+  await page.locator('.home > .opt .mini').waitFor();
+  for (const [width, height] of [[390, 844], [360, 800]]) {
+    at(`Start ${width}×${height}`);
+    await page.setViewportSize({ width, height });
+    await settled(page);
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    assert.deepEqual(await hidden(page, '#start-bot'), [], `„Partie starten“ bei ${width}×${height} nicht ganz sichtbar`);
+  }
+  ok('Startseite mit gesicherter Partie: „Partie starten“ ohne Scrollen ganz sichtbar');
+
+  // Jede Kachel: Stufe in einer Zeile, die Zahl darunter, ohne Trennpunkt
+  for (const [route, tile] of [['', '.home .bot'], ['#bot', '.bot-card']]) {
+    await page.goto(base + route);
+    await page.locator(tile).first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 360, 390, 414]) {
+      at(`Bot-Kacheln ${route || 'Startseite'} bei ${width}`);
+      await page.setViewportSize({ width, height: 844 });
+      await settled(page);
+      const bad = await page.locator(tile).evaluateAll((tiles) => tiles.flatMap((el) => {
+        const lines = (sel: string) => {
+          const node = el.querySelector(sel);
+          if (!node) return null;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const r = [...range.getClientRects()];
+          return { rows: new Set(r.map((x) => Math.round(x.top))).size, top: r[0].top, fits: node.scrollWidth <= el.clientWidth };
+        };
+        const level = lines('.lvl'), elo = lines('.num');
+        const good = level && elo && level.rows === 1 && elo.rows === 1 && level.top < elo.top && level.fits && !el.textContent!.includes('·');
+        return good ? [] : [el.textContent!.trim()];
+      }));
+      assert.deepEqual(bad, [], `Bot-Kacheln bei ${width} px (${route || 'Startseite'})`);
+    }
+  }
+  ok('Bot-Kacheln von 320 bis 414 px: Stufe über der Zahl, ohne Punkt');
+  await ctx.close();
+});
+
 // Die Rangliste ist pausiert (src/lib/rankedOpen.ts): eigener Build mit offenem Schalter
 await section('Rangliste am Handy', () => withOnlineBuild(async (online) => {
   const ctx = await browser.newContext({ ...DE, viewport: { width: 360, height: 640 } });

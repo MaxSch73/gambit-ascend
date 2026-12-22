@@ -2,7 +2,7 @@
   import { botRatingText } from '../lib/botRating';
   import Picker from '../Picker.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { botStrength, formatDesc, formatName, t, timeControlName } from '../lib/i18n';
+  import { botLevelName, formatDesc, formatName, t, timeControlName } from '../lib/i18n';
   import { TIME_CONTROLS } from '../lib/clock';
   import { BOTS, botById } from '../lib/bots';
   import BotPortrait from '../lib/BotPortrait.svelte';
@@ -36,7 +36,7 @@
               <BotPortrait bot={b} size={40} />
               <span class="bot-txt">
                 <b>{b.name}</b>
-                <small class="tnum">{botStrength(b, prefs.lang)}</small>
+                <small class="tnum"><span class="lvl">{botLevelName(b.level, prefs.lang)}</span><span class="num">{b.elo}</span></small>
               </span>
             </button>
           {/each}
@@ -127,7 +127,7 @@
   .bot-card.on { border-color: var(--evo); background: var(--panel-2); }
   .bot-txt { display: grid; gap: 1px; min-width: 0; }
   .bot-txt b { font-size: var(--fs-15); }
-  .bot-txt small { font-size: var(--fs-12); color: var(--muted); line-height: 1.3; }
+  .bot-txt small { display: grid; font-size: var(--fs-12); color: var(--muted); line-height: 1.3; }
   .bot-style { margin: 2px 0 0; font-size: var(--fs-14); }
   .scale { margin: 0; font-size: var(--fs-12); }
   @media (max-width: 640px) {
