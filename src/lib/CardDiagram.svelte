@@ -167,8 +167,7 @@
       <image href={pieceUrl(color, 'b')} x={1 * S + 1} y={3 * S + 1} width="18" height="18" />
 
     {:else if slot === 'hero' && kind === 'r'}
-      <!-- Bollwerk: 2 Züge unschlagbar, 1 Zug unbeweglich -->
-      <rect x={2 * S} y={2 * S} width={S} height={S} fill="url(#{id}-frost)" />
+      <!-- Bollwerk: unschlagbar, bleibt beweglich (Schloss und Schraffur stehen für Versteinerung) -->
       <rect x={2 * S} y={2 * S} width={S} height={S} class="tint-hero" />
       <!-- Äußere Bastions-Klammern -->
       <path
@@ -181,13 +180,8 @@
       />
       <rect x="41.2" y="41.2" width="17.6" height="17.6" rx="2.5" class="stroke-hero" stroke-width="2.2" />
       <image href={pieceUrl(color, 'r')} x={2 * S + 1} y={2 * S + 1} width="18" height="18" />
-      <!-- Schild + Schloss-Akzent -->
-      <path d="M35 20 40 22V25.6c0 2.6-2 4.6-5 5.6-3-1-5-3-5-5.6V22Z" class="fill-hero" />
-      <g transform="translate(59 19)">
-        <path d="M2.6 5.2V3.6a2.4 2.4 0 0 1 4.8 0v1.6" fill="none" stroke="var(--ink-dark)" stroke-width="3" stroke-linecap="round" />
-        <path d="M2.6 5.2V3.6a2.4 2.4 0 0 1 4.8 0v1.6" fill="none" stroke="var(--hero-hi)" stroke-width="1.7" stroke-linecap="round" />
-        <rect x="1" y="5" width="8" height="6.2" rx="1.4" fill="var(--hero-hi)" stroke="var(--ink-dark)" stroke-width="1.3" />
-      </g>
+      <!-- Kleines Schildzeichen über dem Turm -->
+      <path d="M50 18 56 20.4V25c0 3.2-2.5 5.6-6 6.8-3.5-1.2-6-3.6-6-6.8v-4.6Z" class="fill-hero" />
 
     <!-- ==================== CHAMPIONS ==================== -->
     {:else if slot === 'champ' && kind === 'k'}

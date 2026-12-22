@@ -2,7 +2,8 @@
 // node --no-warnings tests/coach.test.ts
 import assert from 'node:assert/strict';
 import { legalActions, newGame, play, type Action, type Loadout } from '../src/core/chess.ts';
-import { COACH_STEPS, cardUsed, coachPhase, coachRows, coachText } from '../src/lib/coach.ts';
+import { coachSteps, COACH_STEPS, cardUsed, coachPhase, coachRows, coachText } from '../src/lib/coach.ts';
+import { readFileSync } from 'node:fs';
 import { abilityState, deployPlan, railCards } from '../src/lib/cards.ts';
 import { TUTORIAL_PUZZLES, buildPuzzleState, judgeStep } from '../src/lib/puzzles.ts';
 import { DICT } from '../src/lib/i18n.ts';
@@ -45,6 +46,22 @@ test('Zeilen: genau ein aktiver Schritt, davor erledigt; gelöst = alles erledig
   assert.equal(coachRows('evo', 3, false).rows[2].active, true);
 });
 
+test('Karten ohne Ziel (Schildträger, Bollwerk): kein Schritt „Ziel antippen“', () => {
+  assert.deepEqual(coachSteps('hero', 'p'), ['coachHero1', 'coachHero2']);
+  assert.deepEqual(coachSteps('hero', 'r'), ['coachHero1', 'coachHero2']);
+  for (const [slot, kind] of [['hero', 'n'], ['hero', 'b'], ['champ', 'k'], ['champ', 'q'], ['evo', 'r']] as const) {
+    assert.equal(coachSteps(slot, kind).length, 3, `${slot} ${kind}`);
+  }
+});
+
+test('Bollwerk-Diagramm: weder Schloss noch Schraffur (der Turm ist nicht versteinert)', () => {
+  const svg = readFileSync(new URL('../src/lib/CardDiagram.svelte', import.meta.url), 'utf8');
+  const bulwark = svg.split("slot === 'hero' && kind === 'r'}")[1].split('{:else if')[0];
+  assert.ok(bulwark.includes("pieceUrl(color, 'r')"), 'Abschnitt gefunden');
+  assert.ok(!bulwark.includes('-frost'), 'keine Schraffur');
+  assert.ok(!bulwark.includes('<g transform'), 'kein Schloss');
+});
+
 test('cardUsed: Held/Champion an eigener Aktion, Evolution am Fortschritt', () => {
   const mv: Action = { t: 'move', from: 1, to: 2 };
   const hero: Action = { t: 'hero', from: 1, target: 9 };
@@ -61,7 +78,9 @@ test('Schritttexte: alle Schlüssel in DE und EN, Held/Champion nennen den Knopf
       for (const k of keys) assert.ok(DICT[lang][k].length > 10, `${lang}.${k}`);
       if (slot !== 'evo') {
         const t2 = coachText(DICT[lang][keys[1]], 'Seher', 'Läufer');
-        assert.ok(t2.includes(DICT[lang].abilUse.replace('{name}', 'Seher')), `${lang} ${slot}: Knopftext wie in der Leiste`);
+        const button = DICT[lang].abilUse.replace('{name}', 'Seher');
+        assert.ok(t2.includes(button), `${lang} ${slot}: Knopftext wie in der Leiste`);
+        assert.ok(!coachText(DICT[lang][keys[0]], 'Seher', 'Läufer').includes(button), `${lang} ${slot}: Schritt 1 wiederholt Schritt 2 nicht`);
       }
       assert.ok(!coachText(DICT[lang][keys[0]], 'X', 'Y').includes('{'), 'Platzhalter gefüllt');
     }
