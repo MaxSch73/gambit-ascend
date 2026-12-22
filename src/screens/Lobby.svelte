@@ -235,7 +235,8 @@
   .conn.waiting i, .conn.connecting i { background: var(--evo); }
   .conn.lost i { background: var(--danger); }
   .wayout { display: grid; gap: 10px; justify-items: start; margin: 10px 0; }
-  .wayout p { margin: 0; font-size: var(--fs-15); line-height: 1.45; }  .lobby-actions { justify-content: space-between; }
+  .wayout p { margin: 0; font-size: var(--fs-15); line-height: 1.45; }
+  .lobby-actions { justify-content: space-between; }
   .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: var(--fs-13); }
   .wrow { display: flex; gap: 8px; flex-wrap: wrap; }
   .wrow input { flex: 1 1 200px; }

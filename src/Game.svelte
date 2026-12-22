@@ -431,9 +431,9 @@
     {#if used}
       <p class={used.slot}><span class="ic"><Icon name={used.card.icon} /></span><b>{check ? tr.checkPrefix : ''}{cardUsedText(names[used.by], used.card.name, prefs.lang)}.</b> {otherGist(used.card.gist, prefs.lang)}</p>
     {/if}
-    <!-- Kurzes Handy: nur eine Meldung, sonst rutscht das Brett; der gegnerische Einsatz geht vor -->
-    {#if due && !(used && shortPhone.current)}
-      <p class="due {due.slot}"><span class="ic"><Icon name={due.icon} /></span><b>{check && !used ? tr.checkPrefix : ''}{tr.hintTitle}: {due.name}.</b> {due.gist}</p>
+    <!-- Nur eine Meldung zugleich, am Handy ist nicht mehr Platz; der gegnerische Einsatz geht vor -->
+    {#if due && !used}
+      <p class="due {due.slot}"><span class="ic"><Icon name={due.icon} /></span><b>{check ? tr.checkPrefix : ''}{tr.hintTitle}: {due.name}.</b> {due.gist}</p>
     {/if}
   </div>
 {/snippet}

@@ -13,7 +13,8 @@
   import { cardStats, MIN_ANALYSIS_PLIES } from '../lib/analysis';
   import { app } from '../lib/session.svelte';
   import { botClient, sendEmote, offerDraw, replyDraw, restart, startCampaign, toMenu, onact, leaveReplay, matchView } from '../lib/play.svelte';
-  import { nextBot, showFirstGameEnd } from '../lib/onboarding';  import { readGamesStarted } from '../lib/progress';
+  import { nextBot, showFirstGameEnd } from '../lib/onboarding';
+  import { readGamesStarted } from '../lib/progress';
   import { loadoutCards } from '../lib/cards';
   import { forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
   import { watchRatingChange } from '../lib/ranked.svelte';
