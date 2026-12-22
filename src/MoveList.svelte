@@ -166,4 +166,8 @@
     .nb.desk { display: none; }
     .nb { flex: none; width: 32px; height: 100%; }
   }
+  @media (pointer: coarse) {
+    .nb { width: 44px; height: 44px; }
+    .mv { min-height: 44px; min-width: 44px; }
+  }
 </style>

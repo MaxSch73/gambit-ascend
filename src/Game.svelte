@@ -809,6 +809,11 @@
     .opp-flat { display: block; }
     .oc { display: none; }
     .btn { min-height: 32px; font-size: var(--fs-13); padding: 0 8px; }
+    /* Status und Knöpfe nebeneinander: mit 44 px hohen Tippflächen blieben die Gegnerkarten sonst unter dem Rand */
+    .a-side, .a-actions { gap: 4px 8px; }
+    .a-actions { flex-direction: row; flex-wrap: wrap; align-items: center; }
+    .abil { flex: 1 1 8rem; }
+    .ctl { flex: 1 1 auto; }
   }
 
   /* Fokus-Modus: nur Brett, Spielerleisten, Karten-Chips, Zugliste; Fähigkeiten, Hinweise und Angebote bleiben bedienbar */
@@ -820,5 +825,5 @@
   }
   .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; color: var(--ink); }
   .focus-exit kbd { font: 600 var(--fs-12) var(--mono); padding: 1px 6px; border-radius: var(--r-xs); border: 1px solid var(--line); }
-  @media (pointer: coarse) and (min-height: 520px) { .btn, .btn.sm { min-height: 44px; } }
+  @media (pointer: coarse) { .btn, .btn.sm { min-height: 44px; } }
 </style>

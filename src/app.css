@@ -74,8 +74,16 @@ html[data-board='tournament'] { --table: #13201a; --panel: #1a2b22; --panel-2: #
 @media (max-width: 720px) {
   main:not(.play) :where(.pill, .preset, .opt, .btn, .ghost, .btn-sm, .back-btn, .sm-btn, .seg-card) { min-height: 44px; }
 }
+/* Und auf Touch-Geräten in jeder Breite, auch in Blättern außerhalb von <main> */
+@media (pointer: coarse) {
+  .picker .opt, .picker .tab { min-height: 44px; }
+  /* Aufklappzeilen: Innenabstand statt display, damit das Dreieck bleibt */
+  summary { min-height: 44px; box-sizing: border-box; padding-block: max(0px, calc((44px - 1lh) / 2)); }
+}
 html, body { margin: 0; background: var(--table) radial-gradient(ellipse 60% 50% at 50% 0%, color-mix(in srgb, var(--glow) 40%, transparent), transparent 70%) no-repeat; color: var(--ink); font: 100%/1.5 var(--ui); -webkit-font-smoothing: antialiased; overflow-x: clip; }
-h1, h2, h3 { font-family: var(--display); font-weight: 400; text-wrap: balance; }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; text-wrap: balance; overflow-wrap: break-word; }
+/* Große Schrift (em folgt der Browser-Schrift): lange Überschriften an der Silbe trennen */
+@media (max-width: 18em) { h1, h2, h3 { hyphens: auto; } }
 p { text-wrap: pretty; }
 ::placeholder { color: var(--muted); opacity: 1; }
 body { margin: 0; background: var(--table); color: var(--ink); -webkit-font-smoothing: antialiased; }
@@ -92,7 +100,8 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 /* Gemeinsame Bausteine der Menü- und Einrichtungsseiten (DESIGN.md › Components). Bildschirme nutzen diese Klassen
    statt eigener Kopien, damit Hauptknopf, Sekundärknopf und Seitengerüst überall gleich aussehen. */
-.page { max-width: 780px; margin: 0 auto; display: grid; gap: 14px; }
+/* minmax(0, 1fr): bei großer Schrift darf ein langes Wort die Spalte nicht über das Fenster drücken */
+.page { max-width: 780px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .page.wide { max-width: 980px; }
 .page > h1 { font: 400 clamp(1.75rem, 3vw, 2.5rem)/1.1 var(--display); margin: 8px 0 0; }
 .page > h1 + p.muted { margin: -4px 0 0; }
@@ -123,6 +132,7 @@ a.btn-link { display: inline-flex; align-items: center; text-decoration: none; }
 /* Kleiner Sekundärknopf für Aktionen im Inhalt (Link kopieren, neu würfeln), nicht für die Aktionsleiste */
 .btn-ghost.btn-sm { min-height: 36px; padding: 0 14px; font-size: var(--fs-14); }
 @media (max-width: 720px) { main:not(.play) .btn-ghost.btn-sm { min-height: 44px; } }
+@media (pointer: coarse) { .btn-ghost.btn-sm { min-height: 44px; } }
 @media (max-width: 640px) { .page-actions { padding: 8px 0; gap: 8px; } }
 /* Einstellungsfelder der Einrichtungsseiten (Bot, Zu zweit, Lobby, Ranked, Startstellung): Panel, Zeile mit Label,
    Formatkarten (.seg-card) und Pillen (.pills > .pill; die Rätselleiste hat eigene .pill). Tastatur der Radiogruppen: src/lib/roving.ts */

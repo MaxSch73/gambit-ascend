@@ -260,4 +260,6 @@
   .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: var(--fs-13); }
   .wrow { display: flex; gap: 8px; flex-wrap: wrap; }
   .wrow input { flex: 1 1 200px; }
+  .lobbystate .conn { white-space: normal; }
+  @media (pointer: coarse) { .invite summary { min-height: 44px; } }
 </style>

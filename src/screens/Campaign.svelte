@@ -55,4 +55,5 @@
   .chapters li.locked > div { color: var(--muted); }
   .chapters .ch-meta { font-size: var(--fs-12); }
   .muted { color: var(--muted); }
+  .chapters li { flex-wrap: wrap; }
 </style>

@@ -56,7 +56,7 @@
 </section>
 
 <style>
-  .set { max-width: 560px; margin: 0 auto; display: grid; gap: 18px; }
+  .set { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .set.inmenu { max-width: none; gap: 14px; padding: 8px; }
   h1 { font: 400 1.75rem/1.2 var(--display); margin: 8px 0 0; }
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -77,4 +77,6 @@
   .switches label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: var(--fs-15); cursor: pointer; }
   input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--evo); flex: none; margin: 0; }
   @media (max-width: 420px) { .fields { grid-template-columns: 1fr; } }
+  select { min-width: 0; width: 100%; }
+  @media (pointer: coarse) { .btn { min-height: 44px; } }
 </style>

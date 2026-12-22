@@ -155,7 +155,7 @@
   .tile.champ { --c: var(--champ); --hi: var(--champ-hi); --f: var(--on-mech); }
   .hd { display: flex; align-items: center; gap: 6px; min-width: 0; }
   /* Namen und Status werden nie gekürzt: sie brechen um, die Kachel wächst mit */
-  .hd b { font: 700 var(--fs-15)/1.2 var(--ui); min-width: 0; overflow-wrap: anywhere; }
+  .hd b { font: 700 var(--fs-15)/1.2 var(--ui); min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
   .ic { width: 14px; height: 14px; flex: none; color: var(--hi); }
   .tile.champ .ic { --icon-rim: var(--champ-hi); }
   .sb { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; font-size: var(--fs-13); line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
