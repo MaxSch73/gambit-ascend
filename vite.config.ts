@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { licenses } from './scripts/licenses.ts';
 
 // Fingerabdruck der Spiellogik: Online spielen nur Builds mit identischer chess.ts miteinander.
 const engine = readFileSync(new URL('./src/core/chess.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -29,6 +30,7 @@ export default defineConfig({
   base: './',
   plugins: [
     svelte(),
+    licenses(),
     {
       name: 'csp',
       apply: 'build',
