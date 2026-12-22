@@ -63,10 +63,10 @@ export interface PositionSpec {
 
 // ---------- Karten ----------
 
-/** Kurzsatz einer Karte (was sie bringt), zweisprachig; die volle Regel steht in `text`. */
+/** Kurzsatz einer Karte (was sie bringt), zweisprachig; die volle Regel steht in `src/lib/i18n.ts`. */
 export type Gist = { de: string; en: string };
 
-// Kartenwerte, die Logik und Kurzsatz teilen (Züge sind gegnerische Züge, je 2 Halbzüge).
+// Kartenwerte, die Logik und Kartentexte (Kurzsatz hier, volle Regel in i18n.ts) teilen (Züge sind gegnerische Züge, je 2 Halbzüge).
 /** Wilder Sprung: Kamel-Sprung, lange und kurze Seite in Feldern. */
 export const CAMEL_LEAP = [3, 1] as const;
 /** Seher: so viele gegnerische Züge bleibt die Figur versteinert und unschlagbar. */
@@ -75,25 +75,30 @@ export const PETRIFY_TURNS = 3;
 export const BULWARK_TURNS = 2;
 /** Monarch: so viele Felder weit gleitet der König. */
 export const MONARCH_RANGE = 2;
+/** Schildträger: so viele gegnerische Züge ist er selbst bzw. sind seine Nachbarn unschlagbar. */
+export const SHIELD_SELF_TURNS = 2;
+export const SHIELD_ALLY_TURNS = 1;
+/** Kaiserin: so viele eigene Züge ziehen die Damen nach dem Sprung nur wie ein König. */
+export const EMPRESS_LIMIT_TURNS = 2;
 
 /** Evolution: passiv. Jede Figur dieser Art lädt sich durch Ladung auf (neues Feld in gegnerischer Hälfte, Schlagen oder Schach — max. +1 pro Zug). */
-export const EVOS: Partial<Record<Kind, { name: string; need: number; gist: Gist; text: string }>> = {
-  p: { name: 'Veteran', need: 1, gist: { de: 'Dein Bauer darf ein Feld seitwärts ziehen.', en: 'Your pawn may step one square sideways.' }, text: 'Darf einmal pro Ladung 1 Feld seitwärts auf ein leeres Feld ziehen (nicht auf der 7. Reihe).' },
-  n: { name: 'Wilder Sprung', need: 4, gist: { de: `Dein Springer springt zusätzlich besonders weit (${CAMEL_LEAP.join('+')} Felder).`, en: `Your knight also makes a long ${CAMEL_LEAP.join('+')} leap.` }, text: 'Springt zusätzlich 3+1 Felder weit (Kamel-Sprung).' },
-  b: { name: 'Farbwechsler', need: 2, gist: { de: 'Dein Läufer darf auch ein Feld gerade ziehen und so die Farbe wechseln.', en: 'Your bishop may also step one square straight and switch colors.' }, text: 'Darf zusätzlich 1 Feld gerade auf ein leeres Feld ziehen und so die Feldfarbe wechseln.' },
-  r: { name: 'Rammbock', need: 3, gist: { de: 'Dein Turm darf über eine eigene Figur hinwegziehen.', en: 'Your rook may leap over one of your own pieces.' }, text: 'Darf beim Ziehen über genau eine eigene Figur hinweg.' },
+export const EVOS: Partial<Record<Kind, { name: string; need: number; gist: Gist }>> = {
+  p: { name: 'Veteran', need: 1, gist: { de: 'Dein Bauer darf ein Feld seitwärts ziehen.', en: 'Your pawn may step one square sideways.' } },
+  n: { name: 'Wilder Sprung', need: 4, gist: { de: `Dein Springer springt zusätzlich besonders weit (${CAMEL_LEAP.join('+')} Felder).`, en: `Your knight also makes a long ${CAMEL_LEAP.join('+')} leap.` } },
+  b: { name: 'Farbwechsler', need: 2, gist: { de: 'Dein Läufer darf auch ein Feld gerade ziehen und so die Farbe wechseln.', en: 'Your bishop may also step one square straight and switch colors.' } },
+  r: { name: 'Rammbock', need: 3, gist: { de: 'Dein Turm darf über eine eigene Figur hinwegziehen.', en: 'Your rook may leap over one of your own pieces.' } },
 };
 /** Held: aktive Fähigkeit statt eines Zugs, einmal pro Partie, nutzbar von jeder Figur dieser Art. */
-export const HEROES: Partial<Record<Kind, { name: string; gist: Gist; text: string }>> = {
-  p: { name: 'Schildträger', gist: { de: 'Dein Bauer und seine Nachbarn sind kurz unschlagbar.', en: 'Your pawn and its neighbors briefly cannot be captured.' }, text: 'Er selbst kann in den nächsten 2 gegnerischen Zügen nicht geschlagen werden, die eigenen Figuren direkt links und rechts nur im nächsten.' },
-  n: { name: 'Kundschafter', gist: { de: 'Dein Springer tauscht den Platz mit einer eigenen Figur.', en: 'Your knight swaps places with one of your pieces.' }, text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (auch versteinert, ohne Schach).' },
-  b: { name: 'Seher', gist: { de: `Dein Läufer versteinert eine gegnerische Figur für ${PETRIFY_TURNS} Züge.`, en: `Your bishop petrifies an enemy piece for ${PETRIFY_TURNS} turns.` }, text: 'Versteinert die erste gegnerische Figur (nicht König) auf einer Diagonale für 3 Züge: Sie zieht nicht, greift nicht an und ist unschlagbar.' },
-  r: { name: 'Bollwerk', gist: { de: `Dein Turm ist ${BULWARK_TURNS} gegnerische Züge lang unschlagbar.`, en: `Your rook cannot be captured for ${BULWARK_TURNS} enemy turns.` }, text: 'Unschlagbar für die nächsten 2 gegnerischen Züge.' },
+export const HEROES: Partial<Record<Kind, { name: string; gist: Gist }>> = {
+  p: { name: 'Schildträger', gist: { de: 'Dein Bauer und seine Nachbarn sind kurz unschlagbar.', en: 'Your pawn and its neighbors briefly cannot be captured.' } },
+  n: { name: 'Kundschafter', gist: { de: 'Dein Springer tauscht den Platz mit einer eigenen Figur.', en: 'Your knight swaps places with one of your pieces.' } },
+  b: { name: 'Seher', gist: { de: `Dein Läufer versteinert eine gegnerische Figur für ${PETRIFY_TURNS} Züge.`, en: `Your bishop petrifies an enemy piece for ${PETRIFY_TURNS} turns.` } },
+  r: { name: 'Bollwerk', gist: { de: `Dein Turm ist ${BULWARK_TURNS} gegnerische Züge lang unschlagbar.`, en: `Your rook cannot be captured for ${BULWARK_TURNS} enemy turns.` } },
 };
 /** Champion: König oder Dame, Fähigkeit mit Abklingzeit, dafür ein Nachteil. */
-export const CHAMPS: Record<'k' | 'q', { name: string; cooldown: number; gist: Gist; text: string; cost: string }> = {
-  k: { name: 'Monarch', cooldown: 10, gist: { de: `Dein König gleitet bis zu ${MONARCH_RANGE} Felder weit, auch aus dem Schach.`, en: `Your king slides up to ${MONARCH_RANGE} squares, even out of check.` }, text: 'Gleitet bis zu 2 Felder gerade oder diagonal auf ein freies, sicheres Feld (ohne zu springen), auch aus dem Schach.', cost: 'Gleitet er vor der Rochade, ist sie verloren.' },
-  q: { name: 'Kaiserin', cooldown: 14, gist: { de: 'Deine Dame springt einmal wie ein Springer.', en: 'Your queen leaps like a knight once.' }, text: 'Springt in diesem Zug wie ein Springer (auch schlagend, ohne Schach).', cost: 'Danach zieht sie 2 eigene Züge lang nur wie ein König.' },
+export const CHAMPS: Record<'k' | 'q', { name: string; cooldown: number; gist: Gist }> = {
+  k: { name: 'Monarch', cooldown: 10, gist: { de: `Dein König gleitet bis zu ${MONARCH_RANGE} Felder weit, auch aus dem Schach.`, en: `Your king slides up to ${MONARCH_RANGE} squares, even out of check.` } },
+  q: { name: 'Kaiserin', cooldown: 14, gist: { de: 'Deine Dame springt einmal wie ein Springer.', en: 'Your queen leaps like a knight once.' } },
 };
 /** Ab diesem Halbzug sind Champions erstmals bereit (beide Seiten haben dann 8 Züge gemacht). */
 export const CHAMP_FIRST_PLY = 16;
@@ -1008,9 +1013,9 @@ function perform(s: State, a: Action, light = false, shared = light): State {
       for (const df of [-1, 0, 1]) {
         const t = at(fileOf(a.from) + df, rankOf(a.from));
         const q = t >= 0 ? b[t] : null;
-        if (q && q.c === c && q.k !== 'k' && df !== 0) n.shield.push({ id: q.id, until: ply + 2 }); // Nachbarn: 1 gegnerischer Zug
+        if (q && q.c === c && q.k !== 'k' && df !== 0) n.shield.push({ id: q.id, until: ply + 2 * SHIELD_ALLY_TURNS }); // Nachbarn
       }
-      n.shield.push({ id: p.id, until: ply + 4 }); // er selbst: 2 gegnerische Züge
+      n.shield.push({ id: p.id, until: ply + 2 * SHIELD_SELF_TURNS }); // er selbst
     } else if (p.k === 'r') {
       n.shield.push({ id: p.id, until: ply + 2 * BULWARK_TURNS });
     } else if (p.k === 'n') {
@@ -1029,9 +1034,9 @@ function perform(s: State, a: Action, light = false, shared = light): State {
     touch(a.from); touch(a.to);
     b[a.to] = p; b[a.from] = null;
     n.champReady[c] = ply + 2 * CHAMPS[p.k as 'k' | 'q'].cooldown;
-    // Exakt 2 eigene Züge (ply+2, ply+4) Königsschritte; ab ply+5 (Gegnerzug vor ply+6) wieder voller Angriff,
-    // damit der Gegner gewarnt ist und der gegnerische König bei ply+6 nie schlagbar auf einer Damenlinie bleibt.
-    if (p.k === 'q') n.queenLimit[c] = ply + 5;
+    // Exakt EMPRESS_LIMIT_TURNS eigene Züge Königsschritte; schon beim Gegnerzug davor wieder voller Angriff,
+    // damit der Gegner gewarnt ist und sein König nie schlagbar auf einer Damenlinie bleibt.
+    if (p.k === 'q') n.queenLimit[c] = ply + 2 * EMPRESS_LIMIT_TURNS + 1;
   }
   return n;
 }

@@ -12,6 +12,7 @@ await section('Zweiter Tab', async () => {
   const link = await host.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
   const guest = watch(await ctx.newPage(), 'tab-guest');
   await guest.goto(link);
+  await host.getByRole('button', { name: 'Weitere Optionen' }).click();
   await host.getByRole('radio', { name: 'Weiß' }).click();
   await host.waitForFunction(() => {
     const b = [...document.querySelectorAll('button')].find((x) => x.textContent?.trim() === 'Partie starten');

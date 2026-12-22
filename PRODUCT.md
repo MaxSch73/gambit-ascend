@@ -33,7 +33,7 @@ Kompetitives, faires 1-gegen-1-Schach mit Loadout, das beide Seiten sehen und da
 - Spiellogik deterministisch, beide Seiten rechnen dieselbe Partie; Netz-Eingaben werden immer geprüft.
 - Kein Zufall während der Partie. Zufall nur vor dem Start (Karten würfeln, Chess960-Aufstellung).
 - Keine Käufe mit Spielwirkung, keine Packs oder Credits, keine Werbung. Gamification bleibt eine Idee, nicht gebaut.
-- Kartenwerte und -texte stehen in `src/core/chess.ts` (`EVOS`, `HEROES`, `CHAMPS`), nirgends sonst.
+- Kartenwerte und Kurzsätze stehen in `src/core/chess.ts`, die vollen Kartenregeln in `src/lib/i18n.ts`; deren Zahlen kommen aus den Kartenwerten.
 
 ## Brand Commitments
 

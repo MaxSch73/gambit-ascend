@@ -5,6 +5,7 @@ import {
   cloneState, createPosition, newGame, parseAction, play, replayStates, sameAction, legalActions, evolved, inCheck, isShielded, isFrozen, covers,
   type State, type Loadout, type Action,
 } from '../src/core/chess.ts';
+import { heroCopy } from '../src/lib/i18n.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
 const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
@@ -34,8 +35,8 @@ test('Startstellung & Balance-Konstanten', () => {
   assert.equal(EVOS.r!.need, 3);
   assert.equal(CHAMPS.k.cooldown, 10);
   assert.equal(CHAMPS.q.cooldown, 14);
-  assert.ok(HEROES.n!.text.includes('Turm, Läufer oder Springer'));
-  assert.ok(HEROES.b!.text.includes('Versteinert'));
+  assert.ok(heroCopy('n', 'de')!.text.includes('Turm, Läufer oder Springer'));
+  assert.ok(heroCopy('b', 'de')!.text.includes('Versteinert'));
 });
 
 test('Schäfermatt', () => {
@@ -630,6 +631,39 @@ test('Goldene Regel: Keine Fähigkeit darf direkt mattsetzen (z. B. Monarch-Abzu
   const after = run(checkOnlyPos, { t: 'champ', from: sq('e5'), to: sq('c5') });
   assert.ok(inCheck(after, 'b'));
   assert.equal(after.result, null);
+});
+
+test('En passant schlägt keinen geschützten Bauern', () => {
+  const doubleStep = (shielded: boolean) => {
+    const s = createPosition({
+      pieces: [
+        { sq: sq('a1'), c: 'w', k: 'k' }, { sq: sq('e5'), c: 'w', k: 'p' },
+        { sq: sq('h8'), c: 'b', k: 'k' }, { sq: sq('d7'), c: 'b', k: 'p' },
+      ],
+      turn: 'b',
+    });
+    if (shielded) s.shield = [{ id: s.board[sq('d7')]!.id, until: 10 }];
+    return run(s, 'd7d5');
+  };
+  const takeEp: Action = { t: 'move', from: sq('e5'), to: sq('d6') };
+  assert.ok(play(doubleStep(false), takeEp), 'ohne Schild erlaubt');
+  illegal(doubleStep(true), takeEp);
+});
+
+test('Goldene Regel: Kein Matt, wenn der Gegner per Monarch entkommt', () => {
+  // Stellung wie im Monarch-Abzugsmatt oben, nur hat Schwarz selbst den Monarchen: e8 gleitet über d8 nach c8.
+  const s = createPosition({
+    pieces: [
+      { sq: sq('e5'), c: 'w', k: 'k' }, { sq: sq('e1'), c: 'w', k: 'r' }, { sq: sq('d1'), c: 'w', k: 'r' },
+      { sq: sq('f1'), c: 'w', k: 'r' }, { sq: sq('e8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, champ: 'k' }, b: { ...NONE, champ: 'k' } },
+    ply: 16,
+  });
+  const after = run(s, { t: 'champ', from: sq('e5'), to: sq('c5') });
+  assert.ok(inCheck(after, 'b'));
+  assert.equal(after.result, null);
+  run(after, { t: 'champ', from: sq('e8'), to: sq('c8') });
 });
 
 test('Kaiserin: Ply 16, Abklingzeit, kein Schach, verboten im Schach, exakte 2 Königszüge für Weiß und Schwarz', () => {

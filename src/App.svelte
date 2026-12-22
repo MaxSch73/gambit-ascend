@@ -168,6 +168,15 @@
     addressSynced = true;
   });
 
+  // Die offenen Regeln haben einen eigenen Verlaufseintrag mit derselben Adresse: „Zurück“ schließt sie, statt die Seite darunter zu wechseln
+  $effect(() => {
+    if (app.showRules) { if (!history.state?.rules) history.pushState({ rules: true }, ''); }
+    else if (history.state?.rules) history.back();
+  });
+  function onPopState() {
+    if (app.showRules && !history.state?.rules) app.showRules = false;
+  }
+
   // Der Hinweis gehört zum Sprung auf die Startseite, danach ist er erledigt
   $effect(() => {
     if (app.screen !== 'home') app.pausedNotice = false;
@@ -232,6 +241,12 @@
       app.gameView?.leaveClick();
       return;
     }
+    // Freie Wahl: „Zurück“ geht wie der Knopf einen Schritt zurück (von der ersten Wahl zur Einrichtung), die Karten bleiben
+    if ((app.screen === 'handoff' || app.screen === 'pickB') && r.kind === 'menu' && r.page === 'localSetup') {
+      history.pushState(null, '', urlOf(stays));
+      app.screen = app.screen === 'pickB' ? 'handoff' : 'pickW';
+      return;
+    }
     showRoute(r);
   }
 
@@ -246,7 +261,7 @@
   }
 </script>
 
-<svelte:window onpointerdown={unlockAudio} onkeydown={onGlobalKey} onhashchange={onHashChange} />
+<svelte:window onpointerdown={unlockAudio} onkeydown={onGlobalKey} onhashchange={onHashChange} onpopstate={onPopState} />
 
 {#snippet failed()}
   <p class="lazy-err" role="alert">{tr.loadFailed} <button type="button" onclick={() => location.reload()}>{tr.updateReload}</button></p>

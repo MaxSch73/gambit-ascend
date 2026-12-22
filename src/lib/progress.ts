@@ -168,7 +168,9 @@ export function learnProgress(solved: readonly string[], basicsSolved: readonly 
   const campaign = { done: Math.min(Math.max(0, campaignDone), CHAPTERS.length), total: CHAPTERS.length };
   const puzzles = { done: PUZZLES.filter((p) => s.has(p.id)).length, total: PUZZLES.length };
   const order: [LearnId, Count][] = [['basics', basics], ['tutorial', tutorial], ['campaign', campaign], ['puzzles', puzzles]];
-  const next = order.find(([, c]) => c.total > 0 && c.done < c.total)?.[0] ?? null;
+  // Nach gewonnener Kampagne keinen Anfängerkurs mehr vorschlagen
+  const veteran = campaign.done === campaign.total;
+  const next = order.find(([id, c]) => c.total > 0 && c.done < c.total && !(veteran && id === 'basics'))?.[0] ?? null;
   return { basics, tutorial, campaign, puzzles, next } as { basics: Count; tutorial: Count; campaign: Count; puzzles: Count; next: LearnId | null };
 }
 
