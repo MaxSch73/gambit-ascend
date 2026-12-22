@@ -238,10 +238,11 @@
   // Beim Start: anfänglichen Hash über denselben Pfad wie hashchange auswerten (ohne history.back() bei #play)
   showRoute(parseHash(location.hash), { initial: true });
 
+  /** Escape schließt nur den obersten Dialog; Regeln, Blätter und Menüs behandeln es selbst. */
   function onGlobalKey(e: KeyboardEvent) {
-    if (e.key === 'Escape' && app.screen === 'game' && app.game?.s.result && !app.hideResult && !app.showRules) {
-      app.hideResult = true;
-    }
+    if (e.key !== 'Escape' || app.screen !== 'game' || app.showRules || app.showAccount) return;
+    if (app.handoverLink) app.handoverLink = null;
+    else if (app.game?.s.result) app.hideResult = true;
   }
 </script>
 

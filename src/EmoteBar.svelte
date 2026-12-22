@@ -3,6 +3,7 @@
   import { prefs } from './lib/prefs.svelte';
   import { t } from './lib/i18n';
   import Icon from './lib/Icon.svelte';
+  import { returnFocus, takeFocus } from './lib/returnFocus';
 
   let {
     onsend,
@@ -68,21 +69,27 @@
   function onWindowKeyDown(e: KeyboardEvent) {
     if (!open) return;
     if (e.key === 'Escape') {
-      e.stopPropagation();
+      e.stopPropagation(); // nur das Menü, nicht auch den Dialog darunter
       open = false;
     }
+  }
+
+  /** Verlässt der Fokus das Menü (Tab), schließt es. */
+  function onFocusOut(e: FocusEvent) {
+    if (e.relatedTarget instanceof Node && !rootEl?.contains(e.relatedTarget)) open = false;
   }
 </script>
 
 <svelte:window onpointerdown={onWindowPointerDown} onkeydown={onWindowKeyDown} />
 
-<div class="emote-wrap" bind:this={rootEl}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="emote-wrap" bind:this={rootEl} onkeydown={onWindowKeyDown} onfocusout={onFocusOut}>
   <button
     type="button"
     class="btn"
     class:open
     class:muted
-    disabled={triggerDisabled}
+    aria-disabled={triggerDisabled}
     aria-haspopup="dialog"
     aria-expanded={open}
     aria-label={tr.emotesLabel}
@@ -100,7 +107,8 @@
   </button>
 
   {#if open}
-    <div class="pop" role="dialog" aria-label={tr.emotesLabel}>
+    <div class="pop" role="dialog" aria-label={tr.emotesLabel}
+      {@attach takeFocus('.item:not(:disabled)')} {@attach returnFocus(['.emote-wrap > button'])}>
       <div class="grid">
         {#each EMOTES as e}
           <button
@@ -145,10 +153,10 @@
     width: 100%;
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
   }
-  .btn:hover:not(:disabled) { background: var(--panel-2); }
+  .btn:hover:not([aria-disabled='true']) { background: var(--panel-2); }
   .btn.open { border-color: var(--muted); background: var(--panel-2); }
   .btn.muted { color: var(--muted); }
-  .btn:disabled { opacity: .5; cursor: default; }
+  .btn[aria-disabled='true'] { opacity: .5; cursor: default; }
   .glyph { font-size: var(--fs-13); line-height: 1; color: var(--muted); }
 
   .pop {

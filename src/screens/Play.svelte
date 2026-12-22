@@ -22,6 +22,7 @@
   import SaveProgress from '../lib/SaveProgress.svelte';
   import BottomSheet from '../lib/BottomSheet.svelte';
   import CardGists from '../lib/CardGists.svelte';
+  import { returnFocus, takeFocus } from '../lib/returnFocus';
   import { readReturning } from '../lib/onboarding.svelte';
 
   /** Ergebnis bekommt den Fokus, damit Screenreader es ansagen und Tastaturnutzer nicht das Brett durchlaufen. Nach Matt erst nach dem kippenden König (siehe .after-mate). */
@@ -152,7 +153,8 @@
   </BottomSheet>
 {/if}
 {#if app.handoverLink}
-  <div class="result handover" role="dialog" aria-label={tr.handoverBtn}>
+  <div class="result handover" role="dialog" aria-label={tr.handoverBtn}
+    {@attach takeFocus('.btn-primary')} {@attach returnFocus(['.menu-open', '.board .sq[tabindex="0"]'])}>
     <h2>{tr.handoverBtn}</h2>
     <p class="warn" role="alert">{tr.handoverWarn}</p>
     <input bind:this={handoverEl} readonly value={app.handoverLink} aria-label={tr.handoverCopy} onfocus={(e) => e.currentTarget.select()} />
@@ -165,7 +167,8 @@
 {#if app.screen === 'game' && app.game.s.result && !app.hideResult}
   {@const canRestart = !app.game.start || app.isHost}
   {@const busy = !!app.game.start && (app.peerGone || app.starting)}
-  <div class="result" class:after-mate={app.game.s.result.reason === 'mate'} role="dialog" aria-label={tr.resultAria} aria-describedby="result-h">
+  <div class="result" class:after-mate={app.game.s.result.reason === 'mate'} role="dialog" aria-label={tr.resultAria} aria-describedby="result-h"
+    {@attach returnFocus(['.board .sq[tabindex="0"]'])}>
     <button type="button" class="result-x" aria-label={tr.close} title={tr.close} onclick={() => (app.hideResult = true)}>×</button>
     <h2 id="result-h" tabindex="-1" {@attach focusResult}>{app.game.s.result.winner ? winsText(app.game.s.result.winner === 'w' ? app.gameNames.w : app.gameNames.b, prefs.lang) : tr.draw}</h2>
     <p>{formatResultReason(app.game.s.result, prefs.lang)}</p>
