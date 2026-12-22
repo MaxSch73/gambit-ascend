@@ -182,7 +182,7 @@
 
   <p class="legal">
     {tr.p2pNote}
-    <span class="nw"><a href={tr.privacyUrl}>{tr.privacy}</a> · <a href={tr.imprintUrl}>{tr.imprint}</a></span>
+    <span class="nw"><a href={tr.privacyUrl}>{tr.privacy}</a> · <a href={tr.imprintUrl}>{tr.imprint}</a></span> · <a class="nw" href="https://github.com/MaxSch73/gambit-ascend">{tr.sourceCode}</a>
   </p>
 </section>
 
