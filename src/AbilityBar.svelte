@@ -154,10 +154,11 @@
   .tile.hero { --c: var(--hero); --hi: var(--hero-hi); --f: var(--on-mech); }
   .tile.champ { --c: var(--champ); --hi: var(--champ-hi); --f: var(--on-mech); }
   .hd { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .hd b { font: 700 var(--fs-15)/1.2 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Namen und Status werden nie gekürzt: sie brechen um, die Kachel wächst mit */
+  .hd b { font: 700 var(--fs-15)/1.2 var(--ui); min-width: 0; overflow-wrap: anywhere; }
   .ic { width: 14px; height: 14px; flex: none; color: var(--hi); }
   .tile.champ .ic { --icon-rim: var(--champ-hi); }
-  .sb { display: flex; align-items: center; gap: 6px; font-size: var(--fs-13); line-height: 1.25; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sb { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; font-size: var(--fs-13); line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
   .seg { display: inline-flex; gap: 3px; flex: none; }
   .seg i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--hi); box-sizing: border-box; }
   .seg i.f { background: var(--hi); }
@@ -212,9 +213,17 @@
     .more { min-height: 50px; width: 40px; padding: 12px 10px; }
     .esc { display: none; }
   }
+  /* Schmale Kacheln: die Symbole sitzen auf dem Rand, damit Name und Status die ganze Breite bekommen */
+  @media (max-width: 479px) {
+    .tile { padding: 3px; gap: 0; }
+    .sb { line-height: 1.2; }
+    .hd .ic, .hd .why { position: absolute; top: -7px; width: 12px; height: 12px; margin: 0; padding: 1px; box-sizing: content-box; border-radius: var(--r-pill); background: var(--panel); }
+    .hd .ic { left: 6px; }
+    .hd .why { right: 6px; }
+    button.tile.here .hd .ic { background: var(--c); }
+  }
   @media (max-width: 399px) {
-    .hd { gap: 4px; }
-    .ic { width: 12px; height: 12px; }
     .seg { display: none; }
+    .hd b { font-size: var(--fs-12); }
   }
 </style>
