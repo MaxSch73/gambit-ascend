@@ -18,7 +18,7 @@ import { progressInput, readGamesStarted, recordCampaignWin, recordGameStarted }
 import { readJson, removeKey, writeJson, writeText } from './storage';
 import { FIRST_GAME } from './onboarding';
 import { type DraftSession, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app } from './session.svelte';
-import { canSend, finishOnlineDraft, hostStart, leave, send } from './online.svelte';
+import { canSend, finishOnlineDraft, hostStart, latency, leave, send } from './online.svelte';
 import { log, rankedOn } from './ranked.svelte';
 import { createDraw } from './draw';
 import { onlineDraftStep } from './onlineDraft';
@@ -36,6 +36,7 @@ export const match = createMatch({
   view: app,
   send: { act: (id, p) => send.act(id, p), flag: (id, c) => send.flag(id, c) },
   canSend: () => canSend(),
+  latency: () => latency(),
   ranked: { log: (g) => log(g), rankedOn: (g) => rankedOn(g) },
   cancelBot,
   persist: {

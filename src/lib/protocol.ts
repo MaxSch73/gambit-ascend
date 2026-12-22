@@ -310,6 +310,8 @@ export interface SavedClock {
   active: Color;
   lastTick: number;
   running: boolean;
+  /** Abweichung der Restzeit von der eigenen Zählung (`ClockState.lead`). */
+  lead?: Record<Color, number>;
 }
 
 function parseSavedClock(x: unknown): SavedClock | undefined {
@@ -317,7 +319,9 @@ function parseSavedClock(x: unknown): SavedClock | undefined {
   const okMs = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
   if (!okMs(x.ms.w) || !okMs(x.ms.b) || (x.active !== 'w' && x.active !== 'b')) return undefined;
   if (typeof x.lastTick !== 'number' || !Number.isFinite(x.lastTick) || typeof x.running !== 'boolean') return undefined;
-  return { ms: { w: x.ms.w as number, b: x.ms.b as number }, active: x.active, lastTick: x.lastTick, running: x.running };
+  const l = x.lead;
+  const lead = isRecord(l) && Number.isFinite(l.w) && Number.isFinite(l.b) ? { w: l.w as number, b: l.b as number } : undefined;
+  return { ms: { w: x.ms.w as number, b: x.ms.b as number }, active: x.active, lastTick: x.lastTick, running: x.running, ...(lead ? { lead } : {}) };
 }
 
 // Gespeicherte Partien vor Protokoll 4 tragen deutsche Texte statt Codes.

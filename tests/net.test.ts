@@ -369,6 +369,10 @@ await test('parseMatchRecord prüft gespeicherte Partien vollständig', () => {
   assert.equal(preMove?.tc, '2+1');
   assert.deepEqual(preMove?.clock, preMoveClock);
   assert.equal(parseMatchRecord({ id, key, start, actions, tc: '30+0', clock })?.tc, '30+0');
+  // Die Abweichung zur eigenen Zählung übersteht Neuladen und Übergabe-Link; Unbrauchbares fällt weg, die Uhr bleibt
+  const led = { ...clock, lead: { w: 0, b: 3_200 } };
+  assert.deepEqual(parseMatchRecord({ id, key, start, actions, tc: '5+3', clock: led })?.clock, led);
+  assert.deepEqual(parseMatchRecord({ id, key, start, actions, tc: '5+3', clock: { ...clock, lead: { w: 'x', b: 1 } } })?.clock, clock);
   const bad = parseMatchRecord({ id, key, start, actions, format: 'x', tc: '99+0', clock });
   assert.equal(bad?.format, undefined);
   assert.equal(bad?.tc, undefined);

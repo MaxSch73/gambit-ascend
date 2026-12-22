@@ -363,11 +363,31 @@ begin
 end $$;
 
 -- ---------- Rangliste & Kartenstatistik ----------
+-- Verschiedene Gegner in verbuchten Partien. Verbucht ist, was die Wertung ändern durfte: rating_w setzt apply_result nur
+-- dort, nicht bei Partien über der Grenze je Paarung. Gelöschte Gegner stehen als null in matches und lassen sich nicht
+-- mehr unterscheiden: sie zählen zusammen als genau ein Gegner.
+create or replace function public.opponent_count(p_id uuid) returns int
+language sql set search_path = public stable as $$
+  select (count(distinct opp) + (count(*) > count(opp))::int)::int
+  from (select case when white = p_id then black else white end as opp from public.matches
+        where (white = p_id or black = p_id) and status = 'done' and rating_w is not null) m
+$$;
+revoke execute on function public.opponent_count(uuid) from public, anon, authenticated;
+
+-- Der eigene Stand zur Bedingung unten, nur für das eigene Konto.
+create or replace function public.my_opponent_count() returns int
+language sql security definer set search_path = public stable as $$
+  select public.opponent_count(auth.uid())
+$$;
+revoke execute on function public.my_opponent_count() from public, anon;
+grant execute on function public.my_opponent_count() to authenticated;
+
 create or replace function public.leaderboard(p_limit int default 100)
 returns table (id uuid, name text, rating int, games int, wins int, draws int, losses int)
 language sql security definer set search_path = public stable as $$
   select id, name, rating, games, wins, draws, losses from public.profiles
   where games > 0 and rd <= 110 -- vorläufig ab rd > PROVISIONAL_RD (src/core/glicko.ts), Wert dort ändern = hier ändern
+    and public.opponent_count(id) >= 10 -- LEADERBOARD_OPPONENTS (src/lib/rankedOpen.ts), Wert dort ändern = hier ändern
   order by rating desc, games desc limit least(greatest(p_limit, 1), 200);
 $$;
 
@@ -656,5 +676,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select 'efa45b32885a'::text $$;
+language sql immutable set search_path = '' as $$ select 'e934b1f2ddeb'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;
