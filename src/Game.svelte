@@ -621,7 +621,8 @@
       <button type="button" class="btn" class:danger={confirmLeave && !s.result && !replay} onclick={leaveClick}>
         {confirmLeave && !s.result && !replay ? tr.confirmLeave : leaveLabel}
       </button>
-      {#if saved && !s.result && !replay}<p class="ab-hint">{tr.leaveSavedNote}</p>{/if}    </div>
+      {#if saved && !s.result && !replay}<p class="ab-hint">{tr.leaveSavedNote}</p>{/if}
+    </div>
   </BottomSheet>
 {/if}
 
