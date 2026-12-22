@@ -296,7 +296,7 @@ export function createMatch(o: MatchOpts) {
   function remote(a: Action, next: State, ms?: number, now = Date.now()) {
     const g = v.game;
     if (!g || g.s.result) return;
-    settle(g, a, timedAction(g.s, next, a, v.clock, now, ms), now);
+    settle(g, a, timedAction(g.s, next, a, v.clock, now, ms, P2P_CLOCK_TOLERANCE_MS), now);
   }
 
   /** Nachgeholte Züge (schon geprüft): jeder zählt wie ein Zug des Gegners, auch für die Uhr. */
@@ -309,7 +309,7 @@ export function createMatch(o: MatchOpts) {
     for (const a of actions) {
       const g = v.game;
       const n = g && !g.s.result ? play(g.s, a) : null;
-      if (!g || !n || !settle(g, a, timedAction(g.s, n, a, v.clock, now), now)) return;
+      if (!g || !n || !settle(g, a, timedAction(g.s, n, a, v.clock, now, undefined, P2P_CLOCK_TOLERANCE_MS), now)) return;
     }
   }
 
@@ -374,7 +374,9 @@ export function createMatch(o: MatchOpts) {
     const g = v.game;
     if (!g || g.s.result) return;
     if (v.clock?.running) {
-      const flagged = clockCheckFlag(v.clock, now);
+      // Online entscheidet zuerst, wer am Zug ist, der Gegner erst nach einer Frist: sein Zug kann noch unterwegs sein.
+      const grace = g.id && v.clock.active !== g.me ? P2P_CLOCK_TOLERANCE_MS : 0;
+      const flagged = clockCheckFlag(v.clock, now, grace);
       if (flagged) {
         const f = flagSide(v.clock, g.s, flagged, now);
         v.clock = f.clock;

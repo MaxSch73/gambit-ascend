@@ -3,6 +3,7 @@
 // Pure TypeScript, zero DOM dependencies, deterministic when seeded.
 
 import {
+  insufficientMaterial,
   castleOf, play, playKnown, searchStep, positionKey, cloneState, legalActions, sameAction, inCheck, evolved, isShielded, isFrozen,
   EVOS, fileOf, rankOf, other, covers,
   type State, type Action, type Color, type Kind,
@@ -201,6 +202,8 @@ export function evaluate(s: State, w: EvalWeights = NEUTRAL_WEIGHTS): number {
     const mate = MATE_SCORE - s.ply;
     return s.result.winner === 'w' ? mate : -mate;
   }
+  // searchStep setzt kein Ergebnis: totes Material erkennt die Suche hier.
+  if (insufficientMaterial(s)) return 0;
 
   const board = s.board;
   let phase = 0;
@@ -519,14 +522,13 @@ function championReadinessBonus(s: State, c: Color, hasPiece: boolean): number {
  * Figurenstellung, verbraucht aber den Champion (Abklingzeit). Ohne Haltewert sieht die Bewertung keinen Unterschied, und
  * die Zugsortierung stellt Champion-Züge vor ruhige Königszüge: der Bot verschenkte den Monarchen (#92). Solche Züge
  * fallen an der Wurzel weg; in der Suche bleiben sie, dort ändern sie an der Wahl nichts.
- * Anders ist das Gleiten nur bei den Remisregeln: es setzt den Halbzugzähler zurück, und die Abklingzeit gehört zum
- * Stellungsschlüssel. Ein Gleitzug fällt daher nur weg, wenn nach dem Königszug bis zum nächsten eigenen Zug kein Remis
- * möglich ist: der Halbzugzähler bleibt nach zwei Halbzügen unter 100, und weder die Stellung nach dem Königszug noch eine
- * nach der Antwort des Gegners stand schon auf dem Brett (die Suche wertet schon die erste Wiederholung als Remis).
- * Sonst entscheidet die Suche.
+ * Anders ist das Gleiten nur bei der Wiederholung: die Abklingzeit gehört zum Stellungsschlüssel (für die 50-Züge-Regel
+ * zählt es wie ein Königszug). Ein Gleitzug fällt daher nur weg, wenn nach dem Königszug bis zum nächsten eigenen Zug keine
+ * Wiederholung möglich ist: weder die Stellung nach dem Königszug noch eine nach der Antwort des Gegners stand schon auf
+ * dem Brett (die Suche wertet schon die erste Wiederholung als Remis). Sonst entscheidet die Suche.
  */
 function withoutWastedGlides(s: State, actions: Action[]): Action[] {
-  if (s.loadout[s.turn].champ !== 'k' || s.ply < s.champReady[s.turn] || s.halfmove >= 98) return actions;
+  if (s.loadout[s.turn].champ !== 'k' || s.ply < s.champReady[s.turn]) return actions;
   const counts = s.posCounts ?? {};
   const seen = (st: State) => !!counts[positionKey(st, false)];
   const drawRisk = (a: Action) => {

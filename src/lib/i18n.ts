@@ -760,7 +760,7 @@ const DE = {
   navLastTitle: 'Zum aktuellen Zug (Ende)',
 
   // Regelblatt & Einstellungen
-  rulesIntro: 'Es gelten die normalen Schachregeln mit Rochade, en passant und Umwandlung. Schachmatt gewinnt. Remis ist es bei Patt, ungenügendem Material, dreifacher Stellungswiederholung und nach der 50-Züge-Regel.',
+  rulesIntro: 'Es gelten die normalen Schachregeln mit Rochade, en passant und Umwandlung. Schachmatt gewinnt. Remis ist es bei Patt, ungenügendem Material, dreifacher Stellungswiederholung und nach der 50-Züge-Regel. Ungenügend ist König gegen König mit höchstens einem Läufer oder einem Springer ohne Wilden Sprung. Die 50 Züge beginnen nach Bauernzug, Schlagzug oder Held neu, nicht nach einem Champion-Einsatz ohne Schlag.',
   rulesPick: 'Vor der Partie wählt jeder bis zu drei Karten, Evolution und Held auf verschiedene Figuren.',
   rulesHeadBasics: 'Grundregeln',
   rulesHeadCards: 'Die drei Karten',
@@ -1356,7 +1356,7 @@ const EN: Dict = {
   navLastTitle: 'Latest move (End)',
 
   // RulesDrawer & Settings
-  rulesIntro: 'Normal chess rules apply, with castling, en passant and promotion. Checkmate wins. Stalemate, insufficient material, threefold repetition and the fifty-move rule are draws.',
+  rulesIntro: 'Normal chess rules apply, with castling, en passant and promotion. Checkmate wins. Stalemate, insufficient material, threefold repetition and the fifty-move rule are draws. Insufficient material means King against King with at most one Bishop or one Knight without Wild Leap. The fifty-move count restarts after a pawn move, a capture or a Hero ability, not after a Champion ability without a capture.',
   rulesPick: 'Before the game, each player picks up to three cards, with Evolution and Hero on different pieces.',
   rulesHeadBasics: 'Basic rules',
   rulesHeadCards: 'The three cards',

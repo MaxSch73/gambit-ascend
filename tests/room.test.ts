@@ -1,12 +1,14 @@
 // Szenario-Tests für den Raum (src/lib/room.ts): zwei oder drei Instanzen über ein nachgebautes BroadcastChannel,
 // Oberfläche als einfaches Objekt, Spielaktionen mit echter chess.ts. node --no-warnings tests/room.test.ts
 import assert from 'node:assert/strict';
-import { newGame, type Action, type Color, type Loadout } from '../src/core/chess.ts';
-import { applyDraftMove, draftOptions, draftProgress } from '../src/lib/modes.ts';
+import { newGame, type Action, type Color, type Kind, type Loadout } from '../src/core/chess.ts';
+import { draftOptions, draftProgress, type DraftSlot } from '../src/lib/modes.ts';
+import { createDraw } from '../src/lib/draw.ts';
+import { onlineDraftStep } from '../src/lib/onlineDraft.ts';
 import { commitLoadout, makeNonce, seatProof, type MatchRecord } from '../src/lib/protocol.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
-import { createClock } from '../src/lib/clock.ts';
+import { createClock, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
 import { connect, type Net } from '../src/net.ts';
 import { connErrorKey, createRoom, currentRecord, resetRoomView, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
 import { resolveHostColor } from '../src/lib/matchRules.ts';
@@ -80,7 +82,10 @@ function wire(v: ReturnType<typeof makeView>, ranked: RankedPort, opts: Omit<Roo
     send: { act: (id, p) => room.send.act(id, p), flag: (id, c) => room.send.flag(id, c) },
   });
   room = createRoom({ ...opts, view: v, game: { ...match, showReaction() {} }, ranked });
-  return { v, room, match };
+  const draw = createDraw({ view: v, matchView: match.view, log: ranked.log, finish: match.finish, send: room.send });
+  const draftStep = (phase: 'ban' | 'pick', slot: DraftSlot, kind: Kind | null) =>
+    onlineDraftStep({ view: v, send: room.send, finish: room.finishDraft }, phase, slot, kind);
+  return { v, room, match, draw, draftStep };
 }
 async function side(code: string, host: boolean, name: string, lo: Loadout, extra: Partial<RoomOpts> = {}) {
   const s = wire(makeView(name, lo), unranked, { code, host, compat: 'test', setHash() {}, reopen() {}, admitMs: 400, startMs: 400, busyMs: 150, ...extra });
@@ -332,20 +337,85 @@ await test('Flagge online: Takt beim Gastgeber beendet die Partie, der Gast nimm
   }
 });
 
+/** Schwarz ist am Zug und hatte 1 s; beim Gast sind davon `onB` ms vergangen, beim Gastgeber (Laufzeit) `onA`. */
+async function zeitnot(tc: RoomView['onlineTc'], onA: number, onB: number) {
+  const r = await started('free', tc);
+  move(r.A, mv('e2e4'));
+  await until(() => r.B.v.game!.actions.length === 1, 'Zug beim Gast');
+  const now = Date.now();
+  for (const [p, ago] of [[r.A, onA], [r.B, onB]] as const) p.v.clock = { ...p.v.clock!, ms: { ...p.v.clock!.ms, b: 1_000 }, lastTick: now - ago };
+  return r;
+}
+
+await test('Zeitnot: Zug in letzter Sekunde zählt auf beiden Seiten, auch wenn er nach Ablauf ankommt', async () => {
+  for (const tc of ['3+0', '5+3', '10+5', '15+10'] as const) {
+    for (const ticked of [true, false]) {
+      const { A, B } = await zeitnot(tc, 1_500, 500);
+      if (ticked) A.match.tick(Date.now());
+      move(B, mv('e7e5'));
+      await until(() => A.v.game!.actions.length === 2 || A.v.game!.s.result, 'Zug oder Ergebnis beim Gastgeber');
+      await pause();
+      assert.deepEqual([A.v.game!.s.result, B.v.game!.s.result], [null, null], tc);
+      assert.deepEqual(A.v.game!.s, B.v.game!.s, tc);
+      A.room.close(); B.room.close();
+    }
+  }
+});
+
+await test('Zeitnot: nachgeholter Zug in letzter Sekunde zählt ebenso', async () => {
+  const { A, B } = await zeitnot('10+5', 1_500, 500);
+  A.match.catchup([mv('e7e5')]);
+  assert.equal(A.v.game!.s.result, null);
+  assert.equal(A.v.game!.actions.length, 2);
+  A.room.close(); B.room.close();
+});
+
+await test('Zeitablauf: wer am Zug ist, stellt ihn sofort fest, beide haben dasselbe Ergebnis', async () => {
+  const { A, B } = await zeitnot('10+5', 1_100, 1_000);
+  B.match.tick(Date.now());
+  assert.deepEqual(B.v.game!.s.result, { winner: 'w', reason: 'timeout' });
+  await until(() => A.v.game!.s.result, 'Flagge beim Gastgeber');
+  assert.deepEqual(A.v.game!.s.result, B.v.game!.s.result);
+  A.room.close(); B.room.close();
+});
+
+await test('Zeitablauf: wer nicht mehr antwortet, verliert nach der Frist trotzdem', async () => {
+  const { A, B } = await zeitnot('15+10', 1_100, 1_100);
+  B.room.close();
+  const now = Date.now();
+  A.match.tick(now);
+  assert.equal(A.v.game!.s.result, null, 'Frist läuft noch');
+  A.match.tick(now + P2P_CLOCK_TOLERANCE_MS);
+  assert.deepEqual(A.v.game!.s.result, { winner: 'w', reason: 'timeout' });
+  A.room.close();
+});
+
 await test('Remis: Angebot kommt an, Annahme beendet die Partie auf beiden Seiten', async () => {
   const { A, B } = await started();
   move(A, mv('e2e4'));
   await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
-  const id = A.v.game!.id!;
-  A.v.drawOffer = 'outgoing'; // wie offerDraw in play.svelte.ts
-  A.room.send.drawOffer({ match: id });
+  A.draw.offer();
+  assert.equal(A.v.drawOffer, 'outgoing');
   await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
-  B.v.drawOffer = 'none'; // wie replyDraw in play.svelte.ts
-  B.room.send.drawReply({ match: id, accept: true });
-  B.match.finish({ winner: null, reason: 'agreement' });
+  B.draw.reply(true);
+  assert.equal(B.v.drawOffer, 'none');
+  assert.deepEqual(B.v.game!.s.result, { winner: null, reason: 'agreement' });
   await until(() => A.v.game!.s.result, 'Remis beim Gastgeber');
   assert.deepEqual(A.v.game!.s.result, { winner: null, reason: 'agreement' });
   assert.equal(A.v.drawOffer, 'none');
+  A.room.close(); B.room.close();
+});
+
+await test('Remis: Ablehnung schließt das Angebot, die Partie läuft weiter', async () => {
+  const { A, B } = await started();
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  A.draw.offer();
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  B.draw.reply(false);
+  await until(() => A.v.drawOffer === 'none', 'Ablehnung beim Gastgeber');
+  assert.equal(A.v.game!.s.result, null);
+  assert.equal(B.v.game!.s.result, null);
   A.room.close(); B.room.close();
 });
 
@@ -530,11 +600,7 @@ await test('Abwechselnd wählen online: Sperren und Wählen der Reihe nach, am E
     if (mine.mode !== 'online' || mine.state.step !== ds.state.step) { await pause(10); continue; }
     const m = draftOptions(mine.state)[0];
     assert.ok(m, 'kein erlaubter Schritt gefunden');
-    const upd = { ...mine, state: applyDraftMove(mine.state, prog.actor, m)! };
-    actor.v.draftSession = upd;
-    const payload = { matchId: mine.matchId, step: mine.state.step, slot: m.slot, kind: m.kind };
-    if (m.phase === 'ban') actor.room.send.draftBan(payload); else actor.room.send.draftPick(payload);
-    actor.room.finishDraft(upd);
+    actor.draftStep(m.phase, m.slot, m.kind);
     const other = actor === A ? B : A;
     await until(() => other.v.game || (other.v.draftSession?.mode === 'online' && other.v.draftSession.state.step === mine.state.step + 1), 'Schritt beim Gegner');
   }
@@ -652,7 +718,7 @@ await test('Ergebnis: ein Matt durch Zug geht vor dem Abbruch', async () => {
 
 await test('Ergebnis: zugesagtes Remis, das beim Anbieter nie ankam, kommt nach dem Wiederverbinden an', async () => {
   const { code, A, B } = await played(['e2e4']);
-  A.v.drawOffer = 'outgoing';
+  A.draw.offer();
   const rec = snapshot(B, { end: { winner: null, reason: 'agreement' } });
   B.room.close();
   await until(() => A.v.peerGone, 'Gastgeber merkt Abgang');
@@ -665,7 +731,7 @@ await test('Ergebnis: zugesagtes Remis, das beim Anbieter nie ankam, kommt nach 
 
 await test('Ergebnis: der Anbieter lädt neu, bevor die Remis-Zusage ankommt, und übernimmt das Remis trotzdem', async () => {
   const { code, A, B } = await played(['e2e4']);
-  A.v.drawOffer = 'outgoing';
+  A.draw.offer();
   const r = await reopen(code, A, B, snapshot(A), snapshot(B, { end: { winner: null, reason: 'agreement' } }));
   assert.deepEqual(r.A.v.game!.s.result, { winner: null, reason: 'agreement' });
   r.A.room.close(); r.B.room.close();
