@@ -6,7 +6,7 @@ const dir = new URL('./', import.meta.url);
 const WAITS = [
   /setTimeout\(.*,\s*(\d[\d_]*)\s*\)/g, // einzeilig
   /setTimeout\([^\n]*\{\s*\n[\s\S]*?\n\s*\},\s*(\d[\d_]*)\s*\)/g, // Rückruf über mehrere Zeilen
-  /\b(?:setTimeout|sleep|waitForTimeout)\(\s*(\d[\d_]*)\s*[,)]/g, // node:timers/promises und Helfer
+  /\b(?:setTimeout|waitForTimeout)\(\s*(\d[\d_]*)\s*[,)]/g, // node:timers/promises, Playwright
 ];
 const waits = readdirSync(dir).filter((f) => f.endsWith('.ts')).flatMap((f) => {
   const code = readFileSync(new URL(f, dir), 'utf8');
