@@ -271,4 +271,6 @@
   .wrow input { flex: 1 1 200px; }
   .moreb::after { content: ' ▾' / ''; }
   .moreb[aria-expanded='true']::after { content: ' ▴' / ''; }
+  .lobbystate .conn { white-space: normal; }
+  @media (pointer: coarse) { .invite summary { min-height: 44px; } }
 </style>

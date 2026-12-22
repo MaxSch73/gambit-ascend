@@ -168,4 +168,14 @@
     .logo { font-size: var(--fs-18); margin-right: 2px; }
     .tool, .tools :global(.nm-btn) { padding: 0 6px; }
   }
+  /* Große Schrift oder viele Werkzeuge: die Kopfzeile bricht um, statt aus dem Fenster zu laufen */
+  .top, .tools { flex-wrap: wrap; }
+  .tools { margin-left: auto; justify-content: flex-end; }
+  /* Breiter Name (20 × „W“): gekürzt, vollständig steht er im Konto-Fenster */
+  .acct .lbl { max-width: min(12rem, 18vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 720px) { .acct .lbl { max-width: none; } }
+  @media (pointer: coarse) {
+    .logo { padding-block: max(11px, calc((44px - 1em) / 2)); }
+    :global(.menu :is(a, .m, .btn)) { min-height: 44px; box-sizing: border-box; align-content: center; }
+  }
 </style>

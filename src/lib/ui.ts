@@ -55,6 +55,16 @@ export function pieceStatus(s: State, p: Piece): PieceStatus {
   return out;
 }
 
+/** Zahlen an der Figur auf dem Brett. Versteinert zählt nur die Versteinerung: ein Zustand, eine Zahl. */
+export function pieceCounters(st: PieceStatus): { champ?: number; shield?: number; frozen?: number; kingOnly?: number } {
+  if (st.frozen) return { frozen: st.frozen };
+  return {
+    ...(st.champ && !st.champ.ready ? { champ: st.champ.wait } : {}),
+    ...(st.shield ? { shield: st.shield } : {}),
+    ...(st.kingOnly ? { kingOnly: st.kingOnly } : {}),
+  };
+}
+
 /** Name eines Felds für Screenreader: Figur samt allem, was Sehende an ihr erkennen, zuletzt „Zug möglich“. */
 export function squareLabel(s: State, sq: number, lang: Lang, target: boolean): string {
   const p = s.board[sq];
