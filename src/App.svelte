@@ -13,7 +13,7 @@
   import { acceptHandover, closeNet, joinRoom, leave, initOnlineEffects } from './lib/online.svelte';
   import { initWatchEffects, leaveWatch, watch, watchRoom } from './lib/watch.svelte';
   import { cancelQueue, initRankedEffects, openLeaderboard } from './lib/ranked.svelte';
-  import { docTitle, formatHash, isBusyScreen, parseHash, routeOfScreen, type Route } from './lib/route';
+  import { docTitle, formatHash, isBusyScreen, isPausedRoute, parseHash, routeOfScreen, type Route } from './lib/route';
   import { installRoving } from './lib/roving';
   import Header from './screens/Header.svelte';
   import TabBar from './screens/TabBar.svelte';
@@ -163,7 +163,16 @@
     addressSynced = true;
   });
 
+  // Der Hinweis gehört zum Sprung auf die Startseite, danach ist er erledigt
+  $effect(() => {
+    if (app.screen !== 'home') app.pausedNotice = false;
+  });
+
   function showRoute(r: Route, opts: { initial?: boolean } = {}) {
+    if (isPausedRoute(r)) {
+      app.pausedNotice = true;
+      r = { kind: 'home' };
+    }
     if (opts.initial && r.kind === 'home') return;
     if (r.kind === 'replay') {
       const rep = decodeReplay(r.hash);
@@ -233,6 +242,9 @@
 <main class:play={app.screen === 'game' || app.screen === 'replay'} class:tabs={!isBusyScreen(app.screen)}>
   {#if app.handoverError}
     <p class="lazy-err" role="alert">{tr[app.handoverError]} <button type="button" onclick={() => (app.handoverError = null)}>{tr.handoverClose}</button></p>
+  {/if}
+  {#if app.pausedNotice && app.screen === 'home'}
+    <p class="lazy-err" role="alert">{tr.rankedPaused} <button type="button" onclick={() => (app.pausedNotice = false)}>{tr.close}</button></p>
   {/if}
   {#if app.screen === 'home'}
     <Home />

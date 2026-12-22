@@ -1,5 +1,7 @@
 # Online-Funktionen einrichten (Konto, Warteschlange, Rangliste)
 
+Gewertete Partien und Rangliste haben einen Schalter: `src/lib/rankedOpen.ts` (Oberfläche) und `ranked_open()` in `supabase/schema.sql` (Server). Ist er aus, zeigt die Seite keinen Einstieg und der Server nimmt keine neue Suche an; Konten bleiben. Zum Einschalten beide auf `true` setzen und das Schema ausführen.
+
 Die Seite läuft ohne eigenen Server. Konten, gewertete Partien und die Rangliste brauchen ein kostenloses Supabase-Projekt. Solange keins eingetragen ist, blendet die Seite diese Funktionen aus. Die Partie selbst läuft weiter direkt zwischen den Browsern (`src/net.ts`). Supabase vermittelt die Gegner, prüft die Züge gewerteter Partien und speichert die Elo.
 
 ## Einmalig einrichten

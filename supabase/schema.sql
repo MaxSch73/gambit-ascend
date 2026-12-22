@@ -185,12 +185,18 @@ begin
 end $$;
 revoke execute on function public.finalize_stale() from public, anon, authenticated;
 
+-- Schalter für gewertete Partien; dasselbe steht für die Oberfläche in src/lib/rankedOpen.ts (tests/db.test.ts hält beide
+-- zusammen). false: keine neuen Suchen, wartende verfallen; laufende Partien werden zu Ende gespielt und gewertet.
+create or replace function public.ranked_open() returns boolean language sql immutable as $$ select false $$;
+delete from public.queue where not public.ranked_open();
+
 -- In die Warteschlange: passt schon jemand (ähnliche Elo, Fenster wächst mit der Wartezeit), entsteht sofort eine Partie.
 create or replace function public.join_queue(p_tc text, p_format text) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare me uuid := auth.uid(); my_rating int; opp public.queue; m uuid; white_first boolean := random() < 0.5;
 begin
   if me is null then raise exception 'nicht angemeldet'; end if;
+  if not public.ranked_open() then raise exception 'gewertete partien pausieren'; end if;
   if p_format not in ('mirror', 'draft', 'free') or p_tc !~ '^[a-z0-9+]{1,8}$' then raise exception 'ungültig'; end if;
   perform public.finalize_stale();
   select rating into my_rating from public.profiles where id = me;
