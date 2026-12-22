@@ -4,7 +4,7 @@
 // Läuft in .github/workflows/deploy.yml vor dem Build und in `npm run fn:deploy`. Fehlt etwas: schema.sql ausführen,
 // dann den Workflow neu starten. Offline-Gegenstück gegen schema.sql: tests/schema.test.ts.
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 // App (src/) liest als angemeldeter Nutzer, die Edge Function als service_role.
 const SOURCES: [dir: string, role: string][] = [['src', 'authenticated'], ['supabase/functions/ranked', 'service_role']];
@@ -89,5 +89,15 @@ async function main(): Promise<number> {
   return 0;
 }
 
+/** `npm run schema-version`: trägt die Prüfsumme nach einer Änderung in schema_version() ein. */
+function writeVersion(): void {
+  const path = 'supabase/schema.sql', sql = readFileSync(path, 'utf8'), version = schemaVersion(sql);
+  writeFileSync(path, sql.replace(VERSION_ENTRY, `select '${version}'::text`));
+  console.log(`schema_version() = ${version}`);
+}
+
 // exitCode statt exit(): exit() mit offener fetch-Verbindung bricht unter Windows mit einem libuv-Assert ab
-if (import.meta.main) process.exitCode = await main();
+if (import.meta.main) {
+  if (process.argv.includes('--write')) writeVersion();
+  else process.exitCode = await main();
+}

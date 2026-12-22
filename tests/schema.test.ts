@@ -72,7 +72,7 @@ check('alles, was App und Edge Function lesen oder aufrufen, steht in schema.sql
 
 check('schema_version() nennt den Stand der Datei', () => {
   const file = readFileSync('supabase/schema.sql', 'utf8');
-  assert.equal(file.match(VERSION_ENTRY)?.[1], schemaVersion(file), 'schema.sql geändert: den erwarteten Wert (expected) in schema_version() eintragen');
+  assert.equal(file.match(VERSION_ENTRY)?.[1], schemaVersion(file), 'schema.sql geändert: npm run schema-version ausführen');
   assert.notEqual(schemaVersion(file + 'select 1;'), schemaVersion(file));
   assert.equal(schemaVersion(file + '-- Kommentar\n'), schemaVersion(file));
 });
