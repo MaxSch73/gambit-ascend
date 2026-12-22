@@ -29,7 +29,7 @@ Eine Fähigkeit darf den eigenen König nie im Schach lassen. Die einzelnen Kart
 - **Rätsel**: kurze Aufgaben zu jeder Karte und zu Kartenkombinationen, Liste in `src/lib/puzzles.ts`.
 - **Schachuhr** mit mehreren Bedenkzeiten, **Remis-Angebot** und kurze **Reaktionen** (online stummschaltbar).
 - **Replay-Link** (`#replay=…`) und PGN-Export. Nach der Partie markiert die Partieanalyse die Wendepunkte.
-- **Erfolge** und eine Serie beim Tagesrätsel, rein lokal auf dem Gerät (Liste: `src/lib/achievements.ts`; Übersicht unter „Lernen“). Einige schalten ein Figurenset oder Brett frei, ohne Spielwirkung (`src/lib/rewards.ts`).
+- **Erfolge** und eine Serie beim Tagesrätsel, rein lokal auf dem Gerät (Liste: `src/lib/achievements.ts`; Übersicht unter „Lernen“). Einige schalten einen Figurensatz oder ein Brett frei, ohne Spielwirkung (`src/lib/rewards.ts`).
 
 ## Technik
 

@@ -16,6 +16,5 @@
 
 <style>
   .reward { margin: 10px 0 0; font-size: var(--fs-14); color: var(--ink-2); }
-  b { color: var(--evo-hi); }
   a { color: var(--muted); margin-left: 6px; }
 </style>

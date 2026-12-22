@@ -1,4 +1,4 @@
-// Belohnungen: welcher Erfolg welches Figurenset oder Brett freischaltet. Rein lokal und ohne Spielwirkung.
+// Belohnungen: welcher Erfolg welchen Figurensatz oder welches Brett freischaltet. Rein lokal und ohne Spielwirkung.
 // Lädt selbst nichts nach (nur Typen), damit achievements.ts und i18n.ts es ohne Zirkel nutzen können.
 import type { AchId, AchState } from './achievements.ts';
 

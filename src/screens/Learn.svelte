@@ -98,7 +98,7 @@
   .ach li.got .mark { color: var(--ok); }
   .ach b { font-weight: 700; font-size: var(--fs-16); }
   .ach small { grid-column: 2; font-size: var(--fs-13); line-height: 1.4; }
-  .ach .rw { display: block; color: var(--evo-hi); }
+  .ach .rw { display: block; color: var(--ink-2); }
   .ach .st { grid-row: 1 / 3; grid-column: 3; font: 600 var(--fs-12) var(--mono); text-transform: uppercase; letter-spacing: .04em; }
   .ach li.got .st { color: var(--evo-hi); }
   .fan { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
