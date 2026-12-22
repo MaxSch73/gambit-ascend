@@ -550,11 +550,9 @@ try {
         names: slot.id === 'evo' ? [card.name] : [card.name, tr.abilUse.replace('{name}', card.name)],
         statuses: slot.id === 'evo' ? [evoChargeShortText(0, 4, lang), evoProgressText(8, 8, 4, lang), tr.evoNoneLeft] : statuses,
       })));
-      for (const width of [360, 390, 414]) {
-        at(`${lang} bei ${width} px`);
-        await page.setViewportSize({ width, height: 640 });
-        const bad = await page.evaluate((cases) => cases.flatMap(({ slot, names, statuses }) => {
-          const tile = document.querySelector<HTMLElement>('.a-abil .tile.' + slot)!;
+      const whole = async (view: Page, where: string) => {
+        const bad = await view.evaluate((cases) => cases.flatMap(({ slot, names, statuses }) => {
+          const tile = document.querySelector<HTMLElement>('.bar .tile.' + slot)!;
           const name = tile.querySelector<HTMLElement>('b')!;
           const status = tile.querySelector<HTMLElement>('.sb')!;
           const statusText = [...status.childNodes].reverse().find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())!;
@@ -577,11 +575,27 @@ try {
             return inside(name) && inside(status) && wordsWhole(name.firstChild!) && wordsWhole(statusText) ? [] : [`${n} / ${s}`];
           }));
         }), cases);
-        assert.deepEqual(bad.slice(0, 5), [], `${lang} bei ${width} px: ${bad.length} Kacheltexte abgeschnitten oder mitten im Wort umbrochen`);
+        assert.deepEqual(bad.slice(0, 5), [], `${where}: ${bad.length} Kacheltexte abgeschnitten oder mitten im Wort umbrochen`);
+      };
+      for (const width of [360, 390, 414]) {
+        at(`${lang} bei ${width} px`);
+        await page.setViewportSize({ width, height: 640 });
+        await whole(page, `${lang} bei ${width} px`);
       }
+      // Rätsel quer: Die Leiste steht in der Seitenspalte und ist viel schmaler als das Fenster.
+      // Ein Tag, dessen Rätsel alle drei Kacheln zeigt
+      at(`${lang}: Rätsel bei 844×390`);
+      const day = new Date(2026, 0, 1, 12);
+      while (Object.values(dailyPuzzle(day).setup.loadout[dailyPuzzle(day).setup.turn]).filter(Boolean).length < 3) day.setDate(day.getDate() + 1);
+      const puzzle = watch(await ctx.newPage(), 'kacheln-raetsel'); // eigener Tab: die laufende Partie behielte den Bildschirm
+      await puzzle.clock.setFixedTime(day);
+      await puzzle.setViewportSize({ width: 844, height: 390 });
+      await puzzle.goto(base + '#puzzles/daily');
+      await puzzle.locator('.abar .tile.champ').waitFor();
+      await whole(puzzle, `${lang}: Rätsel bei 844×390`);
       await ctx.close();
     }
-    ok('Fähigkeiten-Leiste am Handy: Namen und Status aller Karten vollständig (360, 390, 414 px, DE und EN)');
+    ok('Fähigkeiten-Leiste am Handy: Namen und Status aller Karten vollständig (360, 390, 414 px und Rätsel quer, DE und EN)');
   });
 
   // Online in zwei Tabs: Gastgeber öffnet Raum, Gast tritt per Link bei, Weiß zieht, Schwarz sieht den Zug

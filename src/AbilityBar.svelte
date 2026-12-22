@@ -142,7 +142,7 @@
 {/if}
 
 <style>
-  .bar { display: flex; gap: 6px; min-width: 0; }
+  .bar { display: flex; gap: 6px; min-width: 0; container-type: inline-size; }
   .bar > .tile { flex: 1 1 0; }
   .bar > .more { flex: none; }
   .tile {
@@ -213,8 +213,9 @@
     .more { min-height: 50px; width: 40px; padding: 12px 10px; }
     .esc { display: none; }
   }
-  /* Schmale Kacheln: die Symbole sitzen auf dem Rand, damit Name und Status die ganze Breite bekommen */
-  @media (max-width: 479px) {
+  /* Schmale Kacheln: die Symbole sitzen auf dem Rand, damit Name und Status die ganze Breite bekommen.
+     Nach der Breite der Leiste, nicht des Fensters: in der Seitenspalte (Handy quer) ist sie viel schmaler. */
+  @container (max-width: 463px) {
     .tile { padding: 3px; gap: 0; }
     .sb { line-height: 1.2; }
     .hd .ic, .hd .why { position: absolute; top: -7px; width: 12px; height: 12px; margin: 0; padding: 1px; box-sizing: content-box; border-radius: var(--r-pill); background: var(--panel); }
@@ -222,7 +223,7 @@
     .hd .why { right: 6px; }
     button.tile.here .hd .ic { background: var(--c); }
   }
-  @media (max-width: 399px) {
+  @container (max-width: 383px) {
     .seg { display: none; }
     .hd b { font-size: var(--fs-12); }
   }
