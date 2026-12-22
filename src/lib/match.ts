@@ -61,6 +61,10 @@ export interface MatchOpts {
 export type Match = ReturnType<typeof createMatch>;
 type Game = NonNullable<App['game']>;
 
+/** Ab dieser Lücke im Takt hat das Gerät geschlafen (eingefroren). Gedrosselte Hintergrund-Tabs takten mindestens einmal
+ *  je Minute und bleiben erreichbar; die Toleranz fängt die Streuung dieses Takts ab. */
+const SLEEP_GAP_MS = ABANDON_TIMEOUT_MS + P2P_CLOCK_TOLERANCE_MS;
+
 /** Gesicherte Partie (GLOSSARY.md): die laufende lokale, Bot- oder Kampagnen-Partie im Gerätespeicher.
  *  Uhr als Restzeiten ohne Zeitstempel, sie steht also, solange die App zu ist. */
 export interface SavedGame {
@@ -105,6 +109,14 @@ export function parseSavedGame(raw: unknown): { game: Game; ms?: Record<Color, n
 
 export function createMatch(o: MatchOpts) {
   const v = o.view;
+  let lastBeat = 0;
+  let slept: { from: number; woke: number } | null = null;
+
+  /** Lebenszeichen dieses Geräts; eine zu große Lücke davor war Schlaf und damit Abwesenheit. */
+  function beat(now: number) {
+    if (now - lastBeat > SLEEP_GAP_MS) slept = { from: lastBeat, woke: now };
+    lastBeat = now;
+  }
 
   /** Ausschnitt der Partie für die Regeln in matchRules.ts; derselbe für Anzeige und Durchsetzung. */
   function view(g: Game): MatchView {
@@ -119,6 +131,8 @@ export function createMatch(o: MatchOpts) {
   function reset(tc: TimeControlId, now = Date.now()) {
     v.drawOffer = 'none';
     v.disconnectedAt = null;
+    lastBeat = now;
+    slept = null;
     clearTimeout(v.reactionTimers.w);
     clearTimeout(v.reactionTimers.b);
     v.reactions = {};
@@ -333,7 +347,10 @@ export function createMatch(o: MatchOpts) {
   function peerEnd(theirs: GameResult, awayMs: number, now = Date.now()) {
     const g = v.game;
     if (!g) return;
-    const r = mergeResults(g.s.result, theirs, observed(g, theirs, awayMs, now));
+    beat(now); // die Meldung kann vor dem ersten Takt nach dem Aufwachen ankommen
+    // Frisch aufgewacht zählt der Schlaf als eigene Abwesenheit, auch wenn die Trennung erst jetzt auffiel.
+    const away = slept && now - slept.woke <= ABANDON_TIMEOUT_MS ? Math.max(awayMs, now - slept.from) : awayMs;
+    const r = mergeResults(g.s.result, theirs, observed(g, theirs, away, now));
     if (!r || r === g.s.result) return;
     if (!g.s.result) return finish(r, now);
     v.game = { ...g, s: { ...g.s, result: r } };
@@ -349,8 +366,10 @@ export function createMatch(o: MatchOpts) {
     finish(f.result, now);
   }
 
-  /** Takt (alle 100 ms, solange Uhr oder Abbruch-Frist läuft): Zeitablauf und Sieg durch Abgang des Gegners. */
+  /** Takt (alle 100 ms, solange eine Online-Partie, Uhr oder Abbruch-Frist läuft): eigener Schlaf, Zeitablauf und Sieg
+   *  durch Abgang des Gegners. */
   function tick(now = Date.now()) {
+    beat(now);
     v.clockNow = now;
     const g = v.game;
     if (!g || g.s.result) return;

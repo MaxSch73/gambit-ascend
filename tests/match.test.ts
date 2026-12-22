@@ -58,6 +58,15 @@ function botGame(t0: number, persist?: MatchPersist) {
   a.match.startBot(W, B, 'b', 'pip', 'Anna', 'mirror', '5+0', undefined, undefined, t0);
   return a;
 }
+/** Gegner meldet nach dem Wiederverbinden den Sieg durch Abbruch; diese Seite hat selbst kaum eine Trennung gemessen. */
+function claimAfter(beats: number[]) {
+  const a = session();
+  const t0 = 1_000_000;
+  a.match.startLocal(W, B, 'mirror', 'none', undefined, t0);
+  for (const b of beats) a.match.tick(t0 + b);
+  a.match.peerEnd({ winner: 'w', reason: 'disconnect' }, 100, t0 + beats.at(-1)! + 100);
+  return a.v.game!.s.result;
+}
 const roundtrip = (x: unknown) => JSON.parse(JSON.stringify(x));
 
 let count = 0;
@@ -237,6 +246,14 @@ test('Puls-Zähler zählt nur echte gestartete Partien, nicht Fortsetzen einer G
   a.match.startLocal(W, B, 'free', 'none', undefined, 60);
   assert.equal(a.v.game!.pulse, false);
   assert.equal(store.s.gamesStarted, 3);
+});
+
+test('Abbruch: eine eingefrorene Seite zählt ihren Schlaf und übernimmt den Sieg des Gegners', () => {
+  assert.deepEqual(claimAfter([1_000, 71_000]), { winner: 'w', reason: 'disconnect' });
+});
+
+test('Abbruch: gedrosselte Takte im Hintergrund (bis 1/min) zählen nicht als Schlaf', () => {
+  assert.equal(claimAfter([1_000, 2_000, 62_000, 123_000]), null);
 });
 
 console.log(`\n${count} Tests ok`);

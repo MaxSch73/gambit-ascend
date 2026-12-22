@@ -384,12 +384,14 @@ export function initPlayEffects() {
     });
   });
 
-  // ---------- Schachuhr & 60s-Abbruch-Timer ----------
+  // ---------- Schachuhr, 60s-Abbruch-Timer & Takt der Online-Partie ----------
   $effect(() => {
     const g = app.game;
     const tickClock = app.screen === 'game' && !!g && !g.s.result && !!app.clock && app.clock.running;
     const tickAbandon = app.screen === 'game' && !!g?.start && !g.s.result && app.peerGone && app.disconnectedAt !== null;
-    if (!tickClock && !tickAbandon) return;
+    // Auch ohne Uhr: an Lücken im Takt erkennt match.ts, dass das Gerät geschlafen hat.
+    const tickOnline = !!g?.start && !g.s.result;
+    if (!tickClock && !tickAbandon && !tickOnline) return;
 
     const id = setInterval(() => match.tick(Date.now()), 100);
     return () => clearInterval(id);
