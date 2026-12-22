@@ -52,7 +52,7 @@
       {#if app.conn === 'ready'}
         {app.isHost ? tr.lobbyReadyHost : app.onlineFormat === 'free' ? tr.lobbyReadyGuestFree : tr.lobbyReadyGuest}
       {:else if app.conn === 'waiting' && !app.ranked}
-        {app.isHost ? tr.lobbyWaitHint : ''}{app.isHost && app.netKind === 'p2p' ? ' ' + tr.lobbyWaitP2p : ''}
+        {app.isHost ? tr.lobbyWaitHint : ''}{app.isHost && app.netKind === 'p2p' && app.netErrorKey !== 'relayTrying' ? ' ' + tr.lobbyWaitP2p : ''}
       {/if}
       {#if app.netKind === 'local'} · {tr.lobbyLocalTest}{/if}
     </span>
@@ -250,14 +250,11 @@
   .invite summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; }
   .invite summary .code { font-size: var(--fs-22); }
   .invite .share { margin-top: 10px; }
-  .neterr {
-    margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.4;
-    background: rgb(var(--danger-rgb) / .12); border: 1px solid var(--danger); color: var(--danger-ink);
-  }
-  .netwait {
+  .neterr, .netwait {
     margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.4;
     background: var(--panel); border: 1px solid var(--line);
   }
+  .neterr { background: rgb(var(--danger-rgb) / .12); border-color: var(--danger); color: var(--danger-ink); }
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); color: var(--ink); white-space: nowrap; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
   .conn.ready i { background: var(--ok); }

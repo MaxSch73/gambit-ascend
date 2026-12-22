@@ -204,13 +204,15 @@ export function encodeReplay(data: {
   names?: Record<Color, string>;
   actions: Action[];
   p960?: number;
+  /** Fingerabdruck eines weitergeteilten Replays aus anderer Regelversion; sonst gilt die eigene. */
+  h?: string;
 }): string {
   const payload: ReplayPayload = {
     v: 1,
     w: sanitizeLoadout(data.w),
     b: sanitizeLoadout(data.b),
     actions: data.actions.map(packAction),
-    h: RULES_VERSION,
+    h: data.h ?? RULES_VERSION,
   };
   const p960 = pos960(data.p960);
   if (p960 !== undefined) payload.p960 = p960;

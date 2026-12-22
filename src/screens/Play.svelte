@@ -127,6 +127,7 @@
   botThinking={app.botThinking}
   replay={app.screen === 'replay'}
   replayNote={app.screen === 'replay' && app.game.outdatedRules ? tr.replayOlder : undefined}
+  rulesHash={app.screen === 'replay' ? app.game.rulesHash : undefined}
   draw={drawControl}
   emotes={emoteControl}
   reactions={app.reactions}

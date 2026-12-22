@@ -18,8 +18,8 @@ const checksum = (parts: unknown[]) => sha256Sync('s27-handover|' + JSON.stringi
 
 /** Kodiert die gespeicherte Partie als Base64url-Token für `#handover=<token>`. */
 export function encodeHandover(rec: MatchRecord, room: string, host: boolean, now: number): string {
-  const { id, key, start, actions, end, format, tc, clock } = rec;
-  const body = { id, key, start, actions, ...(end ? { end } : {}), ...(format ? { format } : {}), ...(tc ? { tc } : {}), ...(clock ? { clock } : {}), at: now };
+  const { id, key, start, actions, end, format, tc, clock, offer, accepted } = rec;
+  const body = { id, key, start, actions, ...(end ? { end } : {}), ...(format ? { format } : {}), ...(tc ? { tc } : {}), ...(clock ? { clock } : {}), ...(offer !== undefined ? { offer } : {}), ...(accepted !== undefined ? { accepted } : {}), at: now };
   const parts = [PROTOCOL_VERSION, room, host ? 'h' : 'g', now, body];
   return base64UrlEncode(new TextEncoder().encode(JSON.stringify({ p: parts, c: checksum(parts) })));
 }
@@ -50,6 +50,13 @@ export function decodeHandover(hashOrToken: string, now: number): HandoverResult
   if (now - at > HANDOVER_TTL_MS || at - now > HANDOVER_TTL_MS) return bad('stale');
   if (rec.state.result) return bad('ended');
   return { ok: true, room, host: seat === 'h', rec };
+}
+
+/** Beim Öffnen eines Links: Geht der Stand dieses Geräts vor? Wenn er länger ist, oder gleich lang und der Link weder
+ *  ein Remis-Angebot noch eine Zusage mitbringt (die können nach diesem Stand entstanden sein). */
+export function ownStandsFirst(own: MatchRecord | null, link: MatchRecord): boolean {
+  if (own?.id !== link.id || own.actions.length < link.actions.length) return false;
+  return own.actions.length > link.actions.length || (link.offer === undefined && link.accepted === undefined);
 }
 
 const takeoverChal = (nonce: string, at: number) => `takeover:${nonce}:${at}`;

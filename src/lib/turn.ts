@@ -33,7 +33,7 @@ export const RELAY_WAIT_MS = 2 * 60_000;
 const codeOf = (err: unknown) => (err as { code?: unknown } | null)?.code;
 
 /** Fehler von trystero filtern: Scheitert die Direktverbindung und ist der Raum offen und leer (`idle`), holt es TURN
- *  und ruft `rejoin`. Solange meldet es nur `relay-trying`; gibt es kein TURN oder steht nach `waitMs` keine
+ *  und ruft `rejoin`. Mit Zugangsdaten meldet es bis dahin nur `relay-trying`; gibt es kein TURN oder steht nach `waitMs` keine
  *  Verbindung, folgt der ursprüngliche Fehler. */
 export function turnFallback(o: {
   request: () => Promise<IceServer[] | null>;
@@ -51,11 +51,11 @@ export function turnFallback(o: {
   };
   async function attempt(err: unknown) {
     trying = true;
-    o.report({ code: 'relay-trying' });
     try {
       const servers = await o.request();
       if (!o.idle()) return stop();
       if (!servers) throw err;
+      if (trying) o.report({ code: 'relay-trying' });
       until = Date.now() + REUSE_MS;
       await o.rejoin(servers);
       if (!trying) return;

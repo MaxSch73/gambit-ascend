@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import type { BrowserContext, BrowserContextOptions, Page } from 'playwright';
 import { formatName, t } from '../../src/lib/i18n.ts';
-import { STEP_MS, base, at, browser, ok, section, known, watch, square, settled } from '../smoke-lib.ts';
+import { encodeReplay, REPLAY_HASH_PREFIX } from '../../src/lib/replay.ts';
+import { STEP_MS, base, at, browser, ok, section, known, watch, square, settled, shot } from '../smoke-lib.ts';
 import { SUPABASE, USER, returning, withOnlineBuild } from '../smoke-online.ts';
 
 // Schmales Fenster, große Browser-Schrift und 400 % Zoom: nichts endet außerhalb des Fensters, das Brett behält seine Größe,
 // Tippflächen sind hoch genug.
 const tr = t('de');
+const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
 const phone = { locale: 'de-DE', serviceWorkers: 'block', hasTouch: true, isMobile: true, reducedMotion: 'reduce' } as const;
 
 /** Neue Seite mit Browser-Schriftgröße `font` (32 = 200 %), nicht Seitenzoom. */
@@ -55,14 +57,20 @@ async function inside(page: Page, what: string, shortened = '') {
 async function tappable(page: Page, what: string) {
   at(what + ', Tippflächen');
   await settled(page);
-  // .why (CardRail) vergrößert seine Tippfläche mit ::after auf 44 px
-  const bad = await page.evaluate(() => [...document.querySelectorAll('button:not(.why), a[href], select, summary, [role=switch], input:not([type=checkbox])')].flatMap((e) => {
+  const bad = await page.evaluate(() => [...document.querySelectorAll('button, a[href], select, summary, [role=switch], input:not([type=checkbox])')].flatMap((e) => {
     if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('.sr, [inert]')) return [];
     // Ein Kästchen in seiner Beschriftung trifft man auf der ganzen Zeile
     const r = (e.closest('label') ?? e).getBoundingClientRect();
     if (r.width <= 1) return [];
-    const min = e.matches('.sq') ? 24 : 44;
-    return r.height >= min - 0.5 && r.width >= 23.5 ? [] : [`${Math.round(r.width)}×${Math.round(r.height)} ${e.tagName.toLowerCase()}.${e.classList[0] ?? ''} „${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 25)}“`];
+    // Die Punkte der Bewertungskurve liegen so dicht, dass 44 px benachbarte Züge verdecken würden
+    const min = e.matches('.sq, .dot') ? 24 : 44;
+    // Ein ::after darf die Tippfläche über das Sichtbare hinaus vergrößern
+    const after = getComputedStyle(e, '::after');
+    const grows = after.content !== 'none' && after.position === 'absolute';
+    const height = Math.max(r.height, (grows && e.clientHeight - parseFloat(after.top) - parseFloat(after.bottom)) || 0);
+    const width = Math.max(r.width, (grows && e.clientWidth - parseFloat(after.left) - parseFloat(after.right)) || 0);
+    // Punkte der Kurve: auch die Breite zählt erst ab der vergrößerten Fläche
+    return height >= min - 0.5 && width >= 23.5 ? [] : [`${Math.round(r.width)}×${Math.round(r.height)} ${e.tagName.toLowerCase()}.${e.classList[0] ?? ''} „${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 25)}“`];
   }).slice(0, 8));
   assert.deepEqual(bad, [], what + ': zu kleine Tippflächen');
 }
@@ -173,6 +181,10 @@ await section('Tippflächen quer und im Raum', async () => {
   const chip = page.locator('.opp-flat .chip').first();
   await chip.waitFor();
   assert.ok(await chip.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 3)); }), '844×390: Gegnerkarten abgeschnitten');
+  at('844×390, Fokus-Modus');
+  await page.keyboard.press('f');
+  await page.locator('.focus-exit').waitFor();
+  await tappable(page, '844×390, Fokus-Modus');
   await ctx.close();
 });
 
@@ -193,6 +205,51 @@ await section('400 % Zoom', async () => {
   }
   await ctx.close();
 });
+
+await section('Tippflächen in der Analyse', async () => {
+  const { ctx, page } = await start({ ...phone, viewport: { width: 390, height: 844 } }, 'tippen-analyse');
+  // Held eingesetzt und Dame eingestellt: die Kurve hat Kartenmarken, Fehlerpunkte und Schlüsselmomente
+  const none = { evo: null, hero: null, champ: null };
+  const mv = (u: string) => ({ t: 'move' as const, from: sq(u.slice(0, 2)), to: sq(u.slice(2)) });
+  const token = encodeReplay({
+    w: { ...none, hero: 'r' }, b: none,
+    actions: [{ t: 'hero', from: sq('a1') }, mv('e7e5'), mv('e2e4'), mv('b8c6'), mv('d1h5'), mv('g8f6'), mv('h5e5'), mv('c6e5'), mv('b1c3'), mv('f8c5')],
+  });
+  await page.goto(base + REPLAY_HASH_PREFIX + token);
+  await page.locator('.ana .moments button').first().waitFor();
+  for (const what of ['.play', '.dot', '.mchip']) assert.ok(await page.locator('.ana ' + what).count(), 'Analyse ohne ' + what);
+  await inside(page, '390 px, Analyse', '.moves'); // die Zugliste ist hier eine waagrechte Leiste
+  await tappable(page, '390 px, Analyse');
+  await shot(page, 'analyse-tippen');
+  await ctx.close();
+});
+
+await section('Tippflächen im Kontofenster', () => withOnlineBuild(async (online) => {
+  for (const signedIn of [false, true]) {
+    const ctx = await browser.newContext({ ...phone, viewport: { width: 320, height: 568 } });
+    ctx.setDefaultTimeout(STEP_MS);
+    await returning(ctx, signedIn);
+    await ctx.route(SUPABASE + '/**', (route) => route.fulfill({
+      json: route.request().url().includes('/rest/v1/profiles') ? { id: USER.id, name: 'Anna', rating: 1200, rd: 350, games: 0, wins: 0, draws: 0, losses: 0 } : null,
+    }));
+    const page = watch(await ctx.newPage(), 'konto-tippen');
+    await page.goto(online);
+    await page.locator('header.top .acct').click();
+    const dialog = page.locator('.panel[role=dialog]');
+    await dialog.waitFor();
+    if (!signedIn) await dialog.getByRole('tab', { name: tr.accSignIn }).click();
+    else await dialog.getByRole('button', { name: tr.accDelete }).waitFor();
+    const what = '320 px, Konto ' + (signedIn ? 'angemeldet' : 'abgemeldet');
+    await inside(page, what, '.acct, .acct .lbl');
+    await tappable(page, what);
+    await shot(page, signedIn ? 'konto-angemeldet' : 'konto-anmelden');
+    if (signedIn) {
+      await dialog.getByRole('button', { name: tr.accDelete }).click();
+      await tappable(page, what + ', Löschen');
+    }
+    await ctx.close();
+  }
+}));
 
 // Der Kontoknopf erscheint nur im Build mit Konto-Dienst
 await section('Kontoknopf mit breitem Namen', () => withOnlineBuild(async (online) => {

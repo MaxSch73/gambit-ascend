@@ -62,6 +62,7 @@
     replay = false,
     replayLabel,
     replayNote,
+    rulesHash,
     draw = null,
     emotes = null,
     reactions = {},
@@ -98,6 +99,8 @@
     replayLabel?: string;
     /** Hinweis zur Wiedergabe (ältere Regelversion). */
     replayNote?: string;
+    /** Fingerabdruck eines Replays aus anderer Regelversion, zum Weiterteilen. */
+    rulesHash?: string;
     draw?: DrawControl | null;
     emotes?: EmoteControl | null;
     reactions?: Partial<Record<Color, Reaction>>;
@@ -303,7 +306,7 @@
     copyTimer = setTimeout(() => (copied = null), 1800);
   }
 
-  const replayUrl = () => location.origin + location.pathname + REPLAY_HASH_PREFIX + encodeReplay({ w: s.loadout.w, b: s.loadout.b, names, actions, p960: s.c960?.n });
+  const replayUrl = () => location.origin + location.pathname + REPLAY_HASH_PREFIX + encodeReplay({ w: s.loadout.w, b: s.loadout.b, names, actions, p960: s.c960?.n, h: rulesHash });
   const pgnText = () => formatS27Pgn({ w: s.loadout.w, b: s.loadout.b, names, finalState: s, actions, lang: prefs.lang });
   const copyReplay = () => void copyText(replayUrl(), 'link');
   const copyPgn = () => void copyText(pgnText(), 'pgn');
@@ -388,7 +391,8 @@
   const CONFIRM_MS = 8000;
 
   function resign() {
-    if (s.result || replay) return;
+    // Nach der Remis-Zusage wäre Aufgeben wirkungslos (match.own)
+    if (s.result || replay || draw?.accepted) return;
     if (!confirmResign) {
       confirmLeave = false;
       clearTimeout(leaveTimer);
@@ -619,7 +623,7 @@
         <button type="button" class="btn" onclick={() => { closeSheet(); onhandover?.(); }}>{tr.handoverBtn}</button>
       {/if}
       {#if !s.result && !replay}
-        <button type="button" class="btn" class:danger={confirmResign} onclick={resign}>
+        <button type="button" class="btn" class:danger={confirmResign && !draw?.accepted} disabled={draw?.accepted} onclick={resign}>
           {confirmResign ? tr.confirmResign : tr.resign}
         </button>
       {/if}
@@ -833,5 +837,5 @@
   @media (min-width: 640px) and (orientation: landscape) and (max-height: 519px) { .game.focus .a-opp { padding-top: 44px; } }
   .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; color: var(--ink); }
   .focus-exit kbd { font: 600 var(--fs-12) var(--mono); padding: 1px 6px; border-radius: var(--r-xs); border: 1px solid var(--line); }
-  @media (pointer: coarse) { .btn, .btn.sm { min-height: 44px; } }
+  @media (pointer: coarse) { .btn, .btn.sm, .focus-exit, .hist-live { min-height: 44px; } }
 </style>
