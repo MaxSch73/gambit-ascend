@@ -12,14 +12,14 @@ const flaws = POOL.flatMap((p) => {
   const out: string[] = [];
   let s = buildPuzzleState(p.setup);
   p.steps.forEach((step, i) => {
-    const f = flaw(s, step.accept, DEPTH, generated(p));
+    const f = flaw(s, step.accept, DEPTH, true);
     if (f) out.push(`${p.id} Schritt ${i}: ${f}`);
     s = play(s, step.accept[0])!;
     if (step.reply) s = play(s, step.reply)!;
   });
   return out;
 });
-assert.deepEqual(flaws, [], 'jede Lösung ist der beste Zug und lässt kein Matt in 1 zu');
+assert.deepEqual(flaws, [], 'jede Lösung ist der beste Zug, lässt kein Matt in 1 zu und kein abgelehnter Zug setzt ebenso schnell matt');
 console.log('ok Jede Lösung im Pool hält der Suche stand');
 
 const gen = POOL.filter(generated);
