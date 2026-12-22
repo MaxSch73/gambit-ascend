@@ -1,7 +1,10 @@
 {
   "detector": {
     "ignoreRules": [],
-    "ignoreFiles": [],
+    "ignoreFiles": [
+      "design/explore/**",
+      "design/research/**"
+    ],
     "ignoreValues": [
       {
         "rule": "design-system-font",
