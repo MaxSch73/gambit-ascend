@@ -227,4 +227,10 @@
     .seg { display: none; }
     .hd b { font-size: var(--fs-12); }
   }
+  /* Große Schrift (em folgt der Browser-Schrift): Kacheln untereinander, damit Namen nicht mitten im Wort brechen */
+  @media (max-width: 18em) {
+    .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 5px; }
+    .bar > .tile { grid-column: 1; }
+    .bar > .more { grid-column: 2; grid-row: 1 / span 3; }
+  }
 </style>

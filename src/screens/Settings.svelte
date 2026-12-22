@@ -77,6 +77,7 @@
   .switches label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: var(--fs-15); cursor: pointer; }
   input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--evo); flex: none; margin: 0; }
   @media (max-width: 420px) { .fields { grid-template-columns: 1fr; } }
+  @media (max-width: 18em) { h1 { font-size: 1.3rem; } }
   select { min-width: 0; width: 100%; }
   @media (pointer: coarse) { .btn { min-height: 44px; } }
 </style>

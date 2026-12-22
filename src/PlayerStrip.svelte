@@ -147,4 +147,5 @@
     .clock { font-size: var(--fs-14); padding: 5px 6px; min-width: 52px; }
   }
   /* Große Schrift (em folgt der Browser-Schrift): Name bricht um, statt gekürzt zu werden */
-  @media (max-width: 18em) { .name { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } .who { flex-wrap: wrap; } }</style>
+  @media (max-width: 18em) { .name { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } .who { flex-wrap: wrap; } }
+</style>
