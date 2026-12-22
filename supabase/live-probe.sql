@@ -61,7 +61,7 @@ begin
     perform pg_temp.soll(r || ' liest Namen', pg_temp.als(r, a, format('select name from public.profiles where id = %L', b)), '^ok 1$');
     foreach t in array array['select is_admin from public.profiles', 'select name_pending from public.profiles', 'select * from public.daily_counts', 'select * from public.queue', 'select public.cleanup_old_data()',
         'select public.finalize_stale()', 'select * from public.turn_state', 'select * from public.turn_credentials', 'select * from public.turn_clients',
-        $q$select public.turn_reserve('x')$q$, $q$select public.turn_store('x', now())$q$, 'select public.turn_report(0)', $q$select public.turn_revoked('x')$q$, $q$select public.apply_result(gen_random_uuid(), 'w', 1, 1, 1, 0, 1, 1, 1, 0)$q$] loop
+        $q$select public.turn_reserve('x')$q$, $q$select public.turn_store('x', now())$q$, 'select public.turn_report(0)', $q$select public.turn_revoked('x')$q$, 'select public.turn_limit_bytes()', $q$select public.apply_result(gen_random_uuid(), 'w', 1, 1, 1, 0, 1, 1, 1, 0)$q$] loop
       perform pg_temp.soll(r || ': ' || t, pg_temp.als(r, a, t), 'permission denied');
     end loop;
   end loop;
