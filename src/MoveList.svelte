@@ -147,8 +147,8 @@
   .nb:disabled { opacity: .35; cursor: default; }
   .nic { width: 14px; height: 14px; display: block; }
 
-  /* Mobil/Hochformat: horizontales Band mit dezentem Kanten-Fade und ‹/›-Tasten */
-  @media (max-width: 639px), (orientation: portrait) {
+  /* Mobil hochkant und flaches Querformat: horizontales Band mit dezentem Kanten-Fade und ‹/›-Tasten */
+  @media (max-width: 639px), (orientation: portrait), (orientation: landscape) and (max-height: 519px) {
     .movelist { flex-direction: row; align-items: center; height: 34px; }
     .moves {
       display: flex; height: 100%; padding: 0 18px 0 10px; align-items: center;

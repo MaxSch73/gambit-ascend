@@ -11,7 +11,8 @@
 
   let showFull = $state(false);
   const uid = $props.id();
-  let { loadout = $bindable(), color = 'w', readonly = false, start = 'evo' }: { loadout: Loadout; color?: Color; readonly?: boolean; start?: CardSlot } = $props();
+  // cardsFirst (Blatt am Handy): erst die Karten, Regeltext und Vorlagen darunter
+  let { loadout = $bindable(), color = 'w', readonly = false, start = 'evo', cardsFirst = false }: { loadout: Loadout; color?: Color; readonly?: boolean; start?: CardSlot; cardsFirst?: boolean } = $props();
 
   const PRESET_DEFS: { id: PresetId; l: Loadout }[] = [
     { id: 'balanced', l: { evo: 'n', hero: 'b', champ: 'k' } },
@@ -35,18 +36,25 @@
   const chosen = (slot: CardSlot) => slots.find((x) => x.id === slot)!.opts.find((o) => o.kind === loadout[slot]);
 </script>
 
+{#snippet presetBlock()}
+  <div class="presets" role="group" aria-label={tr.presetsAria}>
+    <span class="lbl">{tr.presetLabel}</span>
+    <div class="preset-row">
+      {#each presets as p}
+        <button type="button" class="preset" class:on={sameLoadout(p.l, loadout)} onclick={() => (loadout = { ...p.l })}><b>{p.name}</b><small>{p.line}</small></button>
+      {/each}
+    </div>
+  </div>
+{/snippet}
+
+<!-- Evolution: die Regel nennt die Ladung; die Karten verweisen per aria-describedby darauf -->
+{#snippet ruleText(sl: (typeof slots)[number])}
+  <p class="rule" id={sl.id === 'evo' ? `${uid}-evo-rule` : undefined}>{sl.rule}</p>
+{/snippet}
+
 <div class="picker-wrap">
 <div class="picker" class:readonly>
-  {#if !readonly}
-    <div class="presets" role="group" aria-label={tr.presetsAria}>
-      <span class="lbl">{tr.presetLabel}</span>
-      <div class="preset-row">
-        {#each presets as p}
-          <button type="button" class="preset" class:on={sameLoadout(p.l, loadout)} onclick={() => (loadout = { ...p.l })}><b>{p.name}</b><small>{p.line}</small></button>
-        {/each}
-      </div>
-    </div>
-  {/if}
+  {#if !readonly && !cardsFirst}{@render presetBlock()}{/if}
 
   {#if clash}
     <p class="clash-note" role="status">
@@ -72,8 +80,7 @@
     {#each slots as sl}
       <section class="col {sl.id}" class:show={tab === sl.id} aria-label={sl.title}>
         <header><span class="ic"><Icon name={sl.icon} /></span><h2>{sl.title}</h2></header>
-        <!-- Evolution: die Regel nennt die Ladung; die Karten verweisen per aria-describedby darauf -->
-        <p class="rule" id={sl.id === 'evo' ? `${uid}-evo-rule` : undefined}>{sl.rule}</p>
+        {#if !cardsFirst}{@render ruleText(sl)}{/if}
         <button type="button" class="btn-ghost btn-sm" aria-pressed={showFull} onclick={() => (showFull = !showFull)}>{showFull ? tr.cardGistOnly : tr.cardFullRuleAll}</button>
         <div class="opts" role={readonly ? undefined : 'radiogroup'} aria-label={readonly ? undefined : sl.title}>
           {#each sl.opts as o}
@@ -118,9 +125,11 @@
             </button>
           {/if}
         </div>
+        {#if cardsFirst}{@render ruleText(sl)}{/if}
       </section>
     {/each}
   </div>
+  {#if !readonly && cardsFirst}{@render presetBlock()}{/if}
 </div>
 </div>
 

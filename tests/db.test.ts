@@ -301,5 +301,18 @@ await check('Tabellenrechte: anon und authenticated schreiben nirgends außer im
   }
 });
 
+await check('live-probe.sql besteht, hinterlässt nichts und meldet Abweichungen', async () => {
+  const probe = readFileSync('supabase/live-probe.sql', 'utf8');
+  const counts = async () => (await db.query(`select (select count(*) from auth.users) u, (select count(*) from public.profiles) p,
+    (select count(*) from public.matches) m, (select sum(n) from public.daily_counts) c`)).rows;
+  await db.exec('delete from public.daily_counts');
+  const before = await counts();
+  await assert.rejects(db.exec(probe), /Probe bestanden/);
+  assert.deepEqual(await counts(), before);
+  await db.exec('grant delete on public.matches to anon');
+  await assert.rejects(db.exec(probe), /Probe FEHLER: Schreibrechte auf Tabellen: anon matches DELETE/);
+  await db.exec('revoke delete on public.matches from anon');
+});
+
 await db.close();
 console.log(`\n${count} Datenbank-Prüfungen bestanden`);

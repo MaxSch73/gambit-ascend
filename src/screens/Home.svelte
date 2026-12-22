@@ -169,8 +169,8 @@
 
     {#if sheet}
       <BottomSheet title={tr.homeCardsName} onclose={() => (sheet = null)}>
+        <Picker bind:loadout={app.loadout} color="w" start={sheet} cardsFirst />
         <label class="nameb">{tr.yourName} <input bind:value={app.name} maxlength="20" /></label>
-        <Picker bind:loadout={app.loadout} color="w" start={sheet} />
       </BottomSheet>
     {/if}
 
