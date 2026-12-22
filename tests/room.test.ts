@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { newGame, type Action, type Color, type Loadout } from '../src/core/chess.ts';
 import { applyDraftMove, draftOptions, draftProgress } from '../src/lib/modes.ts';
-import { commitLoadout, makeNonce } from '../src/lib/protocol.ts';
+import { commitLoadout, makeNonce, seatProof, type MatchRecord } from '../src/lib/protocol.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
 import { createClock } from '../src/lib/clock.ts';
@@ -515,6 +515,137 @@ await test('Zwei Gäste im selben Raum (Link ohne Gastgeber): genau einer wird G
   assert.equal(H.v.game!.me, 'w');
   assert.equal(G.v.game!.me, 'b');
   A.room.close(); B.room.close();
+});
+
+// ---------- Dasselbe Ergebnis nach dem Wiederverbinden ----------
+/** Gesicherter Stand einer Seite, wahlweise mit anderem Ende, anderer Uhr oder früherer Trennung (`at`). */
+const snapshot = (p: Side, patch: Partial<MatchRecord> = {}): MatchRecord => ({ ...currentRecord(p.v)!, ...patch });
+/** Lange genug getrennt, dass der Gegner den Abbruch feststellen durfte. */
+const longAgo = () => Date.now() - 70_000;
+/** Beide Räume schließen und aus den gesicherten Ständen neu öffnen, in der angegebenen Reihenfolge. */
+async function reopen(code: string, A: Side, B: Side, recA: MatchRecord, recB: MatchRecord, guestFirst = false) {
+  A.room.close(); B.room.close();
+  writeJson(recKey(code, true), recA);
+  writeJson(recKey(code, false), recB);
+  const first = await side(code, !guestFirst, guestFirst ? 'Ben' : 'Anna', guestFirst ? L2 : L1);
+  const second = await side(code, guestFirst, guestFirst ? 'Anna' : 'Ben', guestFirst ? L1 : L2);
+  const [A2, B2] = guestFirst ? [second, first] : [first, second];
+  await until(() => A2.v.peerConnected && B2.v.peerConnected, 'wieder verbunden');
+  await pause(60);
+  return { A: A2, B: B2 };
+}
+/** Laufende Partie nach diesen Zügen, abwechselnd von Anna (Weiß) und Ben. */
+async function played(moves: string[], tc: RoomView['onlineTc'] = 'none') {
+  const r = await started('free', tc);
+  for (const [i, u] of moves.entries()) {
+    move(i % 2 ? r.B : r.A, mv(u));
+    await until(() => r.A.v.game!.actions.length === i + 1 && r.B.v.game!.actions.length === i + 1, 'Zug ' + u);
+  }
+  return r;
+}
+
+await test('Ergebnis: Sieg durch Abbruch, der Gegner lädt neu und sieht dasselbe; die Revanche startet sauber', async () => {
+  const { code, A, B } = await played(['e2e4']);
+  const rec = snapshot(B, { at: longAgo() });
+  B.room.close();
+  await until(() => A.v.peerGone && A.v.disconnectedAt !== null, 'Gastgeber merkt Abgang');
+  A.match.tick(A.v.disconnectedAt! + 61_000);
+  assert.deepEqual(A.v.game!.s.result, { winner: 'w', reason: 'disconnect' });
+  writeJson(recKey(code, false), rec);
+  const B2 = await side(code, false, 'Ben', L2);
+  await until(() => B2.v.game!.s.result, 'Ergebnis beim Gast');
+  assert.deepEqual(B2.v.game!.s.result, A.v.game!.s.result);
+  await until(() => A.v.peerConnected && A.v.peerCommit && B2.v.peerCommit, 'bereit für die Revanche');
+  await pause();
+  A.room.hostStart('b');
+  await until(() => A.v.game!.me === 'b' && B2.v.game!.me === 'w', 'Revanche begonnen');
+  assert.deepEqual(A.v.game!.s, B2.v.game!.s);
+  assert.equal(A.v.game!.s.result, null);
+  move(B2, mv('d2d4'));
+  await until(() => A.v.game!.actions.length === 1, 'Zug in der Revanche');
+  A.room.close(); B2.room.close();
+});
+
+await test('Ergebnis: beide getrennt und beide haben den Abbruch festgestellt -> bei beiden Remis', async () => {
+  const { code, A, B } = await played(['e2e4']);
+  const r = await reopen(code, A, B,
+    snapshot(A, { at: longAgo(), end: { winner: 'w', reason: 'disconnect' } }),
+    snapshot(B, { at: longAgo(), end: { winner: 'b', reason: 'disconnect' } }));
+  assert.deepEqual(r.A.v.game!.s.result, { winner: null, reason: 'disconnect' });
+  assert.deepEqual(r.B.v.game!.s.result, { winner: null, reason: 'disconnect' });
+  r.A.room.close(); r.B.room.close();
+});
+
+await test('Ergebnis: Zeitablauf geht vor Abbruch, egal wer zuerst wieder da ist', async () => {
+  for (const guestFirst of [false, true]) {
+    const { code, A, B } = await played(['e2e4'], '3+0');
+    const clock = { ms: { w: 180_000, b: 30_000 }, active: 'b' as Color, lastTick: longAgo(), running: false };
+    const r = await reopen(code, A, B,
+      snapshot(A, { at: longAgo(), end: { winner: 'w', reason: 'timeout' }, clock: { ...clock, ms: { w: 180_000, b: 0 } } }),
+      snapshot(B, { at: longAgo(), end: { winner: 'b', reason: 'disconnect' }, clock }),
+      guestFirst);
+    assert.deepEqual(r.A.v.game!.s.result, { winner: 'w', reason: 'timeout' });
+    assert.deepEqual(r.B.v.game!.s.result, { winner: 'w', reason: 'timeout' });
+    r.A.room.close(); r.B.room.close();
+  }
+});
+
+await test('Ergebnis: ein Matt durch Zug geht vor dem Abbruch', async () => {
+  for (const guestFirst of [false, true]) {
+    const { code, A, B } = await played(['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6']);
+    const r = await reopen(code, A, B,
+      snapshot(A, { actions: [...A.v.game!.actions, mv('h5f7')] }),
+      snapshot(B, { at: longAgo(), end: { winner: 'b', reason: 'disconnect' } }),
+      guestFirst);
+    assert.deepEqual(r.A.v.game!.s.result, { winner: 'w', reason: 'mate' });
+    assert.deepEqual(r.B.v.game!.s, r.A.v.game!.s);
+    r.A.room.close(); r.B.room.close();
+  }
+});
+
+await test('Ergebnis: zugesagtes Remis, das beim Anbieter nie ankam, kommt nach dem Wiederverbinden an', async () => {
+  const { code, A, B } = await played(['e2e4']);
+  A.v.drawOffer = 'outgoing';
+  const rec = snapshot(B, { end: { winner: null, reason: 'agreement' } });
+  B.room.close();
+  await until(() => A.v.peerGone, 'Gastgeber merkt Abgang');
+  writeJson(recKey(code, false), rec);
+  const B2 = await side(code, false, 'Ben', L2);
+  await until(() => A.v.game!.s.result, 'Remis beim Gastgeber');
+  assert.deepEqual(A.v.game!.s.result, { winner: null, reason: 'agreement' });
+  A.room.close(); B2.room.close();
+});
+
+await test('Ergebnis: was nicht zur eigenen Beobachtung passt, wird nicht übernommen', async () => {
+  const claims: MatchRecord['end'][] = [
+    { winner: 'w', reason: 'disconnect' }, // Ben war nur kurz weg
+    { winner: 'w', reason: 'timeout' }, // Bens Uhr hat noch Zeit
+    { winner: null, reason: 'agreement' }, // Ben hat kein Remis angeboten
+  ];
+  for (const end of claims) {
+    const { code, A, B } = await played(['e2e4'], '3+0');
+    const r = await reopen(code, A, B, snapshot(A, { end }), snapshot(B));
+    assert.equal(r.B.v.game!.s.result, null, end!.reason);
+    r.A.room.close(); r.B.room.close();
+  }
+});
+
+await test('Ergebnis: unbrauchbare oder erfundene Ergebnisnachrichten ändern nichts', async () => {
+  const { code, A, B } = await played(['e2e4']);
+  const { id, key } = A.v.game!;
+  B.room.close();
+  await until(() => A.v.peerGone, 'Gast weg');
+  const X: Net = await connect(code);
+  let chal = '';
+  X.on('hello', (d) => { chal = d.chal; });
+  await until(() => chal, 'hello vom Gastgeber');
+  X.send('hello', { v: 'test', name: 'Ben', commit: 'c'.repeat(64), chal: makeNonce(), match: id, host: false });
+  X.send('resume', { match: id, n: 1, proof: seatProof(key!, chal, 'g') });
+  await until(() => A.v.peerConnected, 'Sitz bewiesen');
+  for (const d of [null, 7, { match: id }, { match: id, end: { winner: 'x', reason: 'boom' } }, { match: id, end: { winner: 'b', reason: 'mate' } }]) X.send('end', d);
+  await pause(60);
+  assert.equal(A.v.game!.s.result, null);
+  X.leave(); A.room.close();
 });
 
 console.log(`\n${count} Raum-Szenarien bestanden`);

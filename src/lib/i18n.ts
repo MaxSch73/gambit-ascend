@@ -217,6 +217,8 @@ export function formatResultReason(r: GameResult, lang: Lang): string {
     const whiteResigned = r.winner === 'b';
     return lang === 'de' ? (whiteResigned ? 'Weiß gibt auf' : 'Schwarz gibt auf') : (whiteResigned ? 'White resigned' : 'Black resigned');
   }
+  // Remis durch Abbruch: beide waren getrennt
+  if (r.reason === 'disconnect' && !r.winner) return lang === 'de' ? 'Verbindung auf beiden Seiten getrennt' : 'Both players disconnected';
   return RESULT_TEXT[r.reason]?.[lang] ?? r.reason;
 }
 
