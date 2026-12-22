@@ -2,6 +2,7 @@
   "name": "gambit-ascend",
   "private": true,
   "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "description": "Gambit Ascend: Schach mit Evolutionen, Helden und Champions. Lokal oder online gegeneinander.",
   "scripts": {

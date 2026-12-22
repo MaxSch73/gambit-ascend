@@ -13,6 +13,7 @@
   import type { Kind } from '../core/chess';
   import { BOTS, botById } from '../lib/bots';
   import { CHAPTERS } from '../lib/campaign';
+  import { REPO_URL } from '../lib/feedback';
   import { TIME_CONTROLS } from '../lib/clock';
   import { readReturning, skipOnboarding } from '../lib/onboarding.svelte';
   import { dailyStatus, readGamesStarted } from '../lib/progress';
@@ -182,7 +183,7 @@
 
   <p class="legal">
     {tr.p2pNote}
-    <span class="nw"><a href={tr.privacyUrl}>{tr.privacy}</a> · <a href={tr.imprintUrl}>{tr.imprint}</a></span>
+    <span class="nw"><a href={tr.privacyUrl}>{tr.privacy}</a> · <a href={tr.imprintUrl}>{tr.imprint}</a></span> · <a class="nw" href={REPO_URL}>{tr.sourceCode}</a>
   </p>
 </section>
 

@@ -58,7 +58,7 @@
 
 ## Offen
 - **P2P über fremde Netze**: Vom Nutzer zwischen getrennten Netzen getestet. Scheitert die Direktverbindung, leitet Cloudflare TURN weiter (`docs/ONLINE.md`); den Weg über TURN prüft `scripts/turn-probe.ts` gegen die Live-Seite.
-- **Menschliche Testpartien**: Die Balance ist simuliert (siehe „Balance“ unten), braucht aber langfristig Feedback aus echten Partien.
+- **Menschliche Testpartien**: Die Balance ist simuliert (siehe „Balance“ unten), braucht aber langfristig Feedback aus echten Partien. Ablauf und Fragebogen: `docs/TESTPARTIEN.md`.
 - **Raum-Persistenz**: Partien ohne Konto liegen nur lokal bei den beiden Spielern. Gerätewechsel geht über den Übergabe-Link, gewertete Partien über „Laufende Partie fortsetzen“ (`rtake`/`rrec`). Löscht einer seine Website-Daten ohne Übergabe, ist die Partie weg.
 - **Zähler**: Seit 12. Dezember 2026 zählt die App nur auf der echten Seite, nicht auf localhost und nicht mit `?net=local` (`countingAllowed` in `src/lib/counter.ts`). Vorher zählte der Smoke-Test jedes Deploys mit: 4 Online- und 2 Bot-Starts je Lauf. Die Zahlen bis einschließlich 12. Dezember sind darum fast nur Testpartien.
 - **Wiederkehr-Meldung**: bleibt aus (`REPORT_RETURN`), weil sie die Besuchswoche im Browser speichert und dafür nach § 165 Abs. 3 TKG 2021 eine Einwilligung bräuchte.
