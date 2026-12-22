@@ -153,6 +153,8 @@
   const hint = $derived(plyInsight(rev, states, actions, activePly, prefs.figurines ? 'figurine' : prefs.lang, prefs.lang)?.hintArrow ?? null);
 
   const legal = $derived(legalActions(s));
+  /** Nichts mehr einzusetzen (Zuschauer, Replay, Partieende): Karten zeigen neutrale Zustände. */
+  const readonly = $derived(replay || !!s.result);
   const canAct = $derived(!replay && !s.result && !botThinking && (me === null || me === s.turn));
   // Prämove: während der Gegner am Zug ist, einen eigenen Zug vormerken (nur normale Züge, wie auf chess.com)
   let premove = $state<Extract<Action, { t: 'move' }> | null>(null);
@@ -504,6 +506,7 @@
       name={mirror ? tr.bothSides : names[actor]}
       legal={barLegal}
       canAct={!!barLegal}
+      {readonly}
       {abil}
       heroHere={heroHere.length > 0}
       champHere={champHere.length > 0}
@@ -602,7 +605,7 @@
   </div>
 
   <div class="a-cards">
-    <div class="own-full"><CardRail hints={!replay} onhint={(x) => (cardHint = x)} s={display} c={railC} name={mirror ? tr.bothSides : names[bottom]} legal={barLegal} onuse={barLegal && actor === railC ? (slot) => deploy(actor, slot) : undefined} onspot={(x) => (spot = x)} /></div>
+    <div class="own-full"><CardRail {readonly} hints={!replay} onhint={(x) => (cardHint = x)} s={display} c={railC} name={mirror ? tr.bothSides : names[bottom]} legal={barLegal} onuse={barLegal && actor === railC ? (slot) => deploy(actor, slot) : undefined} onspot={(x) => (spot = x)} /></div>
     {#if mirror}<p class="mirror-note">{tr.bothSidesHint}</p>
     {:else}<div class="opp-flat"><CardRail variant="chips" s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>{/if}
   </div>

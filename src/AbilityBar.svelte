@@ -21,6 +21,7 @@
     champHere,
     aimText,
     pulse = false,
+    readonly = false,
     onuse,
     onhere,
     oncancel,
@@ -38,6 +39,8 @@
     champHere: boolean;
     aimText: string;
     pulse?: boolean;
+    /** Zuschauer, Replay, Partieende: neutrale Zustände ohne Anrede. */
+    readonly?: boolean;
     /** „Einsetzen“ ohne gewählte Figur. */
     onuse: (slot: 'hero' | 'champ') => void;
     /** „Einsetzen“ mit der gewählten Figur. */
@@ -76,13 +79,13 @@
     if (st === 'here') return tr.abilHere;
     if (card.off) return tr.chipUsed;
     if (card.slot === 'champ' && !card.on) return card.short; // „in 3 Zügen“
-    if (!canAct) return tr.abilNotYourTurn;
+    if (!canAct) return readonly ? card.short : tr.abilNotYourTurn;
     return st === 'ready' ? tr.abilInsteadMove : tr.abilNoTarget;
   }
 </script>
 
 {#if cards.length}
-  <div class="bar" role="group" aria-label="{tr.abilBarAria}: {name}">
+  <div class="bar" role="group" aria-label="{readonly ? tr.abilBarWatchAria : tr.abilBarAria}: {name}">
     {#each cards as card (card.slot)}
       {@const st = stateOf(card)}
       {#if card.slot === 'evo'}

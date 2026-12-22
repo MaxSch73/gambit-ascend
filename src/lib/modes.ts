@@ -12,6 +12,10 @@ export const seatColor = (hostColor: Color, isHost: boolean): Color => (isHost ?
 export const pairNames = (aColor: Color, a: string, b: string): Record<Color, string> =>
   aColor === 'w' ? { w: a, b } : { w: b, b: a };
 
+/** Sitznamen beim Abwechselnd-Wählen: Tragen beide nur den Standardnamen (oder denselben), heißen sie nach ihrer Farbe. */
+export const seatNames = (aColor: Color, a: string, b: string, unnamed: readonly string[], colors: Record<Color, string>): Record<Color, string> =>
+  a === b || (unnamed.includes(a) && unnamed.includes(b)) ? colors : pairNames(aColor, a, b);
+
 /** Was Abwechselnd-Wählen über die Sitze wissen muss (DraftSession in session.svelte.ts). */
 type DraftSeats =
   | { mode: 'local' }

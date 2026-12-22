@@ -126,6 +126,8 @@
             <span class="side-name">{names[side]}</span>
             {#if names[side] !== (side === 'w' ? tr.white : tr.black)}
               <span class="side-col">{side === 'w' ? tr.white : tr.black}</span>
+            {:else if side === myColor}
+              <span class="side-col">{tr.draftYou}</span>
             {/if}
           </div>
           <div class="side-slots">

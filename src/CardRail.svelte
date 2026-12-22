@@ -22,6 +22,7 @@
     row = false,
     variant = 'full',
     hints: showHints = false,
+    readonly = false,
     onhint,
   }: {
     s: State;
@@ -41,6 +42,8 @@
     variant?: 'full' | 'chips';
     /** Einführung: Hinweiskasten, sobald eine Karte zum ersten Mal einsetzbar ist (nur eigene Seite im Spiel). */
     hints?: boolean;
+    /** Zuschauer und Replay: nur Zustände, kein „Einsetzen“. */
+    readonly?: boolean;
     /** Die Figuren der Hinweiskarte leuchten auf dem Brett (null = kein Hinweis). */
     onhint?: (spot: { slot: CardSlot; squares: number[] } | null) => void;
   } = $props();
@@ -104,7 +107,7 @@
           <div class="gauge" role="progressbar" aria-label={card.status} aria-valuemin={0} aria-valuemax={card.bar.of} aria-valuenow={card.bar.n}>
             <i style:width="{(100 * card.bar.n) / card.bar.of}%"></i>
           </div>
-          {#if card.slot !== 'evo'}
+          {#if card.slot !== 'evo' && !readonly}
             <button type="button" class="use big" class:lit={canUse(card)} disabled={!canUse(card)} onclick={() => { spot(null); onuse!(card.slot as 'hero' | 'champ'); }}>{tr.deploy}</button>
           {/if}
         {:else if card.slot !== 'evo' && canUse(card)}
