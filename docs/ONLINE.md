@@ -16,7 +16,7 @@ Die Seite läuft ohne eigenen Server. Konten, gewertete Partien und die Ranglist
    VITE_SUPABASE_ANON_KEY=eyJ...
    ```
    Der anon-Key ist für den Browser gedacht und darf öffentlich sein. Geschützt wird über die Row-Level-Security in `schema.sql`. Der `service_role`-Key gehört **nie** ins Repo und nie in eine `VITE_`-Variable.
-7. **Edge Function „ranked“** (wertet gewertete Partien): einmalig `npx supabase login` und `npx supabase link --project-ref <ref>`, dann bei jeder Änderung an `src/core/chess.ts`, `src/core/ranked.ts`, `src/lib/clock.ts` oder `supabase/functions/ranked/`:
+7. **Edge Function „ranked“** (wertet gewertete Partien): einmalig `npx supabase login` und `npx supabase link --project-ref <ref>`, dann bei jeder Änderung an `src/core/chess.ts`, `src/core/ranked.ts`, `src/core/rankedFlow.ts`, `src/lib/clock.ts` oder `supabase/functions/ranked/`:
    ```
    npm run fn:deploy
    ```
