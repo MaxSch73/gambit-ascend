@@ -15,8 +15,8 @@
     "smoke": "node --no-warnings scripts/smoke.ts",
     "images": "node --no-warnings scripts/make-images.ts",
     "schema-check": "node --no-warnings --env-file-if-exists=.env scripts/schema-check.ts",
-    "fn:check": "node --no-warnings scripts/sync-functions.ts && cd supabase/functions/ranked && npx -y deno@2 check index.ts",
-    "fn:deploy": "node --no-warnings scripts/sync-functions.ts && npm run schema-check && npx supabase functions deploy ranked --no-verify-jwt"
+    "fn:check": "node --no-warnings scripts/sync-functions.ts && cd supabase/functions/ranked && npx -y deno@2 check index.ts && cd ../turn && npx -y deno@2 check index.ts",
+    "fn:deploy": "node --no-warnings scripts/sync-functions.ts && npm run schema-check && npx supabase functions deploy ranked --no-verify-jwt && npx supabase functions deploy turn --no-verify-jwt"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

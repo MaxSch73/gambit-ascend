@@ -469,6 +469,95 @@ begin
 end $$;
 revoke execute on function public.admin_stats() from public, anon;
 grant execute on function public.admin_stats() to authenticated;
+-- ---------- TURN (#6) ----------
+-- Schalter und Zähler der Edge Function „turn“; alles nur für service_role. Die Grenzen stehen nur hier:
+-- 50 GB ausgelieferte Daten (weit unter dem Freikontingent von Cloudflare), Verbrauch höchstens 5 Minuten alt,
+-- 200 Ausgaben je Tag, davon 10 je Anschluss. Ganz abschalten: update public.turn_state set enabled = false;
+create table if not exists public.turn_state (
+  id boolean primary key default true check (id),
+  enabled boolean not null default true,
+  usage_bytes bigint,
+  checked_at timestamptz,
+  day date,
+  issued int not null default 0
+);
+insert into public.turn_state (id) values (true) on conflict do nothing;
+-- Ausgegebene, noch gültige Zugangsdaten (nur der Benutzername), damit sie widerrufen werden können
+create table if not exists public.turn_credentials (
+  username text primary key,
+  expires_at timestamptz not null,
+  revoked boolean not null default false
+);
+-- Ausgaben je Anschluss und Tag; client ist ein HMAC aus Tag und IP, keine IP
+create table if not exists public.turn_clients (
+  day date not null,
+  client text not null,
+  n int not null,
+  primary key (day, client)
+);
+alter table public.turn_state enable row level security;
+alter table public.turn_credentials enable row level security;
+alter table public.turn_clients enable row level security;
+revoke all on public.turn_state, public.turn_credentials, public.turn_clients from anon, authenticated;
+
+create or replace function public.turn_open() returns boolean language sql stable set search_path = public as $$
+  select coalesce((select enabled and usage_bytes < 50000000000 and checked_at > now() - interval '5 minutes' from public.turn_state), false)
+$$;
+
+-- Vor der Ausgabe: unter Sperre prüfen und zählen. 'ok' oder der Grund der Ablehnung.
+create or replace function public.turn_reserve(p_client text) returns text
+language plpgsql set search_path = public as $$
+declare s public.turn_state;
+begin
+  select * into s from public.turn_state for update;
+  if not found or not s.enabled then return 'off'; end if;
+  if s.usage_bytes >= 50000000000 then return 'limit'; end if;
+  if not public.turn_open() then return 'stale'; end if;
+  if s.day is distinct from current_date then s.issued := 0; end if;
+  if s.issued >= 200 then return 'daily'; end if;
+  if exists (select 1 from public.turn_clients where day = current_date and client = p_client and n >= 10) then return 'client'; end if;
+  insert into public.turn_clients (day, client, n) values (current_date, p_client, 1)
+    on conflict (day, client) do update set n = public.turn_clients.n + 1;
+  update public.turn_state set day = current_date, issued = s.issued + 1;
+  return 'ok';
+end $$;
+
+-- Nach dem Abruf bei Cloudflare: merken und unter derselben Sperre noch einmal prüfen (false: sofort widerrufen)
+create or replace function public.turn_store(p_username text, p_expires timestamptz) returns boolean
+language plpgsql set search_path = public as $$
+begin
+  perform 1 from public.turn_state for update;
+  insert into public.turn_credentials (username, expires_at) values (p_username, p_expires) on conflict do nothing;
+  return public.turn_open();
+end $$;
+
+-- Minutenlauf: Verbrauch eintragen (null: nicht abrufbar, der alte Stand veraltet) und die zu widerrufenden Namen holen
+create or replace function public.turn_report(p_bytes bigint) returns text[]
+language plpgsql set search_path = public as $$
+begin
+  update public.turn_state set usage_bytes = p_bytes, checked_at = now() where p_bytes is not null;
+  delete from public.turn_credentials where expires_at <= now();
+  delete from public.turn_clients where day < current_date;
+  return array(select c.username from public.turn_credentials c, public.turn_state s
+    where not c.revoked and (not s.enabled or coalesce(s.usage_bytes, 0) >= 50000000000));
+end $$;
+
+create or replace function public.turn_revoked(p_username text) returns void
+language sql set search_path = public as $$
+  update public.turn_credentials set revoked = true where username = p_username
+$$;
+
+revoke execute on function public.turn_open(), public.turn_reserve(text), public.turn_store(text, timestamptz), public.turn_report(bigint), public.turn_revoked(text) from public, anon, authenticated;
+grant execute on function public.turn_open(), public.turn_reserve(text), public.turn_store(text, timestamptz), public.turn_report(bigint), public.turn_revoked(text) to service_role;
+
+-- Verbrauch jede Minute prüfen (dieselben Vault-Einträge wie ga-ranked-sweep)
+select cron.schedule('ga-turn-sweep', '* * * * *', $cron$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'ga_project_url') || '/functions/v1/turn',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-sweep-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'ga_sweep_secret')),
+    body := '{"sweep": true}'::jsonb)
+$cron$);
 
 -- Deploy-Sperre (scripts/schema-check.ts): welche Spalten authenticated/service_role lesen und welche RPCs sie aufrufen dürfen,
 -- als „rolle col tabelle.spalte“ und „rolle rpc name(argumentnamen)“. Nur Katalogdaten, die auch in dieser Datei stehen; läuft als Aufrufer.
@@ -494,5 +583,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select '1b4dc7ae430c'::text $$;
+language sql immutable set search_path = '' as $$ select 'a7dadc58fdb6'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;
