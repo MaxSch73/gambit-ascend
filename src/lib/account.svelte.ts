@@ -24,12 +24,13 @@ export const rankedShown = onlineEnabled && RANKED_OPEN;
 export interface Profile { id: string; name: string; rating: number; /** Unsicherheit; über PROVISIONAL_RD = vorläufig. Fehlt in Ranglisten-Zeilen (dort nur sichere). */ rd?: number; games: number; wins: number; draws: number; losses: number }
 export interface RankedMatch { id: string; room: string; tc: string; format: string; color: Color; opponent: Profile }
 
-export const account = $state<{ ready: boolean; userId: string | null; email: string | null; profile: Profile | null; isAdmin: boolean }>({
+export const account = $state<{ ready: boolean; userId: string | null; email: string | null; profile: Profile | null; isAdmin: boolean; /** Neues Google-Konto, noch ohne selbst gewählten Namen */ namePending: boolean }>({
   ready: !onlineEnabled,
   userId: null,
   email: null,
   profile: null,
   isAdmin: false,
+  namePending: false,
 });
 
 let client: SupabaseClient | null = null;
@@ -62,11 +63,19 @@ async function loadIsAdmin(): Promise<boolean> {
   return data === true;
 }
 
+/** Noch kein eigener Name gewählt? Wie beim Admin-Kennzeichen nur über den RPC lesbar. */
+async function loadNamePending(): Promise<boolean> {
+  const { data } = await (await sb()).rpc('name_pending');
+  return data === true;
+}
+
 async function setUser(u: { id: string; email?: string } | null | undefined) {
   if (u) writeText(HAD_ACCOUNT_KEY, '1'); // Konto-Fenster öffnet danach mit „Anmelden“ (accountForm.ts)
   account.userId = u?.id ?? null;
   account.email = u?.email ?? null;
+  const namePending = u ? await loadNamePending() : false;
   account.profile = u ? await loadProfile(u.id) : null;
+  account.namePending = namePending;
   account.isAdmin = u ? await loadIsAdmin() : false;
   account.ready = true;
 }
@@ -164,8 +173,16 @@ export async function rename(name: string): Promise<AccResult> {
   if (!account.userId) return 'accErrGeneric';
   const { error } = await (await sb()).from('profiles').update({ name }).eq('id', account.userId);
   if (error) return accountErrorKey(error);
+  account.namePending = false;
   await refreshProfile();
   return null;
+}
+
+/** Namenswahl überspringen: Das Speichern des vorhandenen Namens erledigt die Frage (Trigger in supabase/schema.sql). */
+export async function keepName(): Promise<void> {
+  const name = account.profile?.name;
+  account.namePending = false; // sofort, die Frage ist beantwortet
+  if (name) await rename(name).catch(() => {}); // ohne Netz fragt der nächste Start noch einmal
 }
 
 /** Sucht einen Gegner. Liefert die Partie-ID, falls sofort einer gefunden wurde. */

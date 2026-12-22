@@ -292,7 +292,8 @@ export function createMatch(o: MatchOpts) {
   /** Eigener Zug (auch des Bots und lokal beider Seiten). Online: gewertet erst signieren, dann senden. */
   function own(a: Action, now = Date.now()) {
     const g = v.game;
-    if (!g || g.s.result || v.handedOver) return;
+    // Nach der Remis-Zusage bis zur Antwort des Anbieters kein eigener Zug (draw.ts)
+    if (!g || g.s.result || v.handedOver || v.drawOffer === 'accepted') return;
     const n = play(g.s, a);
     if (!n) return;
     if (a.t === 'resign') o.cancelBot();
@@ -345,7 +346,7 @@ export function createMatch(o: MatchOpts) {
   /** Passt ein Ergebnis ohne Zug zu dem, was dieses Gerät selbst gesehen hat? `awayMs`: so lange fehlte die Verbindung. */
   function observed(g: Game, r: GameResult, awayMs: number, now: number): boolean {
     if (r.reason === 'disconnect') return awayMs >= ABANDON_TIMEOUT_MS - P2P_CLOCK_TOLERANCE_MS;
-    if (r.reason === 'agreement') return r.winner === null && v.drawOffer === 'outgoing';
+    if (r.reason === 'agreement') return r.winner === null && (v.drawOffer === 'outgoing' || v.drawOffer === 'accepted');
     const c = v.clock;
     if (!c || c.tc === 'none') return false;
     // Ein festgestellter Abbruch hat die Uhr angehalten; für den Zeitablauf zählt sie weiter.
@@ -385,7 +386,8 @@ export function createMatch(o: MatchOpts) {
     v.clockNow = now;
     const g = v.game;
     if (!g || g.s.result) return;
-    if (v.clock?.running) {
+    // Nach der Remis-Zusage stellt nur der Anbieter einen Zeitablauf fest: er entscheidet, ob das Remis noch rechtzeitig kam
+    if (v.clock?.running && v.drawOffer !== 'accepted') {
       // Online entscheidet zuerst, wer am Zug ist, der Gegner erst nach einer Frist: sein Zug kann noch unterwegs sein.
       const grace = g.id && v.clock.active !== g.me ? P2P_CLOCK_TOLERANCE_MS : 0;
       const flagged = clockCheckFlag(v.clock, now, grace);

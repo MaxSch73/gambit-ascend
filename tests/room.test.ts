@@ -68,7 +68,7 @@ function makeView(name: string, loadout: Loadout): RoomView & MatchPort {
     loadout, name, tr: { defaultPlayer: 'Spieler', defaultOpponent: 'Gegner' }, room: '', isHost: false, screen: 'home',
     onlineFormat: 'free', onlineTc: 'none', c960: false, game: null, clock: null, drawOffer: 'none', draftSession: null,
     ranked: null, emotesMuted: false, watchers: 0, disconnectedAt: null, peerConnected: false, peerGone: false, peerName: null,
-    peerCommit: null, starting: false, netErrorKey: null, netKind: null, handedOver: false,
+    peerCommit: null, starting: false, draftAborted: false, netErrorKey: null, netKind: null, handedOver: false,
     clockNow: 0, reactions: {}, reactionTimers: { w: undefined, b: undefined }, hideResult: false, flipped: false,
   } as unknown as RoomView & MatchPort;
 }
@@ -399,6 +399,8 @@ await test('Remis: Angebot kommt an, Annahme beendet die Partie auf beiden Seite
   assert.equal(A.v.drawOffer, 'outgoing');
   await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
   B.draw.reply(true);
+  assert.equal(B.v.drawOffer, 'accepted', 'der Anbietende bestätigt');
+  await until(() => B.v.game!.s.result, 'Bestätigung beim Gast');
   assert.equal(B.v.drawOffer, 'none');
   assert.deepEqual(B.v.game!.s.result, { winner: null, reason: 'agreement' });
   await until(() => A.v.game!.s.result, 'Remis beim Gastgeber');
@@ -776,6 +778,177 @@ await test('Ergebnis: unbrauchbare oder erfundene Ergebnisnachrichten ändern ni
   await pause(60);
   assert.equal(A.v.game!.s.result, null);
   X.leave(); A.room.close();
+});
+
+// ---------- Remis-Angebot: nie verloren, auf beiden Seiten gleich ----------
+const AGREED = { winner: null, reason: 'agreement' };
+/** Gleiche Partie auf beiden Seiten: Ergebnis, Zugliste, kein offenes Angebot. */
+function same(a: Side, b: Side) {
+  assert.deepEqual(a.v.game!.s.result, b.v.game!.s.result);
+  assert.deepEqual(a.v.game!.actions, b.v.game!.actions);
+  assert.deepEqual([a.v.drawOffer, b.v.drawOffer], ['none', 'none']);
+}
+/** Anna bietet an, Ben hat das Angebot vor sich. */
+async function offered(moves: string[] = ['e2e4', 'e7e5']) {
+  const r = await played(moves);
+  r.A.draw.offer();
+  await until(() => r.B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  return r;
+}
+
+await test('Remis: der Empfänger lädt neu und sieht das offene Angebot wieder', async () => {
+  const { code, A, B } = await offered();
+  const rec = snapshot(B);
+  B.room.close();
+  await until(() => A.v.peerGone, 'Gast weg');
+  writeJson(recKey(code, false), rec);
+  const B2 = await side(code, false, 'Ben', L2);
+  await until(() => B2.v.drawOffer === 'incoming', 'Angebot nach dem Neuladen');
+  assert.equal(A.v.drawOffer, 'outgoing');
+  B2.draw.reply(true);
+  await until(() => B2.v.game!.s.result, 'Remis');
+  assert.deepEqual(A.v.game!.s.result, AGREED);
+  same(A, B2);
+  A.room.close(); B2.room.close();
+});
+
+await test('Remis: beide laden neu, das Angebot liegt wieder beim Empfänger', async () => {
+  for (const guestFirst of [false, true]) {
+    const { code, A, B } = await offered();
+    const r = await reopen(code, A, B, snapshot(A), snapshot(B), guestFirst);
+    await until(() => r.B.v.drawOffer === 'incoming', 'Angebot nach dem Neuladen');
+    assert.equal(r.A.v.drawOffer, 'outgoing');
+    r.A.room.close(); r.B.room.close();
+  }
+});
+
+await test('Remis: beide bieten gleichzeitig an -> bei beiden Remis', async () => {
+  const { A, B } = await played(['e2e4']);
+  A.draw.offer();
+  B.draw.offer();
+  await until(() => A.v.game!.s.result && B.v.game!.s.result, 'Remis auf beiden Seiten');
+  assert.deepEqual(A.v.game!.s.result, AGREED);
+  same(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Remis: Zusage kommt vor dem Zug des Anbieters an -> Remis, der Zug zählt nicht mehr', async () => {
+  const { A, B } = await offered();
+  B.draw.reply(true);
+  await until(() => A.v.game!.s.result, 'Zusage beim Anbieter');
+  move(A, mv('d2d4'));
+  await until(() => B.v.game!.s.result, 'Bestätigung beim Gast');
+  await pause();
+  assert.deepEqual(B.v.game!.s.result, AGREED);
+  assert.equal(A.v.game!.actions.length, 2);
+  same(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Remis: der Anbieter zieht, bevor die Zusage ankommt -> der Zug zählt, bei beiden kein Remis', async () => {
+  const { A, B } = await offered();
+  B.draw.reply(true);
+  move(A, mv('d2d4'));
+  await until(() => B.v.game!.actions.length === 3, 'Zug beim Gast');
+  await pause();
+  assert.equal(A.v.game!.s.result, null);
+  same(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Remis: wer zugesagt hat, zieht nicht, solange die Bestätigung fehlt', async () => {
+  const { A, B } = await offered(['e2e4']);
+  B.draw.reply(true);
+  move(B, mv('e7e5'));
+  await until(() => A.v.game!.s.result && B.v.game!.s.result, 'Remis auf beiden Seiten');
+  await pause();
+  assert.equal(B.v.game!.actions.length, 1);
+  same(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Remis: läuft nach der Zusage die eigene Uhr ab, entscheidet der Anbieter', async () => {
+  const { A, B } = await played(['e2e4'], '3+0');
+  A.draw.offer();
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  B.draw.reply(true);
+  B.match.tick(Date.now() + 200_000);
+  assert.equal(B.v.game!.s.result, null);
+  await until(() => A.v.game!.s.result && B.v.game!.s.result, 'Remis auf beiden Seiten');
+  assert.deepEqual(B.v.game!.s.result, AGREED);
+  same(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Remis: Zusage geht verloren (Anbieter lädt neu) und kommt nach dem Neuladen an', async () => {
+  for (const guestFirst of [false, true]) {
+    const { code, A, B } = await offered();
+    const recA = snapshot(A);
+    A.room.close();
+    await until(() => B.v.peerGone, 'Anbieter weg');
+    B.draw.reply(true);
+    const r = await reopen(code, A, B, recA, snapshot(B), guestFirst);
+    await until(() => r.A.v.game!.s.result && r.B.v.game!.s.result, 'Remis auf beiden Seiten');
+    assert.deepEqual(r.A.v.game!.s.result, AGREED);
+    same(r.A, r.B);
+    r.A.room.close(); r.B.room.close();
+  }
+});
+
+await test('Remis: Zusage nach einem Zug, der die Zusagende nie erreicht hat -> nach dem Neuladen zählt der Zug', async () => {
+  for (const guestFirst of [false, true]) {
+    const { code, A, B } = await offered();
+    B.draw.reply(true);
+    const recB = snapshot(B);
+    B.room.close();
+    move(A, mv('d2d4'));
+    const r = await reopen(code, A, B, snapshot(A), recB, guestFirst);
+    await until(() => r.B.v.game!.actions.length === 3, 'Zug nachgeholt');
+    await pause();
+    assert.equal(r.A.v.game!.s.result, null);
+    same(r.A, r.B);
+    r.A.room.close(); r.B.room.close();
+  }
+});
+
+await test('Remis: ein Angebot oder eine Zusage für einen früheren Halbzug zählt nicht', async () => {
+  const { A, B } = await played(['e2e4']);
+  B.room.send.drawOffer({ match: B.v.game!.id, ply: 0 });
+  await pause();
+  assert.equal(A.v.drawOffer, 'none');
+  A.draw.offer();
+  B.room.send.drawReply({ match: B.v.game!.id, ply: 0, accept: true });
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  await pause();
+  assert.equal(A.v.game!.s.result, null);
+  assert.equal(A.v.drawOffer, 'outgoing');
+  A.room.close(); B.room.close();
+});
+
+await test('Kartenwahl: lädt eine Seite neu, steht bei beiden, dass sie abgebrochen wurde', async () => {
+  for (const reloads of ['host', 'guest'] as const) {
+    const { code, A, B } = await lobby();
+    A.v.onlineFormat = 'draft';
+    A.room.hostStart('w');
+    await until(() => B.v.draftSession && A.v.draftSession?.mode === 'online' && A.v.draftSession.guestNonce, 'Wahl begonnen');
+    const [gone, stays] = reloads === 'host' ? [A, B] : [B, A];
+    // Neuladen: die Seite stirbt ohne Verlassen, nur der Tab-Speicher bleibt
+    const tab = [...Array(sessionStorage.length)].map((_, i) => sessionStorage.key(i)!).map((k) => [k, sessionStorage.getItem(k)!] as const);
+    gone.room.close();
+    for (const [k, val] of tab) sessionStorage.setItem(k, val);
+    await until(() => stays.v.draftAborted, 'Meldung bei dem, der bleibt');
+    const back = await side(code, reloads === 'host', gone.v.name, gone.v.loadout);
+    await until(() => back.v.peerConnected && stays.v.peerConnected, 'wieder verbunden');
+    await pause();
+    assert.ok(back.v.draftAborted, 'Meldung nach dem Neuladen');
+    assert.ok(stays.v.draftAborted, 'Meldung bleibt nach dem Wiederverbinden');
+    const host = reloads === 'host' ? back : stays;
+    host.v.onlineFormat = 'draft';
+    host.room.hostStart('w');
+    await until(() => back.v.draftSession && stays.v.draftSession, 'neue Wahl');
+    assert.ok(!back.v.draftAborted && !stays.v.draftAborted);
+    back.room.close(); stays.room.close();
+  }
 });
 
 console.log(`\n${count} Raum-Szenarien bestanden`);
