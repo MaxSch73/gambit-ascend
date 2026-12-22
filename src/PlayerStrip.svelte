@@ -4,7 +4,7 @@
   import { formatClock } from './lib/clock';
   import { pieceUrl } from './lib/pieces';
   import { prefs } from './lib/prefs.svelte';
-  import { matAdvAriaText, t } from './lib/i18n';
+  import { botStrength, matAdvAriaText, t } from './lib/i18n';
   import BotPortrait from './lib/BotPortrait.svelte';
   import type { BotPersona } from './lib/bots';
   import type { Snippet } from 'svelte';
@@ -57,7 +57,7 @@
     <div class="who">
       <span class="dot {c}"></span>
       <b class="name">{name}</b>
-      {#if bot}<span class="muted tnum">{bot.elo}</span>
+      {#if bot}<span class="muted tnum strength">{botStrength(bot, prefs.lang)}</span>
       {:else if name !== colorName}<span class="muted">{colorName}</span>{/if}
       {#if thinking}<span class="think" role="status" aria-label={tr.botThinking}><i></i><i></i><i></i></span>
       {:else if active}<span class="turn">{tr.toMoveBadge}</span>{/if}
@@ -100,6 +100,9 @@
   /* Lange Namen brechen um statt abgeschnitten zu werden */
   .name { font-weight: 600; min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
   .muted { color: var(--muted); font-size: var(--fs-13); }
+  /* Reicht die Breite nicht, rückt die Bot-Stärke unter den Namen, statt ihn zu kürzen */
+  .who:has(.strength) { flex-wrap: wrap; row-gap: 0; }
+  .strength { white-space: nowrap; }
   .turn { font-size: var(--fs-12); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 8px; white-space: nowrap; }
   /* Bot denkt: drei Punkte laufen nacheinander auf */
   .think { display: inline-flex; gap: 3px; align-items: center; height: 18px; padding: 0 8px; border-radius: var(--r-pill); background: var(--panel-2); border: 1px solid var(--line); }
