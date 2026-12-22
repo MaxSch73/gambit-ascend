@@ -96,7 +96,7 @@ const unranked = { log: () => NO_LOG, rankedLog: () => null, rankedOn: () => fal
 function wire(v: ReturnType<typeof makeView>, ranked: RankedPort, opts: Omit<RoomOpts, 'view' | 'game' | 'ranked'>) {
   let room: Room;
   const match = createMatch({
-    view: v, ranked, cancelBot() {}, canSend: () => room.canSend(),
+    view: v, ranked, cancelBot() {}, canSend: () => room.canSend(), latency: () => room.latency(),
     send: { act: (id, p) => room.send.act(id, p), flag: (id, c) => room.send.flag(id, c) },
   });
   const reactions: [Color, string][] = [];

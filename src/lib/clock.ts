@@ -38,6 +38,10 @@ export const TIME_CONTROLS: TimeControl[] = [
  *  und Seite insgesamt, nicht je Zug. */
 export const P2P_CLOCK_TOLERANCE_MS = 4_000;
 
+/** So viel gemessene Laufzeit zählt je Zug des Gegners höchstens nicht gegen seine Uhr. Ein veränderter Client kann die
+ *  Messung verzögern und gewinnt damit je Zug nicht mehr als das. */
+export const LAG_CREDIT_MAX_MS = 300;
+
 /** Nach 60 Sekunden ohne Verbindung gilt eine Online-Partie als aufgegeben. */
 export const ABANDON_TIMEOUT_MS = 60_000;
 
@@ -88,17 +92,25 @@ export function clockRemaining(c: ClockState, color: Color, now: number): number
   return Math.max(0, c.ms[color] - elapsed);
 }
 
-/** Prüft, ob die aktive Uhr zum Zeitpunkt `now` abgelaufen ist; `graceMs`: Frist darüber hinaus, die ihr noch bleibt. */
-export function clockCheckFlag(c: ClockState, now: number, graceMs = 0): Color | null {
+/** Seit `lastTick` verbrauchte Zeit. Beim Gegner online steckt darin der Hin- und Rückweg: bis zu `lagMs` (gemessene
+ *  Laufzeit, höchstens `LAG_CREDIT_MAX_MS`) davon zählen nicht. */
+function spent(c: ClockState, now: number, lagMs: number): number {
+  const elapsed = Math.max(0, now - c.lastTick);
+  return elapsed - Math.max(0, Math.min(lagMs, elapsed, LAG_CREDIT_MAX_MS));
+}
+
+/** Prüft, ob die aktive Uhr zum Zeitpunkt `now` abgelaufen ist; `graceMs`: Frist darüber hinaus, die ihr noch bleibt;
+ *  `lagMs`: Laufzeit zum Gegner (`spent`). */
+export function clockCheckFlag(c: ClockState, now: number, graceMs = 0, lagMs = 0): Color | null {
   if (c.tc === 'none') return null;
   if (c.flagged !== null) return c.flagged;
   if (!c.running) return null;
-  return Math.max(0, now - c.lastTick) >= c.ms[c.active] + graceMs ? c.active : null;
+  return spent(c, now, lagMs) >= c.ms[c.active] + graceMs ? c.active : null;
 }
 
 /**
  * Schließt den Zug von `mover` ab:
- * 1. Zieht verstrichene Zeit ab.
+ * 1. Zieht verstrichene Zeit ab (beim Zug des Gegners ohne die Laufzeit `lagMs`).
  * 2. Prüft Zeitüberschreitung VOR dem Inkrement; `graceMs` duldet so viel Überziehung (Zug des Gegners, um die Laufzeit verspätet).
  * 3. Addiert Inkrement (falls nicht gefallen) und übernimmt optional `remoteRemainingMs` innerhalb von
  *    `P2P_CLOCK_TOLERANCE_MS`; nach oben zählt, was frühere Meldungen schon draufgelegt haben (`lead`), mit.
@@ -110,6 +122,7 @@ export function clockAdvanceMove(
   now: number,
   remoteRemainingMs?: number,
   graceMs = 0,
+  lagMs = 0,
 ): ClockState {
   if (c.tc === 'none') {
     return {
@@ -139,8 +152,7 @@ export function clockAdvanceMove(
   }
 
   const def = getTimeControl(c.tc);
-  const elapsed = Math.max(0, now - c.lastTick);
-  const beforeIncrement = c.ms[mover] - elapsed;
+  const beforeIncrement = c.ms[mover] - spent(c, now, lagMs);
 
   // Zeitüberschreitung wird streng vor dem Inkrement geprüft.
   if (beforeIncrement <= -graceMs) {
@@ -243,11 +255,11 @@ export interface TimedAction {
  * Aufgabe hält die Uhr an. Ein Zug schaltet sie weiter (mit `remoteMs` des Gegners, auf die P2P-Toleranz geklemmt);
  * war die Zeit des Ziehenden schon um (beim Gegner online: um mehr als `graceMs`), endet die Partie auf Zeit und der Zug zählt nicht. Partieende hält die Uhr an.
  */
-export function timedAction(s: State, next: State, a: Action, clock: ClockState | null, now: number, remoteMs?: number, graceMs = 0): TimedAction {
+export function timedAction(s: State, next: State, a: Action, clock: ClockState | null, now: number, remoteMs?: number, graceMs = 0, lagMs = 0): TimedAction {
   if (a.t === 'resign') return { state: next, clock: clock && clockStop(clock, now), flagged: null };
   if (!clock || clock.tc === 'none') return { state: next, clock, flagged: null };
   const mover = s.turn;
-  const adv = clockAdvanceMove(clock, mover, now, remoteMs, graceMs);
+  const adv = clockAdvanceMove(clock, mover, now, remoteMs, graceMs, lagMs);
   if (adv.flagged) return { state: { ...s, result: timeoutResult(s, adv.flagged) }, clock: clockStop(adv, now), flagged: adv.flagged };
   return { state: next, clock: next.result ? clockStop(adv, now) : adv, flagged: null, ms: adv.ms[mover] };
 }

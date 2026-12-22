@@ -14,7 +14,7 @@ async function test(name: string, fn: () => void | Promise<void>) {
 }
 console.error = () => {}; // die Function protokolliert die nachgestellten Fehler
 // Fristen laufen auf einer gestellten Uhr: tick() lässt nur die offenen Promises durch, sleep() stellt sie vor.
-mock.timers.enable({ apis: ['setTimeout'] });
+mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
 const tick = () => new Promise((r) => setImmediate(r));
 const reply = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 
@@ -42,6 +42,8 @@ function fakeTrystero() {
     const sent: unknown[] = [];
     const actions = new Map<string, { fn?: (d: unknown, ctx: { peerId: string }) => void }>();
     const room: any = {
+      pings: [] as string[], rtt: async (_id: string) => 0,
+      ping(id: string) { room.pings.push(id); return room.rtt(id); },
       config, sent, actions, left: false,
       join: undefined as any, leavePeer: undefined as any, fail: undefined as any,
       ready: Promise.resolve(),
@@ -181,6 +183,38 @@ await test('Senden während des Raumwechsels: die Aktion landet nicht fest beim 
   t.fake.rooms[1].actions.get('act')!.fn!({ n: 1 }, { peerId: 'p' });
   assert.deepEqual(t.got, [{ n: 1 }]);
   t.net.leave();
+});
+
+// ---------- Laufzeit ----------
+
+await test('Laufzeit: kleinste der letzten Messungen, Fehler zählen nicht, ein neuer Peer wird neu gemessen', async () => {
+  const t = await open(async () => SERVERS);
+  const room = t.fake.rooms[0];
+  assert.equal(t.net.latency(), 0, 'ohne Messung nichts');
+  const next = [240, 180, -1, 300, 310, 320, 330, 340];
+  room.rtt = async () => { const ms = next.shift()!; if (ms < 0) throw new Error('weg'); return ms; };
+  room.join({ peerId: 'p' });
+  await tick();
+  assert.equal(t.net.latency(), 240);
+  for (const want of [180, 180, 180]) { await sleep(10_000); assert.equal(t.net.latency(), want); }
+  for (let i = 0; i < 4; i++) await sleep(10_000);
+  assert.equal(t.net.latency(), 300, 'alte Messungen fallen heraus');
+  // Antwortet der Peer nicht mehr, bleibt es beim Stand; eine Antwort nach dem Wechsel zählt nicht mehr
+  let late!: (ms: number) => void;
+  room.rtt = () => new Promise<number>((r) => (late = r));
+  await sleep(10_000);
+  room.leavePeer({ peerId: 'p' });
+  late(5);
+  await tick();
+  assert.equal(t.net.latency(), 0);
+  room.rtt = async () => 90;
+  room.join({ peerId: 'q' });
+  await tick();
+  assert.equal(t.net.latency(), 90);
+  t.net.leave();
+  const count = room.pings.length;
+  await sleep(60_000);
+  assert.equal(room.pings.length, count, 'nach dem Verlassen wird nicht mehr gemessen');
 });
 
 // ---------- Edge Function ----------

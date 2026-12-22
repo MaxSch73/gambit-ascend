@@ -13,6 +13,8 @@ export interface Net {
   onError?: (err: unknown) => void;
   readonly peerCount: number;
   readonly closed: boolean;
+  /** Laufzeit zum aktiven Peer (Hin- und Rückweg) in ms: die kleinste der letzten Messungen; 0 = nichts gemessen. */
+  latency(): number;
   /** Nachricht an alle Peers im Raum, nicht nur an den aktiven (Übernahme durch ein neues Gerät, siehe handover.ts). */
   sendAll(type: string, data: unknown): void;
   /** Nachricht nur an einen Peer (Antwort an den Absender einer `onAny`-Nachricht, z. B. Spielstand mit Schlüssel). */
@@ -33,6 +35,8 @@ export interface Net {
 // Alter Projektname bleibt absichtlich: eine neue ID trennt Räume von älteren Builds.
 const APP_ID = 'schach-2027';
 const ROOM_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
+const PING_EVERY_MS = 10_000;
+const PING_SAMPLES = 5;
 // Ohne eigene Liste fragt trystero auch STUN-Server von Google. Wer hier etwas ändert, ändert auch die Datenschutztexte.
 const P2P = { appId: APP_ID, rtcConfig: { iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] } };
 
@@ -71,6 +75,7 @@ async function p2p(room: string, deps: P2PDeps): Promise<Net> {
       onLeave: () => {},
       get peerCount() { return 0; },
       get closed() { return true; },
+      latency: () => 0,
       sendAll: () => {},
       sendTo: () => {},
       onAny: () => {},
@@ -92,6 +97,22 @@ async function p2p(room: string, deps: P2PDeps): Promise<Net> {
   const handlers = new Map<string, (d: any) => void>();
   const anyHandlers = new Map<string, (d: any, peerId: string) => void>();
   const unsubs: (() => void)[] = [];
+
+  // Laufzeit zum aktiven Peer: beim Wechsel sofort und danach selten messen (trystero ping, ohne eigene Nachricht)
+  let samples: number[] = [];
+  let pinger: ReturnType<typeof setInterval> | undefined;
+  const setActive = (id: string | null) => {
+    activePeer = id;
+    clearInterval(pinger);
+    samples = [];
+    if (!id) return;
+    // Fehler und ausbleibende Antworten ändern nichts
+    const measure = () => void (async () => r.ping(id))().then((ms) => {
+      if (activePeer === id && ms >= 0) samples = [...samples, ms].slice(-PING_SAMPLES);
+    }).catch(() => {});
+    measure();
+    pinger = setInterval(measure, PING_EVERY_MS);
+  };
 
   const ensureAction = (type: string): MessageAction<any> => {
     let a = actions.get(type);
@@ -153,25 +174,26 @@ async function p2p(room: string, deps: P2PDeps): Promise<Net> {
     switchTo(id) {
       if (closed || id === activePeer || !peers.has(id)) return;
       if (activePeer) blocked.add(activePeer);
-      activePeer = id;
+      setActive(id);
       n.onJoin();
     },
     onJoin: () => {},
     onLeave: () => {},
     get peerCount() { return activePeer ? 1 : 0; },
     get closed() { return closed; },
+    latency: () => (samples.length ? Math.min(...samples) : 0),
     others: () => [...peers].filter((p) => p !== activePeer),
     skip() {
       if (closed || !activePeer) return;
       blocked.add(activePeer);
-      activePeer = null;
+      setActive(null);
       queueMicrotask(promote);
     },
     leave() {
       if (closed) return;
       closed = true;
       fallback.stop();
-      activePeer = null;
+      setActive(null);
       handlers.clear();
       anyHandlers.clear();
       actions.clear();
@@ -187,7 +209,7 @@ async function p2p(room: string, deps: P2PDeps): Promise<Net> {
     if (closed || activePeer !== null) return;
     for (const p of peers) {
       if (blocked.has(p)) continue;
-      activePeer = p;
+      setActive(p);
       n.onJoin();
       return;
     }
@@ -209,7 +231,7 @@ async function p2p(room: string, deps: P2PDeps): Promise<Net> {
         peers.delete(peerId);
         blocked.delete(peerId);
         if (peerId !== activePeer) return;
-        activePeer = null;
+        setActive(null);
         n.onLeave();
         promote();
       }),
@@ -309,6 +331,7 @@ function local(room: string): Net {
     onLeave: () => {},
     get peerCount() { return activePeer ? 1 : 0; },
     get closed() { return closed; },
+    latency: () => 0, // derselbe Browser
     others: () => [...peers].filter((p) => p !== activePeer),
     skip() {
       if (closed || !activePeer) return;

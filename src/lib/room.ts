@@ -763,6 +763,8 @@ export function createRoom(o: RoomOpts) {
     close,
     canSend,
     supersede,
+    /** Gemessene Laufzeit zum Gegner (net.ts). */
+    latency: () => net?.latency() ?? 0,
     hostStart,
     begin,
     finishDraft,
