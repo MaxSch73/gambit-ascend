@@ -114,7 +114,7 @@ export type Sfx = 'move' | 'capture' | 'castle' | 'promote' | 'check' | 'evo' | 
 
 /**
  * Pegel je Klang: gleicht das lauteste 50-ms-RMS an (Zug/Rochade etwa −30 dBFS, Schlagen etwas lauter, Fähigkeiten etwa −29).
- * Gemessen mit renderSfx (OfflineAudioContext); vorher lag Schlagen rund 10 dB über einem normalen Zug.
+ * Offline gemessen (OfflineAudioContext); vorher lag Schlagen rund 10 dB über einem normalen Zug.
  */
 const LEVEL: Record<Sfx, number> = { move: 1.43, capture: 0.62, castle: 1.43, promote: 0.87, check: 1.4, evo: 1.35, hero: 0.92, champ: 0.88, end: 0.78 };
 
@@ -181,16 +181,6 @@ function scheduleKind(a: BaseAudioContext, kind: Sfx, t: number) {
       tone(a, t + 0.165, 523.25, 0.085, 0.48, { type: 'sine', attack: 0.016, lpf: 2000 });
       break;
   }
-}
-
-/** Klang offline rendern (Pegelmessung, siehe STAND.md „Klänge“). */
-export async function renderSfx(kind: Sfx, sampleRate = 48000): Promise<Float32Array> {
-  const a = new OfflineAudioContext(1, Math.floor(sampleRate * 1.2), sampleRate);
-  const prev = noise;
-  noise = makeNoise(a);
-  schedule(a, kind, 0);
-  noise = prev;
-  return (await a.startRendering()).getChannelData(0);
 }
 
 export function play(kind: Sfx, delay = 0) {

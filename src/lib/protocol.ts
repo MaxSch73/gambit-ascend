@@ -16,7 +16,7 @@ import {
   type State,
 } from '../core/chess.ts';
 import { isTimeControlId, type TimeControlId } from './clock.ts';
-import { combineMirrorSeed, rollMirrorLoadout, seed960, type GameFormat } from './modes.ts';
+import { combineMirrorSeed, isGameFormat, rollMirrorLoadout, seed960, type GameFormat } from './modes.ts';
 
 export interface PlayerSide {
   name: string;
@@ -379,7 +379,7 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
   const end = raw.end;
   const result = parseResult(end);
   if (!state.result && result) state = { ...state, result };
-  const format: GameFormat | undefined = raw.format === 'mirror' || raw.format === 'draft' || raw.format === 'free' ? raw.format : undefined;
+  const format: GameFormat | undefined = isGameFormat(raw.format) ? raw.format : undefined;
   const tc = isTimeControlId(raw.tc) ? raw.tc : undefined;
   const clock = tc && tc !== 'none' ? parseSavedClock(raw.clock) : undefined;
   return {

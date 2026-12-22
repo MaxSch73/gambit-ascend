@@ -8,11 +8,10 @@
   import { prefs, THEMES, PIECE_SETS, pieceSet, setPieces, setBoard, setLang, toggleMotion, toggleSound, toggleVibrate, toggleFigurines } from './lib/prefs.svelte';
   const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
   import { formatDesc, formatName, glossaryTerms, rulesChampDescText, t, themeName } from './lib/i18n';
-  import type { GameFormat } from './lib/modes';
+  import { FORMATS } from './lib/modes';
 
   let { onclose }: { onclose: () => void } = $props();
   const NONE: Loadout = { evo: null, hero: null, champ: null };
-  const FORMATS: GameFormat[] = ['mirror', 'draft', 'free'];
   const firstMove = CHAMP_FIRST_PLY / 2 + 1;
   const tr = $derived(t(prefs.lang));
   let sheet: HTMLDivElement | undefined = $state();

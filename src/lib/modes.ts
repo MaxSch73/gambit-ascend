@@ -3,7 +3,10 @@
 import { other, sanitizeLoadout, type Color, type Kind, type Loadout } from '../core/chess.ts';
 import { sha256Sync } from './protocol.ts';
 
-export type GameFormat = 'mirror' | 'draft' | 'free';
+export const FORMATS = ['mirror', 'draft', 'free'] as const;
+export type GameFormat = (typeof FORMATS)[number];
+/** Prüft fremde Werte (Netz, Speicher). */
+export const isGameFormat = (x: unknown): x is GameFormat => (FORMATS as readonly unknown[]).includes(x);
 
 /** Farbe des eigenen Sitzes, wenn der Gastgeber `hostColor` spielt (Online-Partie, Abwechselnd wählen online). */
 export const seatColor = (hostColor: Color, isHost: boolean): Color => (isHost ? hostColor : other(hostColor));

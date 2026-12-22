@@ -29,6 +29,8 @@ import {
   botDraftMove,
   rollMirrorLoadout,
   restartPlan,
+  FORMATS,
+  isGameFormat,
   type GameFormat,
   type DraftSlot,
 } from '../src/lib/modes.ts';
@@ -52,8 +54,8 @@ import {
 } from '../src/lib/clock.ts';
 import {
   REPLAY_HASH_PREFIX,
-  decodeReplay,
   encodeReplay,
+  readReplay,
   extractReplayToken,
   formatS27Pgn,
 } from '../src/lib/replay.ts';
@@ -61,12 +63,12 @@ import {
   EMOTES,
   EMOTE_COOLDOWN_MS,
   canSendEmote,
-  emoteCooldownRemaining,
   emoteLabel,
-  getEmote,
   isValidEmoteId,
 } from '../src/lib/emotes.ts';
 
+/** Wie `readReplay`, aber `null` statt des Grundes. */
+const decodeReplay = (input: string) => { const r = readReplay(input); return typeof r === 'string' ? null : r; };
 const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
 
 let count = 0;
@@ -703,7 +705,7 @@ await test('emotes: 8 Schachclub-Reaktionen, strenge ID-Prüfung und 3s-Cooldown
   );
   for (const id of expectedIds) {
     assert.equal(isValidEmoteId(id), true);
-    const e = getEmote(id);
+    const e = EMOTES.find((x) => x.id === id)!;
     assert.ok(e.de.length > 0 && e.en.length > 0 && e.icon.length > 0);
     assert.equal(emoteLabel(id, 'de'), e.de);
     assert.equal(emoteLabel(id, 'en'), e.en);
@@ -715,15 +717,18 @@ await test('emotes: 8 Schachclub-Reaktionen, strenge ID-Prüfung und 3s-Cooldown
 
   // Cooldown-Grenzen (3000 ms)
   assert.equal(canSendEmote(-Infinity, 0), true);
-  assert.equal(emoteCooldownRemaining(-Infinity, 0), 0);
   assert.equal(canSendEmote(10_000, 10_000), false);
   assert.equal(canSendEmote(10_000, 12_999), false);
-  assert.equal(emoteCooldownRemaining(10_000, 12_999), 1);
   assert.equal(canSendEmote(10_000, 13_000), true);
-  assert.equal(emoteCooldownRemaining(10_000, 13_000), 0);
   assert.equal(canSendEmote(10_000, 9_000), false); // Rückwärtssprung blockiert
   assert.equal(canSendEmote(Number.NaN, 20_000), false);
   assert.equal(canSendEmote(10_000, Number.NaN), false);
+});
+
+await test('modes: eine Formatliste, fremde Werte sind kein Format', () => {
+  assert.deepEqual(FORMATS, ['mirror', 'draft', 'free']);
+  assert.ok(FORMATS.every(isGameFormat));
+  for (const bad of ['', 'Mirror', 'constructor', null, undefined, 1, {}]) assert.equal(isGameFormat(bad), false);
 });
 
 await test('modes: restartPlan startet mit denselben Einstellungen neu, Revanche tauscht Farben', () => {
