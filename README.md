@@ -59,4 +59,6 @@ Jeder Push auf `main` baut und veröffentlicht über `.github/workflows/deploy.y
   - „cburnett“ von Colin M. L. Burnett ([Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces)), BSD-3-Clause.
   - „merida“ von Armando Hernandez Marroquin, GPLv2+, SVGs aus [lichess](https://github.com/lichess-org/lila/tree/master/public/piece/merida).
   - „chessnut“ von [Alexis Luengas](https://github.com/LexLuengas/chessnut-pieces), Apache 2.0, SVGs aus [lichess](https://github.com/lichess-org/lila/tree/master/public/piece/chessnut).
-- Schriften: [Source Serif 4](https://github.com/adobe-fonts/source-serif) und [IBM Plex Sans](https://github.com/IBM/plex), beide SIL Open Font License, lokal eingebunden über Fontsource.
+- Schriften (lokal aus `src/assets/fonts/`, alle SIL Open Font License): [Young Serif](https://github.com/noirblancrouge/YoungSerif), [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) und [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono).
+- Eröffnungsnamen aus [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), CC0.
+- Alle Urheber und Lizenztexte, auch die der Bibliotheken: `lizenzen.txt` im Build (`scripts/licenses.ts`), verlinkt im Impressum.
