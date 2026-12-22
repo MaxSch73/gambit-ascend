@@ -416,7 +416,7 @@
       <div class="rush-bar tnum" role="status">
         <span class="rush-time" class:low={rushEnd > 0 && rushLeft <= 20}>{Math.floor(rushLeft / 60)}:{String(rushLeft % 60).padStart(2, '0')}</span>
         <span class="rush-score">{tr.rushScore} <b>{rushScore}</b></span>
-        <span class="rush-lives" aria-label="{rushLives} / {RUSH_LIVES}">
+        <span class="rush-lives" role="img" aria-label="{rushLives} / {RUSH_LIVES}">
           {#each Array(RUSH_LIVES) as _, i}<i class:lost={i >= rushLives}></i>{/each}
         </span>
       </div>

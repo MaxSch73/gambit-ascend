@@ -338,7 +338,7 @@
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if ((t.closest('.board') && t.matches(':focus-visible')) || t.closest('[role="dialog"]')) return;
     }
-    if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFocus(); return; }
+    if (prefs.focusKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); toggleFocus(); return; }
     if (s.history.length === 0) return;
     // wie chess.com: links/rechts ein Zug, oben/unten Anfang/Ende
     if (e.key === 'ArrowLeft') { e.preventDefault(); selectPly(activePly - 1); }
@@ -446,7 +446,7 @@
 
 <div class="game" class:mirror class:focus={prefs.focus}>
   {#if prefs.focus}
-    <button type="button" class="focus-exit" title={tr.focusExitTitle} onclick={toggleFocus}>{tr.focusExit} <kbd>F</kbd></button>
+    <button type="button" class="focus-exit" title={prefs.focusKey ? tr.focusExitTitle : tr.focusExit} onclick={toggleFocus}>{tr.focusExit}{#if prefs.focusKey} <kbd>F</kbd>{/if}</button>
   {/if}
   <div class="a-opp" class:has-news={shortPhone.current && !!(used || due)}>
     <PlayerStrip

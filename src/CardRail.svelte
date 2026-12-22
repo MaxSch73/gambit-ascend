@@ -127,8 +127,9 @@
         aria-label="{cards.map((x) => `${x.name}, ${x.label}, ${x.short}`).join('; ')}. {tr.cardsOfAria}"
         onclick={() => (open = true)}
       >
+        <!-- Kurzstatus als Pseudo-Inhalt: als sichtbarer Text müsste der Name ihn an einem Stück wiederholen -->
         {#each cards as card (card.slot)}
-          <span class="ir {card.slot}" class:on={card.on}><Icon name={card.icon} /><span class="tnum">{card.short}</span></span>
+          <span class="ir {card.slot}" class:on={card.on}><Icon name={card.icon} /><span class="tnum" data-c={card.short}></span></span>
         {/each}
       </button>
     {/if}
@@ -136,16 +137,16 @@
       {#each cards as card (card.slot)}
         <button
           type="button" class="chip {card.slot}" class:on={card.on} aria-haspopup="dialog"
-          aria-label="{card.name}, {card.label}, {card.short}. {tr.cardsOfAria}"
           onclick={() => (open = true)}
           onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
           onfocus={() => spot(card)} onblur={() => spot(null)}
         >
-          <span class="cn"><Icon name={card.icon} /><span class="cnt">{card.name}</span></span>
+          <span class="cn"><Icon name={card.icon} /><span class="cnt">{card.name}</span><span class="sr">, {card.label}, </span></span>
           <span class="cs tnum">
             {#if card.seg}<span class="seg" aria-hidden="true">{#each { length: card.seg.of } as _, i}<i class:f={i < card.seg.n}></i>{/each}</span>{/if}
-            <span class="pt" class:pulse={pulse && card.slot !== 'evo' && canUse(card)}>{card.on ? '●' : '○'}</span> <span class="sh">{card.short}</span><span class="ti">{card.tiny ?? card.short}</span>
+            <span class="pt" aria-hidden="true" class:pulse={pulse && card.slot !== 'evo' && canUse(card)}>{card.on ? '●' : '○'}</span> <span class="sh">{card.short}</span><span class="ti">{card.tiny ?? card.short}</span>
           </span>
+          <span class="sr">. {tr.cardsOfAria}</span>
         </button>
       {/each}
     </div>
@@ -248,6 +249,8 @@
   .seg { display: inline-flex; gap: 2px; }
   .seg i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
   .seg i.f { background: currentColor; }
+  /* Nur für den Namen des Chips. Links oben und gestaucht, damit der unsichtbare Text nicht über den Chip hinausreicht */
+  .chip .sr { left: 0; top: 0; scale: .02; transform-origin: 0 0; }
   .use { justify-self: start; min-height: 44px; padding: 0 16px; border-radius: var(--r-m); border: 2px solid var(--c, var(--line)); background: transparent; color: var(--ink); font: 600 var(--fs-14)/1 var(--ui); cursor: pointer; }
   .card.hero .use { --c: var(--hero); } .card.champ .use { --c: var(--champ); }
   .use:hover { background: var(--panel-2); }
@@ -263,6 +266,7 @@
       font: 600 var(--fs-12)/1 var(--ui); white-space: nowrap;
     }
     .ir { display: inline-flex; align-items: center; gap: 4px; }
+    .ir .tnum::after { content: attr(data-c); }
     .ir :global(svg) { width: 12px; height: 12px; flex: none; }
     .ir.evo :global(svg) { color: var(--evo-hi); } .ir.hero :global(svg) { color: var(--hero-hi); } .ir.champ :global(svg) { color: var(--champ-hi); }
     .ir.on.evo { color: var(--evo-hi); } .ir.on.hero { color: var(--hero-hi); } .ir.on.champ { color: var(--champ-hi); }

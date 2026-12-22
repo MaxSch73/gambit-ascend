@@ -29,6 +29,6 @@
   .gist { display: block; font-weight: 600; }
   .rule { display: block; margin-top: 2px; opacity: .85; }
   details { margin-top: 2px; }
-  summary { cursor: pointer; opacity: .75; font-size: .9em; width: fit-content; }
+  summary { cursor: pointer; font-size: .9em; width: fit-content; }
   summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 </style>

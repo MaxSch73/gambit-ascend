@@ -38,6 +38,7 @@
   const loadRulesDrawer = () => import('./RulesDrawer.svelte');
   const loadAccountPanel = () => import('./AccountPanel.svelte');
   const tr = $derived(t(prefs.lang));
+  let mainEl = $state<HTMLElement>();
   const preload = () => [loadPlay, loadLearn, loadPick, loadHandoff, loadDraft, loadLobby, loadRulesDrawer].forEach((l) => l().catch(() => {}));
   if (typeof requestIdleCallback === 'function') requestIdleCallback(preload, { timeout: 4000 }); else setTimeout(preload, 2000);
 
@@ -267,9 +268,12 @@
   <p class="lazy-err" role="alert">{tr.loadFailed} <button type="button" onclick={() => location.reload()}>{tr.updateReload}</button></p>
 {/snippet}
 
+<!-- Erster Tab-Stopp: an der Kopfzeile vorbei. Kein echter Sprung, denn die Adresse gehört dem Hash-Router. -->
+<a class="skip" href="#main" onclick={(e) => { e.preventDefault(); mainEl?.focus(); }}>{tr.skipToContent}</a>
+
 <Header />
 
-<main class:play={app.screen === 'game' || app.screen === 'replay'} class:tabs={!isBusyScreen(app.screen)}>
+<main id="main" tabindex="-1" bind:this={mainEl} class:play={app.screen === 'game' || app.screen === 'replay'} class:tabs={!isBusyScreen(app.screen)}>
   {#if app.handoverError}
     <p class="lazy-err" role="alert">{tr[app.handoverError]} <button type="button" onclick={() => (app.handoverError = null)}>{tr.handoverClose}</button></p>
   {/if}
@@ -338,6 +342,12 @@
 <style>
   main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 40px; }
   main.play { max-width: none; padding: 0; }
+  main:focus { outline: none; }
+  .skip {
+    position: absolute; left: 8px; top: 8px; z-index: 40; padding: 12px 18px; border-radius: var(--r-pill);
+    background: var(--evo); color: var(--on-evo); font-weight: 700; text-decoration: none;
+  }
+  .skip:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; white-space: nowrap; }
   .lazy-err { text-align: center; color: var(--muted); }
   .lazy-err button { margin-left: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
   @media (max-width: 720px) {

@@ -38,6 +38,8 @@ export const prefs = $state({
   cardText: readText('s27:cardText', 'on') !== 'off',
   /** Fokus-Modus: in der Partie nur Brett, Spielerleisten, Karten-Chips und Zugliste. */
   focus: readText('s27:focus', 'off') === 'on',
+  /** Taste „F“ schaltet den Fokus-Modus um (abschaltbar: eine Einzeltaste ohne Zusatztaste, WCAG 2.1.4). */
+  focusKey: readText('s27:focusKey', 'on') !== 'off',
   pieces: (PIECE_SETS.some((p) => p.id === storedPieces) ? storedPieces : 'merida') as PieceSet,
 });
 
@@ -50,4 +52,5 @@ export function toggleVibrate() { prefs.vibrate = !prefs.vibrate; writeText('s27
 export function toggleFigurines() { prefs.figurines = !prefs.figurines; writeText('s27:figurines', prefs.figurines ? 'on' : 'off'); }
 export function toggleCardText() { prefs.cardText = !prefs.cardText; writeText('s27:cardText', prefs.cardText ? 'on' : 'off'); }
 export function toggleFocus() { prefs.focus = !prefs.focus; writeText('s27:focus', prefs.focus ? 'on' : 'off'); }
+export function toggleFocusKey() { prefs.focusKey = !prefs.focusKey; writeText('s27:focusKey', prefs.focusKey ? 'on' : 'off'); }
 export function setLang(l: Lang) { prefs.lang = l; writeText('s27:lang', l); }
