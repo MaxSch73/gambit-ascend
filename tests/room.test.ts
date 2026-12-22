@@ -688,6 +688,9 @@ await test('Gewertet, P2P fällt in einer Richtung aus: die Züge kommen über d
   for (const ch of channels.values()) for (const p of ch) p.onmessage?.({ data: held[1] }); // der verspätete Zug kommt doch noch
   await pause(200);
   assert.equal(moves(B), 3);
+  await A.room.deliver(MATCH, { status: 'active', ply: 4, records: [{ ply: 3, kind: 'act', by: 'b', action: mv('b8c6'), sig: 'gefälscht' }] });
+  await pause(200);
+  assert.equal(moves(A), 3, 'Nachgeliefertes ohne gültige Signatur zählt nicht');
   assert.deepEqual(A.v.game!.s, B.v.game!.s);
   A.room.close(); B.room.close();
 });
