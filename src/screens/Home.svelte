@@ -263,7 +263,8 @@
   .links :is(a, .link) { all: unset; cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; font-size: var(--fs-14); color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
   .links :is(a, .link):hover { color: var(--ink); }
   .links :is(a, .link):focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; border-radius: var(--r-s); }
-  .opt { max-width: 760px; margin: 10px auto 0; text-align: left; }
+  .opt { width: 100%; max-width: 520px; margin: 10px auto 18px; text-align: left; }
+  .opt .mini { width: 100%; }
   .problem { display: grid; justify-items: start; gap: 8px; padding: 12px 16px; margin-bottom: 18px; border-radius: var(--r-m); background: var(--panel); border: 1px solid var(--line); }
   .problem p { margin: 0; }
   .again { margin: 0 0 18px; text-align: left; }
@@ -311,10 +312,14 @@
   .legal { margin: 30px 0 0; font-size: var(--fs-13); color: var(--muted); text-align: center; }
   .legal a { color: inherit; display: inline-block; padding: 6px 4px; margin-left: 2px; }
   @media (pointer: coarse) { .legal a { padding: 12px 4px; } }
-  /* Einspaltig: Weiterspielen mit Luft unter den Spielarten */
-  @media (max-width: 899px) { .after { margin-top: 36px; } }
+  /* Einspaltig: alle Blöcke in derselben Spalte, Weiterspielen mit Luft unter den Spielarten */
+  @media (max-width: 899px) {
+    .start, .after { width: 100%; max-width: 520px; margin-inline: auto; }
+    .after { margin-top: 36px; }
+  }
   @media (min-width: 900px) {
     .home.two { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
+    .home.two > .opt { max-width: none; }
     .home.two > .start { grid-column: 1; }
     .home.two > .after { grid-column: 2; padding-top: 4px; }
   }
@@ -325,12 +330,11 @@
     .style { font-size: var(--fs-13); }
     .scale { margin-bottom: 10px; }
     .startrow { flex-direction: column; gap: 10px; }
-    .time { width: 100%; max-width: 340px; flex-direction: column; align-items: stretch; gap: 4px; }
+    .time { width: 100%; flex-direction: column; align-items: stretch; gap: 4px; }
     .time div { gap: 4px; justify-content: space-between; }
     .time button { padding: 0 9px; flex: 1; }
-    .startrow :is(.btn, .more) { width: 100%; max-width: 340px; }
+    .startrow :is(.btn, .more) { width: 100%; }
     .startrow .btn { padding: 13px 40px; }
-    .loadout, .alt { max-width: 340px; }
     .loadout { margin-bottom: 14px; }
     .slots { gap: 6px; }
     .slot { min-height: 56px; }

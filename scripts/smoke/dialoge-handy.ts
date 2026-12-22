@@ -32,6 +32,7 @@ await section('Reaktionen, Ergebnis und Zugliste auf kleinen Handys', async () =
   await host.waitForURL(/#room=/);
   const guest = watch(await ctx.newPage(), 'dialoge-gast');
   await guest.goto(await host.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue());
+  await host.getByRole('button', { name: 'Weitere Optionen' }).click();
   await host.getByRole('radio', { name: 'Weiß' }).click();
   await host.getByRole('button', { name: 'Partie starten' }).click();
   await square(host, 'e2').waitFor();

@@ -36,6 +36,10 @@ const all = learnProgress(PUZZLES.map((p) => p.id), BASICS_TASKS.map((p) => p.id
 assert.equal(all.next, null);
 assert.equal(all.campaign.done, CHAPTERS.length, 'Kampagne wird gedeckelt');
 
+// Wer die Kampagne gewonnen hat, ist kein Anfänger mehr: kein Grundkurs-Vorschlag
+assert.notEqual(learnProgress([], [], CHAPTERS.length).next, 'basics');
+assert.equal(learnProgress([], [], CHAPTERS.length - 1).next, fresh.next);
+
 const tut = learnProgress(TUTORIAL_PUZZLES.map((p) => p.id), BASICS_TASKS.map((p) => p.id), 0);
 assert.equal(tut.tutorial.done, tut.tutorial.total);
 assert.equal(tut.next, 'campaign');

@@ -32,6 +32,7 @@ await section('Gastlobby für Neue', async () => {
   // Spiegelpartie: die Karten stehen erst beim Start fest
   await host.getByRole('radio', { name: 'Spiegelpartie' }).click();
   await lobbyCards.first().waitFor({ state: 'detached' });
+  await host.getByRole('button', { name: 'Weitere Optionen' }).click();
   await host.getByRole('radio', { name: 'Weiß' }).click();
   const start = host.getByRole('button', { name: 'Partie starten' });
   await start.click();
