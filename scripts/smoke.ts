@@ -2,8 +2,9 @@
 // Aufruf nach `npm run build`: `npm run smoke` (anderer Build-Ordner: `npm run smoke -- .claude/dist-x`).
 // Nutzt das installierte Chrome (auf GitHub-Runnern vorhanden), lädt also keinen Browser herunter.
 import assert from 'node:assert/strict';
-import { chromium, type Page } from 'playwright';
+import { chromium, type BrowserContextOptions, type Page } from 'playwright';
 import { preview } from 'vite';
+import type { AddressInfo } from 'node:net';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { legalActions, sameAction, sqName } from '../src/core/chess.ts';
 import { buildPuzzleState } from '../src/lib/puzzles.ts';
@@ -11,12 +12,49 @@ import { dailyPuzzle } from '../src/lib/rushPuzzles.ts';
 import { smokeUpdate } from './smoke-update.ts';
 
 const outDir = process.argv[2] ?? 'dist';
-const server = await preview({ build: { outDir }, preview: { port: 4299, strictPort: true, open: false }, logLevel: 'warn' });
-const base = 'http://localhost:4299/';
+// Freier Port: Läufe in mehreren Worktrees dürfen gleichzeitig stattfinden
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0, strictPort: true, open: false }, logLevel: 'warn' });
+const base = `http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}/`;
 const browser = await chromium.launch({ channel: 'chrome' });
 const errors: string[] = [];
+
+// Karten und Bot-Züge sind festgelegt, jeder Lauf spielt also dieselben Partien; die App bleibt dafür unverändert.
+// Seite: Math.random mit festem Startwert, das Kartenlos (makeNonce) konstant. Online-Tabs brauchen echte Zufallswerte, sonst gleichen sich ihre Kennungen.
+// Bot-Worker: dasselbe Math.random, und performance.now zählt nur die Aufrufe, damit das Zeitbudget der Suche nicht von der Rechnerlast abhängt.
+const PIN_RANDOM = `{ let a = 1; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }\n`;
+const PIN_PAGE = PIN_RANDOM + `if (!location.search.includes('net=local')) crypto.getRandomValues = (x) => { new Uint8Array(x.buffer, x.byteOffset, x.byteLength).fill(7); return x; };`;
+const PIN_WORKER = PIN_RANDOM + `{ let calls = 0; performance.now = () => ++calls; }\n`;
+let pinnedWorkers = 0;
+async function newContext(opts: BrowserContextOptions) {
+  const ctx = await browser.newContext(opts);
+  ctx.setDefaultTimeout(15_000); // unter der Abschnittsgrenze, damit die Meldung die Ursache nennt
+  await ctx.addInitScript(PIN_PAGE);
+  await ctx.route('**/assets/botWorker-*.js', async (route) => {
+    const response = await route.fetch();
+    pinnedWorkers++;
+    await route.fulfill({ response, body: PIN_WORKER + await response.text() });
+  });
+  return ctx;
+}
+
+// Jeder Abschnitt endet spätestens nach SECTION_MS mit seinem Namen und der Ursache, auch wenn etwas hängt
+const SECTION_MS = 60_000;
+async function section(name: string, run: () => Promise<void>) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const started = Date.now();
+  try {
+    await Promise.race([run(), new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`nach ${SECTION_MS / 1000} s nicht fertig`)), SECTION_MS);
+    })]);
+  } catch (e) {
+    const seen = errors.length ? `\nFehler in der Seite: ${errors.join('; ')}` : '';
+    throw new Error(`Abschnitt „${name}“ fehlgeschlagen nach ${Math.round((Date.now() - started) / 1000)} s: ${(e as Error).message}${seen}`, { cause: e });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 // Gäste mit leerem Speicher sehen die schlanke Startseite (Einführung); alle anderen Abläufe starten als Wiederkehrende („Ich kenne das Spiel schon“).
-const known = (opts: Parameters<typeof browser.newContext>[0]) => browser.newContext({
+const known = (opts: BrowserContextOptions) => newContext({
   ...opts, storageState: { cookies: [], origins: [{ origin: base.slice(0, -1), localStorage: [{ name: 's27:onboarding', value: '{"v":1,"skipped":true}' }] }] },
 });
 
@@ -30,6 +68,10 @@ const square = (page: Page, name: string) => page.locator(`.board [aria-label^="
 const boardText = (page: Page) =>
   page.locator('.board [aria-label]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')).join('|'));
 
+// Auftrittsanimationen abwarten (endlose Animationen zählen nicht, sie enden nie)
+const settled = (page: Page) => page.waitForFunction(() => document.getAnimations()
+  .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity));
+
 async function move(page: Page, from: string, to: string) {
   await square(page, from).click();
   await square(page, to).click();
@@ -37,7 +79,7 @@ async function move(page: Page, from: string, to: string) {
 
 try {
   // Bot-Partie: e2-e4, danach muss der Bot antworten (Brett ändert sich ein zweites Mal)
-  {
+  await section('Bot-Partie, Gesicherte Partie, Layout, Partie-Sheet', async () => {
     const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
     const page = watch(await ctx.newPage(), 'bot');
     await page.goto(base);
@@ -54,6 +96,7 @@ try {
     const afterMine = await boardText(page);
     assert.notEqual(afterMine, before, 'eigener Zug kam nicht aufs Brett');
     await page.waitForFunction((prev) => [...document.querySelectorAll('.board [aria-label]')].map((e) => e.getAttribute('aria-label')).join('|') !== prev, afterMine, { timeout: 15_000 });
+    assert.ok(pinnedWorkers > 0, 'Bot-Worker nicht abgefangen, Bot-Züge wären zufällig');
     console.log('ok Bot-Partie: Zug und Antwort, Auswahl und Zielfeld werden gemeldet');
 
     // Gesicherte Partie: neu laden, kein Sprung in die Partie, „Partie fortsetzen“ bringt dasselbe Brett zurück
@@ -115,16 +158,16 @@ try {
     await page.getByRole('button', { name: /^Partie fortsetzen/ }).waitFor();
     console.log('ok Partie-Sheet: Aufgeben und Verlassen mit Bestätigung, Escape, Fokus');
     await ctx.close();
-  }
+  });
 
   // Handy 375x812: Bot, Bedenkzeit und Start ohne Scrollen sichtbar (nicht von Tab-Leiste verdeckt), Bot-Partie startet von dort
-  {
+  await section('Handy-Startseite', async () => {
     const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
     const page = watch(await ctx.newPage(), 'mobile-home');
     await page.goto(base);
     const start = page.getByRole('button', { name: 'Partie starten' });
     await start.waitFor();
-    await page.waitForTimeout(1200); // Auftrittsanimation
+    await settled(page);
     for (const [what, loc] of [
       ['Bot-Wahl', page.getByRole('radio', { name: /Kasimir/ })],
       ['Bedenkzeit', page.getByRole('radio', { name: '10+0' })],
@@ -141,12 +184,12 @@ try {
     await square(page, 'e2').waitFor();
     console.log('ok Handy-Startseite: Bot, Zeit, Start ohne Scrollen, Partie startet');
     await ctx.close();
-  }
+  });
 
   // Einführung: leerer Speicher zeigt die schlanke Startseite; „Erste Partie“ startet gegen Pip ohne Uhr mit Veteran, Seher, Monarch;
   // nach Abbruch und Neuladen gilt man als wiederkehrend (volle Startseite ohne Level-Frage); „Ich kenne das Spiel schon“ zeigt die volle Startseite
-  {
-    const fresh = () => browser.newContext({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 1920, height: 1080 } });
+  const fresh = () => newContext({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 1920, height: 1080 } });
+  await section('Einführung: erste Partie mit Karten-Hinweis', async () => {
     const ctx = await fresh();
     const page = watch(await ctx.newPage(), 'einführung');
     await page.goto(base);
@@ -162,27 +205,37 @@ try {
     for (const name of ['Veteran', 'Seher', 'Monarch']) assert.ok(cards.includes(name), `Karte ${name} fehlt: ${cards}`);
     assert.ok(((await page.locator('.a-opp').textContent()) ?? '').includes('Pip'), 'Gegner ist nicht Pip');
     assert.equal(await page.locator('.clock, [class*="clock"]').count(), 0, 'Uhr trotz „ohne Uhr“');
-    // Hinweis: sobald eine Karte einsetzbar ist (Pips Antworten sind zufällig, welche zuerst), erscheint der Kasten in der Kartenspalte;
+    // Hinweis: sobald eine Karte einsetzbar ist, erscheint der Kasten in der Kartenspalte;
     // nach dem Einsatz von Held oder Champion verschwindet er für immer (Evolution hat keinen Knopf, dort genügt das Erscheinen)
     const hinted = page.locator('.rail .card.hinted');
+    const deploy = hinted.getByRole('button', { name: 'Einsetzen' });
+    // Einmal erschienen, bleibt der Hinweis stehen, auch wenn die Karte danach kein Ziel mehr hat (Pip schlägt etwa den Läufer, der den Seher
+    // einsetzbar machte, „Einsetzen“ ist dann gesperrt). Darum weiterziehen, bis „Einsetzen“ greift; die Evolution hat keinen Knopf.
+    const cardDeployable = async () => (await hinted.count()) > 0 && ((await deploy.count()) === 0 || (await deploy.isEnabled()));
     // Läufer früh raus (Seher wird dann einsetzbar), ab Halbzug 16 ist spätestens der Monarch bereit. Ein Zug kann scheitern (Pip steht im Weg
     // oder hat die Figur geschlagen) und kostet dann keinen Halbzug; darum Turmzüge als Füller, bis eine Karte bereit ist.
-    // Vor jedem Zug auf Pips Antwort warten statt fester Pause (CI ist langsamer).
+    // Vor jedem Zug auf Pips Antwort warten statt fester Pause (CI ist langsamer). Nicht auf .board.can: das gilt auch in Pips Zug (Vorziehen).
+    const myTurn = page.locator('p.status', { hasText: 'Du bist am Zug' });
     const tries = [['e2', 'e4'], ['f1', 'c4'], ['d2', 'd4'], ['g1', 'f3'], ['b1', 'c3'], ['c1', 'e3'], ['a2', 'a3'], ['h2', 'h3'], ['b2', 'b3'], ['g2', 'g3'], ['c2', 'c3'], ['f2', 'f3'],
       ...Array.from({ length: 8 }, () => [['a1', 'b1'], ['h1', 'g1'], ['b1', 'a1'], ['g1', 'h1']]).flat()];
+    // Gewartet wird auf den eigenen Zug oder das Partieende: bleibt Pips Antwort aus oder geht die Testpartie verloren, scheitert es hier mit Ursache
+    const over = page.getByRole('dialog', { name: 'Partieergebnis' });
+    const awaitTurn = async () => {
+      await myTurn.or(over).first().waitFor();
+      assert.equal(await over.count(), 0, 'Testpartie gegen Pip endet, bevor eine Karte bereit ist');
+    };
     for (const [from, to] of tries) {
-      await page.locator('.board.can').waitFor({ timeout: 15000 }).catch(() => {});
-      if (await hinted.count()) break;
+      await awaitTurn();
+      if (await cardDeployable()) break;
       await page.keyboard.press('Escape'); // Auswahl aus einem gescheiterten Zug löschen
       await move(page, from, to);
-      await page.waitForTimeout(300);
     }
-    await page.locator('.board.can').waitFor({ timeout: 15000 }).catch(() => {});
+    await awaitTurn();
     await hinted.waitFor({ timeout: 5000 });
     const slot = /\b(hero|champ)\b/.exec((await hinted.getAttribute('class')) ?? '')?.[1];
     if (slot) {
-      await page.locator('.board.can').waitFor({ timeout: 15000 }); // erst am Zug einsetzen, sonst greift der Knopf nicht
-      await hinted.getByRole('button', { name: 'Einsetzen' }).click();
+      await myTurn.waitFor({ timeout: 15000 }); // erst am Zug einsetzen, sonst greift der Knopf nicht
+      await deploy.click();
       await page.locator('.board [aria-label$="Zug möglich"]').first().click({ timeout: 10000 });
       await page.waitForFunction(() => document.querySelectorAll('.rail .card.hinted').length === 0);
       assert.ok(((await page.evaluate(() => localStorage.getItem('s27:hints'))) ?? '').includes(slot), 'eingesetzte Karte nicht als gesehen gemerkt');
@@ -193,7 +246,9 @@ try {
     assert.equal(await page.getByRole('group', { name: 'Wie gut kennst du Schach?' }).count(), 0, 'Level-Frage nach der ersten Partie');
     assert.equal(await page.getByRole('region', { name: 'Einführung' }).count(), 0, 'Vier-Schritte-Kasten nach der ersten Partie');
     await ctx.close();
+  });
 
+  await section('Einführung: „Ich kenne das Spiel schon“', async () => {
     const ctx2 = await fresh();
     const p2 = watch(await ctx2.newPage(), 'einführung-kenne');
     await p2.goto(base);
@@ -202,6 +257,9 @@ try {
     await p2.reload();
     await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
     await ctx2.close();
+  });
+
+  await section('Einführung: Bildschirm nach der ersten Partie', async () => {
     // Bildschirm nach der ersten Partie: erscheint nur einmal; „Kampagne, Kapitel 1“ startet Kapitel 1, die zweite Partie endet wie bisher
     const ctx3 = await fresh();
     const p3 = watch(await ctx3.newPage(), 'einführung-ende');
@@ -228,16 +286,16 @@ try {
     assert.equal(await p3.getByText('Das war deine erste Partie.').count(), 0, 'Bildschirm nach der ersten Partie erscheint erneut');
     await ctx3.close();
     console.log('ok Einführung: schlanke Startseite, Erste Partie gegen Pip, danach und nach „kenne ich schon“ die volle Startseite');
-  }
+  });
 
   // Kleinstes Handy 360x640: Startknopf ohne Scrollen sichtbar, kein horizontaler Überlauf, keine „Elo“-Beschriftung bei Bots
-  {
+  await section('Kleinstes Handy', async () => {
     const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
     const page = watch(await ctx.newPage(), 'small-home');
     await page.goto(base);
     const start = page.getByRole('button', { name: 'Partie starten' });
     await start.waitFor();
-    await page.waitForTimeout(1200); // Auftrittsanimation
+    await settled(page);
     const box = await start.boundingBox();
     assert.ok(box && box.y >= 0 && box.y + box.height <= 640, 'Startknopf bei 360x640 nicht sichtbar');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'horizontaler Überlauf bei 360x640');
@@ -268,10 +326,10 @@ try {
     await page.getByRole('dialog').waitFor();
     console.log('ok Partie bei 360 px: Brett randlos, Fähigkeiten-Leiste sichtbar, Gegnerkarten als Icon-Zeile');
     await ctx.close();
-  }
+  });
 
   // Online in zwei Tabs: Gastgeber öffnet Raum, Gast tritt per Link bei, Weiß zieht, Schwarz sieht den Zug
-  {
+  await section('Online-Partie und Zuschauer', async () => {
     const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
     const host = watch(await ctx.newPage(), 'host');
     await host.goto(base + '?net=local#online'); // Online-Zwischenseite (auf der Startseite nur mobil und im Spielen-Menü verlinkt)
@@ -309,10 +367,10 @@ try {
     assert.equal(await boardText(watcher), before, 'Zuschauer darf nicht ziehen');
     console.log('ok Zuschauer: sieht Züge, kann nicht ziehen, Spieler sehen die Zahl');
     await ctx.close();
-  }
+  });
 
   // Übergabe-Link: Partie in Tab A (Weiß) gegen Tab B, Übergabe von A nach Tab C, Zug von C kommt bei B an, A schweigt
-  {
+  await section('Übergabe-Link', async () => {
     const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
     const a = watch(await ctx.newPage(), 'ho-a');
     await a.goto(base + '?net=local#online');
@@ -363,10 +421,10 @@ try {
     await bad.getByRole('alert').filter({ hasText: 'Übergabe-Link ist ungültig' }).waitFor({ timeout: 10_000 });
     console.log('ok Übergabe-Link: manipulierter Link wird abgewiesen');
     await ctx.close();
-  }
+  });
 
   // Grundkurs: Lernen-Seite verlinkt ihn, erste Aufgabe lösen (e2-e4), Fortschritt wird gespeichert
-  {
+  await section('Grundkurs, Kartenkurs, Kampagne', async () => {
     const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
     const page = watch(await ctx.newPage(), 'basics');
     await page.goto(base + '#learn');
@@ -420,12 +478,22 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem('s27:campaign')), '8', 'Kampagnenstand bleibt erhalten');
     console.log('ok Kampagne: Abschluss statt Partie, Nochmal von vorn zeigt die Kapitel');
     await ctx.close();
-  }
+  });
 
   // Falscher Zug: Feld blinkt rot; Grundkurs nennt den Grund, Tägliches Rätsel den allgemeinen Satz, Rush nur das Aufblinken
-  {
-    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block' });
+  await section('Falscher Zug', async () => {
+    const ctx = await newContext({ locale: 'de-DE', serviceWorkers: 'block' });
+    // Der rote Rand steht nur kurz (700 ms, in Rush nur bis zum nächsten Rätsel); ein Beobachter in der Seite merkt ihn sich, damit eine langsame CI ihn nicht verpasst
+    await ctx.addInitScript(() => {
+      new MutationObserver(() => { if (document.querySelector('.sq.flash')) (window as unknown as { flashSeen: boolean }).flashSeen = true; })
+        .observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    });
     const page = watch(await ctx.newPage(), 'wrong');
+    const flashSeen = (timeout: number) => page.waitForFunction(() => (window as unknown as { flashSeen?: boolean }).flashSeen === true, null, { timeout });
+    const resetFlash = async () => {
+      await page.locator('.sq.flash').waitFor({ state: 'detached' }); // ein noch stehender Rand vom letzten Teil setzte den Merker sonst gleich wieder
+      await page.evaluate(() => { (window as unknown as { flashSeen?: boolean }).flashSeen = false; });
+    };
     await page.goto(base);
     const kingId = 'basics-pieces-king';
     await page.evaluate((v) => localStorage.setItem('s27:basics', v), JSON.stringify(BASICS_TASKS.filter((t) => t.id !== kingId).map((t) => t.id)));
@@ -433,7 +501,7 @@ try {
     await page.reload();
     await move(page, 'e4', 'd4');
     await page.waitForFunction(() => document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.target?.classList.contains('pc')), null, { timeout: 2000 });
-    await page.locator('.sq.flash').waitFor({ timeout: 2000 });
+    await flashSeen(2000);
     await page.locator('.fb.wrong').filter({ hasText: 'd4' }).waitFor();
     console.log('ok Grundkurs: König d4 statt d5 blinkt rot und nennt den Grund');
 
@@ -442,32 +510,35 @@ try {
     const bad = legalActions(st).find((a) => a.t === 'move' && !daily.steps[0].accept.some((ok) => sameAction(ok, a)));
     assert.ok(bad && bad.t === 'move');
     await page.goto(base + '#puzzles/daily');
+    await resetFlash();
     await move(page, sqName(bad.from), sqName(bad.to));
-    await page.locator('.sq.flash').waitFor({ timeout: 2000 });
+    await flashSeen(2000);
     await page.locator('.fb.wrong').filter({ hasText: 'zurückgenommen' }).waitFor();
     console.log('ok Tägliches Rätsel: falscher Zug blinkt rot, allgemeiner Satz');
 
     await page.goto(base + '#puzzles/rush');
     await page.getByRole('button', { name: 'Start' }).click();
+    await resetFlash();
     let flashed = false;
     for (let i = 0; i < 24 && !flashed; i++) {
       await page.locator('.board.can .sq.own').first().waitFor(); // erst wenn das Brett Züge annimmt (Gegenzug/Animation vorbei)
       const owns = page.locator('.board .sq.own');
       await owns.nth(i % (await owns.count())).click(); // reihum andere Figuren, falls eine keinen Zug hat
+      await page.locator('.board [aria-pressed="true"]').waitFor({ timeout: 2000 }).catch(() => {}); // Ziele erst zählen, wenn die Auswahl angekommen ist
       const tgt = page.locator('.board .sq.move, .board .sq.cap').last(); // letzter Zielzug: seltener die Lösung als der erste
       if (await tgt.count()) await tgt.click();
-      flashed = await page.locator('.sq.flash').waitFor({ timeout: 700 }).then(() => true, () => false);
+      flashed = await flashSeen(700).then(() => true, () => false);
       if (!flashed) await page.keyboard.press('Escape');
     }
     assert.ok(flashed, 'Rush: kein Aufblinken');
     assert.equal(await page.locator('.fb.wrong').count(), 0, 'Rush: kein Erklärkasten');
     console.log('ok Rush: falscher Zug blinkt rot, kein Erklärkasten');
     await ctx.close();
-  }
+  });
 
   // Kopfmenü: genau Spielen, Lernen, Rangliste; Lernen führt zu allen fünf Übungen, alte Rätsel-Routen bleiben gültig
-  {
-    const ctx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
+  await section('Kopfmenü und Tab-Leiste', async () => {
+    const ctx = await newContext({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
     const page = watch(await ctx.newPage(), 'nav');
     await page.goto(base);
     const nav = page.locator('header.top nav.grps');
@@ -510,10 +581,10 @@ try {
     assert.equal(await page.locator('.tabs .menu a').count(), 5, 'Tab-Leiste: Lernen-Menü');
     console.log('ok Tab-Leiste: Spielen, Lernen, Mehr');
     await ctx.close();
-  }
+  });
 
   // Desktop-Kopfzeile: wenige Elemente, Einstellungen mit Kacheln (Pfeiltasten), Regeln-Drawer unter der Kopfzeile
-  {
+  await section('Desktop-Kopfzeile', async () => {
     const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
     const page = watch(await ctx.newPage(), 'header');
     await page.goto(base);
@@ -535,6 +606,8 @@ try {
     assert.equal(await board.isVisible(), true, 'Menü schließt nach der Wahl');
     await page.keyboard.press('Escape');
     await page.goto(base + '#learn');
+    // Nach dem Seitenwechsel holt App.svelte den Fokus (bis 2 s) auf die neue h1; früher geöffnet, verlöre der Drawer ihn, und Escape ginge ins Leere
+    await page.waitForFunction(() => document.activeElement?.matches('main h1'), null, { timeout: 2500 }).catch(() => {});
     await page.getByRole('button', { name: /^Regeln/ }).first().click();
     const sheet = page.getByRole('dialog', { name: 'Regeln' });
     await sheet.waitFor();
@@ -546,10 +619,10 @@ try {
     assert.equal(await head.evaluate((el) => (el as HTMLElement).inert), false, 'Kopfzeile bleibt inert');
     console.log('ok Kopfzeile: wenige Elemente, Kacheln per Pfeiltasten, Regeln-Drawer unter der Kopfzeile');
     await ctx.close();
-  }
+  });
 
   // Reduzierte Bewegung (System-Einstellung und Klasse no-motion): auf der Startseite und in einer Partie läuft keine Animation und kein Übergang länger als 1 ms
-  for (const mode of ['system', 'no-motion'] as const) {
+  for (const mode of ['system', 'no-motion'] as const) await section('Reduzierte Bewegung (' + mode + ')', async () => {
     const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', reducedMotion: mode === 'system' ? 'reduce' : 'no-preference' });
     const page = watch(await ctx.newPage(), 'motion-' + mode);
     if (mode === 'no-motion') await page.addInitScript(() => localStorage.setItem('s27:motion', 'off')); // Einstellung „ohne Animationen“
@@ -568,11 +641,11 @@ try {
     await square(page, 'e2').waitFor();
     assert.deepEqual(await slow(), [], 'Animation oder Übergang trotz reduzierter Bewegung (Partie, ' + mode + ')');
     await ctx.close();
-  }
+  });
   console.log('ok Reduzierte Bewegung: keine Animation über 1 ms auf Startseite und in der Partie');
 
   // Rangliste: scheitert die Abfrage, erscheinen Fehlertext und „Erneut versuchen“ (auch ohne VITE_SUPABASE_* im Build: dann scheitert schon der Client)
-  {
+  await section('Rangliste', async () => {
     const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
     const page = watch(await ctx.newPage(), 'leaderboard');
     await page.route('**/rest/v1/rpc/leaderboard*', (r) => r.abort());
@@ -582,13 +655,17 @@ try {
     await page.getByRole('alert').filter({ hasText: 'konnte nicht geladen werden' }).waitFor({ timeout: 10_000 });
     console.log('ok Rangliste: Fehlerfall zeigt Hinweis und Erneut versuchen');
     await ctx.close();
-  }
+  });
 
-  await smokeUpdate(browser, outDir, watch);
+  await section('Update nach Deploy (Service Worker)', () => smokeUpdate(browser, outDir, watch));
 
   assert.deepEqual(errors, [], 'Fehler in der Seite');
   console.log('\nSmoke-Test ok');
+} catch (e) {
+  console.error(e);
+  process.exitCode = 1;
 } finally {
-  await browser.close();
-  await server.close();
+  // Ein hängender Browser darf das Ende nicht aufhalten
+  await Promise.race([browser.close().then(() => server.close()), new Promise((done) => setTimeout(done, 5000))]);
+  process.exit();
 }

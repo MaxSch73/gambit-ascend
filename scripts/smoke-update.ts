@@ -43,6 +43,7 @@ export async function smokeUpdate(browser: Browser, outDir: string, watch: (page
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
   const ctx = await browser.newContext({ locale: 'de-DE' });
+  ctx.setDefaultTimeout(15_000);
   try {
     const page = watch(await ctx.newPage(), 'update');
     const start = page.getByRole('button', { name: 'Erste Partie' });
