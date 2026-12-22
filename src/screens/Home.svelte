@@ -17,7 +17,7 @@
   import { readReturning, skipOnboarding } from '../lib/onboarding.svelte';
   import { dailyStatus } from '../lib/progress';
   import { app } from '../lib/session.svelte';
-  import { continueSaved, quickStartBot, readSavedGame, startFirstGame } from '../lib/play.svelte';
+  import { continueSaved, quickStartBot, removeSavedGame, startFirstGame, storedGame } from '../lib/play.svelte';
   import { continueRanked } from '../lib/ranked.svelte';
 
   const tr = $derived(t(prefs.lang));
@@ -34,13 +34,18 @@
     ].filter((c) => !!c),
   );
   // Gesicherte Partie: Gegner, Zugzahl, Format; kein automatischer Sprung hinein
-  const saved = readSavedGame()?.game;
+  const stored = storedGame();
+  const resumable = stored && typeof stored !== 'string' ? stored : null;
+  const saved = resumable?.game;
+  // Nicht (mehr) fortsetzbar: erklären; weg kommt sie nur über den Knopf
+  let savedProblem = $state(typeof stored === 'string' ? stored : null);
+  const PROBLEM_TEXT = { invalid: 'savedInvalid', outdated: 'savedOutdated', unplayable: 'savedUnplayable' } as const;
   const savedVs = $derived(
     !saved ? '' : saved.campaign !== undefined ? tr.modeCampaignTitle + ' · ' + tr.againChapter + ' ' + (saved.campaign + 1)
       : saved.bot?.id ? tr.againRematchVs + ' ' + botById(saved.bot.id).name : tr.modeLocalTitle,
   );
   const savedSub = $derived(
-    !saved ? '' : [tr.savedMove + ' ' + (Math.floor(saved.s.ply / 2) + 1), formatName(saved.format, prefs.lang), timeControlName(saved.tc, prefs.lang)].join(' · '),
+    !saved ? '' : [tr.savedMove + ' ' + (Math.floor(saved.s.ply / 2) + 1), formatName(saved.format, prefs.lang), timeControlName(saved.tc, prefs.lang), ...(resumable?.outdated ? [tr.savedOlder] : [])].join(' · '),
   );
   const rematch = $derived(app.lastBot ? botById(app.lastBot) : null);
   const hasAfter = $derived(again.length > 0 || !!rematch);
@@ -63,6 +68,13 @@
 <section class="home" class:two={returning && hasAfter}>
   <!-- Satzzeichen mit dem Wort zusammen (nowrap), sonst beginnt eine Zeile mit dem Komma -->
   <h1>{tr.homeH1Before}<span class="nw"><em class="evo">{tr.homeEvoPlural}</em>{tr.homeH1Mid.trimEnd()}</span>{tr.homeH1Mid.slice(tr.homeH1Mid.trimEnd().length)}<em class="hero">{tr.homeHeroPlural}</em>{tr.homeH1And}<span class="nw"><em class="champ">{tr.homeChampPlural}</em>{tr.homeH1After}</span></h1>
+
+  {#if savedProblem}
+    <div class="opt problem" role="alert">
+      <p>{tr[PROBLEM_TEXT[savedProblem]]}</p>
+      <button type="button" class="btn-ghost" onclick={() => { removeSavedGame(); savedProblem = null; }}>{tr.savedRemove}</button>
+    </div>
+  {/if}
 
   {#if !returning}
     <p class="lead">{tr.firstLead} {tr.firstChosen}</p>
@@ -250,6 +262,8 @@
   .links :is(a, .link):hover { color: var(--ink); }
   .links :is(a, .link):focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; border-radius: var(--r-s); }
   .opt { max-width: 760px; margin: 10px auto 0; text-align: left; }
+  .problem { display: grid; justify-items: start; gap: 8px; padding: 12px 16px; margin-bottom: 18px; border-radius: var(--r-m); background: var(--panel); border: 1px solid var(--line); }
+  .problem p { margin: 0; }
   .again { margin: 0 0 18px; text-align: left; }
   .rowc { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
   .mini {
