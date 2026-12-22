@@ -79,8 +79,9 @@ await test('gescheiterte Direktverbindung: Wartemeldung statt Fehler, derselbe R
   assert.equal(t.asked(), 0, 'vorab wird nichts geholt');
   assert.equal(t.fake.rooms[0].config.turnConfig, undefined);
   t.fake.rooms[0].fail(FAILED);
-  assert.deepEqual(t.seen, [TRYING], 'schon während des Abrufs');
+  assert.deepEqual(t.seen, [], 'ohne Zugangsdaten noch keine Meldung');
   await tick();
+  assert.deepEqual(t.seen, [TRYING]);
   assert.equal(t.fake.rooms.length, 2);
   assert.ok(t.fake.rooms[0].left);
   assert.deepEqual(t.fake.rooms[1].config.turnConfig, SERVERS);
@@ -93,11 +94,12 @@ await test('gescheiterte Direktverbindung: Wartemeldung statt Fehler, derselbe R
   t.net.leave();
 });
 
-await test('TURN abgeschaltet: derselbe Raum bleibt, danach der Fehler wie bisher', async () => {
+await test('TURN abgeschaltet: derselbe Raum bleibt, nur der Fehler wie bisher', async () => {
   const t = await open(async () => null);
   t.fake.rooms[0].fail(FAILED);
+  t.fake.rooms[0].fail({ code: 'handshake-failed' }); // während des Abrufs erwartbar
   await tick();
-  assert.deepEqual(t.seen, [TRYING, FAILED]);
+  assert.deepEqual(t.seen, [FAILED]);
   assert.deepEqual([t.fake.rooms.length, t.fake.rooms[0].left], [1, false]);
 });
 
@@ -157,7 +159,25 @@ await test('Raum während des Abrufs verlassen: kein neuer Beitritt', async () =
   t.net.leave();
   await tick();
   assert.equal(t.fake.rooms.length, 1);
-  assert.deepEqual(t.seen, [TRYING]);
+  assert.deepEqual(t.seen, []);
+});
+
+await test('Senden während des Raumwechsels: die Aktion landet nicht fest beim alten Raum', async () => {
+  const t = await open(async () => SERVERS);
+  let release!: () => void;
+  const old = t.fake.rooms[0];
+  old.leave = () => new Promise<void>((r) => (release = r));
+  old.fail(FAILED);
+  await tick();
+  t.net.sendAll('act', 1); // der alte Raum ist noch beim Verlassen
+  release();
+  await tick();
+  t.fake.rooms[1].join({ peerId: 'p' });
+  t.net.send('act', 2);
+  assert.deepEqual(t.fake.rooms[1].sent, [['act', 2]]);
+  t.fake.rooms[1].actions.get('act')!.fn!({ n: 1 }, { peerId: 'p' });
+  assert.deepEqual(t.got, [{ n: 1 }]);
+  t.net.leave();
 });
 
 // ---------- Edge Function ----------

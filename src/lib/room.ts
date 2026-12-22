@@ -181,6 +181,11 @@ export function createRoom(o: RoomOpts) {
     cur.send('resume', { match: g.id, n: g.actions.length, proof: seatProof(g.key, peerChal, v.isHost ? 'h' : 'g') });
     seatShown = true;
     maybeCatchup(cur);
+    sendOutcome(cur);
+  }
+
+  /** Nach den Zügen: eigenes Ergebnis und offenes Remis-Angebot oder offene Zusage. */
+  function sendOutcome(cur: Net) {
     sendEnd(cur);
     resendDraw(draw);
   }
@@ -500,10 +505,7 @@ export function createRoom(o: RoomOpts) {
       const shown = seatShown;
       sendResume(connNet);
       maybeCatchup(connNet);
-      if (shown) {
-        sendEnd(connNet);
-        resendDraw(draw);
-      }
+      if (shown) sendOutcome(connNet);
       turnAway(connNet);
     });
 
