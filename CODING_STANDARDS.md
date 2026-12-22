@@ -8,4 +8,4 @@ Was ein Test nicht fängt, prüft das Review:
 - **Schlüssel und Geheimnisse gehen an genau einen Peer.** Nie per `sendAll` oder an den ganzen Raum, dort hören Zuschauer mit.
 - **Wertungen unter Sperre.** Rechnet die Edge Function oder SQL eine Wertung, dann unter Zeilensperre (`for update`) oder optimistisch geprüft, also mit der Partienzahl, auf der gerechnet wurde, und Abbruch, wenn sie nicht mehr stimmt. Kein Lesen, Rechnen und Schreiben ohne eine der beiden.
 - **Neue Spalten in `profiles` sind zuerst unsichtbar.** Die Leseregel gilt für alle Zeilen, darum steht jede lesbare Spalte einzeln im `grant select (...)`. Eine neue Spalte kommt nur dorthin, wenn sie öffentlich sein darf. Private Werte liest der Client über eine RPC für das eigene Konto (Muster: `is_admin()`).
-- **Netz-Eingaben sind fremd.** Nur über `play()` bzw. `sanitizeLoadout()` übernehmen (siehe `CLAUDE.md`).
+- **Netz-Eingaben sind fremd.** Züge und Karten nur über `play()` bzw. `sanitizeLoadout()` übernehmen. Ergebnisse ohne Zug (`end`) nur über `parseResult()` und `mergeResults()`, geprüft an der eigenen Beobachtung.

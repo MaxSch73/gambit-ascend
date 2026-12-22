@@ -8,14 +8,13 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - `src/App.svelte` (Kopf, Hash-Router-Verdrahtung), `src/screens/` (ein Bildschirm pro Datei), `src/Board.svelte` (Brett, Fähigkeiten), `src/Picker.svelte` (Loadout-Wahl).
 - `src/lib/session.svelte.ts` (gemeinsamer Zustand `app`), `match.ts` (Partie-Sitzung: Start, jeder Zug, Uhr, Flagge, Gesicherte Partie, atomare Abrechnung, ohne Svelte), `play.svelte.ts` (lokal, Bot, Draft), `online.svelte.ts` (Raum öffnen/verlassen, Übergabe-Link) mit `room.ts` (Verbindung, Commit-Reveal, Wiederaufnahme, alle Netz-Nachrichten), `ranked.svelte.ts` (Warteschlange, signierte Züge), `route.ts` (Hash-Router, Seiten-Metadaten, Titel), `analysis.ts` (Bot-freie Partieanalyse), `cards.ts` (Kartenkatalog, Laufzeit-Kartenstatus), `progress.ts` (Lernfortschritt und Gerätestände).
 - `tests/*.test.ts`: Tests mit `node:assert`, ohne Framework; `npm test` (`tests/run.ts`) führt jede Datei aus. Online-Abläufe mit zwei Räumen (`src/lib/room.ts`): `tests/room.test.ts`.
-- `supabase/schema.sql` ist idempotent und wird immer ganz ausgeführt (wer und wann: „Git und Ablauf“); Prüfschritte je Änderung in `docs/SUPABASE-CHECKLIST.md`. Ohne Datenbank prüfbar: `tests/db.test.ts` führt es in PGlite (echtes Postgres) zweimal aus und macht Rechte-Proben; neue Rechte dort mit einer Probe absichern. Das Deploy bricht ab, solange das Live-Schema Spalten oder RPCs nicht hat, die der Code liest (`scripts/schema-check.ts`).
+- `supabase/schema.sql` ist idempotent und wird immer ganz ausgeführt (wer und wann: „Git und Ablauf“); Prüfschritte je Änderung in `docs/SUPABASE-CHECKLIST.md`. Ohne Datenbank prüfbar: `tests/db.test.ts` führt es in PGlite (echtes Postgres) zweimal aus und macht Rechte-Proben; neue Rechte dort mit einer Probe absichern. `scripts/schema-check.ts` bricht PR und Deploy ab, solange live Spalten oder RPCs fehlen, die der Code liest, und das Deploy auch, solange live ein anderer Stand läuft (`schema_version()`).
 - `supabase/functions/ranked/`: Edge Function für gewertete Partien. Signaturen prüft `store()` dort, nicht `judge`; Doppel-Signaturen erkennt `mergeRecords` in `src/core/ranked.ts`. Code aus `src/core` kommt über `scripts/sync-functions.ts` hinein: braucht sie ein neues Modul, dort eintragen.
 
 ## Regeln
-- Eingaben vom Netz sind fremd: nur über `play()` bzw. `sanitizeLoadout()` übernehmen, nie direkt (Netz-Handler stehen in `room.ts`).
 - Neue Karte = Eintrag in `EVOS`/`HEROES`/`CHAMPS` plus Logik in `covers`/`pseudoMoves`/`heroTargets`/`abilityActions`/`perform` plus Test.
 - Kartentexte im Spiel kommen aus `chess.ts`; README nennt keine Werte, sondern verweist dorthin.
-- Sicherheit bei Netz und Datenbank: `CODING_STANDARDS.md` (Implementer beachten, Reviewer prüfen dagegen).
+- Vor Änderungen an Netz-Nachrichten (`room.ts`, `protocol.ts`), `supabase/` oder Wertung `CODING_STANDARDS.md` lesen; Reviewer prüfen dagegen.
 
 ## Git und Ablauf
 - `main` ist die Live-Version: jeder Merge auf `main` geht sofort live. Nie direkt auf `main` committen oder pushen.
@@ -25,20 +24,13 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - Mergen darf der Agent selbst, sobald die CI grün ist: `gh pr merge <nr> --squash && git push origin --delete <branch>`, danach den eigenen Worktree samt Branch entfernen (ExitWorktree `remove`). Offen lassen und den Nutzer fragen, wenn der PR eine Entscheidung braucht, die weder im Issue noch in der Spec steht.
 - Rote CI beheben, nicht umgehen. Braucht der Code neues Schema, bleibt `schema-check` rot, bis das neue Schema live ist: vor dem Merge den Nutzer um sein OK zum Einspielen bitten, danach den Lauf neu starten.
 - Nach dem Merge spielt der Agent selbst live ein, immer vom gemergten Stand (`origin/main`), nie von einem offenen Branch. Reihenfolge: erst das Schema, dann die Function.
-  - `supabase/schema.sql` geändert: die ganze Datei auf der Live-Datenbank ausführen (Supabase-MCP `execute_sql` oder SQL Editor), dann die Prüfschritte der Änderung aus `docs/SUPABASE-CHECKLIST.md`.
-  - `supabase/functions/ranked/` geändert oder Code, den `scripts/sync-functions.ts` hineinkopiert: `npm run fn:deploy -- --yes`.
+  - `supabase/schema.sql` geändert: die ganze Datei auf der Live-Datenbank ausführen (Supabase-MCP `execute_sql` oder SQL Editor), dann die Prüfschritte der Änderung aus `docs/SUPABASE-CHECKLIST.md`. Das Deploy steht so lange auf Rot, danach den Lauf neu starten.
+  - `supabase/functions/ranked/` geändert oder Code, den `scripts/sync-functions.ts` hineinkopiert: `npm run fn:deploy -- --yes` im Hauptordner nach `git pull --ff-only` (nur dort liegt `.env`; meldet `schema-check` „übersprungen“, fehlt sie).
   - Löscht oder überschreibt die Schemaänderung bestehende Daten von Spielern: vorher den Nutzer fragen.
 - `.claude/` wird nicht committet.
 
 ## Prüfbefehle (vor „fertig“)
-```
-npx tsc --noEmit -p .
-npx tsc --noEmit -p tsconfig.node.json
-npx --yes svelte-check@4.7.9 --threshold error
-npm test
-npm run build
-```
-Vor dem PR zusätzlich `npm run smoke` (läuft auch in der CI).
+`npm run check` führt alle Schritte der CI aus. Einzeln während der Arbeit: `node --no-warnings tests/<name>.test.ts`, `npm run smoke -- <name>` (Datei in `scripts/smoke/`, braucht `npm run build`).
 Oberfläche im Browser prüfen: `npx vite preview`, zwei Tabs mit `?net=local` für den Online-Ablauf.
 
 ## Agent skills
