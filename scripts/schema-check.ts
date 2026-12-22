@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 
 // App (src/) liest als angemeldeter Nutzer, die Edge Function als service_role.
-const SOURCES: [dir: string, role: string][] = [['src', 'authenticated'], ['supabase/functions/ranked', 'service_role']];
+const SOURCES: [dir: string, role: string][] = [['src', 'authenticated'], ['supabase/functions/ranked', 'service_role'], ['supabase/functions/turn', 'service_role']];
 
 /** Bedarf als Einträge „rolle col tabelle.spalte“ bzw. „rolle rpc name(arg,…)“, aus .from().select() und .rpc()/rest/v1/rpc/.
  *  Argumentnamen nur aus Objektliteralen direkt im .rpc()-Aufruf, sonst leer (dann zählt nur der Name). */

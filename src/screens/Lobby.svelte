@@ -79,7 +79,9 @@
   </details>
   {/if}
 
-  {#if app.netError}
+  {#if app.netErrorKey === 'relayTrying'}
+    <p class="netwait" role="status">{app.netError}</p>
+  {:else if app.netError}
     <p class="neterr" role="alert">{app.netError}</p>
   {/if}
 
@@ -89,7 +91,7 @@
 
   {#if app.netErrorKey === 'roomBusy'}
     <div class="wayout"><a class="btn-primary btn-link" href={'#watch=' + app.room}>{tr.waitWatch}</a></div>
-  {:else if longAlone || app.noConnection}
+  {:else if longAlone || app.noConnection || app.netErrorKey === 'relayTrying'}
     <div class="wayout">
       {#if longAlone}<p role="status">{tr.guestAlone}</p>{/if}
       <a class="btn-ghost btn-link" href="#bot">{tr.waitPlayBot}</a>
@@ -232,6 +234,10 @@
   .neterr {
     margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.4;
     background: rgb(var(--danger-rgb) / .12); border: 1px solid var(--danger); color: var(--danger-ink);
+  }
+  .netwait {
+    margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.4;
+    background: var(--panel); border: 1px solid var(--line);
   }
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); color: var(--ink); white-space: nowrap; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
