@@ -55,6 +55,7 @@
   let sheet = $state<CardSlot | null>(null);
   function knowGame() {
     skipOnboarding();
+    app.botId = 'wilma';
     returning = true;
   }
 </script>
@@ -64,7 +65,7 @@
   <h1>{tr.homeH1Before}<span class="nw"><em class="evo">{tr.homeEvoPlural}</em>{tr.homeH1Mid.trimEnd()}</span>{tr.homeH1Mid.slice(tr.homeH1Mid.trimEnd().length)}<em class="hero">{tr.homeHeroPlural}</em>{tr.homeH1And}<span class="nw"><em class="champ">{tr.homeChampPlural}</em>{tr.homeH1After}</span></h1>
 
   {#if !returning}
-    <p class="lead">{tr.firstLead}</p>
+    <p class="lead">{tr.firstLead} {tr.firstChosen}</p>
     <button type="button" id="first-game" class="btn big" onclick={startFirstGame}>{tr.firstGame}</button>
     <p class="links">
       <a href="#puzzles/basics">{tr.firstBasics}</a>

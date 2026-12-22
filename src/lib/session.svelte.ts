@@ -29,6 +29,8 @@ export type GameSession = {
   actions: Action[];
   id?: string;
   key?: string;
+  /** Online: seit wann (ms) die Verbindung zum Gegner fehlt (eigene Beobachtung für dessen Ergebnis). */
+  awayAt?: number;
   format: GameFormat;
   tc: TimeControlId;
   /** Bot-Partie: Stärkegruppe und Bot mit Charakter (src/lib/bots.ts; fehlt bei älteren gespeicherten Partien). */

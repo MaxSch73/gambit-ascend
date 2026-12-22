@@ -9,8 +9,13 @@
   import { hostStart, leave, copy, share } from '../lib/online.svelte';
   import { resolveHostColor } from '../lib/matchRules';
   import StartPos from './StartPos.svelte';
+  import CardGists from '../lib/CardGists.svelte';
+  import { loadoutCards } from '../lib/cards';
+  import { readReturning } from '../lib/onboarding.svelte';
 
   const tr = $derived(t(prefs.lang));
+  // Eingeladene Neulinge; in Spiegelpartie und Abwechselnd wählen stehen die Karten erst später fest (Play.svelte)
+  const newcomer = !readReturning();
   let watchCopied = $state(false);
   async function copyWatch() {
     try { await navigator.clipboard.writeText(watchLink(app.room)); watchCopied = true; setTimeout(() => (watchCopied = false), 1800); } catch { /* Feld bleibt markierbar */ }
@@ -67,6 +72,14 @@
 
   {#if app.netError}
     <p class="neterr" role="alert">{app.netError}</p>
+  {/if}
+
+  {#if newcomer && !app.isHost && !app.ranked}
+    <div class="guest-intro">
+      <p>{tr.firstLead}</p>
+      {#if app.onlineFormat === 'free'}<CardGists cards={loadoutCards(app.loadout, prefs.lang)} />{/if}
+      <button type="button" class="btn-ghost btn-sm" onclick={() => (app.showRules = true)}>{tr.rules}</button>
+    </div>
   {/if}
 
   <div class="lobby-cfg">
@@ -168,6 +181,11 @@
     margin-top: 14px; padding: 14px 16px; border-radius: var(--r-s);
     background: var(--panel); border: 1px solid var(--line); border-color: color-mix(in srgb, var(--muted) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--muted) 10%, transparent), color-mix(in srgb, var(--muted) 10%, transparent));
   }
+  .guest-intro {
+    display: grid; gap: 10px; justify-items: start; padding: 14px 16px; border-radius: var(--r-s);
+    background: var(--panel); border: 1px solid var(--line);
+  }
+  .guest-intro p { margin: 0; font-size: var(--fs-15); line-height: 1.45; }
   .fmt-note p { margin: 4px 0 0; font-size: var(--fs-14); }
   .roombox {
     display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;

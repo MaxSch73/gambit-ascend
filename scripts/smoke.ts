@@ -6,10 +6,11 @@ import { chromium, type BrowserContextOptions, type Page } from 'playwright';
 import { preview } from 'vite';
 import type { AddressInfo } from 'node:net';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
-import { legalActions, sameAction, sqName } from '../src/core/chess.ts';
+import { legalActions, sameAction, sqName, type Action, type Loadout } from '../src/core/chess.ts';
+import { encodeReplay } from '../src/lib/replay.ts';
 import { TUTORIAL_PUZZLES, buildPuzzleState } from '../src/lib/puzzles.ts';
 import { dailyPuzzle } from '../src/lib/rushPuzzles.ts';
-import { cardCatalog } from '../src/lib/cards.ts';
+import { cardCatalog, loadoutCards } from '../src/lib/cards.ts';
 import { chipWaitText, evoChargeShortText, evoProgressText, t } from '../src/lib/i18n.ts';
 import { RANKED_OPEN } from '../src/lib/rankedOpen.ts';
 import { smokeUpdate } from './smoke-update.ts';
@@ -330,13 +331,14 @@ try {
     await p2.goto(base);
     await p2.getByRole('button', { name: 'Ich kenne das Spiel schon' }).click();
     await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
+    assert.equal(await p2.getByRole('radio', { name: /Wilma/ }).getAttribute('aria-checked'), 'true', 'Wilma ist nicht vorgewählt');
     await p2.reload();
     await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
     await ctx2.close();
   });
 
   await section('Einführung: Bildschirm nach der ersten Partie', async () => {
-    // Bildschirm nach der ersten Partie: erscheint nur einmal; „Kampagne, Kapitel 1“ startet Kapitel 1, die zweite Partie endet wie bisher
+    // Bildschirm nach der ersten Partie: erscheint nur einmal; „Nochmal“ vor „Kampagne, Kapitel 1“, die zweite Partie endet wie bisher
     const ctx3 = await fresh();
     const p3 = watch(await ctx3.newPage(), 'einführung-ende');
     const resign = async () => {
@@ -355,6 +357,10 @@ try {
     for (const name of ['Veteran', 'Seher', 'Monarch']) await result.getByText(name + ':', { exact: true }).waitFor();
     await result.getByRole('link', { name: 'Oder erst den Kartenkurs ansehen' }).waitFor();
     assert.equal(await result.getByRole('button', { name: /Neue Partie|Revanche/ }).count(), 0, 'Neben dem nächsten Schritt noch eine zweite Partie-Wahl');
+    assert.equal(await result.getByRole('button', { name: 'Partie analysieren' }).count(), 0, '„Analyse“ ohne genug Züge');
+    assert.equal(await result.locator('.elo-line span').count(), 0, 'Differenz trotz vorläufiger Wertung');
+    const next = await result.locator('button.result-main, button.result-second').allTextContents();
+    assert.match(next.join('|'), /^\s*Nochmal\s*Gegen Pip[^|]*\|\s*Kampagne, Kapitel 1/, 'Reihenfolge der nächsten Schritte');
     await result.getByRole('button', { name: 'Kampagne, Kapitel 1' }).click();
     await square(p3, 'e2').waitFor();
     assert.ok(await p3.evaluate(() => (JSON.parse(localStorage.getItem('s27:saved') ?? '{}').campaign) === 0), 'Kapitel 1 nicht gestartet');
@@ -364,6 +370,59 @@ try {
     assert.equal(await p3.getByText('Das war deine erste Partie.').count(), 0, 'Bildschirm nach der ersten Partie erscheint erneut');
     await ctx3.close();
     ok('Einführung: schlanke Startseite, Erste Partie gegen Pip, danach und nach „kenne ich schon“ die volle Startseite');
+  });
+
+  // Am Handy gibt es keine Kartenspalte: Hinweis und gegnerischer Karteneinsatz stehen statt der Statuszeile im ersten Bildschirm.
+  // Fester Stand als Gesicherte Partie, damit keine Züge erspielt werden müssen.
+  await section('Kartenmeldung in der Statuszeile am Handy', async () => {
+    const white = { evo: 'p', hero: 'p', champ: 'k' } as const;
+    const black = { evo: 'n', hero: 'b', champ: 'q' } as const;
+    const e2 = 12;
+    const saved = (w: Loadout, b: Loadout, actions: Action[], bot: boolean) => JSON.stringify({
+      v: 1, r: encodeReplay({ w, b, actions }), names: bot ? ['Pip', 'Gast'] : null,
+      me: bot ? 'b' : null, format: 'free', tc: 'none', ...(bot ? { bot: 'pip' } : {}),
+    });
+    const open = async (size: { width: number; height: number }, game: string) => {
+      const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: size, hasTouch: true, isMobile: true });
+      await ctx.addInitScript((g) => localStorage.setItem('s27:saved', g), game);
+      const page = watch(await ctx.newPage(), 'meldung-' + size.width);
+      await page.goto(base);
+      await page.getByRole('button', { name: /^Partie fortsetzen/ }).click();
+      await square(page, 'e2').waitFor();
+      return { ctx, page };
+    };
+    // ganz im ersten Bildschirm und in einer Live-Region, das Brett in voller Breite
+    const shown = async (page: Page, text: string) => {
+      const line = page.locator('[aria-live="polite"] p', { hasText: text });
+      await line.waitFor();
+      await settled(page);
+      const { width, height } = page.viewportSize()!;
+      const box = (await line.boundingBox())!;
+      assert.ok(box.y >= 0 && box.y + box.height <= height, `${width}×${height}: „${text}“ nicht im ersten Bildschirm (${Math.round(box.y + box.height)} px)`);
+      assert.ok((await page.locator('.board').boundingBox())!.width >= width - 5, `${width}×${height}: Brett nicht in voller Breite`);
+    };
+    for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
+      at(`${size.width}×${size.height}: Hinweis`);
+      const { ctx, page } = await open(size, saved(white, black, [], false));
+      await shown(page, 'Jetzt einsetzbar: Schildträger');
+      assert.ok(await page.locator('p.status').isHidden(), 'Statuszeile neben dem Hinweis');
+      at(`${size.width}×${size.height}: Karteneinsatz`);
+      await page.locator('.a-abil .tile.hero').click();
+      await square(page, 'e2').click();
+      await page.locator('.a-abil .tile.hero').click();
+      await shown(page, 'Weiß hat Schildträger eingesetzt');
+      await shown(page, 'Sein Bauer und seine Nachbarn');
+      await ctx.close();
+    }
+    at('gegen Bot');
+    const bot = await open({ width: 390, height: 844 }, saved(white, black, [{ t: 'hero', from: e2 }], true));
+    await shown(bot.page, 'Pip hat Schildträger eingesetzt');
+    await bot.ctx.close();
+    at('Spiegelpartie');
+    const mirror = await open({ width: 390, height: 844 }, saved(white, white, [], false));
+    await shown(mirror.page, 'Jetzt einsetzbar: Schildträger');
+    await mirror.ctx.close();
+    ok('Kartenmeldung am Handy: Hinweis und gegnerischer Einsatz statt der Statuszeile, auch gegen Bot und in der Spiegelpartie');
   });
 
   // Kleinstes Handy 360x640: Startknopf ohne Scrollen sichtbar, kein horizontaler Überlauf, keine „Elo“-Beschriftung bei Bots
@@ -404,6 +463,73 @@ try {
     await page.locator('.a-opp .icons').click();
     await page.getByRole('dialog').waitFor();
     ok('Partie bei 360 px: Brett randlos, Fähigkeiten-Leiste sichtbar, Gegnerkarten als Icon-Zeile');
+    await ctx.close();
+  });
+
+  // Ganze Partie nur mit der Tastatur: Pfeile bewegen auf dem Brett nur den Fokus, außerhalb blättern sie im Zugverlauf
+  await section('Partie per Tastatur', async () => {
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
+    const page = watch(await ctx.newPage(), 'keyboard');
+    await page.goto(base + '#local');
+    await page.locator('.page-actions .btn-primary').click(); // Spiegelpartie mit den gewürfelten, durch PIN_PAGE festen Karten
+    await square(page, 'e2').waitFor();
+    const history = page.locator('.hist-bar');
+    const onBoard = () => page.evaluate(() => !!document.activeElement?.matches('.board .sq'));
+    const tabToBoard = async (key: 'Tab' | 'Shift+Tab') => {
+      for (let i = 0; i < 30 && !(await onBoard()); i++) await page.keyboard.press(key);
+      assert.ok(await onBoard(), 'Brett per Tab nicht erreichbar');
+    };
+    // Vom fokussierten Feld mit den Pfeiltasten zum Zielfeld (Weiß unten)
+    const goTo = async (to: string) => {
+      const from = await page.evaluate(() => document.activeElement!.getAttribute('aria-label')!.slice(0, 2));
+      const dx = to.charCodeAt(0) - from.charCodeAt(0), dy = Number(to[1]) - Number(from[1]);
+      for (let i = 0; i < Math.abs(dy); i++) await page.keyboard.press(dy > 0 ? 'ArrowUp' : 'ArrowDown');
+      for (let i = 0; i < Math.abs(dx); i++) await page.keyboard.press(dx > 0 ? 'ArrowRight' : 'ArrowLeft');
+      assert.equal(await history.count(), 0, `Pfeiltasten auf dem Weg nach ${to} blättern im Zugverlauf`);
+      assert.match((await page.evaluate(() => document.activeElement!.getAttribute('aria-label'))) ?? '', new RegExp('^' + to), `Fokus nicht auf ${to}`);
+    };
+    const play = async (from: string, to: string) => {
+      await goTo(from);
+      await page.keyboard.press('Enter');
+      await goTo(to);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction((sq) => /^.., (?!Zug möglich)/.test(document.querySelector(`.board [aria-label^="${sq}"]`)?.getAttribute('aria-label') ?? ''), to);
+    };
+
+    await tabToBoard('Tab');
+    await play('e2', 'e4');
+    await play('e7', 'e5');
+    await play('f1', 'c4');
+    await play('b8', 'c6');
+    ok('Tastatur: vier Züge, der Zugverlauf bleibt stehen');
+
+    // Karteneinsatz: Bollwerk (die festgelegten Karten) auf den Turm h1, „Einsetzen“ und Figurenwahl nur per Tastatur
+    at('Karteneinsatz per Tastatur');
+    const use = page.getByRole('button', { name: /Bollwerk einsetzen/ });
+    const tabToUse = async () => {
+      for (let i = 0; i < 30 && !(await use.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+    };
+    await tabToUse(); // mehrere Türme: erst werden sie markiert
+    await tabToBoard('Shift+Tab');
+    await goTo('h1');
+    await page.keyboard.press('Enter');
+    await tabToUse(); // ohne Ziel: der zweite Druck spielt die Fähigkeit
+    await page.locator('.a-moves').getByText(/Bollwerk/).first().waitFor();
+    await tabToBoard('Shift+Tab');
+    await play('g8', 'f6');
+    await play('g1', 'f3');
+    assert.equal(await history.count(), 0, 'Zugverlauf steht nicht mehr am Ende');
+    ok('Tastatur: Karteneinsatz und weitere Züge');
+
+    // Außerhalb des Bretts blättern die Pfeile weiter durch den Verlauf
+    at('Verlauf außerhalb des Bretts');
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press('ArrowLeft');
+    await history.waitFor();
+    await page.keyboard.press('ArrowRight');
+    await history.waitFor({ state: 'detached' });
+    ok('Tastatur: außerhalb des Bretts blättern die Pfeile im Verlauf');
     await ctx.close();
   });
 
@@ -497,6 +623,63 @@ try {
     await watcher.waitForTimeout(300); // Dass nichts passiert, hat keinen Zustand zum Warten; die Pause gibt einem fälschlichen Zug Zeit anzukommen
     assert.equal(await boardText(watcher), before, 'Zuschauer darf nicht ziehen');
     ok('Zuschauer: sieht Züge, kann nicht ziehen, Spieler sehen die Zahl');
+    await ctx.close();
+  });
+
+  // Eingeladener Neuling: Einführungssatz, Weg zu den Regeln, eigene Karten in der Lobby und vor dem ersten Zug; Wiederkehrende ohne Satz
+  await section('Gastlobby für Neue', async () => {
+    const ctx = await newContext({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const host = watch(await ctx.newPage(), 'gastlobby-host');
+    await host.goto(base + '?net=local#online');
+    await host.getByRole('button', { name: 'Raum erstellen' }).click();
+    await host.waitForURL(/#room=/);
+    const link = await host.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
+    const guest = watch(await ctx.newPage(), 'gastlobby-guest');
+    // Eigenes Gerät: ein Kontext teilt sich localStorage (nötig für ?net=local), der Gast bekommt darum eigene Schlüssel
+    await guest.addInitScript(`for (const f of ['getItem', 'setItem', 'removeItem']) {
+      const real = Storage.prototype[f];
+      Storage.prototype[f] = function (k, ...a) { return real.call(this, this === localStorage && k.startsWith('s27:') ? 'guest:' + k : k, ...a); };
+    }`);
+    await guest.goto(link);
+    const lead = guest.getByText(t('de').firstLead);
+    await lead.waitFor();
+    at('Regeln aus der Gastlobby');
+    await guest.locator('.guest-intro').getByRole('button', { name: 'Regeln' }).click();
+    await guest.getByRole('dialog').waitFor();
+    await guest.keyboard.press('Escape');
+    await guest.getByRole('dialog').waitFor({ state: 'detached' });
+    at('eigene Karten in der Lobby');
+    await host.getByRole('radio', { name: t('de').formatFree }).click();
+    const lobbyCards = guest.locator('.guest-intro .card-gists li');
+    const texts = async (items: typeof lobbyCards) => (await items.allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
+    const expected = (lo: Parameters<typeof loadoutCards>[0]) => loadoutCards(lo, 'de').map((c) => `${c.label} · ${c.name}: ${c.gist}`);
+    await lobbyCards.first().waitFor();
+    assert.deepEqual(await texts(lobbyCards), expected({ evo: 'n', hero: 'b', champ: 'k' }), 'Kurzsätze der eigenen Karten');
+    // Spiegelpartie: die Karten stehen erst beim Start fest
+    await host.getByRole('radio', { name: 'Spiegelpartie' }).click();
+    await lobbyCards.first().waitFor({ state: 'detached' });
+    await host.getByRole('radio', { name: 'Weiß' }).click();
+    const start = host.getByRole('button', { name: 'Partie starten' });
+    await start.click();
+    at('Karten vor dem ersten Zug');
+    const sheet = guest.getByRole('dialog', { name: 'Deine Karten' });
+    await sheet.waitFor();
+    const shown = await texts(sheet.locator('.card-gists li'));
+    const mine = await guest.evaluate(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith('guest:s27:match:'))?.[1] ?? 'null'));
+    assert.deepEqual(shown, expected(mine.start.b.loadout), 'gezeigte Karten sind nicht die eigenen');
+    assert.equal(shown.length, 3);
+    await sheet.getByRole('button', { name: 'Schließen' }).click();
+    await move(host, 'e2', 'e4');
+    await move(guest, 'e7', 'e5');
+    await host.waitForFunction(() => document.querySelector('.board [aria-label^="e5"]')?.getAttribute('aria-label')?.includes(','));
+    assert.equal(await sheet.count(), 0, 'Karten-Blatt kehrt wieder');
+    at('Wiederkehrende');
+    const back = watch(await (await known({ locale: 'de-DE', serviceWorkers: 'block' })).newPage(), 'gastlobby-wieder');
+    await back.goto(base + '?net=local#room=abcdef');
+    await back.getByRole('button', { name: 'Verlassen' }).waitFor();
+    assert.equal(await back.getByText(t('de').firstLead).count(), 0, 'Wiederkehrende sehen den Einführungssatz');
+    await back.context().close();
+    ok('Gastlobby: Satz, Regeln und Karten für Neue, nichts davon für Wiederkehrende');
     await ctx.close();
   });
 
@@ -645,7 +828,7 @@ try {
     at('Tägliches Rätsel');
     const daily = dailyPuzzle(new Date());
     const st = buildPuzzleState(daily.setup);
-    const bad = legalActions(st).find((a) => a.t === 'move' && !daily.steps[0].accept.some((ok) => sameAction(ok, a)));
+    const bad = legalActions(st).find((a) => a.t === 'move' && !a.promo && !daily.steps[0].accept.some((ok) => sameAction(ok, a)));
     assert.ok(bad && bad.t === 'move');
     await page.goto(base + '#puzzles/daily');
     await resetFlash();

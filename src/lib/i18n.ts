@@ -217,6 +217,8 @@ export function formatResultReason(r: GameResult, lang: Lang): string {
     const whiteResigned = r.winner === 'b';
     return lang === 'de' ? (whiteResigned ? 'Weiß gibt auf' : 'Schwarz gibt auf') : (whiteResigned ? 'White resigned' : 'Black resigned');
   }
+  // Remis durch Abbruch: beide waren getrennt
+  if (r.reason === 'disconnect' && !r.winner) return lang === 'de' ? 'Verbindung auf beiden Seiten getrennt' : 'Both players disconnected';
   return RESULT_TEXT[r.reason]?.[lang] ?? r.reason;
 }
 
@@ -306,12 +308,14 @@ const DE = {
   againRematch: 'Revanche',
   againRematchVs: 'Gegen',
   againLast: 'Zuletzt gespielt',
-  firstLead: 'Du spielst Schach mit Spezialkarten: Sie geben drei deiner Figuren einmalig eine besondere Fähigkeit. Die Karten sind schon gewählt.',
+  firstLead: 'Du spielst Schach mit drei Spezialkarten. Die Evolution gibt allen Figuren einer Art neue Züge, sobald sie aufgeladen sind. Den Helden setzt du einmal pro Partie ein, den Champion (König oder Dame) immer wieder, mit Pausen dazwischen.',
+  firstChosen: 'Die Karten sind schon gewählt.',
   firstBasics: 'Schach neu für dich? Zum Grundkurs',
   firstKnow: 'Ich kenne das Spiel schon',
   firstGame: 'Erste Partie',
   firstEndDone: 'Das war deine erste Partie.',
-  firstEndCards: 'Diese drei Karten hast du benutzt:',
+  firstEndCards: 'Deine drei Karten in dieser Partie:',
+  firstEndAgain: 'Nochmal',
   firstEndNext: 'Kampagne, Kapitel 1',
   firstEndCourse: 'Oder erst den Kartenkurs ansehen',
   connConnecting: 'Verbindung wird aufgebaut …',
@@ -893,12 +897,14 @@ const EN: Dict = {
   againRematch: 'Rematch',
   againRematchVs: 'Against',
   againLast: 'Last played',
-  firstLead: 'You play chess with special cards: they give three of your pieces an extra ability. The cards are already chosen.',
+  firstLead: 'You play chess with three special cards. The Evolution gives all your pieces of one type new moves once they are charged. You use the Hero once per game, and the Champion (king or queen) again and again, with breaks in between.',
+  firstChosen: 'The cards are already chosen.',
   firstBasics: 'New to chess? Take the fundamentals course',
   firstKnow: 'I already know the game',
   firstGame: 'First game',
   firstEndDone: 'That was your first game.',
-  firstEndCards: 'You used these three cards:',
+  firstEndCards: 'Your three cards in this game:',
+  firstEndAgain: 'Play again',
   firstEndNext: 'Campaign, chapter 1',
   firstEndCourse: 'Or look at the card course first',
   connConnecting: 'Connecting…',
@@ -1589,6 +1595,9 @@ export const hintKingOnlyText = (left: number, lang: Lang) =>
   lang === 'de'
     ? (left === 1 ? 'Kaiserin zieht noch 1 Zug wie ein König' : `Kaiserin zieht noch ${left} Züge wie ein König`)
     : (left === 1 ? 'Empress moves like a king for 1 more turn' : `Empress moves like a king for ${left} more turns`);
+
+export const cardUsedText = (name: string, card: string, lang: Lang) =>
+  lang === 'de' ? `${name} hat ${card} eingesetzt` : `${name} used ${card}`;
 
 export const tapMarkedText = (kind: Kind, lang: Lang) =>
   lang === 'de'

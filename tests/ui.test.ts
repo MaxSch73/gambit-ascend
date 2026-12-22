@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import {
-  CHAMP_FIRST_PLY, EVOS, createPosition, newGame, play, replayStates, legalActions,
+  CHAMPS, CHAMP_FIRST_PLY, EVOS, HEROES, createPosition, newGame, play, replayStates, legalActions,
   type Action, type Loadout, type State,
 } from '../src/core/chess.ts';
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, lastActionKind,
-  squareAt, drawColor, toggleDrawing, previewDrawings, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, puzzleTitle, type Drawing,
+  squareAt, drawColor, toggleDrawing, previewDrawings, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, puzzleTitle, opponentAbility, otherGist, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -549,6 +549,26 @@ test('puzzleTitle: ungelöst nur der Kartenteil, gelöst und Kartenkurs voll, oh
   assert.equal(puzzleTitle('Veteran: Der Seitenschritt', 'tutorial', false), 'Veteran: Der Seitenschritt');
   assert.equal(puzzleTitle('Schlagen', 'basics', false), 'Schlagen');
   assert.equal(puzzleTitle('Kundschafter und Rammbock', 'all', false), 'Kundschafter und Rammbock');
+});
+
+test('opponentAbility: Held oder Champion des Gegners, nicht der eigene, nicht nach normalem Zug oder Partieende', () => {
+  const lo: Loadout = { evo: null, hero: 'p', champ: null };
+  const s0 = newGame(lo, NONE);
+  assert.equal(opponentAbility(s0, 'b'), null);
+  const used = play(s0, { t: 'hero', from: sq('e2') })!;
+  const expected = { by: 'w', slot: 'hero', kind: 'p' } as const;
+  assert.deepEqual(opponentAbility(used, 'b'), expected); // Online und gegen Bot
+  assert.deepEqual(opponentAbility(used, null), expected); // zu zweit am Gerät: wer jetzt am Zug ist, liest es
+  assert.equal(opponentAbility(used, 'w'), null);
+  assert.equal(opponentAbility({ ...used, result: { winner: 'w', reason: 'resign' } }, 'b'), null);
+  assert.equal(opponentAbility(mv(used, 'e7', 'e5')!, 'b'), null);
+});
+
+test('otherGist: jeder Kurzsatz einer Helden- oder Champion-Karte spricht über den Gegner statt ihn anzusprechen', () => {
+  for (const card of [...Object.values(HEROES), ...Object.values(CHAMPS)]) {
+    assert.match(otherGist(card.gist.de, 'de'), /^Seine? /);
+    assert.match(otherGist(card.gist.en, 'en'), /^Their /);
+  }
 });
 
 console.log(count + ' UI-Tests bestanden');
