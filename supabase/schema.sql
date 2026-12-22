@@ -513,7 +513,8 @@ grant execute on function public.admin_stats() to authenticated;
 -- ---------- TURN (#6) ----------
 -- Schalter und Zähler der Edge Function „turn“; alles nur für service_role. Die Grenzen stehen nur hier:
 -- 50 GB ausgelieferte Daten (weit unter dem Freikontingent von Cloudflare), Verbrauch höchstens 5 Minuten alt,
--- 200 Ausgaben je Tag, davon 10 je Anschluss. Ganz abschalten: update public.turn_state set enabled = false;
+-- 200 Ausgaben je Tag, davon 10 je Anschluss. Ist die letzte Prüfung älter als 15 Minuten, werden auch die noch gültigen
+-- Zugangsdaten widerrufen (kürzere Ausfälle trennen keine laufende Partie). Ganz abschalten: update public.turn_state set enabled = false;
 create table if not exists public.turn_state (
   id boolean primary key default true check (id),
   enabled boolean not null default true,
@@ -580,7 +581,8 @@ begin
   delete from public.turn_credentials where expires_at <= now();
   delete from public.turn_clients where day < current_date;
   return array(select c.username from public.turn_credentials c, public.turn_state s
-    where not c.revoked and (not s.enabled or coalesce(s.usage_bytes, 0) >= 50000000000));
+    where not c.revoked and (not s.enabled or coalesce(s.usage_bytes, 0) >= 50000000000
+      or s.checked_at < now() - interval '15 minutes'));
 end $$;
 
 create or replace function public.turn_revoked(p_username text) returns void
@@ -624,5 +626,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select '049df354a2de'::text $$;
+language sql immutable set search_path = '' as $$ select '59cfc3168a6a'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;

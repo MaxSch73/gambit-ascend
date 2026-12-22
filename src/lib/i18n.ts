@@ -11,6 +11,7 @@ export type PresetId = 'balanced' | 'attack' | 'fortress' | 'classical';
 export type NetErrorKey =
   | 'connProblem'
   | 'directFailed'
+  | 'relayTrying'
   | 'missingHostCommit'
   | 'hostCommitMismatch'
   | 'peerCommitMismatch'
@@ -642,6 +643,7 @@ const DE = {
   // Netzfehler
   errConnProblem: 'Die Verbindung zum Raum klappt nicht. Prüf dein Internet oder probier ein anderes Netz.',
   errDirectFailed: 'Die Direktverbindung zwischen euren Geräten kommt nicht zustande, weil eines der beiden Netze sie blockiert. Das passiert oft in Firmen-, Schul- und Mobilfunknetzen. Probiert ein anderes Netz, zum Beispiel WLAN statt mobiler Daten.',
+  errRelayTrying: 'Die direkte Verbindung klappt nicht. Jetzt wird eine Weiterleitung versucht, das kann bis zu zwei Minuten dauern.',
   errMissingHostCommit: 'Die Verbindung wurde abgelehnt. Starte eine neue Partie.',
   errHostCommitMismatch: 'Start abgelehnt: Die Karten des Gastgebers haben sich vor dem Start geändert. Starte eine neue Partie.',
   errPeerCommitMismatch: 'Start abgelehnt: Die Karten deines Gegners haben sich vor dem Start geändert. Startet noch einmal.',
@@ -1247,6 +1249,7 @@ const EN: Dict = {
   // Net errors
   errConnProblem: 'Can’t connect to the room. Check your internet or try another network.',
   errDirectFailed: 'Your two devices can’t connect directly because one of the networks blocks it. This often happens on work, school and mobile networks. Try another network, for example Wi-Fi instead of mobile data.',
+  errRelayTrying: 'The direct connection isn’t working. Now trying a relay instead, which can take up to two minutes.',
   errMissingHostCommit: 'The connection was refused. Start a new game.',
   errHostCommitMismatch: 'Start refused: the host’s cards changed before the start. Start a new game.',
   errPeerCommitMismatch: 'Start refused: your opponent’s cards changed before the start. Start again.',
@@ -1445,6 +1448,7 @@ export function netErrorText(key: NetErrorKey, lang: Lang): string {
   switch (key) {
     case 'connProblem': return d.errConnProblem;
     case 'directFailed': return d.errDirectFailed;
+    case 'relayTrying': return d.errRelayTrying;
     case 'missingHostCommit': return d.errMissingHostCommit;
     case 'hostCommitMismatch': return d.errHostCommitMismatch;
     case 'peerCommitMismatch': return d.errPeerCommitMismatch;

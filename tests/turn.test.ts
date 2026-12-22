@@ -58,10 +58,13 @@ function fakeTrystero() {
 }
 const FAILED = { code: 'peer-connect-failed' };
 
-async function open(turn: () => Promise<IceServer[] | null>) {
+const TRYING = { code: 'relay-trying' };
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function open(turn: () => Promise<IceServer[] | null>, relayWaitMs = 60_000) {
   const fake = fakeTrystero();
   let asked = 0;
-  const net = await connect('abc234', { joinRoom: fake.joinRoom, turn: () => { asked++; return turn(); } });
+  const net = await connect('abc234', { joinRoom: fake.joinRoom, turn: () => { asked++; return turn(); }, relayWaitMs });
   const seen: unknown[] = [];
   const got: unknown[] = [];
   let joins = 0;
@@ -71,13 +74,13 @@ async function open(turn: () => Promise<IceServer[] | null>) {
   return { fake, net, seen, got, asked: () => asked, joins: () => joins };
 }
 
-await test('gescheiterte Direktverbindung: Fehler wie bisher, dann derselbe Raum mit TURN; Nachrichten laufen weiter', async () => {
+await test('gescheiterte Direktverbindung: Wartemeldung statt Fehler, derselbe Raum mit TURN; Nachrichten laufen weiter', async () => {
   const t = await open(async () => SERVERS);
   assert.equal(t.asked(), 0, 'vorab wird nichts geholt');
   assert.equal(t.fake.rooms[0].config.turnConfig, undefined);
   t.fake.rooms[0].fail(FAILED);
+  assert.deepEqual(t.seen, [TRYING], 'schon während des Abrufs');
   await tick();
-  assert.deepEqual(t.seen, [FAILED]);
   assert.equal(t.fake.rooms.length, 2);
   assert.ok(t.fake.rooms[0].left);
   assert.deepEqual(t.fake.rooms[1].config.turnConfig, SERVERS);
@@ -87,13 +90,43 @@ await test('gescheiterte Direktverbindung: Fehler wie bisher, dann derselbe Raum
   assert.deepEqual(t.got, [{ n: 1 }]);
   t.net.send('act', 2);
   assert.deepEqual(t.fake.rooms[1].sent, [['act', 2]]);
+  t.net.leave();
 });
 
-await test('TURN abgeschaltet: derselbe Raum bleibt, nur der Fehler wie bisher', async () => {
+await test('TURN abgeschaltet: derselbe Raum bleibt, danach der Fehler wie bisher', async () => {
   const t = await open(async () => null);
   t.fake.rooms[0].fail(FAILED);
   await tick();
-  assert.deepEqual([t.seen.length, t.fake.rooms.length, t.fake.rooms[0].left], [1, 1, false]);
+  assert.deepEqual(t.seen, [TRYING, FAILED]);
+  assert.deepEqual([t.fake.rooms.length, t.fake.rooms[0].left], [1, false]);
+});
+
+await test('auch mit TURN keine Verbindung: bis zur Frist nur die Wartemeldung, dann der Fehler', async () => {
+  const t = await open(async () => SERVERS, 60);
+  t.fake.rooms[0].fail(FAILED);
+  await tick();
+  t.fake.rooms[1].fail(FAILED); // z. B. die Gegenseite ist noch nicht gewechselt
+  t.fake.rooms[1].fail({ code: 'handshake-failed' });
+  assert.deepEqual(t.seen, [TRYING]);
+  await sleep(90);
+  assert.deepEqual(t.seen, [TRYING, FAILED]);
+  t.fake.rooms[1].fail(FAILED);
+  assert.deepEqual(t.seen, [TRYING, FAILED, FAILED]);
+  t.net.leave();
+});
+
+await test('mit TURN verbunden oder Raum verlassen: nach der Frist kommt kein Fehler', async () => {
+  const joined = await open(async () => SERVERS, 30);
+  const left = await open(async () => SERVERS, 30);
+  joined.fake.rooms[0].fail(FAILED);
+  left.fake.rooms[0].fail(FAILED);
+  await tick();
+  joined.fake.rooms[1].join({ peerId: 'p' });
+  joined.fake.rooms[1].leavePeer({ peerId: 'p' });
+  left.net.leave();
+  await sleep(60);
+  assert.deepEqual([joined.seen, left.seen], [[TRYING], [TRYING]]);
+  joined.net.leave();
 });
 
 await test('nur nach gescheiterter Direktverbindung und nicht, solange ein Peer verbunden ist', async () => {
@@ -104,6 +137,7 @@ await test('nur nach gescheiterter Direktverbindung und nicht, solange ein Peer 
   t.fake.rooms[0].fail(FAILED); // ein Dritter kam nicht durch
   await tick();
   assert.deepEqual([t.asked(), t.fake.rooms.length], [0, 1]);
+  assert.deepEqual(t.seen, [{ code: 'relay-failed' }, { code: 'handshake-failed' }, FAILED]);
 });
 
 await test('nur ein Abruf, solange die Zugangsdaten gelten', async () => {
@@ -114,6 +148,7 @@ await test('nur ein Abruf, solange die Zugangsdaten gelten', async () => {
   t.fake.rooms[1].fail(FAILED);
   await tick();
   assert.deepEqual([t.asked(), t.fake.rooms.length], [1, 2]);
+  t.net.leave();
 });
 
 await test('Raum während des Abrufs verlassen: kein neuer Beitritt', async () => {
@@ -122,6 +157,7 @@ await test('Raum während des Abrufs verlassen: kein neuer Beitritt', async () =
   t.net.leave();
   await tick();
   assert.equal(t.fake.rooms.length, 1);
+  assert.deepEqual(t.seen, [TRYING]);
 });
 
 // ---------- Edge Function ----------

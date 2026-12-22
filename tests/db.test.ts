@@ -183,6 +183,10 @@ await check('TURN: nur service_role; ohne frischen Verbrauch, über der Grenze o
   assert.equal(await reserve('a'), 'stale');
   assert.deepEqual(await report('null'), []);
   assert.equal(await reserve('a'), 'stale', 'gescheiterte Prüfung zählt nicht');
+  await db.exec(`update public.turn_state set checked_at = now() - interval '14 minutes'`);
+  assert.deepEqual(await report('null'), [], 'kurzer Ausfall trennt keine Partie');
+  await db.exec(`update public.turn_state set checked_at = now() - interval '16 minutes'`);
+  assert.deepEqual(await report('null'), ['u1'], 'ab 15 Minuten ohne Prüfung widerrufen');
   assert.deepEqual(await report('49999999999'), []);
   for (let i = 1; i < 10; i++) assert.equal(await reserve('a'), 'ok');
   assert.equal(await reserve('a'), 'client');

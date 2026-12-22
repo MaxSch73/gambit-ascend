@@ -68,6 +68,7 @@ const freshClaim = makeReplayGuard();
 /** Fehler der Verbindung als Meldung: Kommt nur die Direktverbindung nicht zustande (trystero-Code), nennt sie die Ursache. */
 export function connErrorKey(err: unknown): NetErrorKey {
   const code = (err as { code?: unknown } | null)?.code;
+  if (code === 'relay-trying') return 'relayTrying'; // net.ts versucht gerade TURN (lib/turn.ts)
   return code === 'peer-connect-failed' || code === 'handshake-failed' ? 'directFailed' : 'connProblem';
 }
 
@@ -361,7 +362,7 @@ export function createRoom(o: RoomOpts) {
     connNet.onError = (err) => {
       if (closed) return;
       const key = connErrorKey(err);
-      if (key === 'directFailed' && v.peerConnected) return; // ein Dritter kam nicht durch: die Partie steht
+      if ((key === 'directFailed' || key === 'relayTrying') && v.peerConnected) return; // ein Dritter kam nicht durch: die Partie steht
       v.netErrorKey = key;
     };
 

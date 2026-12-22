@@ -47,7 +47,7 @@ function randomId(): string {
 }
 
 /** Nur für Tests ersetzbar. */
-export type P2PDeps = { joinRoom?: typeof import('trystero').joinRoom; turn?: () => Promise<IceServer[] | null> };
+export type P2PDeps = { joinRoom?: typeof import('trystero').joinRoom; turn?: () => Promise<IceServer[] | null>; relayWaitMs?: number };
 
 export async function connect(room: string, deps: P2PDeps = {}): Promise<Net> {
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('net') === 'local') {
@@ -170,6 +170,7 @@ async function p2p(room: string, deps: P2PDeps): Promise<Net> {
     leave() {
       if (closed) return;
       closed = true;
+      fallback.stop();
       activePeer = null;
       handlers.clear();
       anyHandlers.clear();
@@ -199,6 +200,7 @@ async function p2p(room: string, deps: P2PDeps): Promise<Net> {
       r.onPeerJoin(({ peerId }) => {
         if (closed) return;
         peers.add(peerId);
+        fallback.stop();
         n.onPeer?.();
         promote();
       }),
@@ -212,9 +214,7 @@ async function p2p(room: string, deps: P2PDeps): Promise<Net> {
         promote();
       }),
       r.onError((err) => {
-        if (closed) return;
-        n.onError?.(err);
-        void fallback(err);
+        if (!closed) fallback.error(err);
       }),
     );
     void r.ready.catch((err) => {
@@ -225,6 +225,8 @@ async function p2p(room: string, deps: P2PDeps): Promise<Net> {
   const fallback = turnFallback({
     request: deps.turn ?? fetchTurn,
     idle: () => !closed && peers.size === 0,
+    report: (err) => n.onError?.(err),
+    waitMs: deps.relayWaitMs,
     // Nur ein neuer Beitritt nimmt neue ICE-Server an: trystero baut seine Angebote beim Betreten.
     async rejoin(servers) {
       for (const unsub of unsubs.splice(0)) {
@@ -233,12 +235,8 @@ async function p2p(room: string, deps: P2PDeps): Promise<Net> {
       actions.clear();
       await r.leave().catch(() => {});
       if (closed) return;
-      try {
-        r = joinRoom({ ...P2P, turnConfig: servers }, room);
-        wire();
-      } catch (err) {
-        n.onError?.(err);
-      }
+      r = joinRoom({ ...P2P, turnConfig: servers }, room);
+      wire();
     },
   });
 

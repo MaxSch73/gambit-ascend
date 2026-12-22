@@ -27,25 +27,56 @@ export async function fetchTurn(url = SUPABASE_URL, key = SUPABASE_KEY, f: typeo
   }
 }
 
-/** Reagiert auf Fehler von trystero: holt TURN und ruft `rejoin`, wenn die Direktverbindung gescheitert ist und
- *  `idle` (Raum offen, niemand verbunden). */
+/** So lange steht höchstens die Wartemeldung (Text errRelayTrying), dann gilt der Fehler. */
+export const RELAY_WAIT_MS = 2 * 60_000;
+
+const codeOf = (err: unknown) => (err as { code?: unknown } | null)?.code;
+
+/** Fehler von trystero filtern: Scheitert die Direktverbindung und ist der Raum offen und leer (`idle`), holt es TURN
+ *  und ruft `rejoin`. Solange meldet es nur `relay-trying`; gibt es kein TURN oder steht nach `waitMs` keine
+ *  Verbindung, folgt der ursprüngliche Fehler. */
 export function turnFallback(o: {
   request: () => Promise<IceServer[] | null>;
   idle: () => boolean;
   rejoin: (servers: IceServer[]) => Promise<void>;
-}): (err: unknown) => Promise<void> {
-  let busy = false;
+  report: (err: unknown) => void;
+  waitMs?: number;
+}) {
+  let trying = false;
   let until = 0;
-  return async (err) => {
-    if ((err as { code?: unknown } | null)?.code !== 'peer-connect-failed' || busy || Date.now() < until || !o.idle()) return;
-    busy = true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    trying = false;
+    clearTimeout(timer);
+  };
+  async function attempt(err: unknown) {
+    trying = true;
+    o.report({ code: 'relay-trying' });
     try {
       const servers = await o.request();
-      if (!servers || !o.idle()) return;
+      if (!o.idle()) return stop();
+      if (!servers) throw err;
       until = Date.now() + REUSE_MS;
       await o.rejoin(servers);
-    } finally {
-      busy = false;
+      if (!trying) return;
+      timer = setTimeout(() => {
+        stop();
+        if (o.idle()) o.report(err);
+      }, o.waitMs ?? RELAY_WAIT_MS);
+    } catch {
+      stop();
+      if (o.idle()) o.report(err);
     }
+  }
+  return {
+    error(err: unknown) {
+      const code = codeOf(err);
+      // Während des Versuchs sind weitere Fehlschläge erwartbar (die Gegenseite wechselt vielleicht erst noch)
+      if (trying && (code === 'peer-connect-failed' || code === 'handshake-failed')) return;
+      if (code === 'peer-connect-failed' && Date.now() >= until && o.idle()) void attempt(err);
+      else o.report(err);
+    },
+    /** Ein Peer ist da, oder der Raum wird verlassen. */
+    stop,
   };
 }
