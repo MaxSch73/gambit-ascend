@@ -8,7 +8,8 @@ import type { Browser, BrowserContext, BrowserContextOptions, Locator, Page } fr
 import { build, preview } from 'vite';
 import { t } from '../src/lib/i18n.ts';
 
-const PHONE = { locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true } as const;
+// Reduzierte Bewegung: Federt ein Knopf nach dem Klick noch zurück, wiederholt Playwright den nächsten Klick und scrollt dabei selbst.
+const PHONE = { locale: 'de-DE', serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true } as const;
 
 /** Sichtbar heißt: ganz im Fenster, nicht verdeckt und ohne dass gescrollt wurde. */
 async function onScreen(page: Page, target: Locator, what: string) {
