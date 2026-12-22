@@ -490,3 +490,9 @@ language sql stable set search_path = '' as $$
   ) t
 $$;
 grant execute on function public.schema_info() to anon, authenticated;
+
+-- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
+-- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
+create or replace function public.schema_version() returns text
+language sql immutable set search_path = '' as $$ select '1b4dc7ae430c'::text $$;
+grant execute on function public.schema_version() to anon, authenticated;

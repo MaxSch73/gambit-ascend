@@ -1,9 +1,10 @@
 # Supabase-Checkliste
 
-Prüfschritte im Supabase-Dashboard nach Änderungen an `supabase/schema.sql` (SQL Editor: ganze Datei ausführen, sie ist idempotent). Jede SQL-Änderung ergänzt hier ihren Schritt. Siehe auch [ONLINE.md](ONLINE.md).
+Prüfschritte im Supabase-Dashboard nach Änderungen an `supabase/schema.sql` (ganze Datei ausführen, im SQL Editor oder über den Supabase-MCP, sie ist idempotent). Jede SQL-Änderung ergänzt hier ihren Schritt. Siehe auch [ONLINE.md](ONLINE.md).
 
-Reihenfolge: Schema immer zuerst. App-Deploy (`deploy.yml`) und `npm run fn:deploy` brechen über `scripts/schema-check.ts` ab, solange das Live-Schema eine benötigte Spalte, RPC (samt Argumentnamen) oder Leseberechtigung nicht hat; nach dem Ausführen den Workflow neu starten.
+Reihenfolge: Schema immer zuerst. App-Deploy (`deploy.yml`) und `npm run fn:deploy` brechen über `scripts/schema-check.ts` ab, solange das Live-Schema eine benötigte Spalte, RPC (samt Argumentnamen) oder Leseberechtigung nicht hat oder `schema_version()` nicht zur Datei passt (im PR ist Letzteres nur ein Hinweis); nach dem Ausführen den Workflow neu starten.
 
+- [ ] Stand des Schemas: nach jedem Ausführen liefert `select public.schema_version();` den Wert, der am Ende von `supabase/schema.sql` steht.
 - [ ] Rangliste (#18): im SQL Editor `explain select * from public.leaderboard(100);` ausführen, `profiles_rating_idx` muss im Plan oder unter Database > Indexes auftauchen.
 - [ ] Gewertete Partien pausieren (#112): Schema ausführen. `select public.ranked_open();` liefert `false`, `select count(*) from public.queue;` 0. Eine neue Suche als angemeldeter Spieler muss scheitern: `begin; select set_config('request.jwt.claim.sub', (select id::text from public.profiles limit 1), true); select public.join_queue('5+0', 'mirror'); rollback;` endet mit "gewertete partien pausieren" (danach `rollback;`). Laufende gewertete Partien (`select id from public.matches where status = 'active';`) bleiben unberührt. Solange die Pause gilt, entfallen die Schritte unten, die eine neue Suche oder die Rangliste in der Oberfläche brauchen.
 - [ ] CSP (#12): auf der veröffentlichten Seite Konto-Fenster öffnen (Turnstile lädt), anmelden, Rangliste öffnen und online eine Partie starten; in der Browser-Konsole darf kein "Content Security Policy"-Fehler stehen. Bei Verstoß connect-src/frame-src in vite.config.ts ergänzen.

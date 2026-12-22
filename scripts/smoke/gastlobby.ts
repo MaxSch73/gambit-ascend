@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { loadoutCards } from '../../src/lib/cards.ts';
+import { t } from '../../src/lib/i18n.ts';
+import { ownStorage } from '../smoke-wait.ts';
+import { base, newContext, at, ok, section, known, watch, move } from '../smoke-lib.ts';
+
+// Eingeladener Neuling: Einführungssatz, Weg zu den Regeln, eigene Karten in der Lobby und vor dem ersten Zug; Wiederkehrende ohne Satz
+await section('Gastlobby für Neue', async () => {
+  const ctx = await newContext({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const host = watch(await ctx.newPage(), 'gastlobby-host');
+  await host.goto(base + '?net=local#online');
+  await host.getByRole('button', { name: 'Raum erstellen' }).click();
+  await host.waitForURL(/#room=/);
+  const link = await host.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
+  const guest = watch(await ctx.newPage(), 'gastlobby-guest');
+  await ownStorage(guest, 'guest');
+  await guest.goto(link);
+  const lead = guest.getByText(t('de').firstLead);
+  await lead.waitFor();
+  at('Regeln aus der Gastlobby');
+  await guest.locator('.guest-intro').getByRole('button', { name: 'Regeln' }).click();
+  await guest.getByRole('dialog').waitFor();
+  await guest.keyboard.press('Escape');
+  await guest.getByRole('dialog').waitFor({ state: 'detached' });
+  at('eigene Karten in der Lobby');
+  await host.getByRole('radio', { name: t('de').formatFree }).click();
+  const lobbyCards = guest.locator('.guest-intro .card-gists li');
+  const texts = async (items: typeof lobbyCards) => (await items.allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
+  const expected = (lo: Parameters<typeof loadoutCards>[0]) => loadoutCards(lo, 'de').map((c) => `${c.label} · ${c.name}: ${c.gist}`);
+  await lobbyCards.first().waitFor();
+  assert.deepEqual(await texts(lobbyCards), expected({ evo: 'n', hero: 'b', champ: 'k' }), 'Kurzsätze der eigenen Karten');
+  // Spiegelpartie: die Karten stehen erst beim Start fest
+  await host.getByRole('radio', { name: 'Spiegelpartie' }).click();
+  await lobbyCards.first().waitFor({ state: 'detached' });
+  await host.getByRole('radio', { name: 'Weiß' }).click();
+  const start = host.getByRole('button', { name: 'Partie starten' });
+  await start.click();
+  at('Karten vor dem ersten Zug');
+  const sheet = guest.getByRole('dialog', { name: 'Deine Karten' });
+  await sheet.waitFor();
+  const shown = await texts(sheet.locator('.card-gists li'));
+  const mine = await guest.evaluate(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith('guest:s27:match:'))?.[1] ?? 'null'));
+  assert.deepEqual(shown, expected(mine.start.b.loadout), 'gezeigte Karten sind nicht die eigenen');
+  assert.equal(shown.length, 3);
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await move(host, 'e2', 'e4');
+  await move(guest, 'e7', 'e5');
+  await host.waitForFunction(() => document.querySelector('.board [aria-label^="e5"]')?.getAttribute('aria-label')?.includes(','));
+  assert.equal(await sheet.count(), 0, 'Karten-Blatt kehrt wieder');
+  at('Wiederkehrende');
+  const back = watch(await (await known({ locale: 'de-DE', serviceWorkers: 'block' })).newPage(), 'gastlobby-wieder');
+  await back.goto(base + '?net=local#room=abcdef');
+  await back.getByRole('button', { name: 'Verlassen' }).waitFor();
+  assert.equal(await back.getByText(t('de').firstLead).count(), 0, 'Wiederkehrende sehen den Einführungssatz');
+  await back.context().close();
+  ok('Gastlobby: Satz, Regeln und Karten für Neue, nichts davon für Wiederkehrende');
+  await ctx.close();
+});

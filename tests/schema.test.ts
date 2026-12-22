@@ -2,7 +2,7 @@
 // Abwägungen, die kein Test fängt, stehen in CODING_STANDARDS.md.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { needs, needsOf, satisfied } from '../scripts/schema-check.ts';
+import { needs, needsOf, satisfied, schemaVersion, VERSION_ENTRY } from '../scripts/schema-check.ts';
 
 const sql = readFileSync('supabase/schema.sql', 'utf8').replace(/\r\n/g, '\n').replace(/--[^\n]*/g, '');
 let count = 0;
@@ -68,6 +68,13 @@ check('alles, was App und Edge Function lesen oder aufrufen, steht in schema.sql
     assert.ok(columns(t).has(c), `Spalte ${what} fehlt in schema.sql`);
     if (t === 'profiles' && role === 'authenticated') assert.ok(profileGrant.has(c), `${what} nicht per grant select lesbar`);
   }
+});
+
+check('schema_version() nennt den Stand der Datei', () => {
+  const file = readFileSync('supabase/schema.sql', 'utf8');
+  assert.equal(file.match(VERSION_ENTRY)?.[1], schemaVersion(file), 'schema.sql geändert: den erwarteten Wert (expected) in schema_version() eintragen');
+  assert.notEqual(schemaVersion(file + 'select 1;'), schemaVersion(file));
+  assert.equal(schemaVersion(file + '-- Kommentar\n'), schemaVersion(file));
 });
 
 console.log(`\n${count} Schema-Prüfungen bestanden`);
