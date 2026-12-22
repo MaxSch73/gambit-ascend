@@ -135,7 +135,6 @@
   @media (max-width: 760px) {
     .cfg-two { grid-template-columns: 1fr; }
   }
-  .bot-card { flex-wrap: wrap; }
-  .bot-txt b { overflow-wrap: break-word; }
+  /* em folgt der Browser-Schrift: bei 200 % eine Spalte */
   @media (max-width: 18em) { .bots { grid-template-columns: minmax(0, 1fr); } }
 </style>

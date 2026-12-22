@@ -55,5 +55,7 @@
   .chapters li.locked > div { color: var(--muted); }
   .chapters .ch-meta { font-size: var(--fs-12); }
   .muted { color: var(--muted); }
+  /* Bei großer Schrift rutscht der Knopf unter den Text */
   .chapters li { flex-wrap: wrap; }
+  .chapters li > div { flex: 1 1 12rem; }
 </style>
