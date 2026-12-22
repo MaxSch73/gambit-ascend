@@ -54,6 +54,7 @@ await section('Texte: Abwechselnd wählen ohne Namen, Zuschauer und Sieg', async
   const guest = watch(await ctx.newPage(), 'texte-gast');
   await guest.goto(link);
   await host.getByRole('radio', { name: 'Abwechselnd wählen' }).click();
+  await host.getByRole('button', { name: 'Weitere Optionen' }).click();
   await host.getByRole('radio', { name: 'Weiß' }).click();
   await host.getByRole('button', { name: 'Partie starten' }).click();
   at('Wahl offen');
