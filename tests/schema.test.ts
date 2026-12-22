@@ -41,6 +41,13 @@ check('profiles: Lesen nur spaltenweise, is_admin nicht lesbar', () => {
   assert.ok(!/\bis_admin\b/.test(granted), 'is_admin öffentlich lesbar');
 });
 
+check('jedes update und delete hat ein where', () => {
+  // Supabase lädt für API-Aufrufe „safeupdate“: ohne where bricht die Funktion dort ab, im SQL Editor und in PGlite nicht
+  const writes = sql.match(/\b(?:update\s+(?:public\.)?\w+(?:\s+\w+)?\s+set|delete\s+from)\b[^;]*;/gi) ?? [];
+  assert.ok(writes.length >= 15, `nur ${writes.length} Anweisungen erkannt`);
+  assert.deepEqual(writes.filter((w) => !/\bwhere\b/i.test(w)), []);
+});
+
 check('needsOf liest select, Konstanten und RPCs', () => {
   const src = `const C = 'a, b';\nx.from('t').select(C); y.from('u').select('z'); z.rpc('f', { p_b: 1, p_a: g(x) }); fetch(\`\${u}/rest/v1/rpc/g\`)`;
   assert.deepEqual(needsOf(src, 'r'), ['r col t.a', 'r col t.b', 'r col u.z', 'r rpc f(p_a,p_b)', 'r rpc g()']);
