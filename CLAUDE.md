@@ -10,7 +10,7 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - `tests/*.test.ts`: Tests mit `node:assert`, ohne Framework; `npm test` (`tests/run.ts`) führt jede Datei aus. Online-Abläufe mit zwei Räumen (`src/lib/room.ts`): `tests/room.test.ts`.
 - `supabase/schema.sql` ist idempotent und wird immer ganz ausgeführt (wer und wann: „Git und Ablauf“); nach jeder Änderung `npm run schema-version`. `supabase/live-probe.sql` prüft das Verhalten live und rollt alles zurück, neues Verhalten dort ergänzen; Handgriffe im Browser stehen in `docs/SUPABASE-CHECKLIST.md`. Ohne Datenbank prüfbar: `tests/db.test.ts` führt es in PGlite (echtes Postgres) zweimal aus und macht Rechte-Proben; neue Rechte dort mit einer Probe absichern. `scripts/schema-check.ts` bricht PR und Deploy ab, solange live Spalten oder RPCs fehlen, die der Code liest, und das Deploy auch, solange live ein anderer Stand läuft (`schema_version()`).
 - `supabase/functions/ranked/`: Edge Function für gewertete Partien. Signaturen prüft `store()` dort, nicht `judge`; Doppel-Signaturen erkennt `mergeRecords` in `src/core/ranked.ts`. Code aus `src/core` kommt über `scripts/sync-functions.ts` hinein: braucht sie ein neues Modul, dort eintragen.
-- `supabase/functions/turn/`: gibt kurzlebige TURN-Zugangsdaten aus und prüft den Verbrauch; die Kostengrenzen stehen in `supabase/schema.sql`, Block „TURN“.
+- `supabase/functions/turn/`: gibt kurzlebige TURN-Zugangsdaten aus und prüft den Verbrauch, vorbereitet, noch nicht in Betrieb (#6); die Kostengrenzen stehen in `supabase/schema.sql`, Block „TURN“.
 
 ## Regeln
 - Neue Karte = Eintrag in `EVOS`/`HEROES`/`CHAMPS` plus Logik in `covers`/`pseudoMoves`/`heroTargets`/`abilityActions`/`perform` plus Test.
