@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 import { t } from '../../src/lib/i18n.ts';
 import { SUPABASE, returning, withOnlineBuild } from '../smoke-online.ts';
-import { STEP_MS, base, browser, at, ok, section, known, watch, square, settled } from '../smoke-lib.ts';
+import { STEP_MS, base, browser, at, ok, section, known, watch, square, settled, shot } from '../smoke-lib.ts';
 
 const tr = t('de');
 const DE = { locale: 'de-DE', serviceWorkers: 'block' } as const;
@@ -63,6 +63,11 @@ await section('Gegnerkarten, Fokusmodus, lange Namen', async () => {
     });
     assert.deepEqual(under, [], `Fokusmodus ${width}×${height}: Knopf liegt über der Partie`);
     assert.deepEqual(await hidden(page, '.focus-exit, .a-opp .strip, .a-me .strip'), [], `Fokusmodus ${width}×${height}`);
+    if (width === 800) {
+      assert.deepEqual(await hidden(page, '.a-abil'), [], `Fähigkeitenleiste im Fokusmodus ${width}×${height} nicht ganz sichtbar`);
+      assert.ok((await page.locator('.board').boundingBox())!.width >= 240, 'Brett unter 240 px');
+      await shot(page, 'fokus-800x600');
+    }
   }
   ok('Fokusmodus: „Fokus beenden“ verdeckt nichts');
 

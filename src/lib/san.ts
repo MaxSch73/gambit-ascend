@@ -7,7 +7,7 @@ import { formatNotation, type Lang } from './i18n.ts';
 export type Notation = 'figurine' | 'de' | 'en';
 type Move = Extract<Action, { t: 'move' }>;
 
-const LETTERS: Record<Notation, Record<Exclude<Kind, 'p'>, string>> = {
+export const LETTERS: Record<Notation, Record<Exclude<Kind, 'p'>, string>> = {
   // schwarze Figurinen: anders als ♟ ohne Emoji-Darstellung auf Mobilgeräten
   figurine: { n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' },
   de: { n: 'S', b: 'L', r: 'T', q: 'D', k: 'K' },

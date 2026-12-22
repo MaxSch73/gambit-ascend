@@ -65,13 +65,13 @@ const HERO_COPY: Record<Lang, Partial<Record<Kind, { name: string; text: string 
     p: { name: 'Schildträger', text: `Schützt sich selbst für ${deFoes(SHIELD_SELF_TURNS)} und eigene Figuren (nicht den König) direkt links und rechts für ${deFoes(SHIELD_ALLY_TURNS)}.` },
     n: { name: 'Kundschafter', text: 'Tauscht den Platz mit einem eigenen Turm, Läufer oder Springer in Springer-Reichweite (auch versteinert, ohne Schach).' },
     b: { name: 'Seher', text: `Versteinert die erste Figur auf einer Diagonale, wenn sie gegnerisch und nicht der König ist, für ${deFoes(PETRIFY_TURNS)}: Sie zieht nicht, greift nicht an und ist unschlagbar.` },
-    r: { name: 'Bollwerk', text: `Unschlagbar für die nächsten ${BULWARK_TURNS} gegnerischen Züge.` },
+    r: { name: 'Bollwerk', text: `Unschlagbar für ${deFoes(BULWARK_TURNS)}.` },
   },
   en: {
     p: { name: 'Shieldbearer', text: `Shields itself for ${enFoes(SHIELD_SELF_TURNS)} and non-king allies directly to its left and right for ${enFoes(SHIELD_ALLY_TURNS)}.` },
     n: { name: 'Scout', text: 'Swaps places with a friendly Rook, Bishop, or Knight within knight’s reach (even if petrified, without giving check).' },
     b: { name: 'Seer', text: `Petrifies the first piece along a diagonal, if it is an enemy other than the king, for ${enFoes(PETRIFY_TURNS)}: it cannot move, attack, or be captured.` },
-    r: { name: 'Bulwark', text: `Cannot be captured for the opponent’s next ${BULWARK_TURNS} turns.` },
+    r: { name: 'Bulwark', text: `Cannot be captured for ${enFoes(BULWARK_TURNS)}.` },
   },
 };
 

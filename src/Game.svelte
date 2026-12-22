@@ -748,6 +748,12 @@
     .a-opp, .a-me, .a-abil, .a-moves, .a-actions, .a-cards { padding: 0; }
     .a-side { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
     .game.focus .a-side { padding-top: 52px; } /* darüber liegt „Fokus beenden“ */
+    /* Fokus: --oppH und --meH sind geschätzt. Brauchen die Leisten mehr (lange Namen), gibt die Brettzeile nach, nicht die Fähigkeiten.
+       contain: die Seitenspalte bestimmt keine Zeilenhöhe mit. */
+    .game.focus { height: calc(100dvh - var(--bar)); grid-template-rows: auto minmax(240px, var(--bs)) auto auto; }
+    .game.focus .a-board { container-type: size; }
+    .game.focus .a-board :global(.board) { width: min(100%, 100cqh); margin-inline: auto; }
+    .game.focus .a-side { contain: size; }
     /* Eröffnungszeile und Zugliste teilen sich die Höhe: die Liste nimmt den Rest, damit die Zugnavigation unten sichtbar bleibt */
     .a-moves { flex: 1 1 0; min-height: 48px; display: flex; flex-direction: column; overflow: hidden; }
     .a-moves .opening { flex: none; }

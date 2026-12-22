@@ -57,6 +57,35 @@ await section('Startseite, Lobby und Zurück-Taste', async () => {
   await page.waitForURL((u) => u.hash !== '#bot');
   ok('Zurück schließt die Regeln, die Adresse bleibt');
 
+  // Neuladen bei offenen Regeln: deren Verlaufseintrag darf nicht als zweiter, wirkungsloser übrig bleiben
+  at('Neuladen bei offenen Regeln, Menüseite');
+  await page.goto(base + '#learn');
+  await openRules();
+  await page.reload();
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  await page.waitForFunction(() => !history.state);
+  await page.goBack();
+  await page.waitForURL((u) => u.hash !== '#learn');
+  at('Neuladen bei offenen Regeln, Startseite');
+  // Eigener Tab: nur so ist der Verlauf davor bekannt
+  const tab = watch(await ctx.newPage(), 'start-neu');
+  await tab.setViewportSize({ width: 390, height: 844 });
+  await tab.goto(base + '#bot');
+  await tab.goto(base);
+  await tab.locator('nav.tabs').getByRole('button', { name: 'Mehr' }).click();
+  await tab.locator('nav.tabs').getByRole('button', { name: 'Regeln' }).click();
+  await tab.getByRole('dialog').waitFor();
+  await tab.reload();
+  await tab.getByRole('heading', { level: 1 }).waitFor();
+  await tab.waitForFunction(() => !history.state);
+  await tab.goBack();
+  await tab.waitForURL(/#bot$/);
+  await tab.goForward();
+  await tab.waitForURL((u) => !u.hash);
+  assert.equal(await tab.getByRole('dialog').count(), 0, '„Vorwärts“ öffnet die Regeln wieder');
+  await tab.close();
+  ok('Neuladen bei offenen Regeln: „Zurück“ und „Vorwärts“ wirken sofort');
+
   at('Zurück in der Freien Wahl');
   await page.goto(base + '#local');
   await page.getByRole('radio', { name: /^Freie Wahl/ }).click();

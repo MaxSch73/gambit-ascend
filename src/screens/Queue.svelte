@@ -4,7 +4,8 @@
   import { prefs } from '../lib/prefs.svelte';
   import { formatDesc, formatName, t, timeControlName } from '../lib/i18n';
   import { TIME_CONTROLS } from '../lib/clock';
-  import { FORMATS, app } from '../lib/session.svelte';
+  import { app } from '../lib/session.svelte';
+  import { FORMATS } from '../lib/modes';
   import { startQueue, cancelQueue } from '../lib/ranked.svelte';
 
   const tr = $derived(t(prefs.lang));

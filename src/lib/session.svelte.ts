@@ -10,7 +10,7 @@ import { prefs } from './prefs.svelte';
 import { connReadyText, netErrorText, t, type NetErrorKey } from './i18n';
 import { sanitizeLoadout, type Action, type Color, type Loadout, type State } from '../core/chess';
 import { makeNonce, type MatchStart } from './protocol';
-import { FORMATS, rollMirrorLoadout, type DraftState, type GameFormat } from './modes';
+import { rollMirrorLoadout, type DraftState, type GameFormat } from './modes';
 import type { ClockState, TimeControlId } from './clock';
 import type { BotLevel } from './bot';
 import { sanitizeBotRating } from './botRating';
@@ -71,7 +71,6 @@ export const SAVED_KEY = 's27:saved';
 /** Zuletzt gewählter Bot; ein Wert, der nicht in BOTS steht, zählt als nicht gesetzt. */
 export const readLastBot = (): BotId | null => BOTS.find((b) => b.id === readText(LAST_BOT_KEY, ''))?.id ?? null;
 export const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
-export { FORMATS };
 
 /** Gewertete Partie: `key` eigenes Signaturpaar (privat nur in sessionStorage), `gameId` die gewertete Partie im
  *  Raum (Revanchen zählen nicht), `recs` alle bekannten signierten Einträge, `sent` so viele davon hat der Server,

@@ -8,7 +8,8 @@
   import BotPortrait from '../lib/BotPortrait.svelte';
   import MirrorPreview from './MirrorPreview.svelte';
   import StartPos from './StartPos.svelte';
-  import { FORMATS, app } from '../lib/session.svelte';
+  import { app } from '../lib/session.svelte';
+  import { FORMATS } from '../lib/modes';
   import { beginBotSetup } from '../lib/play.svelte';
 
   const tr = $derived(t(prefs.lang));
