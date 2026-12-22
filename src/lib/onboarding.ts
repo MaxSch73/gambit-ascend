@@ -20,9 +20,15 @@ export function legacyReturning(raw: unknown): boolean {
 export const isReturning = (x: { gamesStarted: number; veteran: boolean; stored: unknown }): boolean =>
   x.gamesStarted > 0 || x.veteran || legacyReturning(x.stored);
 
-/** Bildschirm nach der Partie: nur nach der ersten begonnenen Partie des Geräts (`gamesStarted` = 1), gegen einen Bot, nicht in der Kampagne. */
+/** Die erste begonnene Partie des Geräts: sie zählt nicht zur Bot-Wertung. */
+export const isFirstGame = (gamesStarted: number): boolean => gamesStarted === 1;
+
+/** Gegner für „Nochmal“ nach der ersten Partie: auf Pip folgt nach einem Sieg Ludo, sonst wieder Pip. Wer gleich gegen einen anderen begonnen hat, bleibt dort. */
+export const nextBot = (played: BotId, won: boolean): BotId => (played === FIRST_GAME.bot && won ? 'ludo' : played);
+
+/** Bildschirm nach der Partie: nur nach der ersten Partie, gegen einen Bot, nicht in der Kampagne. */
 export const showFirstGameEnd = (x: { gamesStarted: number; bot: boolean; campaign?: number }): boolean =>
-  x.gamesStarted === 1 && x.bot && x.campaign === undefined;
+  isFirstGame(x.gamesStarted) && x.bot && x.campaign === undefined;
 
 /** Hinweise im Spiel: gesehen heißt eingesetzt (je Kartenart). Gespeicherter Wert `{ v: 1, seen: [...] }`, alles andere zählt als „nichts gesehen“. */
 export const HINTS_KEY = 's27:hints';

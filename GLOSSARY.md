@@ -90,7 +90,7 @@ Spielstärke eines angemeldeten Spielers aus gewerteten Partien.
 _Avoid_: Elo, Rating, Ranking
 
 **Bot-Wertung**:
-Spielstärke aus Partien gegen Bots, nur auf dem eigenen Gerät.
+Spielstärke aus Partien gegen Bots, nur auf dem eigenen Gerät. Die erste Partie auf dem Gerät zählt nicht.
 _Avoid_: Bot-Elo, Elo
 
 **Bot-Stärke**:
