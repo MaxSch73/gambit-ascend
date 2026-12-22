@@ -359,6 +359,7 @@ const DE = {
   modeBotTitle: 'Gegen den Computer',
   modeBotDesc: 'Bots mit eigenem Stil, sofort los',
   botLevelLabel: 'Gegner',
+  botScaleNote: 'Eigene Skala, nicht vergleichbar',
   botLevel1: 'Einsteiger',
   botLevel2: 'Verein',
   botLevel3: 'Meister',
@@ -972,6 +973,7 @@ const EN: Dict = {
   modeBotTitle: 'Play the computer',
   modeBotDesc: 'Bots with their own style, start right away',
   botLevelLabel: 'Opponent',
+  botScaleNote: 'Own scale, not comparable',
   botLevel1: 'Casual',
   botLevel2: 'Club',
   botLevel3: 'Master',
@@ -1496,6 +1498,9 @@ export function formatDesc(format: GameFormat, lang: Lang): string {
     case 'free': return d.formatFreeDesc;
   }
 }
+
+/** Bot-Stärke in der Oberfläche: immer die Stufe vor der Zahl. */
+export const botStrength = (b: { level: BotLevel; elo: number }, lang: Lang) => `${botLevelName(b.level, lang)} · ${b.elo}`;
 
 export function botLevelName(level: BotLevel, lang: Lang): string {
   const d = DICT[lang];

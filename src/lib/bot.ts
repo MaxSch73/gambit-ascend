@@ -542,6 +542,19 @@ function withoutWastedGlides(s: State, actions: Action[]): Action[] {
   return steps.size ? actions.filter((a) => a.t !== 'champ' || !steps.has(a.to)) : actions;
 }
 
+/**
+ * Bollwerk nur bei Bedrohung: der Gegner könnte den Turm schlagen, wäre er jetzt am Zug. Sonst fällt es an der Wurzel weg:
+ * die Bewertung zählt den Schild mehr als den zurückgehaltenen Helden, der Bot verbrauchte ihn ohne Anlass.
+ * In der Suche bleibt es.
+ */
+function withoutIdleBulwark(s: State, actions: Action[]): Action[] {
+  const bulwark = (a: Action) => a.t === 'hero' && s.board[a.from]?.k === 'r';
+  if (!actions.some(bulwark)) return actions;
+  const theirs = legalActions(nullStep(s));
+  const kept = actions.filter((a) => !bulwark(a) || theirs.some((r) => (r.t === 'move' || r.t === 'champ') && r.to === (a as { from: number }).from));
+  return kept.length ? kept : actions;
+}
+
 function isCaptureAction(s: State, a: Action): boolean {
   if (a.t === 'move') {
     const v = s.board[a.to];
@@ -805,7 +818,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   if (legal.length === 1 && opts?.played === undefined) {
     return { action: legal[0], score: evaluate(s), depth: 1, nodes: 1 };
   }
-  const rootActions = withoutWastedGlides(s, legal);
+  const rootActions = withoutIdleBulwark(s, withoutWastedGlides(s, legal));
   const played = opts?.played ? legal.find((a) => sameAction(a, opts.played!)) : undefined;
   if (played && !rootActions.includes(played)) rootActions.push(played);
   let playedScore: number | undefined;

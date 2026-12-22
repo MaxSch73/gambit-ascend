@@ -11,6 +11,7 @@ import {
 import { humanThinkMs } from '../src/lib/ui.ts';
 import { handleBotWorkerRequest } from '../src/lib/botWorker.ts';
 import { createBotClient } from '../src/lib/botClient.ts';
+import { botById, botOptions } from '../src/lib/bots.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
 const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
@@ -545,6 +546,26 @@ test('pickBotMove: rechnet, wenn nach dem Monarchen-Filter nur ein Zug bleibt', 
   assert.equal(legalActions(s).length, 2, JSON.stringify(legalActions(s)));
   const res = pickBotMove(s, 2, { timeBudgetMs: 1e9, maxDepth: 3, seed: 0 });
   assert.ok(res && res.depth > 1, `Suche erwartet, war Tiefe ${res?.depth}`);
+});
+
+test('pickBotMove: Nova setzt ohne Bedrohung des Turms kein Bollwerk ein', () => {
+  const at = (p: string) => ({ c: p[0] as 'w' | 'b', k: p[1] as Kind, sq: sq(p.slice(2)) });
+  const lo: Loadout = { evo: null, hero: 'r', champ: null };
+  const s = createPosition({
+    pieces: 'wkc1 wrd1 wrc7 wpa3 wpb2 wpc3 wph3 bkg8 brg2 brf8 bpc6 bpf7 bpg7 bph7'.split(' ').map(at),
+    turn: 'b', loadout: { w: lo, b: lo },
+  });
+  const r = pickBotMove(s, 3, { ...botOptions(botById('nova')), timeBudgetMs: 1e9, seed: 1 });
+  assert.notEqual(r?.action.t, 'hero', JSON.stringify(r?.action));
+});
+
+test('pickBotMove: Nova setzt das Bollwerk ein, wenn der Turm angegriffen ist', () => {
+  const at = (p: string) => ({ c: p[0] as 'w' | 'b', k: p[1] as Kind, sq: sq(p.slice(2)) });
+  const lo: Loadout = { evo: null, hero: 'r', champ: null };
+  // Turm e4 ist durch den Läufer g6 an den König b1 gefesselt (Kartenkurs-Stellung).
+  const s = createPosition({ pieces: 'wkb1 wre4 bkh8 bbg6'.split(' ').map(at), loadout: { w: lo, b: lo } });
+  const r = pickBotMove(s, 3, { ...botOptions(botById('nova')), timeBudgetMs: 1e9, seed: 1 });
+  assert.deepEqual(r?.action, { t: 'hero', from: sq('e4') });
 });
 
 console.log(`${count} Bot-Tests bestanden`);
