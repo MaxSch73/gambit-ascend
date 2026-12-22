@@ -249,8 +249,8 @@
   .seg { display: inline-flex; gap: 2px; }
   .seg i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
   .seg i.f { background: currentColor; }
-  /* Nur für den Namen des Chips. Winzig und links oben, damit der unsichtbare Text nicht über den Chip hinausreicht */
-  .chip .sr { left: 0; top: 0; font-size: 1px; }
+  /* Nur für den Namen des Chips. Links oben und gestaucht, damit der unsichtbare Text nicht über den Chip hinausreicht */
+  .chip .sr { left: 0; top: 0; scale: .02; transform-origin: 0 0; }
   .use { justify-self: start; min-height: 44px; padding: 0 16px; border-radius: var(--r-m); border: 2px solid var(--c, var(--line)); background: transparent; color: var(--ink); font: 600 var(--fs-14)/1 var(--ui); cursor: pointer; }
   .card.hero .use { --c: var(--hero); } .card.champ .use { --c: var(--champ); }
   .use:hover { background: var(--panel-2); }
