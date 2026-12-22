@@ -8,6 +8,7 @@ import type { Glicko } from '../core/glicko.ts';
 import { BOT_RATING, rateVsBot } from './botRating.ts';
 import { botById, BOTS, type BotId } from './bots.ts';
 import { CHAPTERS } from './campaign.ts';
+import { isFirstGame } from './onboarding.ts';
 import { ABANDON_TIMEOUT_MS, clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, timeoutResult, type TimeControlId, type TimedAction } from './clock.ts';
 import { forfeitPending, type MatchView } from './matchRules.ts';
 import { pairNames, seatColor, type GameFormat } from './modes.ts';
@@ -171,8 +172,9 @@ export function createMatch(o: MatchOpts) {
       const cur = p.readBotRating();
       const oppElo = g.bot.id ? botById(g.bot.id).elo : BOT_RATING[g.bot.level];
       const score = res.winner === null ? 0.5 : res.winner === g.me ? 1 : 0;
-      const next = rateVsBot(cur, oppElo, score);
-      p.writeBotRating(next);
+      // Die erste Partie zählt nicht: Ausprobieren kostet keine Punkte
+      const next = isFirstGame(p.gamesStarted()) ? cur : rateVsBot(cur, oppElo, score);
+      if (next !== cur) p.writeBotRating(next);
       if (g.bot.id) p.onBotEnd?.(g.bot.id, other(g.me), res.winner === null ? null : res.winner !== g.me);
       bot = { ...g.bot, delta: Math.round(next.rating) - Math.round(cur.rating) };
     }
