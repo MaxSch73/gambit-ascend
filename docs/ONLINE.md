@@ -40,7 +40,7 @@ Die Seite läuft ohne eigenen Server. Konten, gewertete Partien und die Ranglist
 - **Warum ein Verlierer die Wertung nicht verhindern kann**: Wer nicht mehr einreicht, verliert auf Zeit, denn der Gegner reicht seine Züge weiter ein. Wer dem Server einen anderen Zug meldet als dem Gegner, hat zwei Signaturen für denselben Halbzug erzeugt. Der Gegner reicht die andere ein, und die Doppel-Signatur verliert.
 - **Wertung**: Glicko-2, gerechnet in der Edge Function mit `src/core/glicko.ts`, die Datenbank verbucht nur. Wertungen mit RD über `PROVISIONAL_RD` sind vorläufig („?“, nicht in der Rangliste). Dieselbe Paarung zählt höchstens dreimal in 24 Stunden (gegen Farming mit zwei Konten).
 - **Aufräumen**: `finalize_stale()` läuft per `pg_cron` jede Minute. Sie entfernt Geister aus der Warteschlange und bricht Partien ab, die nach 6 Stunden noch laufen.
-- **Namen**: eindeutig ohne Groß- und Kleinschreibung, mit kurzer Sperrliste gegen Namen, die nach Betreiber aussehen.
+- **Namen**: A–Z, a–z, Ziffern und dazwischen einzeln `_` oder `-`, 2 bis 20 Zeichen; eindeutig ohne Groß- und Kleinschreibung, mit kurzer Sperrliste gegen Namen, die nach Betreiber aussehen. Ein Trigger (`profiles_name_check` in `supabase/schema.sql`) prüft neue und geänderte Namen; ältere Namen bleiben.
 - **Balance aus echten Partien**: `select * from card_winrates();` im SQL Editor zeigt die Gewinnrate je Karte aus gewerteten Partien. Die Karten stammen aus den geprüften Meldungen beider Spieler. Die Bot-Simulation läuft zusätzlich jeden Montag als GitHub-Action („Balance-Simulation“).
 - **Kosten**: Der Gratis-Tarif reicht für einige hundert Spieler. Ein Gratis-Projekt pausiert nach einer Woche ohne Zugriffe und lässt sich im Dashboard wieder starten.
 

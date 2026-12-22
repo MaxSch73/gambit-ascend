@@ -40,21 +40,50 @@ alter table public.profiles alter column vol set default 0.06, alter column vol 
 update public.profiles p set name = left(p.name, 15) || '-' || left(p.id::text, 4)
   where exists (select 1 from public.profiles q where lower(q.name) = lower(p.name) and q.created_at < p.created_at);
 create unique index if not exists profiles_name_ci on public.profiles (lower(name));
--- Kurze Sperrliste gegen Namen, die nach Betreiber aussehen. Gilt für neue Namen (not valid).
+-- Neue und geänderte Namen: A-Z, a-z, Ziffern, dazwischen einzeln _ oder -, 2 bis 20 Zeichen; dazu eine kurze Sperrliste
+-- gegen Namen, die nach Betreiber aussehen. Bewusst ein Trigger und kein CHECK (auch nicht „not valid“): einen CHECK prüft
+-- Postgres bei jedem Update der Zeile, damit scheiterte bei einem älteren Namen jede Wertungsänderung.
 alter table public.profiles drop constraint if exists profiles_name_ok;
-alter table public.profiles add constraint profiles_name_ok
-  check (name !~* '(admin|moderat|support|offiziell|official|system|gambit.?ascend)') not valid;
+create or replace function public.check_profile_name() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' then
+    if new.name is not distinct from old.name then return new; end if;
+  end if;
+  if char_length(new.name) not between 2 and 20 or new.name !~ '^[A-Za-z0-9]+([_-][A-Za-z0-9]+)*$' then
+    raise exception 'namensregel verletzt' using errcode = '23514';
+  end if;
+  if new.name ~* '(admin|moderat|support|offiziell|official|system|gambit.?ascend)' then
+    raise exception 'name gesperrt' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.check_profile_name() from public, anon, authenticated;
+drop trigger if exists profiles_name_check on public.profiles;
+create trigger profiles_name_check before insert or update of name on public.profiles
+  for each row execute function public.check_profile_name();
 
--- Neues Konto bekommt automatisch ein Profil (Name aus der Registrierung oder „Spieler-xxxx“)
+-- Neues Konto bekommt automatisch ein Profil: Name aus der Registrierung, wenn der Trigger oben ihn annimmt,
+-- sonst „Spieler“. Ist er vergeben, kommt ein Kürzel dran. Eine Registrierung scheitert nie am Namen.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare n text := left(trim(coalesce(new.raw_user_meta_data->>'name', new.raw_user_meta_data->>'full_name', '')), 20);
+declare
+  base text := trim(coalesce(new.raw_user_meta_data->>'name', new.raw_user_meta_data->>'full_name', ''));
+  n text := base;
+  i int := 0;
 begin
-  if char_length(n) < 2 or n ~* '(admin|moderat|support|offiziell|official|system|gambit.?ascend)' then n := 'Spieler'; end if;
-  -- Name vergeben? Dann Kürzel aus der Konto-ID anhängen
-  if exists (select 1 from public.profiles where lower(name) = lower(n)) then n := left(n, 15) || '-' || left(new.id::text, 4); end if;
-  insert into public.profiles (id, name) values (new.id, n) on conflict (id) do nothing;
-  return new;
+  loop
+    begin
+      insert into public.profiles (id, name) values (new.id, n) on conflict (id) do nothing;
+      return new;
+    exception
+      when check_violation then base := 'Spieler'; n := base;
+      when unique_violation then
+        -- erst die Konto-ID, falls auch das vergeben ist eine Prüfsumme daraus; rtrim: kein „--“ nach dem Kürzen
+        n := rtrim(left(base, 15), '_-') || '-' || left(case when i = 0 then new.id::text else md5(new.id::text || i) end, 4);
+        i := i + 1;
+    end;
+  end loop;
 end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
@@ -494,5 +523,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select '1b4dc7ae430c'::text $$;
+language sql immutable set search_path = '' as $$ select 'b4ae01a95556'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;
