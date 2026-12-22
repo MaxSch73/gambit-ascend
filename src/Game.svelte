@@ -6,6 +6,7 @@
   export type DrawControl = {
     incoming: boolean;
     outgoing: boolean;
+    accepted: boolean;
     canOffer: boolean;
     onoffer: () => void;
     onreply: (accept: boolean) => void;
@@ -542,6 +543,7 @@
       {/if}
       {#if !shortPhone.current}{@render news()}{/if}
       {#if draw?.outgoing && !s.result}<p class="ab-hint">{tr.drawOffered}</p>{/if}
+      {#if draw?.accepted && !s.result}<p class="ab-hint" role="status">{tr.drawAccepted}</p>{/if}
       {#if peerGone && !s.result}
         <p class="warn">{forfeitSecs !== null ? forfeitCountdownText(forfeitSecs, prefs.lang) : tr.peerDisconnected}</p>
       {/if}
@@ -578,7 +580,7 @@
         {#if onnewgame}<button type="button" class="btn primary" disabled={peerGone} onclick={onnewgame}>{tr.newGame}</button>{/if}
         {#if onshowresult}<button type="button" class="btn" onclick={onshowresult}>{tr.resultBtn}</button>{/if}
       {:else if draw}
-        <button type="button" class="btn" disabled={!draw.canOffer || draw.outgoing || draw.incoming} onclick={draw.onoffer}>
+        <button type="button" class="btn" disabled={!draw.canOffer || draw.outgoing || draw.incoming || draw.accepted} onclick={draw.onoffer}>
           {tr.offerDraw}
         </button>
       {/if}

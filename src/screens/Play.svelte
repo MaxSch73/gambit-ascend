@@ -95,6 +95,7 @@
       return {
         incoming: app.drawOffer === 'incoming',
         outgoing: app.drawOffer === 'outgoing',
+        accepted: app.drawOffer === 'accepted',
         canOffer,
         onoffer: offerDraw,
         onreply: replyDraw,
