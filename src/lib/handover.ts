@@ -49,6 +49,8 @@ export function decodeHandover(hashOrToken: string, now: number): HandoverResult
   if (!rec) return bad('invalid');
   if (now - at > HANDOVER_TTL_MS || at - now > HANDOVER_TTL_MS) return bad('stale');
   if (rec.state.result) return bad('ended');
+  // `at` und `lastTick` stammen von der Uhr des alten Geräts: nur ihr Abstand gilt auch hier (die Uhren können verschieden gehen)
+  if (rec.clock) rec.clock.lastTick = now - Math.max(0, at - rec.clock.lastTick);
   return { ok: true, room, host: seat === 'h', rec };
 }
 

@@ -10,7 +10,7 @@ import { commitLoadout, makeNonce, parseMatchRecord, seatProof, type MatchRecord
 import { NO_LOG, type RankedLog } from '../src/lib/rankedLog.ts';
 import { decodeHandover, encodeHandover, makeTakeover } from '../src/lib/handover.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
-import { createClock, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
+import { clockRemaining, createClock, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
 import { connect, type Net } from '../src/net.ts';
 import { connErrorKey, createRoom, currentRecord, resetRoomView, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
 import { resolveHostColor } from '../src/lib/matchRules.ts';
@@ -1263,6 +1263,52 @@ await test('Übergabe: eine wiederholte oder alte `takeover`-Nachricht löst nic
   await pause(60);
   assert.equal(A2.v.handedOver, false);
   X.leave(); A2.room.close(); B.room.close();
+});
+
+await test('Übergabe: Zeit zwischen Erstellen und Öffnen des Links zählt mit, auch bei falscher Geräteuhr', async () => {
+  for (const [skew, spent] of [[0, 30_000], [240_000, 30_000], [0, 190_000]]) {
+    const { code, A, B } = await started('free', '3+0');
+    move(A, mv('e2e4'));
+    await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+    move(B, mv('e7e5'));
+    await until(() => A.v.game!.actions.length === 2, 'Antwort beim Gastgeber');
+    // Uhr des alten Geräts geht um `skew` nach, also die des neuen vor
+    const rec = snapshot(A);
+    const link = encodeHandover({ ...rec, clock: { ...rec.clock!, lastTick: rec.clock!.lastTick - skew } }, 'abc234', true, Date.now() - skew);
+    const lost = spent > 180_000;
+    if (lost) {
+      A.room.close(); // nach Partieende löst `takeover` nichts mehr ab, das alte Gerät ist also zu
+      await until(() => B.v.peerGone, 'altes Gerät weg');
+    }
+    mock.timers.tick(spent);
+    if (lost) B.match.tick(); // Weiß ist beim Gegner schon auf Zeit gefallen
+    const open = decodeHandover(link, Date.now());
+    assert.ok(open.ok);
+    const { state: _state, ...moved } = open.rec;
+    writeJson(recKey(code, true), moved);
+    const A2 = await side(code, true, 'Anna', L1, { takeover: { key: moved.key, id: moved.id, seat: 'h', until: Date.now() + 30_000 } });
+    await until(() => (lost || A.v.handedOver) && A2.v.peerConnected, 'übergeben');
+    await pause();
+    if (lost) assert.deepEqual(A2.v.game!.s.result, { winner: 'b', reason: 'timeout' });
+    const left = (p: Side) => clockRemaining(p.v.clock!, 'w', Date.now());
+    assert.ok(Math.abs(left(A2) - left(B)) < 1_000, `Versatz ${skew}: ${left(A2)} statt ${left(B)}`);
+    A2.room.close(); B.room.close();
+  }
+});
+
+await test('Übergabe: der Gegner kann höchstens die Zeit abziehen, die der Link unterwegs war', async () => {
+  const { code, A, B } = await started('free', '3+0');
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  move(B, mv('e7e5'));
+  await until(() => A.v.game!.actions.length === 2, 'Antwort beim Gastgeber');
+  writeJson(recKey(code, true), snapshot(A));
+  const { key, id } = A.v.game!;
+  tap = (m) => (m.type === 'resume' ? [{ ...m, data: { ...m.data, ms: 0 } }] : undefined);
+  const A2 = await side(code, true, 'Anna', L1, { takeover: { key: key!, id: id!, seat: 'h', until: Date.now() + 30_000 } });
+  await until(() => A2.v.peerConnected, 'übergeben');
+  assert.ok(clockRemaining(A2.v.clock!, 'w', Date.now()) > 178_000);
+  A2.room.close(); B.room.close();
 });
 
 await test('Übergabe: der Nachweis wird nur gesendet, solange er gilt und noch nicht angenommen ist', async () => {
