@@ -596,7 +596,7 @@
           <span class="bic"><Icon name="flip" /></span>
         </button>
       {/if}
-      <button type="button" class="btn" aria-haspopup="dialog" onclick={() => (sheet = true)}>{tr.gameMenu}</button>
+      <button type="button" class="btn menu-open" aria-haspopup="dialog" onclick={() => (sheet = true)}>{tr.gameMenu}</button>
     </div>
   </div>
   </div>
