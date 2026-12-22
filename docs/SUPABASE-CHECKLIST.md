@@ -3,7 +3,7 @@
 Nach jeder Änderung an `supabase/schema.sql`, in dieser Reihenfolge:
 
 1. Ganze Datei `supabase/schema.sql` ausführen (SQL Editor oder Supabase-MCP `execute_sql`). Sie ist idempotent. Wann das vor und wann nach dem Merge passiert, steht in `CLAUDE.md` („Git und Ablauf“).
-2. Ganze Datei [`supabase/live-probe.sql`](../supabase/live-probe.sql) ausführen. Sie prüft Namen, Rechte, Zähler, Löschfristen, Wertung und Konto-Löschen mit eigenen Testkonten und rollt alles zurück. Gut ist die Fehlermeldung „Probe bestanden“; „Probe FEHLER: …“ nennt die Abweichung.
+2. Ganze Datei [`supabase/live-probe.sql`](../supabase/live-probe.sql) ausführen. Sie prüft Rechte und Verhalten mit eigenen Testkonten und rollt alles zurück. Gut ist die Fehlermeldung „Probe bestanden“; „Probe FEHLER: …“ nennt die Abweichung.
 3. Den Deploy-Lauf neu starten, falls er an `schema-check` hing. `schema-check` vergleicht live Spalten, RPCs und `schema_version()` mit dem Code.
 4. Die Punkte unten durchgehen, die zur Änderung passen.
 
@@ -11,7 +11,7 @@ Neues Verhalten im Schema bekommt eine Zeile in `live-probe.sql`. Hier steht nur
 
 ## Im Browser auf der veröffentlichten Seite
 
-- [ ] **CSP:** Konto-Fenster öffnen (Turnstile lädt), anmelden und online eine Partie starten. In der Konsole steht kein „Content Security Policy“-Fehler. Bei Verstoß connect-src/frame-src in `vite.config.ts` ergänzen.
+- [ ] **CSP:** Konto-Fenster öffnen (Turnstile lädt), anmelden, Rangliste öffnen (sobald gewertete Partien offen sind) und online eine Partie starten. In der Konsole steht kein „Content Security Policy“-Fehler. Bei Verstoß connect-src/frame-src in `vite.config.ts` ergänzen.
 - [ ] **Registrieren:** Ein neues Konto lässt sich anlegen (prüft auch den Turnstile-Schlüssel in Supabase).
 - [ ] **Konto löschen:** Nach „Konto löschen“ ist man abgemeldet und kann sich nicht mehr anmelden.
 - [ ] **Datenexport:** „Meine Daten herunterladen“ liefert `gambit-ascend-daten.json` mit `profile`, `email` und `matches` (eigene Züge in `my_moves`, eigene Karten in `my_cards`, die ergänzt die App). Vom Gegner steht nur der Name darin: kein Schlüssel, keine ID, keine Züge.
