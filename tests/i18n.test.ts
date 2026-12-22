@@ -37,7 +37,7 @@ test('Jeder Text im Wörterbuch wird benutzt', () => {
   const src = new URL('../src/', import.meta.url);
   const code = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.(svelte|ts)$/.test(f))
     .map((f) => readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8')).join('\n').replace(/^  \w+:/gm, '');
-  assert.deepEqual(Object.keys(DICT.de).filter((k) => !new RegExp(`\\b${k}\\b`).test(code)), []);
+  assert.deepEqual(Object.keys(DICT.de).filter((k) => !new RegExp(`\\.${k}\\b|['"]${k}['"]`).test(code)), []);
 });
 
 test('DE und EN Wörterbücher haben identische, nicht-leere Schlüssel', () => {
