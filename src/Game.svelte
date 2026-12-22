@@ -156,6 +156,8 @@
   const hint = $derived(plyInsight(rev, states, actions, activePly, prefs.figurines ? 'figurine' : prefs.lang, prefs.lang)?.hintArrow ?? null);
 
   const legal = $derived(legalActions(s));
+  /** Nichts mehr einzusetzen (Zuschauer, Replay, Partieende): Karten zeigen neutrale Zustände. */
+  const readonly = $derived(replay || !!s.result);
   const canAct = $derived(!replay && !s.result && !botThinking && (me === null || me === s.turn));
   // Prämove: während der Gegner am Zug ist, einen eigenen Zug vormerken (nur normale Züge, wie auf chess.com)
   let premove = $state<Extract<Action, { t: 'move' }> | null>(null);
@@ -339,7 +341,7 @@
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if ((t.closest('.board') && t.matches(':focus-visible')) || t.closest('[role="dialog"]')) return;
     }
-    if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFocus(); return; }
+    if (prefs.focusKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); toggleFocus(); return; }
     if (s.history.length === 0) return;
     // wie chess.com: links/rechts ein Zug, oben/unten Anfang/Ende
     if (e.key === 'ArrowLeft') { e.preventDefault(); selectPly(activePly - 1); }
@@ -448,7 +450,7 @@
 
 <div class="game" class:mirror class:focus={prefs.focus}>
   {#if prefs.focus}
-    <button type="button" class="focus-exit" title={tr.focusExitTitle} onclick={toggleFocus}>{tr.focusExit} <kbd>F</kbd></button>
+    <button type="button" class="focus-exit" title={prefs.focusKey ? tr.focusExitTitle : tr.focusExit} onclick={toggleFocus}>{tr.focusExit}{#if prefs.focusKey} <kbd>F</kbd>{/if}</button>
   {/if}
   <div class="a-opp" class:has-news={shortPhone.current && !!(used || due)}>
     <PlayerStrip
@@ -508,6 +510,7 @@
       name={mirror ? tr.bothSides : names[actor]}
       legal={barLegal}
       canAct={!!barLegal}
+      {readonly}
       {abil}
       heroHere={heroHere.length > 0}
       champHere={champHere.length > 0}
@@ -606,7 +609,7 @@
   </div>
 
   <div class="a-cards">
-    <div class="own-full"><CardRail hints={!replay} onhint={(x) => (cardHint = x)} s={display} c={railC} name={mirror ? tr.bothSides : names[bottom]} legal={barLegal} onuse={barLegal && actor === railC ? (slot) => deploy(actor, slot) : undefined} onspot={(x) => (spot = x)} /></div>
+    <div class="own-full"><CardRail {readonly} hints={!replay} onhint={(x) => (cardHint = x)} s={display} c={railC} name={mirror ? tr.bothSides : names[bottom]} legal={barLegal} onuse={barLegal && actor === railC ? (slot) => deploy(actor, slot) : undefined} onspot={(x) => (spot = x)} /></div>
     {#if mirror}<p class="mirror-note">{tr.bothSidesHint}</p>
     {:else}<div class="opp-flat"><CardRail variant="chips" s={display} c={top} name={names[top]} onspot={(x) => (spot = x)} /></div>{/if}
   </div>
@@ -738,7 +741,7 @@
     .game {
       --side: clamp(270px, 34vw, 400px); --oppH: 102px; --meH: 50px; --abH: 60px;
       --bs: min(max(240px, 100dvh - var(--bar) - 32px - var(--oppH) - var(--meH) - var(--abH) - 30px), calc(100vw - var(--side) - 52px));
-      gap: 10px 22px; padding: 16px; align-content: center;
+      gap: 10px 22px; padding: 16px; align-content: safe center;
       grid-template-columns: var(--bs) var(--side);
       grid-template-rows: auto auto auto auto;
       grid-template-areas: 'opp side' 'board side' 'me side' 'abil side';
@@ -748,6 +751,13 @@
     .game.mirror { --oppH: 50px; }
     .a-opp, .a-me, .a-abil, .a-moves, .a-actions, .a-cards { padding: 0; }
     .a-side { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+    .game.focus .a-side { padding-top: 52px; } /* darüber liegt „Fokus beenden“ */
+    /* Fokus: --oppH und --meH sind geschätzt. Brauchen die Leisten mehr (lange Namen), gibt die Brettzeile nach, nicht die Fähigkeiten.
+       contain: die Seitenspalte bestimmt keine Zeilenhöhe mit. */
+    .game.focus { height: calc(100dvh - var(--bar)); grid-template-rows: auto minmax(240px, var(--bs)) auto auto; }
+    .game.focus .a-board { container-type: size; }
+    .game.focus .a-board :global(.board) { width: min(100%, 100cqh); margin-inline: auto; }
+    .game.focus .a-side { contain: size; }
     /* Eröffnungszeile und Zugliste teilen sich die Höhe: die Liste nimmt den Rest, damit die Zugnavigation unten sichtbar bleibt */
     .a-moves { flex: 1 1 0; min-height: 48px; display: flex; flex-direction: column; overflow: hidden; }
     .a-moves .opening { flex: none; }
@@ -771,8 +781,6 @@
     .game:not(.focus) .a-side { display: contents; }
     .game:not(.focus) .a-right { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
     .game:not(.focus) .a-cards { max-height: none; min-height: 0; align-content: start; overflow: auto; }
-    .game:not(.focus) .opp-flat { display: block; opacity: .9; } /* Gegnerkarten kleiner unter den eigenen */
-    .game:not(.focus) .oc { display: none; }
     /* Karten in der linken Spalte (CardRail): großes Bild, Kurzsatz, Zustandsbalken, „Einsetzen“; der Breakpoint steht nur hier */
     .own-full :global(.rail .card) { gap: 6px; padding: 10px 12px 12px; }
     .own-full :global(.rail .ptile) { width: 64px; height: 64px; }
@@ -829,6 +837,10 @@
     position: fixed; top: 8px; right: 10px; z-index: 30; display: inline-flex; gap: 8px; align-items: center; min-height: 36px; padding: 0 12px;
     border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: 600 var(--fs-13) var(--ui); cursor: pointer; opacity: .75;
   }
+  /* Handy hochkant: eigene Zeile für „Fokus beenden“, sonst läge der Knopf über der Gegnerleiste */
+  @media (orientation: portrait) { .game.focus { padding-top: 52px; } }
+  /* Handy quer: nur die Seitenspalte weicht aus, das Brett behält seine Höhe */
+  @media (min-width: 640px) and (orientation: landscape) and (max-height: 519px) { .game.focus .a-opp { padding-top: 44px; } }
   .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; color: var(--ink); }
   .focus-exit kbd { font: 600 var(--fs-12) var(--mono); padding: 1px 6px; border-radius: var(--r-xs); border: 1px solid var(--line); }
   @media (pointer: coarse) { .btn, .btn.sm, .focus-exit, .hist-live { min-height: 44px; } }

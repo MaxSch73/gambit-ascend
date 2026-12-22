@@ -2,7 +2,7 @@
   // Zuschauer: Brett, Uhren, Züge und Ergebnis einer Online-Partie, schreibgeschützt (Stand aus watch.svelte.ts).
   import Game, { type ClockView } from '../Game.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { formatResultReason, t, winsText } from '../lib/i18n';
+  import { formatResultReason, gameHeading, t, winsText } from '../lib/i18n';
   import { watch, leaveWatch } from '../lib/watch.svelte';
 
   const tr = $derived(t(prefs.lang));
@@ -23,7 +23,7 @@
   });
 </script>
 
-<h1 class="sr">Gambit Ascend</h1>
+<h1 class="sr">{gameHeading(names.w, names.b, prefs.lang)}</h1>
 {#if v}
   <Game
     s={v.state}

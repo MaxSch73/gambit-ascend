@@ -36,11 +36,12 @@
 </section>
 
 <style>
-  /* Auf dem Handy scrollt nur die Tabelle seitlich, nicht die Seite; Namen brechen nicht in Riesenzeilen um */
+  /* Die Seite scrollt nie seitlich, notfalls nur die Tabelle */
   .lb-wrap { min-width: 0; overflow-x: auto; margin: 14px 0; }
   .lb { width: 100%; border-collapse: collapse; font-size: var(--fs-15); }
-  .lb td:nth-child(2) { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
   .lb th, .lb td { white-space: nowrap; }
+  /* Der Name nimmt den Restplatz und bricht um, statt abgeschnitten zu werden */
+  .lb td:nth-child(2) { width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .lb th, .lb td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
   .lb th { color: var(--muted); font-weight: 600; font-size: var(--fs-13); }
   .lb tr.me { background: var(--panel-2); }
@@ -48,5 +49,8 @@
   @media (max-width: 640px) {
     .lb { font-size: var(--fs-14); }
     .lb th, .lb td { padding: 7px 6px; }
+    .lb th { white-space: normal; } /* „Online-Wertung“ bricht am Bindestrich um */
+    /* Die Partienzahl ist die Summe der Bilanz daneben */
+    .lb th:nth-child(4), .lb td:nth-child(4) { display: none; }
   }
 </style>

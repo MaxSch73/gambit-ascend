@@ -1,6 +1,6 @@
 // Lokale Partie, Bot, Offener Draft, Replay und die Zugabwicklung. Zustand: `app` (session.svelte.ts).
 import { prefs } from './prefs.svelte';
-import { play, sanitizeLoadout, other, type Action, type Color, type Kind, type Loadout, type State } from '../core/chess';
+import { sanitizeLoadout, other, type Action, type Color, type Kind, type Loadout } from '../core/chess';
 import { cleanName, makeNonce } from './protocol';
 import { applyDraftMove, botDraftMove, draftSeat, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollLoadoutUnlike, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
 import { type TimeControlId } from './clock';

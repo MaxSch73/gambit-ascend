@@ -142,6 +142,7 @@ async function room(ctx: BrowserContext, page: Page, font: number, check: (what:
   await check('Warteraum');
   const guest = await open(ctx, 'raum-gast', font);
   await guest.goto(await page.locator('input[readonly]').first().inputValue());
+  await page.getByRole('button', { name: tr.lobbyMore }).click();
   await page.getByRole('radio', { name: tr.white, exact: true }).click();
   await check('Warteraum mit Gast');
   await page.getByRole('button', { name: tr.startMatch, exact: true }).click();

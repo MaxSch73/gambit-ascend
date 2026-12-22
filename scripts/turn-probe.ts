@@ -41,6 +41,7 @@ try {
   await host.waitForURL(/#room=/);
   await guest.goto(host.url());
   console.log('Raum offen. Erst scheitert die Direktverbindung, das dauert bis zu einer Minute.');
+  await host.getByRole('button', { name: 'Weitere Optionen' }).click();
   await host.getByRole('radio', { name: 'Weiß' }).click();
   await host.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Partie starten' && !b.disabled), null, { timeout: 240_000 });
   await host.getByRole('button', { name: 'Partie starten' }).click();

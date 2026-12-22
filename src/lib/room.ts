@@ -11,7 +11,7 @@ import type { NetErrorKey } from './i18n.ts';
 import { newGame, sanitizeLoadout, other, type Color, type Loadout } from '../core/chess.ts';
 import { checkTakeover, makeReplayGuard, makeTakeover } from './handover.ts';
 import { applyCatchup, checkSeatProof, cleanName, commitLoadout, isToken, makeNonce, matchStart, parseMatchRecord, parseResult, seatProof, validateRemoteAct, verifyCommit, withoutUnmoved, type MatchRecord, type MatchStart, type Seat } from './protocol.ts';
-import { applyDraftMove, createDraft, draftLoadouts, isDraftComplete, seatColor, type GameFormat } from './modes.ts';
+import { applyDraftMove, createDraft, draftLoadouts, isDraftComplete, isGameFormat, seatColor, type GameFormat } from './modes.ts';
 import { clockStop, isTimeControlId, type TimeControlId } from './clock.ts';
 import { isValidEmoteId } from './emotes.ts';
 import { peerDrawOffer, peerDrawReply, resendDraw, restoreDraw, savedDraw, type DrawPeerPort } from './draw.ts';
@@ -70,10 +70,6 @@ export function connErrorKey(err: unknown): NetErrorKey {
   const code = (err as { code?: unknown } | null)?.code;
   if (code === 'relay-trying') return 'relayTrying'; // net.ts versucht gerade TURN (lib/turn.ts)
   return code === 'peer-connect-failed' || code === 'handshake-failed' ? 'directFailed' : 'connProblem';
-}
-
-function isGameFormat(x: unknown): x is GameFormat {
-  return x === 'mirror' || x === 'draft' || x === 'free';
 }
 
 /** Stand der laufenden Online-Partie zum Speichern oder Übergeben. */

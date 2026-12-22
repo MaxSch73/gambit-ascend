@@ -5,7 +5,7 @@
 ## Considered Options
 
 - **`app` in mehrere Zustandsobjekte aufteilen** (UI, Raum, gewertete Partie): verworfen. Verbindung und Timer liegen schon im Raum; was in `app` bleibt, ist Anzeige. Ein Aufteilen verschiebt nur Felder und macht kein Modul tiefer.
-- **Ranked-Wrapper in ein eigenes Modul `rankedServer.ts`**: verworfen, reine Verschiebung; sie bestehen den Deletion-Test dort so wenig wie in `account.svelte.ts`.
+- **Die Server-Aufrufe der gewerteten Partie in ein eigenes Modul `rankedServer.ts`**: verworfen, reine Verschiebung; sie bestehen den Deletion-Test dort so wenig wie in `account.svelte.ts`.
 - **Zugprotokoll speichert seinen Zustand selbst** statt in `app.ranked` (sessionStorage): verworfen, solange das Wiederherstellen nach Neuladen nur mit zwei echten Konten im Browser prüfbar ist.
 
 ## Consequences

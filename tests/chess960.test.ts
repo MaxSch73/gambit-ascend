@@ -5,10 +5,13 @@ import {
   backRank960, createPosition, legalActions, newGame, play, playKnown, pos960, replayStates, searchStep,
   type Action, type Color, type Kind, type Loadout, type State,
 } from '../src/core/chess.ts';
-import { decodeReplay, encodeReplay, fen960 as startFen, formatS27Pgn } from '../src/lib/replay.ts';
+import { readReplay, encodeReplay, fen960 as startFen, formatS27Pgn } from '../src/lib/replay.ts';
 import { replaySync } from '../src/lib/protocol.ts';
 import { makeWatchPayload, readWatchPayload } from '../src/lib/watch.ts';
 import { seed960 } from '../src/lib/modes.ts';
+
+/** Wie `readReplay`, aber `null` statt des Grundes. */
+const decodeReplay = (input: string) => { const r = readReplay(input); return typeof r === 'string' ? null : r; };
 
 let count = 0;
 const test = (name: string, fn: () => void) => { fn(); count++; console.log('ok', name); };

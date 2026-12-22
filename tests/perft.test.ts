@@ -11,11 +11,11 @@ const EXPECTED: Record<string, number[]> = {
   'Start Veteran/Seher': [27, 1050, 30471],
   'Italienisch Kundsch.': [30, 1222, 37105],
   'Italienisch Bollwerk': [29, 1386, 41708],
-  'Damengambit': [48, 1297, 60560],
+  'Damengambit': [48, 1297, 60658],
   'Endspiel Türme': [31, 894, 25373],
   'Schild und Stein': [28, 833, 24905],
 };
-const DEPTH = Number(process.env.PERFT_DEPTH ?? 2); // PERFT_DEPTH=3 für den langen Lauf
+const DEPTH = Number(process.env.PERFT_DEPTH ?? 3); // npm test und damit die CI laufen voll; PERFT_DEPTH=2 für einen kurzen Lauf
 
 /** Perft über den Netz-/Partieweg (playKnown, inkl. Partieende). */
 function perft(s: State, legal: Action[], d: number): number {

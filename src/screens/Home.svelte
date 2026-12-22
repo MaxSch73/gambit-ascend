@@ -8,14 +8,15 @@
   import BotPortrait from '../lib/BotPortrait.svelte';
   import { rankedShown } from '../lib/account.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { formatName, t, timeControlName } from '../lib/i18n';
+  import { botLevelName, formatName, t, timeControlName } from '../lib/i18n';
   import { CARD_SLOTS, cardName, slotIcon, type CardSlot } from '../lib/cards';
   import type { Kind } from '../core/chess';
   import { BOTS, botById } from '../lib/bots';
   import { CHAPTERS } from '../lib/campaign';
   import { TIME_CONTROLS } from '../lib/clock';
   import { readReturning, skipOnboarding } from '../lib/onboarding.svelte';
-  import { dailyStatus } from '../lib/progress';
+  import { dailyStatus, readGamesStarted } from '../lib/progress';
+  import { isFirstGame } from '../lib/onboarding';
   import { app } from '../lib/session.svelte';
   import { continueSaved, quickStartBot, removeSavedGame, startFirstGame, storedGame } from '../lib/play.svelte';
   import { continueRanked } from '../lib/ranked.svelte';
@@ -44,8 +45,10 @@
     !saved ? '' : saved.campaign !== undefined ? tr.modeCampaignTitle + ' · ' + tr.againChapter + ' ' + (saved.campaign + 1)
       : saved.bot?.id ? tr.againRematchVs + ' ' + botById(saved.bot.id).name : tr.modeLocalTitle,
   );
+  // Erste Partie: Format und Karten standen fest, „Freie Wahl“ wäre gelogen
+  const noChoice = saved?.format === 'free' && isFirstGame(readGamesStarted());
   const savedSub = $derived(
-    !saved ? '' : [tr.savedMove + ' ' + (Math.floor(saved.s.ply / 2) + 1), formatName(saved.format, prefs.lang), timeControlName(saved.tc, prefs.lang), ...(resumable?.outdated ? [tr.savedOlder] : [])].join(' · '),
+    !saved ? '' : [tr.savedMove + ' ' + (Math.floor(saved.s.ply / 2) + 1), ...(noChoice ? [] : [formatName(saved.format, prefs.lang)]), timeControlName(saved.tc, prefs.lang), ...(resumable?.outdated ? [tr.savedOlder] : [])].join(' · '),
   );
   const rematch = $derived(app.lastBot ? botById(app.lastBot) : null);
   const hasAfter = $derived(again.length > 0 || !!rematch);
@@ -102,11 +105,12 @@
           <button type="button" class="bot" style="--i:{i}" role="radio" aria-checked={app.botId === b.id} onclick={() => (app.botId = b.id)}>
             <BotPortrait bot={b} size={44} />
             <span class="nm">{b.name}</span>
-            <span class="elo">{b.elo}</span>
+            <span class="elo"><span class="lvl">{botLevelName(b.level, prefs.lang)}</span><span class="num">{b.elo}</span></span>
           </button>
         {/each}
       </div>
       <p class="style">{botById(app.botId).style[prefs.lang]}</p>
+      <p class="scale">{tr.botScaleNote}</p>
 
       <div class="loadout" role="group" aria-labelledby="home-cards">
         <div class="lhead">
@@ -198,14 +202,15 @@
   .bots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 auto 8px; max-width: 860px; }
   .two .bots { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 520px; }
   .bot {
-    display: grid; justify-items: center; gap: 2px; padding: 10px 6px 8px; border-radius: var(--r-l); background: var(--panel); color: var(--ink);
+    min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 10px 6px 8px; border-radius: var(--r-l); background: var(--panel); color: var(--ink);
     border: 2px solid transparent; position: relative; cursor: pointer; min-height: 44px; transition: background-color var(--dur-m) var(--ease), border-color var(--dur-m) var(--ease), transform var(--dur-m) var(--ease);
   }
   .bot:hover { background: var(--panel-2); }
   .bot[aria-checked='true'] { border-color: var(--evo); background: var(--panel-2); }
   .nm { font-weight: 700; }
-  .elo { font: 500 var(--fs-12) var(--mono); color: var(--muted); }
-  .style { color: var(--muted); font-size: var(--fs-14); margin: 0 0 18px; min-height: 1.4em; }
+  .elo { display: grid; justify-items: center; font: 500 var(--fs-12)/1.3 var(--mono); color: var(--muted); }
+  .style { color: var(--muted); font-size: var(--fs-14); margin: 0; min-height: 1.4em; }
+  .scale { color: var(--muted); font-size: var(--fs-12); margin: 0 0 18px; }
   /* Deine Karten: drei Plätze in den Mechanik-Farben, direkt über dem Start */
   .lbl { font: 600 var(--fs-13) var(--ui); color: var(--muted); margin: 0; }
   .loadout { max-width: 520px; margin: 0 auto 18px; text-align: left; }
@@ -261,7 +266,8 @@
   .links :is(a, .link) { all: unset; cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; font-size: var(--fs-14); color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
   .links :is(a, .link):hover { color: var(--ink); }
   .links :is(a, .link):focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; border-radius: var(--r-s); }
-  .opt { max-width: 760px; margin: 10px auto 0; text-align: left; }
+  .opt { width: 100%; max-width: 520px; margin: 10px auto 18px; text-align: left; }
+  .opt .mini { width: 100%; }
   .problem { display: grid; justify-items: start; gap: 8px; padding: 12px 16px; margin-bottom: 18px; border-radius: var(--r-m); background: var(--panel); border: 1px solid var(--line); }
   .problem p { margin: 0; }
   .again { margin: 0 0 18px; text-align: left; }
@@ -309,10 +315,14 @@
   .legal { margin: 30px 0 0; font-size: var(--fs-13); color: var(--muted); text-align: center; }
   .legal a { color: inherit; display: inline-block; padding: 6px 4px; margin-left: 2px; }
   @media (pointer: coarse) { .legal a { padding: 12px 4px; } }
-  /* Einspaltig: Weiterspielen mit Luft unter den Spielarten */
-  @media (max-width: 899px) { .after { margin-top: 36px; } }
+  /* Einspaltig: alle Blöcke in derselben Spalte, Weiterspielen mit Luft unter den Spielarten */
+  @media (max-width: 899px) {
+    .start, .after { width: 100%; max-width: 520px; margin-inline: auto; }
+    .after { margin-top: 36px; }
+  }
   @media (min-width: 900px) {
     .home.two { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
+    .home.two > .opt { max-width: none; }
     .home.two > .start { grid-column: 1; }
     .home.two > .after { grid-column: 2; padding-top: 4px; }
   }
@@ -320,24 +330,32 @@
     h1 { font-size: var(--fs-22); margin: 2px auto 10px; }
     .h2 { font-size: var(--fs-18); margin-bottom: 8px; }
     .bots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .style { margin-bottom: 10px; font-size: var(--fs-13); }
+    .style { font-size: var(--fs-13); }
+    .scale { margin-bottom: 10px; }
     .startrow { flex-direction: column; gap: 10px; }
-    .time { width: 100%; max-width: 340px; flex-direction: column; align-items: stretch; gap: 4px; }
+    .time { width: 100%; flex-direction: column; align-items: stretch; gap: 4px; }
     .time div { gap: 4px; justify-content: space-between; }
     .time button { padding: 0 9px; flex: 1; }
-    .startrow :is(.btn, .more) { width: 100%; max-width: 340px; }
+    .startrow :is(.btn, .more) { width: 100%; }
     .startrow .btn { padding: 13px 40px; }
-    .loadout, .alt { max-width: 340px; }
     .loadout { margin-bottom: 14px; }
     .slots { gap: 6px; }
     .slot { min-height: 56px; }
   }
-  /* Niedrige Bildschirme: kompakte Bot-Kacheln, damit der Start ohne Scrollen sichtbar bleibt */
-  @media (max-height: 699px) {
-    .bot { grid-template-columns: auto 1fr; justify-items: start; align-items: center; column-gap: 8px; padding: 6px 8px; }
-    .bot :global(svg), .bot :global(img) { grid-row: 1 / 3; width: 32px; height: 32px; }
-    .bot .nm, .bot .elo { text-align: left; }
-    .style { margin-bottom: 6px; min-height: 0; }
+  /* Niedrige Bildschirme und Handys (dort steht oft noch „Weiterspielen“ darüber): kompakte Bot-Kacheln, damit der Start ohne Scrollen sichtbar bleibt */
+  @media (max-height: 699px), (max-width: 720px) and (max-height: 899px) {
+    .bot { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; column-gap: 6px; padding: 6px 4px; }
+    .bot :global(svg), .bot :global(img) { width: 32px; height: 32px; }
+    .bot .nm { text-align: left; }
+    /* Stufe und Zahl brauchen die ganze Kachelbreite */
+    .bot .elo { grid-column: 1 / -1; justify-self: center; text-align: center; }
+    @media (max-width: 360px) {
+      .bot { column-gap: 4px; }
+      .bot :global(svg), .bot :global(img) { width: 28px; height: 28px; }
+      .bot .nm { font-size: var(--fs-13); }
+    }
+    .style { min-height: 0; }
+    .scale { margin-bottom: 6px; }
     h1 { margin: 0 auto 6px; }
     .btn { padding-block: 10px; }
   }

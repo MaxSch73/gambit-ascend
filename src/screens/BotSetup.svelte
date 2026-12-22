@@ -8,7 +8,8 @@
   import BotPortrait from '../lib/BotPortrait.svelte';
   import MirrorPreview from './MirrorPreview.svelte';
   import StartPos from './StartPos.svelte';
-  import { FORMATS, app } from '../lib/session.svelte';
+  import { app } from '../lib/session.svelte';
+  import { FORMATS } from '../lib/modes';
   import { beginBotSetup } from '../lib/play.svelte';
 
   const tr = $derived(t(prefs.lang));
@@ -36,12 +37,13 @@
               <BotPortrait bot={b} size={40} />
               <span class="bot-txt">
                 <b>{b.name}</b>
-                <small class="tnum">{b.elo} · {botLevelName(b.level, prefs.lang)}</small>
+                <small class="tnum"><span class="lvl">{botLevelName(b.level, prefs.lang)}</span><span class="num">{b.elo}</span></small>
               </span>
             </button>
           {/each}
         </div>
         <p class="bot-style muted">{botById(app.botId).style[prefs.lang]}</p>
+        <p class="scale muted">{tr.botScaleNote}</p>
       </div>
 
       <div class="cfg-row">
@@ -126,10 +128,15 @@
   .bot-card.on { border-color: var(--evo); background: var(--panel-2); }
   .bot-txt { display: grid; gap: 1px; min-width: 0; }
   .bot-txt b { font-size: var(--fs-15); }
-  .bot-txt small { font-size: var(--fs-12); color: var(--muted); overflow-wrap: anywhere; line-height: 1.3; }
+  .bot-txt small { display: grid; font-size: var(--fs-12); color: var(--muted); line-height: 1.3; }
   .bot-style { margin: 2px 0 0; font-size: var(--fs-14); }
+  .scale { margin: 0; font-size: var(--fs-12); }
   @media (max-width: 640px) {
     .bots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  /* Schmal: Porträt über den Text, sonst bricht die Stufe mitten im Wort */
+  @media (max-width: 440px) {
+    .bot-card { flex-direction: column; text-align: center; gap: 4px; }
   }
   .subpick { display: grid; gap: 10px; }
   @media (max-width: 760px) {

@@ -145,7 +145,7 @@ Dunkelviolette Flächen in drei Stufen, Elfenbein als Schrift, drei Mechanik-Far
 
 **Display Font:** Young Serif (mit maßgleicher Georgia-Ersatzschrift)
 **Body Font:** Schibsted Grotesk Variable (mit maßgleicher Arial-Ersatzschrift)
-**Label/Mono Font:** JetBrains Mono Variable, nur für Zahlen, Zeiten, Elo und Notation
+**Label/Mono Font:** JetBrains Mono Variable, nur für Zahlen, Zeiten, Wertungen und Notation
 
 **Character:** Eine freundliche, leicht altmodische Serife gibt Karten und Überschriften Gewicht, die Grotesk hält die Bedienung sachlich.
 
@@ -164,7 +164,15 @@ Schriftgrößen kommen aus den Tokens `--fs-12`, `--fs-13`, `--fs-14`, `--fs-15`
 
 ## Layout
 
-Inhalt mittig mit max. 780px (Einrichtung) bis 980px (breite Ansichten), Partie zweispaltig ab Desktop, darunter einspaltig mit Tab-Leiste unten. Kopfzeile 56px. Mit Finger-Bedienung (`pointer: coarse`) sind in jeder Breite alle Bedienelemente mindestens 44px hoch (Brettfelder und die dicht liegenden Punkte der Bewertungskurve mindestens 24px), Kopfzeile und Menügruppen auch mit Maus.
+Menü- und Einrichtungsseiten stehen mittig in einer begrenzten Spalte (`.page`, `.page.wide` in `src/app.css`; einzelne Bildschirme setzen eigene Breiten). Kopfzeile 56px, auf schmalen Schirmen dazu eine Tab-Leiste unten (`src/screens/TabBar.svelte`), die in Partie, Lobby und Auswahl ausgeblendet ist.
+
+Die Partie richtet sich nach Breite, Höhe und Ausrichtung; die Grenzen stehen im Stil von `src/Game.svelte`:
+
+- **Breiter Desktop, quer:** drei Spalten (eigene Karten, Brett, Zugliste und Menü). Im Fokus-Modus zwei.
+- **Schmaleres Querformat:** zwei Spalten, Brett links, alles andere in der Seitenspalte; bei sehr flachem Fenster stehen dort auch die Spielerleisten.
+- **Hochformat und schmal:** eine Spalte, auf dem Handy mit dem Brett in voller Breite.
+
+Mit Finger-Bedienung (`pointer: coarse`) sind Bedienelemente in jeder Breite mindestens 44px hoch (Brettfelder und die dicht liegenden Punkte der Bewertungskurve mindestens 24px), Kopfzeile und Menügruppen auch mit Maus; auf schmalen Schirmen gilt das außerhalb der Partie auch ohne Touch (`src/app.css`).
 
 ## Elevation & Depth
 

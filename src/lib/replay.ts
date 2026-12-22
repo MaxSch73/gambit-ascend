@@ -223,12 +223,6 @@ export function encodeReplay(data: {
   return base64UrlEncode(bytes);
 }
 
-/** Wie `readReplay`, aber `null` statt des Grundes. */
-export function decodeReplay(hashOrToken: string): ReplayData | null {
-  const rep = readReplay(hashOrToken);
-  return typeof rep === 'string' ? null : rep;
-}
-
 /**
  * Dekodiert einen Replay-Link oder -Token und spielt jede Aktion streng über `play()` nach.
  * Manipulierte, korrupte oder regelwidrige Links ergeben den Grund statt der Partie.

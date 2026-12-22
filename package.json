@@ -23,6 +23,7 @@
     "@electric-sql/pglite": "^0.6.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@types/node": "^24.19.5",
+    "axe-core": "^4.14.1",
     "playwright": "^1.65.2",
     "svelte": "^5.59.2",
     "typescript": "^7.0.2",

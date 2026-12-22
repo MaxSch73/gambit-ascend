@@ -28,7 +28,8 @@ Eine Fähigkeit darf den eigenen König nie im Schach lassen. Die einzelnen Kart
 - **Computergegner** mit eigenem Stil und Bot-Wertung, läuft im Web Worker und blockiert die Oberfläche nicht.
 - **Rätsel**: kurze Aufgaben zu jeder Karte und zu Kartenkombinationen, Liste in `src/lib/puzzles.ts`.
 - **Schachuhr** mit mehreren Bedenkzeiten, **Remis-Angebot** und kurze **Reaktionen** (online stummschaltbar).
-- **Replay-Link** (`#replay=…`) und PGN-Export. Nach der Partie markiert eine Analyse die Wendepunkte.
+- **Replay-Link** (`#replay=…`) und PGN-Export. Nach der Partie markiert die Partieanalyse die Wendepunkte.
+- **Erfolge** und eine Serie beim Tagesrätsel, rein lokal auf dem Gerät (Liste: `src/lib/achievements.ts`; Übersicht unter „Lernen“).
 
 ## Technik
 
@@ -37,7 +38,7 @@ Eine Fähigkeit darf den eigenen König nie im Schach lassen. Die einzelnen Kart
 - Beide Seiten rechnen dieselbe Partie. Übers Netz gehen nur Aktionen (`{ ply, a }`), jede Seite prüft sie mit `play()`, bevor sie sie übernimmt.
 - Jede Seite speichert ihre Partie lokal. Lädt ein Spieler neu oder öffnet den Link wieder, weisen sich beide gegenseitig aus und holen fehlende Züge nach (`resume`, `catchup`). Fremde mit dem Link kommen in eine laufende Partie nicht hinein.
 - Ohne Konto lässt sich eine laufende Partie mit einem Übergabe-Link auf einem anderen Gerät fortsetzen (`#handover=`, Nachricht `takeover`, siehe `src/lib/handover.ts`): Wer ihn öffnet, sitzt am Platz des Spielers; das alte Gerät wird stumm.
-- Draft-Züge, Uhr-Ablauf, Remis und Reaktionen gehen ebenfalls übers Netz und werden vor der Übernahme geprüft. Eine Zeitüberschreitung des Gegners zählt nur, wenn auch die eigene Uhr sie bestätigt.
+- Sperren und Wahlen beim Abwechselnd wählen, Uhr-Ablauf, Remis und Reaktionen gehen ebenfalls übers Netz und werden vor der Übernahme geprüft. Eine Zeitüberschreitung des Gegners zählt nur, wenn auch die eigene Uhr sie bestätigt.
 - `?net=local` verbindet Tabs desselben Browsers über `BroadcastChannel`, zum Testen ohne Internet.
 
 ## Entwickeln

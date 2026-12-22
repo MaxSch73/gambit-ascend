@@ -1,7 +1,8 @@
 // Kartenkatalog und Laufzeit-Kartenstatus (src/lib/cards.ts). node --no-warnings tests/cards.test.ts
 import assert from 'node:assert/strict';
-import { BULWARK_TURNS, CAMEL_LEAP, CHAMP_FIRST_PLY, CHAMPS, createPosition, EVOS, HEROES, legalActions, MONARCH_RANGE, newGame, PETRIFY_TURNS, play, type Loadout, type State } from '../src/core/chess.ts';
-import { DICT, glossaryTerms } from '../src/lib/i18n.ts';
+import { readFileSync } from 'node:fs';
+import { BULWARK_TURNS, CAMEL_LEAP, CHAMP_FIRST_PLY, CHAMPS, createPosition, EMPRESS_LIMIT_TURNS, EVOS, HEROES, legalActions, MONARCH_RANGE, newGame, PETRIFY_TURNS, play, SHIELD_ALLY_TURNS, SHIELD_SELF_TURNS, type Loadout, type State } from '../src/core/chess.ts';
+import { DICT, formatName, glossaryTerms } from '../src/lib/i18n.ts';
 import { cardCatalog, cardInfo, cardName, deployTargets, loadoutCards, railCards, slotIcon, spotSquares } from '../src/lib/cards.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -46,6 +47,42 @@ test('Kurzsatz: jede Zahl darin ist ein Kartenwert der Logik (in Reihenfolge)', 
   for (const [slot, cards] of groups) for (const [k, c] of Object.entries(cards)) for (const lang of ['de', 'en'] as const) {
     const nums = (c!.gist[lang].match(/\d+/g) ?? []).map(Number);
     assert.deepEqual(nums, values[`${slot} ${k}`] ?? [], `${slot} ${k} ${lang}: ${c!.gist[lang]}`);
+  }
+});
+
+test('Volle Regel: die Zahlen kommen aus den Kartenwerten der Logik', () => {
+  // Neben den Kartenwerten nennen die Regeln nur Brettgeometrie (1 Feld, 7. Reihe).
+  const values: Record<string, number[]> = {
+    'evo p': [1, 7], 'evo n': [...CAMEL_LEAP], 'evo b': [1],
+    'hero p': [SHIELD_SELF_TURNS, SHIELD_ALLY_TURNS], 'hero b': [PETRIFY_TURNS], 'hero r': [BULWARK_TURNS],
+    'champ k': [MONARCH_RANGE], 'champ q': [EMPRESS_LIMIT_TURNS],
+  };
+  for (const lang of ['de', 'en'] as const) {
+    for (const slot of cardCatalog(lang)) for (const c of slot.opts) {
+      const full = `${c.text} ${c.cost ?? ''}`;
+      assert.deepEqual((full.match(/\d+/g) ?? []).map(Number), values[`${slot.id} ${c.kind}`] ?? [], `${slot.id} ${c.kind} ${lang}: ${full}`);
+    }
+  }
+  // Keine abgeschriebenen Kartenwerte: im Quelltext der Kartentexte stehen Zahlen nur als ${…}, außer der Geometrie.
+  const src = readFileSync(new URL('../src/lib/i18n.ts', import.meta.url), 'utf8');
+  const copy = src.slice(src.indexOf('const EVO_COPY'), src.indexOf('const THEME_NAMES'))
+    .replace(/\$\{[^}]*\}/g, '').replace(/1 (Feld|square)|7(\. Reihe|th rank)/g, '');
+  assert.deepEqual(copy.match(/\d+/g), null);
+});
+
+test('Regeltexte: Kaiserin, Seher und „verschiedene Figuren“ beschreiben die Logik, DE und EN', () => {
+  const empress = { de: cardInfo('champ', 'q', 'de').cost!, en: cardInfo('champ', 'q', 'en').cost! };
+  assert.match(empress.de, /alle deine Damen/);
+  assert.match(empress.de, /Nach der Sperre.*Schach/);
+  assert.match(empress.en, /all your queens/);
+  assert.match(empress.en, /When that ends.*check/);
+  assert.match(cardInfo('hero', 'b', 'de').text, /erste Figur auf einer Diagonale/);
+  assert.match(cardInfo('hero', 'b', 'en').text, /first piece along a diagonal/);
+  for (const lang of ['de', 'en'] as const) {
+    const tr = DICT[lang];
+    for (const f of ['mirror', 'draft'] as const) assert.ok(tr.evoHeroConflict.includes(formatName(f, lang)), `${lang}: ${tr.evoHeroConflict}`);
+    assert.doesNotMatch(tr.rulesPick, /verschiedene|different/);
+    assert.match(tr.freeClashNote, /Freien Wahl|Free choice/);
   }
 });
 

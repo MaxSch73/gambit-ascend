@@ -73,7 +73,6 @@ export const SAVED_KEY = 's27:saved';
 /** Zuletzt gewählter Bot; ein Wert, der nicht in BOTS steht, zählt als nicht gesetzt. */
 export const readLastBot = (): BotId | null => BOTS.find((b) => b.id === readText(LAST_BOT_KEY, ''))?.id ?? null;
 export const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
-export const FORMATS: readonly GameFormat[] = ['mirror', 'draft', 'free'];
 
 /** Gewertete Partie: `key` eigenes Signaturpaar (privat nur in sessionStorage), `gameId` die gewertete Partie im
  *  Raum (Revanchen zählen nicht), `recs` alle bekannten signierten Einträge, `sent` so viele davon hat der Server,

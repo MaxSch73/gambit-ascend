@@ -13,8 +13,8 @@ import { ACHIEVEMENTS } from '../src/lib/achievements.ts';
 import {
   achCopy, DICT, botLevelName, evoMetaText, evoProgressText, champCopy, detectLang, draftRemainingPicksText, draftStepOfText, draftStepSentence, presetLine,
   evoCopy, forfeitCountdownText, formatDesc, formatName, formatNotation, formatResultReason,
-  heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, piecesAria, presetName,
-  puzzleProgressText, slotChampRuleText, themeAria, themeName, timeControlName,
+  heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, presetName,
+  puzzleProgressText, slotChampRuleText, themeName, timeControlName, watchersText,
   type Lang, type NetErrorKey, type PresetId, type ThemeId,
 } from '../src/lib/i18n.ts';
 import { abilityHint, parseNotation } from '../src/lib/ui.ts';
@@ -82,8 +82,8 @@ test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert und sp
   assert.match(heroCopy('n', 'en')!.text, /Rook, Bishop, or Knight.*even if petrified/);
   assert.match(heroCopy('b', 'de')!.text, /Versteinert.*3.*greift nicht an/);
   assert.match(heroCopy('b', 'en')!.text, /Petrifies.*3.*attack/);
-  assert.equal(heroCopy('r', 'de')!.text, 'Unschlagbar für die nächsten 2 gegnerischen Züge.');
-  assert.equal(heroCopy('r', 'en')!.text, 'Cannot be captured for the opponent’s next 2 turns.');
+  assert.equal(heroCopy('r', 'de')!.text, 'Unschlagbar für 2 gegnerische Züge.');
+  assert.equal(heroCopy('r', 'en')!.text, 'Cannot be captured for 2 enemy turns.');
 
   const expectedEnChamps: Record<'k' | 'q', string> = { k: 'Monarch', q: 'Empress' };
   for (const k of Object.keys(CHAMPS) as ('k' | 'q')[]) {
@@ -118,10 +118,6 @@ test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert und sp
   assert.equal(themeName('walnut', 'en'), 'Walnut');
   assert.equal(themeName('slate', 'en'), 'Slate');
   assert.equal(themeName('tournament', 'en'), 'Tournament');
-  assert.equal(themeAria('Nussbaum', 'de'), 'Brettfarben: Nussbaum, wechseln');
-  assert.equal(themeAria('Walnut', 'en'), 'Board colors: Walnut, change');
-  assert.equal(piecesAria('Merida', 'de'), 'Figuren: Merida, wechseln');
-  assert.equal(piecesAria('Chessnut', 'en'), 'Pieces: Chessnut, change');
 
   for (const id of ['balanced', 'attack', 'fortress', 'classical'] as PresetId[]) {
     assert.ok(presetName(id, 'de').length > 0);
@@ -321,7 +317,7 @@ test('v2-Helfer für Formate, Bot, Uhr, Draft, Analyse & Puzzles funktionieren i
   assert.equal(timeControlName('2+1', 'de'), '2+1');
   assert.equal(timeControlName('30+0', 'en'), '30+0');
 
-  for (const kind of ['blunder', 'mistake', 'brilliant', 'turning'] as KeyMoment['kind'][]) {
+  for (const kind of ['blunder', 'mistake', 'turning'] as KeyMoment['kind'][]) {
     assert.ok(keyMomentLabel(kind, 'de').length > 3);
     assert.ok(keyMomentLabel(kind, 'en').length > 3);
   }
@@ -370,8 +366,8 @@ test('Sichtbare Texte enthalten keine _Avoid_-Wörter aus dem Glossar', () => {
     for (const k of ['k', 'q'] as const) texts[lang].push(...Object.values(champCopy(k, lang)));
     for (const id of ACHIEVEMENTS) texts[lang].push(...Object.values(achCopy(id, lang)));
   }
-  // Kartentexte der Spiellogik (deutsch, Quelle der Karten im Spiel)
-  texts.de.push(...[...Object.values(EVOS), ...Object.values(HEROES), ...Object.values(CHAMPS)].flatMap((c) => [c!.name, c!.gist.de, c!.text, ...('cost' in c! ? [(c as { cost: string }).cost] : [])]));
+  // Namen und Kurzsätze der Spiellogik (deutsch)
+  texts.de.push(...[...Object.values(EVOS), ...Object.values(HEROES), ...Object.values(CHAMPS)].flatMap((c) => [c!.name, c!.gist.de]));
 
   const hits: string[] = [];
   for (const lang of ['de', 'en'] as Lang[]) {
@@ -391,6 +387,13 @@ test('Ladung im Singular bei 1 (Befund K9: „1 Ladungen“)', () => {
   assert.equal(evoMetaText('Pawn', 1, 'en'), 'Pawn · 1 charge');
   assert.equal(evoProgressText(0, 2, 1, 'de'), '0 von 2 entwickelt · 1 Ladung');
   assert.equal(evoProgressText(0, 2, 3, 'en'), '0 of 2 evolved · 3 charges');
+});
+
+test('Zuschauerzahl steht bei 1 im Singular', () => {
+  assert.equal(watchersText(1, 'de'), '1 schaut zu');
+  assert.equal(watchersText(2, 'de'), '2 schauen zu');
+  assert.equal(watchersText(1, 'en'), '1 watching');
+  assert.equal(watchersText(2, 'en'), '2 watching');
 });
 
 // Englisch darf nicht versehentlich den deutschen Text tragen (z. B. stand „Kartenkurs“ als Titel im englischen Kartenkurs).

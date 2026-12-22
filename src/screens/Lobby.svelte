@@ -5,7 +5,8 @@
   import { formatDesc, formatName, t, timeControlName } from '../lib/i18n';
   import { watchLink } from '../lib/watch.svelte';
   import { TIME_CONTROLS } from '../lib/clock';
-  import { FORMATS, app } from '../lib/session.svelte';
+  import { app } from '../lib/session.svelte';
+  import { FORMATS } from '../lib/modes';
   import { hostStart, leave, copy, share } from '../lib/online.svelte';
   import { resolveHostColor } from '../lib/matchRules';
   import StartPos from './StartPos.svelte';
@@ -25,6 +26,10 @@
     const id = setTimeout(() => (longAlone = true), GUEST_ALONE_MS);
     return () => { clearTimeout(id); longAlone = false; };
   });
+  // Selten Genutztes ist eingeklappt; was vom Standard abweicht, bleibt sichtbar
+  let more = $state(false);
+  const COMMON_TCS = ['none', '5+0', '10+0', '15+10'];
+  const times = $derived(TIME_CONTROLS.filter((c) => more || COMMON_TCS.includes(c.id) || c.id === app.onlineTc));
   let watchCopied = $state(false);
   async function copyWatch() {
     try { await navigator.clipboard.writeText(watchLink(app.room)); watchCopied = true; setTimeout(() => (watchCopied = false), 1800); } catch { /* Feld bleibt markierbar */ }
@@ -64,7 +69,7 @@
   </div>
   {:else if app.isHost}
   <details class="invite" open={!app.peerConnected}>
-    <summary><span class="code">{app.room}</span> · {tr.copyLink}</summary>
+    <summary><span class="code">{app.room}</span> · {tr.invite}</summary>
     <div class="share">
       <input class="linkin" readonly value={app.link} bind:this={app.linkEl} onfocus={(e) => e.currentTarget.select()} aria-label={tr.inviteLinkAria} />
       <div class="row tight">
@@ -78,12 +83,6 @@
           </button>
         {/if}
       </div>
-      <label class="watchl"><span class="muted">{tr.watchLinkLabel}</span>
-        <span class="wrow">
-          <input class="linkin" readonly value={watchLink(app.room)} onfocus={(e) => e.currentTarget.select()} />
-          <button type="button" class="btn-ghost btn-sm ib" onclick={copyWatch}><span class="ico"><Icon name={watchCopied ? 'check' : 'link'} /></span>{watchCopied ? tr.linkCopied : tr.watchCopy}</button>
-        </span>
-      </label>
     </div>
   </details>
   {/if}
@@ -141,7 +140,7 @@
       <span class="cfg-lbl">{tr.timeControlLabel}</span>
       {#if app.isHost}
         <div class="pills" role="radiogroup" aria-label={tr.timeControlLabel}>
-          {#each TIME_CONTROLS as tc}
+          {#each times as tc (tc.id)}
             <button
               type="button"
               class="pill tnum"
@@ -158,7 +157,7 @@
         <span class="cfg-val tnum">{timeControlName(app.onlineTc, prefs.lang)}</span>
       {/if}
     </div>
-    {#if app.isHost}
+    {#if app.isHost && (more || app.hostColorPref !== 'random')}
       <div class="cfg-row">
         <span class="cfg-lbl">{tr.botColorLabel}</span>
         <div class="pills" role="radiogroup" aria-label={tr.botColorLabel}>
@@ -168,7 +167,18 @@
         </div>
       </div>
     {/if}
-    {#if !app.ranked}<StartPos readonly={!app.isHost} />{/if}
+    {#if !app.ranked && (!app.isHost || more || app.c960)}<StartPos readonly={!app.isHost} />{/if}
+    {#if app.isHost}
+      {#if more && !app.ranked}
+        <label class="watchl"><span class="muted">{tr.watchLinkLabel}</span>
+          <span class="wrow">
+            <input class="linkin" readonly value={watchLink(app.room)} onfocus={(e) => e.currentTarget.select()} />
+            <button type="button" class="btn-ghost btn-sm ib" onclick={copyWatch}><span class="ico"><Icon name={watchCopied ? 'check' : 'link'} /></span>{watchCopied ? tr.linkCopied : tr.watchCopy}</button>
+          </span>
+        </label>
+      {/if}
+      <button type="button" class="btn-ghost btn-sm moreb" aria-expanded={more} onclick={() => (more = !more)}>{tr.lobbyMore}</button>
+    {/if}
   </div>
 
   {#if app.onlineFormat === 'free'}
@@ -254,9 +264,11 @@
   .wayout { display: grid; gap: 10px; justify-items: start; margin: 10px 0; }
   .wayout p { margin: 0; font-size: var(--fs-15); line-height: 1.45; }
   .lobby-actions { justify-content: space-between; }
-  .watchl { display: grid; gap: 6px; margin-top: 10px; font-size: var(--fs-13); }
+  .watchl { display: grid; gap: 6px; flex: 1 1 100%; max-width: 460px; font-size: var(--fs-13); }
   .wrow { display: flex; gap: 8px; flex-wrap: wrap; }
   .wrow input { flex: 1 1 200px; }
+  .moreb::after { content: ' ▾' / ''; }
+  .moreb[aria-expanded='true']::after { content: ' ▴' / ''; }
   .lobbystate .conn { white-space: normal; }
   @media (pointer: coarse) { .invite summary { min-height: 44px; } }
 </style>

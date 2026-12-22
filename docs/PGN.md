@@ -9,7 +9,7 @@ Code: `src/lib/san.ts` (Notation), `src/lib/replay.ts` (`formatS27Pgn`, Export),
 - Nach der Analyse stehen hinter fehlerhaften Zügen `?!` (ungenau), `?` (Fehler), `??` (grober Fehler).
 
 ## PGN-Export
-Der Zugteil ist sprachunabhängiges Standard-SAN mit englischen Buchstaben, damit andere Programme normale Züge lesen können. Nur die Kopfzeilen (Namen, Loadouts) folgen der Sprache.
+Der Zugteil ist sprachunabhängiges Standard-SAN mit englischen Buchstaben, damit andere Programme normale Züge lesen können. Nur die Kopfzeilen (Namen, Karten) folgen der Sprache.
 
 Kopfzeilen zusätzlich zum Standard:
 - `[Variant "Gambit Ascend"]`: kennzeichnet die Variante, damit Programme die Erweiterung nicht als Fehler werten.
@@ -26,7 +26,7 @@ Alle Token sind gültige PGN-Symbole (Buchstaben, Ziffern, `:`, `-`, `+`, `#`).
 | Veteran-Seitenschritt (Evolution) | Startfeld `-` Zielfeld, auch in der Anzeige | `b5-c5` |
 | Evolution freigeschaltet | Kommentar nach dem Zug | `exd6 {[%evo]}` |
 
-- Welche Karte gemeint ist, ergibt sich aus dem Loadout in den Kopfzeilen und der Figur auf dem Startfeld.
+- Welche Karte gemeint ist, ergibt sich aus den Karten in den Kopfzeilen und der Figur auf dem Startfeld.
 - Schach und Matt hängen wie üblich an: `C:d1xe3+`.
 - `{[%evo]}` folgt der verbreiteten Form `[%befehl]` in Kommentaren; normale PGN-Leser überspringen es.
 - Aufgabe ist kein Zug: Sie steht nur im Ergebnis (`1-0`, `0-1`).

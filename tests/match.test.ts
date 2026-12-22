@@ -6,8 +6,9 @@ import type { Glicko } from '../src/core/glicko.ts';
 import { sanitizeBotRating } from '../src/lib/botRating.ts';
 import { CHAPTERS, offerSaveProgress } from '../src/lib/campaign.ts';
 import { clockRemaining } from '../src/lib/clock.ts';
-import { createMatch, type MatchPersist, type MatchPort, type SavedGame } from '../src/lib/match.ts';
+import { createMatch, parseSavedGame, type MatchPersist, type MatchPort, type SavedGame } from '../src/lib/match.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
+import { encodeReplay } from '../src/lib/replay.ts';
 
 const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
 const mv = (u: string): Action => ({ t: 'move', from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) });
@@ -142,6 +143,35 @@ test('Kaputte oder fremde Daten ergeben keine gesicherte Partie', () => {
   const forged = { ...c.v.game!, actions: [mv('e2e5')] };
   c.v.game = forged;
   assert.equal(session().match.resume(roundtrip(c.match.save(20)), 0), false);
+});
+
+test('Vor dem ersten Zug steht die Uhr auch nach dem Fortsetzen', () => {
+  const a = session();
+  a.match.startLocal(W, B, 'mirror', '5+0', undefined, 0);
+  const b = session();
+  assert.equal(b.match.resume(roundtrip(a.match.save(10)), 1_000), true);
+  assert.equal(clockRemaining(b.v.clock!, 'w', 61_000), 300_000);
+});
+
+test('Gesicherte Partie mit beendeter Stellung wird nicht fortgesetzt', () => {
+  const saved = (moves: string[]) => ({
+    v: 1, r: encodeReplay({ w: W, b: B, actions: moves.map(mv) }), names: null, me: null, format: 'free', tc: 'none',
+  });
+  const mate = ['f2f3', 'e7e5', 'g2g4', 'd8h4'];
+  assert.ok(parseSavedGame(saved(mate.slice(0, -1))), 'vor dem Matt fortsetzbar');
+  assert.equal(parseSavedGame(saved(mate)), null);
+  const a = session();
+  assert.equal(a.match.resume(saved(mate), 0), false);
+  assert.equal(a.v.game, null);
+});
+
+test('Ein Zug verwirft das offene Remis-Angebot', () => {
+  const a = session();
+  a.match.startLocal(W, B, 'mirror', 'none', undefined, 0);
+  a.match.own(mv('e2e4'), 10);
+  a.v.drawOffer = 'incoming';
+  a.match.own(mv('e7e5'), 20);
+  assert.equal(a.v.drawOffer, 'none');
 });
 
 test('Beendete, Online- und leere Partie wird nicht gesichert', () => {

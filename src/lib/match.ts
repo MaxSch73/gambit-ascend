@@ -11,7 +11,7 @@ import { CHAPTERS } from './campaign.ts';
 import { isFirstGame } from './onboarding.ts';
 import { ABANDON_TIMEOUT_MS, clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, timeoutResult, type TimeControlId, type TimedAction } from './clock.ts';
 import { forfeitPending, type MatchView } from './matchRules.ts';
-import { pairNames, seatColor, type GameFormat } from './modes.ts';
+import { isGameFormat, pairNames, seatColor, type GameFormat } from './modes.ts';
 import { cleanName, endedByMove, mergeResults, withoutUnmoved, type MatchStart } from './protocol.ts';
 import { dayNumber } from './puzzles.ts';
 import { encodeReplay, readReplay, rulesProblem, type ReplayData, type ReplayProblem } from './replay.ts';
@@ -102,7 +102,7 @@ export function readSavedGame(raw: unknown): ReadGame | ReplayProblem {
   const s = rep.states[rep.states.length - 1];
   // Gesichert wird nur Laufendes: ein Ergebnis heißt, dass erst neuere Regeln die Partie beenden
   if (s.result) return rulesProblem(rep.h);
-  if (x.format !== 'mirror' && x.format !== 'draft' && x.format !== 'free') return 'invalid';
+  if (!isGameFormat(x.format)) return 'invalid';
   if (!isTimeControlId(x.tc) || (x.me !== null && x.me !== 'w' && x.me !== 'b')) return 'invalid';
   const bot = x.bot === undefined ? undefined : BOTS.find((b) => b.id === x.bot);
   if (bot === undefined ? x.bot !== undefined || x.me !== null : x.me === null) return 'invalid';

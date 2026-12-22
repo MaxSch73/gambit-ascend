@@ -30,11 +30,6 @@ export function isValidEmoteId(id: unknown): id is EmoteId {
   return typeof id === 'string' && EMOTE_MAP.has(id as EmoteId);
 }
 
-/** Liefert die Emote-Definition zu einer gültigen ID. */
-export function getEmote(id: EmoteId): Emote {
-  return EMOTE_MAP.get(id)!;
-}
-
 /** Liefert den lokalisierten Text eines Emotes. */
 export function emoteLabel(id: EmoteId, lang: 'de' | 'en'): string {
   const e = EMOTE_MAP.get(id)!;
@@ -47,12 +42,4 @@ export function canSendEmote(lastSentAt: number, now: number): boolean {
   if (lastSentAt === -Infinity) return true;
   if (!Number.isFinite(lastSentAt)) return false;
   return now - lastSentAt >= EMOTE_COOLDOWN_MS;
-}
-
-/** Verbleibende Sperrzeit in Millisekunden bis zur nächsten erlaubten Reaktion (0 = bereit). */
-export function emoteCooldownRemaining(lastSentAt: number, now: number): number {
-  if (!Number.isFinite(now)) return EMOTE_COOLDOWN_MS;
-  if (lastSentAt === -Infinity) return 0;
-  if (!Number.isFinite(lastSentAt)) return EMOTE_COOLDOWN_MS;
-  return Math.max(0, EMOTE_COOLDOWN_MS - Math.max(0, now - lastSentAt));
 }

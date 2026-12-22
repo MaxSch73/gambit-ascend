@@ -468,8 +468,8 @@
         onkeydown={(e) => sqKey(e, sq)}
         onclick={(e) => e.detail === 0 && press(sq)}
       >
-        {#if col(sq) === 0}<span class="coord rank">{rankOf(sq) + 1}</span>{/if}
-        {#if row(sq) === 7}<span class="coord file">{'abcdefgh'[fileOf(sq)]}</span>{/if}
+        {#if col(sq) === 0}<span class="coord rank from-data" aria-hidden="true" data-c={rankOf(sq) + 1}></span>{/if}
+        {#if row(sq) === 7}<span class="coord file from-data" aria-hidden="true" data-c={'abcdefgh'[fileOf(sq)]}></span>{/if}
       </button>
     {/each}
   </div>

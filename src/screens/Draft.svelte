@@ -1,9 +1,9 @@
 <script lang="ts">
   import DraftBoard from '../DraftBoard.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { t } from '../lib/i18n';
+  import { DICT, t } from '../lib/i18n';
   import { type Color } from '../core/chess';
-  import { draftSeat, pairNames } from '../lib/modes';
+  import { draftSeat, pairNames, seatNames } from '../lib/modes';
   import { cleanName } from '../lib/protocol';
   import { botById } from '../lib/bots';
   import { app } from '../lib/session.svelte';
@@ -15,7 +15,7 @@
       if (!ds) return { w: app.tr.white, b: app.tr.black };
       if (ds.mode === 'local') return { w: app.tr.white, b: app.tr.black };
       if (ds.mode === 'bot') return pairNames(ds.myColor, cleanName(app.name, app.tr.defaultPlayer), botById(ds.botId).name);
-      return pairNames(ds.hostColor, ds.hostName, ds.guestName);
+      return seatNames(ds.hostColor, ds.hostName, ds.guestName, [DICT.de.defaultPlayer, DICT.en.defaultPlayer], { w: app.tr.white, b: app.tr.black });
     });
     const draftMyColor = $derived(app.draftSession ? draftSeat(app.draftSession, app.isHost) : null);
 </script>

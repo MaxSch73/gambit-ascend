@@ -116,6 +116,12 @@
     return { name: info.name, sub: info.shortMeta, gist: info.gist, text: info.cost ? `${info.text} ${info.cost}` : info.text };
   }
 
+  /** Namen in der Liste: Karten mit mehreren Rätseln werden durchgezählt („Veteran 2“). */
+  const pillNames = $derived.by(() => {
+    const names = list.map((p) => cardMeta(p.slot, p.kind).name);
+    return names.map((n, i) => (names.indexOf(n) === names.lastIndexOf(n) ? n : `${n} ${names.slice(0, i + 1).filter((x) => x === n).length}`));
+  });
+
   $effect(() => {
     void sel;
     void abil;
@@ -410,7 +416,7 @@
       <div class="rush-bar tnum" role="status">
         <span class="rush-time" class:low={rushEnd > 0 && rushLeft <= 20}>{Math.floor(rushLeft / 60)}:{String(rushLeft % 60).padStart(2, '0')}</span>
         <span class="rush-score">{tr.rushScore} <b>{rushScore}</b></span>
-        <span class="rush-lives" aria-label="{rushLives} / {RUSH_LIVES}">
+        <span class="rush-lives" role="img" aria-label="{rushLives} / {RUSH_LIVES}">
           {#each Array(RUSH_LIVES) as _, i}<i class:lost={i >= rushLives}></i>{/each}
         </span>
       </div>
@@ -421,7 +427,6 @@
   <nav class="strip" aria-label={tr.puzzleListAria}>
     {#each list as p, i}
       {@const solved = solvedIds.includes(p.id)}
-      {@const meta = cardMeta(p.slot, p.kind)}
       <button
         type="button"
         class="pill {p.slot}"
@@ -431,7 +436,7 @@
         onclick={() => loadPuzzle(i)}
       >
         <span class="ic"><Icon name={slotIcon(p.slot)} /></span>
-        <span class="pn">{meta.name}</span>
+        <span class="pn">{pillNames[i]}</span>
         {#if solved}
           <span class="chk" aria-label={tr.puzzleSolved}><Icon name="check" /></span>
         {/if}

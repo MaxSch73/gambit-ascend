@@ -5,6 +5,7 @@ import {
 } from '../core/chess.ts';
 import { champCopy, pieceWithColor, squareStateText, hintChampWaitText, hintKingOnlyText, t, type DictKey, type Lang } from './i18n.ts';
 import type { PuzzleMode } from './route.ts';
+import { LETTERS } from './san.ts';
 
 /** Anzahl eigener Züge von c, die ab Halbzug `ply` noch vor Halbzug `until` liegen. */
 export function ownTurnsUntil(ply: number, until: number, c: Color): number {
@@ -53,6 +54,16 @@ export function pieceStatus(s: State, p: Piece): PieceStatus {
   }
   if (p.k === 'q' && s.ply < s.queenLimit[p.c]) out.kingOnly = ownTurnsUntil(s.ply, s.queenLimit[p.c], p.c);
   return out;
+}
+
+/** Zahlen an der Figur auf dem Brett. Versteinert zählt nur die Versteinerung: ein Zustand, eine Zahl. */
+export function pieceCounters(st: PieceStatus): { champ?: number; shield?: number; frozen?: number; kingOnly?: number } {
+  if (st.frozen) return { frozen: st.frozen };
+  return {
+    ...(st.champ && !st.champ.ready ? { champ: st.champ.wait } : {}),
+    ...(st.shield ? { shield: st.shield } : {}),
+    ...(st.kingOnly ? { kingOnly: st.kingOnly } : {}),
+  };
 }
 
 /** Name eines Felds für Screenreader: Figur samt allem, was Sehende an ihr erkennen, zuletzt „Zug möglich“. */
@@ -344,7 +355,19 @@ export function moveAnnouncement(sans: readonly string[], turn: Color, over: boo
   const tr = t(lang);
   const last = sans[sans.length - 1];
   if (!last) return over ? tr.gameOver : '';
-  return `${turn === 'w' ? tr.black : tr.white}: ${last}${over ? '. ' + tr.gameOver : ''}`;
+  return `${turn === 'w' ? tr.black : tr.white}: ${speakable(last, lang)}${over ? '. ' + tr.gameOver : ''}`;
+}
+
+// Figurine -> Buchstabe der Sprache, aus der Tabelle der Notation
+const SPOKEN_PIECE = Object.fromEntries((Object.keys(LETTERS.figurine) as (keyof typeof LETTERS.figurine)[])
+  .map((k) => [LETTERS.figurine[k], { de: LETTERS.de[k], en: LETTERS.en[k] }]));
+
+/** Zugtext für Screenreader: ohne Symbole. Das Zeichen vor dem Kartennamen fällt weg, Figurinen werden Buchstaben, ⚡ wird ein Wort. */
+export function speakable(text: string, lang: Lang): string {
+  return text
+    .replace(/^[★♚♛] /, '')
+    .replace(/[♞♝♜♛♚]/g, (f) => SPOKEN_PIECE[f][lang])
+    .replace(' ⚡', lang === 'de' ? ', entwickelt' : ', evolved');
 }
 
 type MoveAction = Extract<Action, { t: 'move' }>;

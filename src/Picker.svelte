@@ -59,7 +59,7 @@
   {#if clash}
     <p class="clash-note" role="status">
       <span class="clash-ic"><Icon name="diamond" /></span>
-      <span><b>{tr.oneCardPerPiece}</b> · {tr.evoHeroConflict}</span>
+      <span><b>{tr.oneCardPerPiece}</b> · {tr.freeClashNote}</span>
     </p>
   {/if}
 

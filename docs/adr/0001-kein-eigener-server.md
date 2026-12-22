@@ -10,4 +10,4 @@ Gambit Ascend ist ein Hobbyprojekt, das nichts kosten und keine Wartung eines Re
 ## Consequences
 
 - Der Free-Plan pausiert ein Supabase-Projekt bei zu wenig Datenbank-Aktivität; die minütlichen pg_cron-Jobs halten es aktiv.
-- Was ein Server sonst übernehmen würde (Spielstand speichern, Ergebnisse prüfen), geht nur für angemeldete Spieler oder bleibt beim Client.
+- Was ein Server sonst übernehmen würde (Partien speichern, Ergebnisse prüfen), geht nur für angemeldete Spieler oder bleibt beim Client.

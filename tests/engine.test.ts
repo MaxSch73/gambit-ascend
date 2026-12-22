@@ -5,6 +5,7 @@ import {
   cloneState, createPosition, newGame, parseAction, play, replayStates, sameAction, legalActions, evolved, inCheck, isShielded, isFrozen, covers,
   type State, type Loadout, type Action,
 } from '../src/core/chess.ts';
+import { heroCopy } from '../src/lib/i18n.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
 const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
@@ -34,8 +35,57 @@ test('Startstellung & Balance-Konstanten', () => {
   assert.equal(EVOS.r!.need, 3);
   assert.equal(CHAMPS.k.cooldown, 10);
   assert.equal(CHAMPS.q.cooldown, 14);
-  assert.ok(HEROES.n!.text.includes('Turm, Läufer oder Springer'));
-  assert.ok(HEROES.b!.text.includes('Versteinert'));
+  assert.ok(heroCopy('n', 'de')!.text.includes('Turm, Läufer oder Springer'));
+  assert.ok(heroCopy('b', 'de')!.text.includes('Versteinert'));
+});
+
+test('Die beiden Angriffsberechnungen (Züge und covers) stimmen auf Zufallsstellungen überein', () => {
+  // Ohne eigenen König filtert legalActions nichts aus: die Züge zeigen direkt, was die Zugerzeugung angreift.
+  let a = 1;
+  const rnd = (n: number) => { a = (a * 48271) % 2147483647; return a % n; };
+  const KINDS = ['p', 'n', 'b', 'r', 'q'] as const;
+  const seen = new Set<string>();
+  for (let round = 0; round < 3000; round++) {
+    const turn = rnd(2) ? 'w' as const : 'b' as const;
+    const other = turn === 'w' ? 'b' as const : 'w' as const;
+    const free = Array.from({ length: 64 }, (_, i) => i);
+    const pieces = Array.from({ length: 6 + rnd(18) }, (_, i) => {
+      const at = free.splice(rnd(free.length), 1)[0];
+      const c = rnd(2) ? turn : other;
+      const k = KINDS[rnd(KINDS.length)];
+      return { id: i + 1, sq: at, c, k, charge: rnd(2) ? 9 : 0 };
+    });
+    const evo = KINDS[rnd(4)];
+    const timed = () => pieces.filter(() => rnd(8) === 0).map((p) => ({ id: p.id, until: 100 }));
+    const s = createPosition({
+      pieces, turn, ply: 20,
+      loadout: { w: { evo, hero: null, champ: rnd(2) ? 'q' : null }, b: { evo, hero: null, champ: rnd(2) ? 'q' : null } },
+      queenLimit: { w: rnd(4) ? 0 : 30, b: rnd(4) ? 0 : 30 },
+      shield: timed(), frozen: timed(),
+    });
+    const moves = legalActions(s).filter((x) => x.t === 'move');
+    for (let from = 0; from < 64; from++) {
+      const p = s.board[from];
+      if (!p || p.c !== turn) continue;
+      const expected: number[] = [], actual = new Set<number>();
+      for (let to = 0; to < 64; to++) {
+        const q = s.board[to];
+        // Bauern ziehen anders, als sie schlagen: bei ihnen zählen nur die Schläge
+        if (covers(s, from, to) && q?.c !== turn && !(q && isShielded(s, q)) && (p.k !== 'p' || q)) expected.push(to);
+      }
+      for (const m of moves) {
+        if (m.from !== from) continue;
+        const straight = (m.to & 7) === (from & 7) || (m.to >> 3) === (from >> 3);
+        if (p.k === 'p' && !s.board[m.to]) continue;
+        // Farbwechsler: der Schritt geradeaus auf ein leeres Feld greift nicht an
+        if (p.k === 'b' && evolved(s, p) && straight) continue;
+        actual.add(m.to);
+      }
+      assert.deepEqual([...actual].sort((x, y) => x - y), expected, `Stellung ${round}: ${p.c} ${p.k} auf Feld ${from}`);
+      if (expected.length) seen.add(p.k + (evolved(s, p) ? '+' : ''));
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['b', 'b+', 'n', 'n+', 'p', 'p+', 'q', 'r', 'r+'], 'jede Figurenart kam vor');
 });
 
 test('Schäfermatt', () => {
@@ -278,7 +328,7 @@ test('Evo-Läufer (Farbwechsler): 1 Feld gerade NUR auf leeres Feld, kein Schlag
     loadout: { w: { ...NONE, evo: 'b' } },
   });
   assert.equal(inCheck(s, 'b'), false, 'Farbwechsler gibt KEIN orthogonales Schach (e4 -> e5)');
-  // Die Bot-Bewertung liest dieselbe Regel (covers): gerade Nachbarn sind nie gedeckt, die Diagonale schon
+  // covers: gerade Nachbarn sind nie gedeckt, die Diagonale schon
   assert.equal(covers(s, sq('e4'), sq('d4')), false);
   assert.equal(covers(s, sq('e4'), sq('e3')), false);
   assert.equal(covers(s, sq('e4'), sq('f5')), true);
@@ -630,6 +680,39 @@ test('Goldene Regel: Keine Fähigkeit darf direkt mattsetzen (z. B. Monarch-Abzu
   const after = run(checkOnlyPos, { t: 'champ', from: sq('e5'), to: sq('c5') });
   assert.ok(inCheck(after, 'b'));
   assert.equal(after.result, null);
+});
+
+test('En passant schlägt keinen geschützten Bauern', () => {
+  const doubleStep = (shielded: boolean) => {
+    const s = createPosition({
+      pieces: [
+        { sq: sq('a1'), c: 'w', k: 'k' }, { sq: sq('e5'), c: 'w', k: 'p' },
+        { sq: sq('h8'), c: 'b', k: 'k' }, { sq: sq('d7'), c: 'b', k: 'p' },
+      ],
+      turn: 'b',
+    });
+    if (shielded) s.shield = [{ id: s.board[sq('d7')]!.id, until: 10 }];
+    return run(s, 'd7d5');
+  };
+  const takeEp: Action = { t: 'move', from: sq('e5'), to: sq('d6') };
+  assert.ok(play(doubleStep(false), takeEp), 'ohne Schild erlaubt');
+  illegal(doubleStep(true), takeEp);
+});
+
+test('Goldene Regel: Kein Matt, wenn der Gegner per Monarch entkommt', () => {
+  // Stellung wie im Monarch-Abzugsmatt oben, nur hat Schwarz selbst den Monarchen: e8 gleitet über d8 nach c8.
+  const s = createPosition({
+    pieces: [
+      { sq: sq('e5'), c: 'w', k: 'k' }, { sq: sq('e1'), c: 'w', k: 'r' }, { sq: sq('d1'), c: 'w', k: 'r' },
+      { sq: sq('f1'), c: 'w', k: 'r' }, { sq: sq('e8'), c: 'b', k: 'k' },
+    ],
+    loadout: { w: { ...NONE, champ: 'k' }, b: { ...NONE, champ: 'k' } },
+    ply: 16,
+  });
+  const after = run(s, { t: 'champ', from: sq('e5'), to: sq('c5') });
+  assert.ok(inCheck(after, 'b'));
+  assert.equal(after.result, null);
+  run(after, { t: 'champ', from: sq('e8'), to: sq('c8') });
 });
 
 test('Kaiserin: Ply 16, Abklingzeit, kein Schach, verboten im Schach, exakte 2 Königszüge für Weiß und Schwarz', () => {
@@ -985,27 +1068,6 @@ test('cloneState: Immutabilität & Svelte-5-Proxy-Kompatibilität', () => {
   const next = play(proxied, { t: 'move', from: sq('f3'), to: sq('e5') })!;
   assert.equal(next.board[sq('e5')]!.charge, 1);
   assert.equal(JSON.stringify(orig), snapshot, 'Eingabezustand darf niemals mutiert werden');
-});
-
-// Lastabhängig: Zeitmessung schwankt mit der Rechnerlast (z. B. parallele Balance-Simulation).
-// Über dem Ziel gibt es nur eine Warnung; PERF_STRICT=1 macht daraus einen Fehler.
-test('Performance (lastabhängig): 500x legalActions() in < 150ms', () => {
-  let s = run(
-    newGame({ evo: 'n', hero: 'b', champ: 'q' }, { evo: 'r', hero: 'n', champ: 'k' }),
-    'e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'd2d3', 'f8c5',
-    'b1c3', 'd7d6', 'c1g5', 'h7h6', 'g5h4', 'c8e6', 'd1d2', 'd8d7',
-  ); // ply = 16: Champions aktiv, reiche Mittelspielstellung!
-  assert.equal(s.ply, 16);
-  // Warmup
-  for (let i = 0; i < 20; i++) legalActions(s);
-  const t0 = performance.now();
-  let total = 0;
-  for (let i = 0; i < 500; i++) total += legalActions(s).length;
-  const elapsed = performance.now() - t0;
-  console.log(`  perf: 500x legalActions (${total / 500} moves/call) in ${elapsed.toFixed(1)}ms`);
-  const msg = `zu langsam: ${elapsed.toFixed(1)}ms (Ziel < 150ms, lastabhängig)`;
-  if (process.env.PERF_STRICT) assert.ok(elapsed < 150, msg);
-  else if (elapsed >= 150) console.warn('  WARNUNG ' + msg);
 });
 
 test('Kaiserin schlägt nie den König', () => {

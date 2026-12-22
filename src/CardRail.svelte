@@ -22,6 +22,7 @@
     row = false,
     variant = 'full',
     hints: showHints = false,
+    readonly = false,
     onhint,
   }: {
     s: State;
@@ -41,6 +42,8 @@
     variant?: 'full' | 'chips';
     /** Einführung: Hinweiskasten, sobald eine Karte zum ersten Mal einsetzbar ist (nur eigene Seite im Spiel). */
     hints?: boolean;
+    /** Zuschauer und Replay: nur Zustände, kein „Einsetzen“. */
+    readonly?: boolean;
     /** Die Figuren der Hinweiskarte leuchten auf dem Brett (null = kein Hinweis). */
     onhint?: (spot: { slot: CardSlot; squares: number[] } | null) => void;
   } = $props();
@@ -104,7 +107,7 @@
           <div class="gauge" role="progressbar" aria-label={card.status} aria-valuemin={0} aria-valuemax={card.bar.of} aria-valuenow={card.bar.n}>
             <i style:width="{(100 * card.bar.n) / card.bar.of}%"></i>
           </div>
-          {#if card.slot !== 'evo'}
+          {#if card.slot !== 'evo' && !readonly}
             <button type="button" class="use big" class:lit={canUse(card)} disabled={!canUse(card)} onclick={() => { spot(null); onuse!(card.slot as 'hero' | 'champ'); }}>{tr.deploy}</button>
           {/if}
         {:else if card.slot !== 'evo' && canUse(card)}
@@ -124,8 +127,9 @@
         aria-label="{cards.map((x) => `${x.name}, ${x.label}, ${x.short}`).join('; ')}. {tr.cardsOfAria}"
         onclick={() => (open = true)}
       >
+        <!-- Kurzstatus als Pseudo-Inhalt: als sichtbarer Text müsste der Name ihn an einem Stück wiederholen -->
         {#each cards as card (card.slot)}
-          <span class="ir {card.slot}" class:on={card.on}><Icon name={card.icon} /><span class="tnum">{card.short}</span></span>
+          <span class="ir {card.slot}" class:on={card.on}><Icon name={card.icon} /><span class="tnum from-data" data-c={card.short}></span></span>
         {/each}
       </button>
     {/if}
@@ -133,16 +137,16 @@
       {#each cards as card (card.slot)}
         <button
           type="button" class="chip {card.slot}" class:on={card.on} aria-haspopup="dialog"
-          aria-label="{card.name}, {card.label}, {card.short}. {tr.cardsOfAria}"
           onclick={() => (open = true)}
           onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
           onfocus={() => spot(card)} onblur={() => spot(null)}
         >
-          <span class="cn"><Icon name={card.icon} /><span class="cnt">{card.name}</span></span>
+          <span class="cn"><Icon name={card.icon} /><span class="cnt">{card.name}</span><span class="sr">, {card.label}, </span></span>
           <span class="cs tnum">
             {#if card.seg}<span class="seg" aria-hidden="true">{#each { length: card.seg.of } as _, i}<i class:f={i < card.seg.n}></i>{/each}</span>{/if}
-            <span class="pt" class:pulse={pulse && card.slot !== 'evo' && canUse(card)}>{card.on ? '●' : '○'}</span> <span class="sh">{card.short}</span><span class="ti">{card.tiny ?? card.short}</span>
+            <span class="pt" aria-hidden="true" class:pulse={pulse && card.slot !== 'evo' && canUse(card)}>{card.on ? '●' : '○'}</span> <span class="sh">{card.short}</span><span class="ti">{card.tiny ?? card.short}</span>
           </span>
+          <span class="sr">. {tr.cardsOfAria}</span>
         </button>
       {/each}
     </div>
@@ -180,7 +184,7 @@
   .hl { margin: 0; font: 600 var(--fs-12)/1.2 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--hc); }
   .steps { margin: 0; padding-left: 1.3em; display: grid; gap: 2px; font-size: var(--fs-13); line-height: 1.35; color: var(--ink-2); }
   .rh { display: flex; align-items: center; gap: 7px; font-size: var(--fs-13); color: var(--muted); min-width: 0; }
-  .who { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
   .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(var(--paper-rgb) / .45); }
   .dot.w { background: var(--ink); } .dot.b { background: var(--table); }
   .tg {
@@ -249,6 +253,8 @@
   .seg { display: inline-flex; gap: 2px; }
   .seg i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
   .seg i.f { background: currentColor; }
+  /* Nur für den Namen des Chips. Links oben und gestaucht, damit der unsichtbare Text nicht über den Chip hinausreicht */
+  .chip .sr { left: 0; top: 0; scale: .02; transform-origin: 0 0; }
   .use { justify-self: start; min-height: 44px; padding: 0 16px; border-radius: var(--r-m); border: 2px solid var(--c, var(--line)); background: transparent; color: var(--ink); font: 600 var(--fs-14)/1 var(--ui); cursor: pointer; }
   .card.hero .use { --c: var(--hero); } .card.champ .use { --c: var(--champ); }
   .use:hover { background: var(--panel-2); }
