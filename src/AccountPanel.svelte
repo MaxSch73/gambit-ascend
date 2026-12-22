@@ -183,7 +183,7 @@
 <div class="panel" role="dialog" aria-modal="true" aria-labelledby="acc-h" bind:this={panel} onkeydown={trap} tabindex="-1">
   <button type="button" class="x" aria-label={tr.close} onclick={close}>×</button>
   {#if account.profile && account.namePending}
-    <h2 id="acc-h" class="pick">{tr.accPickTitle}</h2>
+    <h2 id="acc-h">{tr.accPickTitle}</h2>
     <p class="muted">{tr.accPickIntro.replace('{name}', account.profile.name)}</p>
     <form onsubmit={submitRename} novalidate>
       <label for="field-pick">{tr.yourName}</label>
@@ -295,10 +295,11 @@
     position: fixed; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%);
     width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box;
     background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); padding: 22px; display: grid; gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
   }
   .panel:focus { outline: none; }
-  h2 { margin: 0; font: 400 var(--fs-22)/1.2 var(--display); }
-  h2.pick { padding-right: 32px; } /* lange Überschrift nicht unter das × */
+  h2 { margin: 0; padding-right: 32px; /* nicht unter das × */ font: 400 var(--fs-22)/1.2 var(--display); }
+  h2, p { overflow-wrap: anywhere; } /* Name und E-Mail ohne Leerzeichen brechen um */
   .muted { color: var(--muted); margin: 0; font-size: var(--fs-14); }
   .x {
     position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; display: grid; place-items: center;
