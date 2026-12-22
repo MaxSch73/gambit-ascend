@@ -182,6 +182,7 @@ await test('Supabase: jeder Fehler wirft, auch beim Schreiben', async () => {
     setSeen: () => db.setSeen('m1', 'w', new Date(T0).toISOString()),
     setEquivocated: () => db.setEquivocated('m1', 'w'),
     abandon: () => db.abandon('m1', new Date(T0).toISOString()),
+    setLoadouts: () => db.setLoadouts('m1', NONE, NONE),
     markReceived: () => db.markReceived('m1', 'w', [0], new Date(T0).toISOString()),
     setReason: () => db.setReason('m1', 'b', 'mate'),
     applyResult: () => db.applyResult({ p_match: 'm1', p_res: 'd', p_rating_w: 1, p_rd_w: 1, p_vol_w: 1, p_games_w: 1, p_rating_b: 1, p_rd_b: 1, p_vol_b: 1, p_games_b: 1 }),

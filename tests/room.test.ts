@@ -658,7 +658,7 @@ async function serverGame(tc: RoomView['onlineTc'] = 'none') {
   A.room.close(); B.room.close();
   const { db, data } = memoryDb({
     matches: [{
-      id: MATCH, white: 'w', black: 'b', status: 'active', tc, created_at: new Date().toISOString(),
+      id: MATCH, white: 'w', black: 'b', status: 'active', tc, format: 'free', created_at: new Date().toISOString(),
       key_w: signKeys.w.pub, key_b: signKeys.b.pub, keys_w: null, keys_b: null, loadout_w: lo.w, loadout_b: lo.b,
       seen_w: null, seen_b: null, equivocated: null,
     }],
