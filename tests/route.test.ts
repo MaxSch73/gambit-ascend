@@ -1,5 +1,7 @@
 // Tests des Hash-Routers und der Seiten-Metadaten: node --no-warnings tests/route.test.ts
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { t } from '../src/lib/i18n.ts';
 import {
   BUSY_SCREENS, MENU_PAGES, docTitle, formatHash, isBusyScreen, isPausedRoute, needsAccountCheck, parseHash, routeOfScreen,
   type Route, type Screen,
@@ -95,5 +97,18 @@ check('needsAccountCheck: Supabase nur bei Sitzung oder Login-Rücksprung', () =
   assert.equal(needsAccountCheck([], '?net=local&error_description=x', ''), true);
   assert.equal(needsAccountCheck([], '', '#access_token=t&type=recovery'), true);
   assert.equal(needsAccountCheck([], '?net=local', '#replay=abc'), false);
+});
+check('Ausgelieferte Seite und Linkvorschau sind englisch, jede Angabe genau einmal', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const meta = (key: string) => [...html.matchAll(/<meta\s[^>]*>/g)]
+    .map(([tag]) => tag)
+    .filter((tag) => tag.includes(`name="${key}"`) || tag.includes(`property="${key}"`))
+    .map((tag) => /content="([^"]*)"/.exec(tag)?.[1]);
+  assert.deepEqual([...html.matchAll(/<html[^>]*\slang="([^"]*)"/g)].map((m) => m[1]), ['en']);
+  assert.deepEqual(meta('description'), [t('en').metaDescription]);
+  assert.deepEqual(meta('og:description'), ['Chess with evolutions, heroes and champions. Play against bots, solve puzzles or play online.']);
+  assert.deepEqual(meta('og:locale'), ['en_US']);
+  assert.deepEqual(meta('og:locale:alternate'), []);
+  assert.deepEqual(meta('og:image'), ['https://maxsch73.github.io/gambit-ascend/og.png']);
 });
 console.log(`\n${count} Gruppen ok`);

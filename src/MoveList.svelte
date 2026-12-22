@@ -32,7 +32,11 @@
     }
     const cur = el.querySelector<HTMLElement>('.mv.cur');
     if (cur) {
-      cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      // Nur die Liste scrollen: scrollIntoView nimmt am Handy auch die Seite mit
+      const box = el.getBoundingClientRect();
+      const mv = cur.getBoundingClientRect();
+      el.scrollTop += Math.min(0, mv.top - box.top) + Math.max(0, mv.bottom - box.top - el.clientHeight);
+      el.scrollLeft += Math.min(0, mv.left - box.left) + Math.max(0, mv.right - box.left - el.clientWidth);
     } else {
       el.scrollTop = el.scrollHeight;
       el.scrollLeft = el.scrollWidth;

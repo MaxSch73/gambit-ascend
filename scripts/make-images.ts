@@ -36,7 +36,7 @@ await page.setContent(`
       <span style="width:56px;height:8px;border-radius:4px;background:#2f6bd8"></span>
       <span style="width:56px;height:8px;border-radius:4px;background:#b22a40"></span>
     </div>
-    <div style="font:30px/1.35 system-ui,sans-serif;color:#a3968a;max-width:500px">Schach mit Evolutionen, Helden und Champions.</div>
+    <div style="font:30px/1.35 system-ui,sans-serif;color:#a3968a;max-width:500px">Chess with evolutions, heroes and champions.</div>
   </div>
 </body>`);
 writeFileSync(pub('og.png'), await page.screenshot());

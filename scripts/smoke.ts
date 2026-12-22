@@ -9,6 +9,8 @@ import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { legalActions, sameAction, sqName } from '../src/core/chess.ts';
 import { buildPuzzleState } from '../src/lib/puzzles.ts';
 import { dailyPuzzle } from '../src/lib/rushPuzzles.ts';
+import { cardCatalog } from '../src/lib/cards.ts';
+import { chipWaitText, evoChargeShortText, evoProgressText, t } from '../src/lib/i18n.ts';
 import { RANKED_OPEN } from '../src/lib/rankedOpen.ts';
 import { smokeUpdate } from './smoke-update.ts';
 
@@ -197,6 +199,8 @@ try {
     const start = page.getByRole('button', { name: 'Partie starten' });
     await start.waitFor();
     await settled(page);
+    // Ausgeliefert wird Englisch (index.html), bei deutscher Oberfläche stellt die App die Seitensprache um
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'de', 'Seitensprache bei deutscher Oberfläche');
     at('Startseite geladen, Sichtbarkeit');
     for (const [what, loc] of [
       ['Bot-Wahl', page.getByRole('radio', { name: /Kasimir/ })],
@@ -215,6 +219,42 @@ try {
     await square(page, 'e2').waitFor();
     ok('Handy-Startseite: Bot, Zeit, Start ohne Scrollen, Partie startet');
     await ctx.close();
+  });
+
+  // Kleine Handys: Die Seite bleibt bei jedem Zug stehen, nur die Zugliste scrollt mit, auch beim Zurückblättern
+  await section('Zugliste am Handy', async () => {
+    const files = [...'abcdefgh'];
+    const plies = [...files.map((f) => [f, 2, 3]), ['a', 3, 4], ['b', 3, 4]] // zehn Züge: je ein Bauernschritt pro Seite
+      .flatMap(([f, from, to]) => [[`${f}${from}`, `${f}${to}`], [`${f}${9 - Number(from)}`, `${f}${9 - Number(to)}`]]);
+    for (const [width, height] of [[360, 640], [375, 667], [390, 664]]) {
+      const size = `${width}×${height}`;
+      at(size);
+      const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width, height }, hasTouch: true, isMobile: true });
+      const page = watch(await ctx.newPage(), 'movelist-' + size);
+      await page.goto(base + '#local');
+      await page.getByRole('radio', { name: /^Spiegelpartie/ }).click();
+      await page.getByRole('button', { name: 'Partie starten' }).click();
+      await square(page, 'a2').waitFor();
+      const currentVisible = () => page.waitForFunction(() => {
+        const cur = document.querySelector('.moves .mv.cur')?.getBoundingClientRect();
+        const list = document.querySelector('.moves')!.getBoundingClientRect();
+        return !!cur && cur.left >= list.left - 1 && cur.right <= list.right + 1 && cur.top >= list.top - 1 && cur.bottom <= list.bottom + 1;
+      });
+      for (const [i, [from, to]] of plies.entries()) {
+        at(`${size}, Halbzug ${i + 1}`);
+        await move(page, from, to);
+        await page.locator('.moves button.mv').nth(i).waitFor({ state: 'attached' });
+        await currentVisible();
+        assert.equal(await page.evaluate(() => window.scrollY), 0, `${size}: Seite nach Halbzug ${i + 1} gescrollt`);
+      }
+      assert.ok(await page.locator('.moves').evaluate((el) => el.scrollWidth > el.clientWidth), `${size}: Zugliste läuft gar nicht über`);
+      at(size + ', zurückblättern');
+      const prev = page.locator('.movelist .nb:not(.desk)').first();
+      for (let i = 1; i < plies.length; i++) await prev.click();
+      await currentVisible();
+      await ctx.close();
+    }
+    ok('Zugliste am Handy: Seite bleibt stehen, aktueller Zug bleibt sichtbar');
   });
 
   // Einführung: leerer Speicher zeigt die schlanke Startseite; „Erste Partie“ startet gegen Pip ohne Uhr mit Veteran, Seher, Monarch;
@@ -290,13 +330,14 @@ try {
     await p2.goto(base);
     await p2.getByRole('button', { name: 'Ich kenne das Spiel schon' }).click();
     await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
+    assert.equal(await p2.getByRole('radio', { name: /Wilma/ }).getAttribute('aria-checked'), 'true', 'Wilma ist nicht vorgewählt');
     await p2.reload();
     await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
     await ctx2.close();
   });
 
   await section('Einführung: Bildschirm nach der ersten Partie', async () => {
-    // Bildschirm nach der ersten Partie: erscheint nur einmal; „Kampagne, Kapitel 1“ startet Kapitel 1, die zweite Partie endet wie bisher
+    // Bildschirm nach der ersten Partie: erscheint nur einmal; „Nochmal“ vor „Kampagne, Kapitel 1“, die zweite Partie endet wie bisher
     const ctx3 = await fresh();
     const p3 = watch(await ctx3.newPage(), 'einführung-ende');
     const resign = async () => {
@@ -315,6 +356,10 @@ try {
     for (const name of ['Veteran', 'Seher', 'Monarch']) await result.getByText(name + ':', { exact: true }).waitFor();
     await result.getByRole('link', { name: 'Oder erst den Kartenkurs ansehen' }).waitFor();
     assert.equal(await result.getByRole('button', { name: /Neue Partie|Revanche/ }).count(), 0, 'Neben dem nächsten Schritt noch eine zweite Partie-Wahl');
+    assert.equal(await result.getByRole('button', { name: 'Partie analysieren' }).count(), 0, '„Analyse“ ohne genug Züge');
+    assert.equal(await result.locator('.elo-line span').count(), 0, 'Differenz trotz vorläufiger Wertung');
+    const next = await result.locator('button.result-main, button.result-second').allTextContents();
+    assert.match(next.join('|'), /^\s*Nochmal\s*Gegen Pip[^|]*\|\s*Kampagne, Kapitel 1/, 'Reihenfolge der nächsten Schritte');
     await result.getByRole('button', { name: 'Kampagne, Kapitel 1' }).click();
     await square(p3, 'e2').waitFor();
     assert.ok(await p3.evaluate(() => (JSON.parse(localStorage.getItem('s27:saved') ?? '{}').campaign) === 0), 'Kapitel 1 nicht gestartet');
@@ -365,6 +410,56 @@ try {
     await page.getByRole('dialog').waitFor();
     ok('Partie bei 360 px: Brett randlos, Fähigkeiten-Leiste sichtbar, Gegnerkarten als Icon-Zeile');
     await ctx.close();
+  });
+
+  // Fähigkeiten-Leiste am Handy: jeder Kartenname (auch als „… einsetzen“) und jeder Status steht vollständig in seiner Kachel, ohne Wortbruch.
+  // Die Texte aller Karten und Zustände werden in die Kacheln einer laufenden Partie gesetzt, statt jeden Zustand zu erspielen.
+  await section('Fähigkeiten-Leiste am Handy', async () => {
+    for (const lang of ['de', 'en'] as const) {
+      const tr = t(lang);
+      const ctx = await known({ locale: lang === 'de' ? 'de-DE' : 'en-US', serviceWorkers: 'block', viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+      const page = watch(await ctx.newPage(), 'kacheln');
+      await page.goto(base);
+      await page.getByRole('button', { name: tr.startMatch }).click();
+      await page.locator('.a-abil .tile.champ').waitFor();
+      const statuses = [tr.abilArmed, tr.abilHere, tr.abilNotYourTurn, tr.abilInsteadMove, tr.abilNoTarget, tr.chipUsed, chipWaitText(8, lang)];
+      const cases = cardCatalog(lang).flatMap((slot) => slot.opts.map((card) => ({
+        slot: slot.id,
+        names: slot.id === 'evo' ? [card.name] : [card.name, tr.abilUse.replace('{name}', card.name)],
+        statuses: slot.id === 'evo' ? [evoChargeShortText(0, 4, lang), evoProgressText(8, 8, 4, lang), tr.evoNoneLeft] : statuses,
+      })));
+      for (const width of [360, 390, 414]) {
+        at(`${lang} bei ${width} px`);
+        await page.setViewportSize({ width, height: 640 });
+        const bad = await page.evaluate((cases) => cases.flatMap(({ slot, names, statuses }) => {
+          const tile = document.querySelector<HTMLElement>('.a-abil .tile.' + slot)!;
+          const name = tile.querySelector<HTMLElement>('b')!;
+          const status = tile.querySelector<HTMLElement>('.sb')!;
+          const statusText = [...status.childNodes].reverse().find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())!;
+          const inside = (el: HTMLElement) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const box = tile.getBoundingClientRect();
+            return el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1 // gerundete Zeilenhöhe
+              && [...range.getClientRects()].every((r) => r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom);
+          };
+          const wordsWhole = (node: Node) => [...node.textContent!.matchAll(/\S+/g)].every((m) => {
+            const range = document.createRange();
+            range.setStart(node, m.index);
+            range.setEnd(node, m.index + m[0].length);
+            return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size === 1;
+          });
+          return names.flatMap((n) => statuses.flatMap((s) => {
+            name.textContent = n;
+            statusText.textContent = s;
+            return inside(name) && inside(status) && wordsWhole(name.firstChild!) && wordsWhole(statusText) ? [] : [`${n} / ${s}`];
+          }));
+        }), cases);
+        assert.deepEqual(bad.slice(0, 5), [], `${lang} bei ${width} px: ${bad.length} Kacheltexte abgeschnitten oder mitten im Wort umbrochen`);
+      }
+      await ctx.close();
+    }
+    ok('Fähigkeiten-Leiste am Handy: Namen und Status aller Karten vollständig (360, 390, 414 px, DE und EN)');
   });
 
   // Online in zwei Tabs: Gastgeber öffnet Raum, Gast tritt per Link bei, Weiß zieht, Schwarz sieht den Zug

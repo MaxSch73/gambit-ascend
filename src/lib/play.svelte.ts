@@ -239,8 +239,8 @@ export function leaveReplay() {
   app.screen = 'home';
 }
 
-/** Neue Partie mit denselben Einstellungen; `swap` = Revanche mit getauschten Farben. */
-export function restart(swap: boolean) {
+/** Neue Partie mit denselben Einstellungen; `swap` = Revanche mit getauschten Farben, `botId` = anderer Bot-Gegner. */
+export function restart(swap: boolean, botId?: BotId) {
   const g = app.game;
   if (!g) return;
   cancelBot();
@@ -266,11 +266,11 @@ export function restart(swap: boolean) {
   const plan = restartPlan({ format: g.format, me: g.me, loadout: g.s.loadout }, swap, makeNonce());
   if (plan.kind === 'draft') {
     app.draftSession = g.bot && plan.me
-      ? { mode: 'bot', state: createDraft(), tc: g.tc, botId: g.bot.id ?? defaultBot(g.bot.level).id, myColor: plan.me }
+      ? { mode: 'bot', state: createDraft(), tc: g.tc, botId: botId ?? g.bot.id ?? defaultBot(g.bot.level).id, myColor: plan.me }
       : { mode: 'local', state: createDraft(), tc: g.tc };
     app.screen = 'draft';
   } else if (g.bot && plan.me) {
-    startBotGame(plan.w, plan.b, plan.me, g.bot.id ?? defaultBot(g.bot.level).id, g.format, g.tc);
+    startBotGame(plan.w, plan.b, plan.me, botId ?? g.bot.id ?? defaultBot(g.bot.level).id, g.format, g.tc);
   } else {
     startLocalGame(plan.w, plan.b, g.format, g.tc);
   }
