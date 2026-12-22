@@ -1,9 +1,9 @@
-// Tastatur für alle Radiogruppen, Tablisten und Auswahllisten der App (WAI-ARIA APG): ein Tab-Stopp je Gruppe (der gewählte Eintrag),
+// Tastatur für alle Radiogruppen und Tablisten der App (WAI-ARIA APG): ein Tab-Stopp je Gruppe (der gewählte Eintrag),
 // Pfeiltasten, Pos1 und Ende wählen den nächsten Eintrag. Einmal in App.svelte installiert, gilt für jede Gruppe mit
-// `role="radiogroup"`, `role="tablist"` bzw. `role="listbox"` und Einträgen `role="radio"`, `role="tab"` bzw. `role="option"`, ohne Zutun der Bildschirme.
+// `role="radiogroup"` bzw. `role="tablist"` und Einträgen `role="radio"` bzw. `role="tab"`, ohne Zutun der Bildschirme.
 
-const GROUP = '[role="radiogroup"], [role="tablist"], [role="listbox"]';
-const ITEM = '[role="radio"], [role="tab"], [role="option"]';
+const GROUP = '[role="radiogroup"], [role="tablist"]';
+const ITEM = '[role="radio"], [role="tab"]';
 
 /** Ziel-Index für eine Taste, `null` für Tasten, die die Gruppe nicht betreffen. Am Ende geht es vorne weiter. */
 export function rovingIndex(key: string, i: number, n: number): number | null {

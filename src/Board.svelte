@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { inCheck, sqName, fileOf, rankOf, type State, type Action, type Kind, type Color, type Piece } from './core/chess';
+  import { inCheck, fileOf, rankOf, type State, type Action, type Kind, type Color, type Piece } from './core/chess';
   import { pieceUrl } from './lib/pieces';
-  import { lastAbility, lastActionKind, pieceStatus, squareAt, drawColor, toggleDrawing, previewDrawings, type Drawing } from './lib/ui';
+  import { lastAbility, lastActionKind, pieceStatus, squareAt, drawColor, toggleDrawing, previewDrawings, squareLabel, type Drawing } from './lib/ui';
   import { prefs } from './lib/prefs.svelte';
-  import { pieceName, pieceWithColor, t } from './lib/i18n';
+  import { pieceName, t } from './lib/i18n';
   import PieceView from './lib/PieceView.svelte';
 
   let {
@@ -393,11 +393,7 @@
   }
 
   const tr = $derived(t(prefs.lang));
-  const label = (sq: number) => {
-    const p = s.board[sq];
-    const target = abil ? abilTo.has(sq) : moveTo.has(sq);
-    return sqName(sq) + (p ? ', ' + pieceWithColor(p.c, p.k, prefs.lang) : '') + (target ? ', ' + tr.sqTarget : '');
-  };
+  const label = (sq: number) => squareLabel(s, sq, prefs.lang, abil ? abilTo.has(sq) : moveTo.has(sq));
   /** Eigene, wählbare Figuren sind Schalter (gewählt oder nicht); andere Felder melden keinen Schaltzustand. */
   const pressed = (sq: number) => (sel === sq ? true : canAct && s.board[sq]?.c === me ? false : undefined);
   const promoKind = (a: Action) => (a as { promo: Kind }).promo;

@@ -80,7 +80,7 @@ p { text-wrap: pretty; }
 ::placeholder { color: var(--muted); opacity: 1; }
 body { margin: 0; background: var(--table); color: var(--ink); -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; }
-button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, [role="option"]:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
 /* Überschrift bekommt nach Seitenwechsel den Fokus (App.svelte): Ansage ja, Ring nein */
 h1[tabindex="-1"]:focus { outline: none; }
 /* Grundübergang für alles Anklickbare, damit kein Hover springt. :where hält die Spezifität bei 0, eigene transition-Regeln gewinnen.

@@ -70,14 +70,13 @@
 </script>
 
 {#snippet list()}
-  <!-- Auswahlliste: Fokus (Pfeiltasten über roving.ts) hebt die Figuren der Karte auf dem Brett hervor -->
-  <ul role="listbox" aria-label="{tr.cardsHeading}: {name}">
+  <!-- Fokus auf einen Knopf der Karte oder Zeigen auf die Karte hebt ihre Figuren auf dem Brett hervor -->
+  <ul aria-label="{tr.cardsHeading}: {name}">
     {#each cards as card (card.slot)}
       <li
-        class="card {card.slot}" class:on={card.on} class:off={card.off} class:hinted={hint?.slot === card.slot} tabindex="0"
-        role="option" aria-selected="false" aria-describedby={card.hint ? `${uid}-why` : undefined}
+        class="card {card.slot}" class:on={card.on} class:off={card.off} class:hinted={hint?.slot === card.slot} aria-describedby={card.hint ? `${uid}-why` : undefined}
         onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
-        onfocus={() => spot(card)} onblur={() => spot(null)}
+        onfocusin={() => spot(card)} onfocusout={() => spot(null)}
       >
         <div class="top">
           <span class="ic"><Icon name={card.icon} /></span>
@@ -199,8 +198,7 @@
     background: var(--panel); border: 1px solid var(--line);
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
-  .card:hover, .card:focus-visible { background: var(--panel-2); border-right-color: var(--muted); border-top-color: var(--muted); border-bottom-color: var(--muted); }
-  .card:focus-visible { outline-offset: -2px; } /* globaler Ring, nach innen: die Liste schneidet außen ab */
+  .card:hover, .card:focus-within { background: var(--panel-2); border-right-color: var(--muted); border-top-color: var(--muted); border-bottom-color: var(--muted); }
   .card.evo { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); } .card.evo .ic { color: var(--evo-hi); }
   .card.hero { border-color: color-mix(in srgb, var(--hero-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .card.hero .ic { color: var(--hero-hi); }
   .card.champ { border-color: color-mix(in srgb, var(--champ-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .card.champ .ic { color: var(--ink-dark); --icon-rim: var(--champ-hi); }
