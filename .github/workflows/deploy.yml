@@ -20,6 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -27,28 +28,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx tsc --noEmit -p .
-      # tests/ und scripts/ mit Node-Typen
-      - run: npx tsc --noEmit -p tsconfig.node.json
-      # Typprüfung der .svelte-Dateien; per npx, weil svelte-check als Peer noch TypeScript < 7 verlangt
-      - run: npx --yes svelte-check@4.7.9 --threshold error
-      - run: npm test
-      # Edge Function mit dem aktuellen src/core (scripts/sync-functions.ts) typprüfen
-      - run: npm run fn:check
-      # Sperre: bricht ab, wenn das Live-Schema Spalten/RPCs nicht hat, die die App braucht (scripts/schema-check.ts).
-      # Dann supabase/schema.sql ausführen und den Workflow neu starten.
-      - run: npm run schema-check
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-      - run: npm run build
+      # Alle Prüfungen samt Build und Smoke-Test: scripts/check.ts. Ist nur schema-check rot: supabase/schema.sql ausführen, dann neu starten.
+      - run: npm run check
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_TURNSTILE_SITEKEY: ${{ vars.VITE_TURNSTILE_SITEKEY }}
           VITE_GOOGLE_LOGIN: ${{ vars.VITE_GOOGLE_LOGIN }}
-      # Bot-Partie und Online in zwei Tabs im installierten Chrome gegen dist/ (scripts/smoke.ts)
-      - run: npm run smoke
       - if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
       - if: github.event_name != 'pull_request'

@@ -1,7 +1,9 @@
 // Sperre gegen „App live vor dem Schema“: liest aus dem Code, welche Spalten und RPCs App und Edge Function brauchen,
 // und fragt die Live-Datenbank über die RPC schema_info() (supabase/schema.sql), ob es sie mit den nötigen Rechten gibt.
+// Dazu vergleicht es schema_version() mit der Prüfsumme der Datei: So fällt auch auf, wenn nur Funktionsrümpfe oder Rechte fehlen.
 // Läuft in .github/workflows/deploy.yml vor dem Build und in `npm run fn:deploy`. Fehlt etwas: schema.sql ausführen,
 // dann den Workflow neu starten. Offline-Gegenstück gegen schema.sql: tests/schema.test.ts.
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 
 // App (src/) liest als angemeldeter Nutzer, die Edge Function als service_role.
@@ -43,26 +45,41 @@ export function needs(): string[] {
   return [...all].sort();
 }
 
+/** Prüfsumme von schema.sql ohne Kommentare, Leerraum am Zeilenende und den eigenen Eintrag in schema_version(). */
+export function schemaVersion(sql: string): string {
+  const bare = sql.replace(/\r\n/g, '\n').replace(/--[^\n]*/g, '').replace(/[ \t]+$/gm, '').replace(/\n+/g, '\n').replace(VERSION_ENTRY, "select ''::text");
+  return createHash('sha256').update(bare).digest('hex').slice(0, 12);
+}
+export const VERSION_ENTRY = /select '(\w*)'::text/;
+
 async function main(): Promise<number> {
   const url = process.env.VITE_SUPABASE_URL, key = process.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !key) {
     console.log('schema-check übersprungen: VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY fehlen (Build ohne Online-Funktionen)');
     return 0;
   }
-  const res = await fetch(`${url}/rest/v1/rpc/schema_info`, {
+  const rpc = (name: string) => fetch(`${url}/rest/v1/rpc/${name}`, {
     method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: '{}',
   });
+  const res = await rpc('schema_info');
   if (!res.ok) {
-    console.error(`schema_info() nicht erreichbar (${res.status}): ${await res.text()}\nsupabase/schema.sql im SQL Editor ausführen.`);
+    console.error(`schema_info() nicht erreichbar (${res.status}): ${await res.text()}\nsupabase/schema.sql ganz ausführen.`);
     return 1;
   }
   const have: string[] = await res.json();
   const missing = needs().filter((n) => !satisfied(n, have));
   if (missing.length) {
-    console.error('Live-Schema fehlt (oder ohne Recht):\n  ' + missing.join('\n  ') + '\nsupabase/schema.sql im SQL Editor ausführen, dann neu starten.');
+    console.error('Live-Schema fehlt (oder ohne Recht):\n  ' + missing.join('\n  ') + '\nsupabase/schema.sql ganz ausführen, dann neu starten.');
     return 1;
   }
-  console.log(`schema-check ok (${have.length} Rechte live, alle benötigten vorhanden)`);
+  const live = await rpc('schema_version');
+  const version = live.ok ? await live.json() : `keine (${live.status})`;
+  const wanted = schemaVersion(readFileSync('supabase/schema.sql', 'utf8'));
+  if (version !== wanted) {
+    console.error(`Live-Schema hat einen anderen Stand als supabase/schema.sql: live ${version}, Datei ${wanted}.\nBranch auf origin/main bringen, dann supabase/schema.sql ganz ausführen und neu starten.`);
+    return 1;
+  }
+  console.log(`schema-check ok (Stand ${version}, ${have.length} Rechte live, alle benötigten vorhanden)`);
   return 0;
 }
 

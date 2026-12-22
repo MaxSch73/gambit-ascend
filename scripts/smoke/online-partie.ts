@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { base, at, ok, section, known, watch, square, boardText, move } from '../smoke-lib.ts';
+
+// Online in zwei Tabs: Gastgeber öffnet Raum, Gast tritt per Link bei, Weiß zieht, Schwarz sieht den Zug
+await section('Online-Partie und Zuschauer', async () => {
+  const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
+  const host = watch(await ctx.newPage(), 'host');
+  await host.goto(base + '?net=local#online'); // Online-Zwischenseite (auf der Startseite nur mobil und im Spielen-Menü verlinkt)
+  await host.getByRole('button', { name: 'Raum erstellen' }).click();
+  await host.waitForURL(/#room=/);
+  const link = await host.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
+  const guest = watch(await ctx.newPage(), 'guest');
+  await guest.goto(link);
+  await host.getByRole('radio', { name: 'Weiß' }).click(); // Voreinstellung ist Zufall
+  const start = host.getByRole('button', { name: 'Partie starten' });
+  await start.waitFor();
+  await host.waitForFunction(() => {
+    const b = [...document.querySelectorAll('button')].find((x) => x.textContent?.trim() === 'Partie starten');
+    return b && !(b as HTMLButtonElement).disabled;
+  });
+  at('Raum offen, Partie starten');
+  await start.click();
+  await square(host, 'e2').waitFor();
+  await square(guest, 'e7').waitFor();
+  await move(host, 'e2', 'e4');
+  await guest.waitForFunction(() => document.querySelector('.board [aria-label^="e4"]')?.getAttribute('aria-label')?.includes(','), null, { timeout: 10_000 });
+  ok('Online-Partie in zwei Tabs: Zug kommt beim Gast an');
+
+  at('Zuschauer');
+  // Zuschauer: dritter Tab per #watch=<raum>, sieht den Stand und den nächsten Zug; Spieler sehen die Zahl
+  const code = new URL(link).hash.match(/room=([a-z0-9]+)/)![1];
+  const watcher = watch(await ctx.newPage(), 'watch');
+  await watcher.goto(base + '?net=local#watch=' + code);
+  await watcher.waitForFunction(() => document.querySelector('.board [aria-label^="e4"]')?.getAttribute('aria-label')?.includes(','));
+  await host.getByText('1 schaut zu').waitFor({ timeout: 10_000 });
+  await guest.getByText('1 schaut zu').waitFor({ timeout: 10_000 });
+  await move(guest, 'e7', 'e5');
+  await watcher.waitForFunction(() => document.querySelector('.board [aria-label^="e5"]')?.getAttribute('aria-label')?.includes(','), null, { timeout: 10_000 });
+  const before = await boardText(watcher);
+  await move(watcher, 'g1', 'f3'); // Zuschauer kann nicht ziehen
+  await watcher.waitForTimeout(300); // Dass nichts passiert, hat keinen Zustand zum Warten; die Pause gibt einem fälschlichen Zug Zeit anzukommen
+  assert.equal(await boardText(watcher), before, 'Zuschauer darf nicht ziehen');
+  ok('Zuschauer: sieht Züge, kann nicht ziehen, Spieler sehen die Zahl');
+  await ctx.close();
+});

@@ -1,8 +1,7 @@
 // Kartenkatalog und Laufzeit-Kartenstatus (src/lib/cards.ts). node --no-warnings tests/cards.test.ts
 import assert from 'node:assert/strict';
-import { BULWARK_TURNS, CAMEL_LEAP, CHAMP_FIRST_PLY, CHAMPS, createPosition, EVOS, HEROES, legalActions, MONARCH_RANGE, newGame, PETRIFY_TURNS, type Loadout, type State } from '../src/core/chess.ts';
+import { BULWARK_TURNS, CAMEL_LEAP, CHAMP_FIRST_PLY, CHAMPS, createPosition, EVOS, HEROES, legalActions, MONARCH_RANGE, newGame, PETRIFY_TURNS, play, type Loadout, type State } from '../src/core/chess.ts';
 import { DICT, glossaryTerms } from '../src/lib/i18n.ts';
-import { play } from '../src/core/chess.ts';
 import { cardCatalog, cardInfo, cardName, deployTargets, loadoutCards, railCards, slotIcon, spotSquares } from '../src/lib/cards.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };

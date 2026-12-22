@@ -3,11 +3,10 @@
   import { prefs } from '../lib/prefs.svelte';
   import CardDiagram from '../lib/CardDiagram.svelte';
   import { loadoutCards } from '../lib/cards';
-  import { pieceName, t } from '../lib/i18n';
+  import { achCopy, pieceName, t } from '../lib/i18n';
   import { learnProgress, readBasicsSolved, readSolved } from '../lib/progress';
   import { app } from '../lib/session.svelte';
   import { ACHIEVEMENTS, achOrder, readAch } from '../lib/achievements';
-  import { achCopy } from '../lib/i18n';
   import CardText from '../lib/CardText.svelte';
 
   const ach = readAch();
@@ -108,5 +107,4 @@
   .card .kind { font: 600 var(--fs-12) var(--ui); text-transform: uppercase; letter-spacing: .04em; color: var(--ch); }
   .card h3 { margin: 0; font: 400 var(--fs-22)/1.1 var(--display); }
   .card p { margin: 0; font-size: var(--fs-14); line-height: 1.42; color: var(--ink-2); }
-  .card .cost { font-size: var(--fs-13); color: var(--muted); }
 </style>
