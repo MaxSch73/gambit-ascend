@@ -8,7 +8,7 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - `src/App.svelte` (Kopf, Hash-Router-Verdrahtung), `src/screens/` (ein Bildschirm pro Datei), `src/Board.svelte` (Brett, Fähigkeiten), `src/Picker.svelte` (Loadout-Wahl).
 - `src/lib/session.svelte.ts` (gemeinsamer Zustand `app`), `match.ts` (Partie-Sitzung: Start, jeder Zug, Uhr, Flagge, Gesicherte Partie, atomare Abrechnung, ohne Svelte), `play.svelte.ts` (lokal, Bot, Draft), `online.svelte.ts` (Raum öffnen/verlassen, Übergabe-Link) mit `room.ts` (Verbindung, Commit-Reveal, Wiederaufnahme, alle Netz-Nachrichten), `ranked.svelte.ts` (Warteschlange, signierte Züge), `route.ts` (Hash-Router, Seiten-Metadaten, Titel), `analysis.ts` (Bot-freie Partieanalyse), `cards.ts` (Kartenkatalog, Laufzeit-Kartenstatus), `progress.ts` (Lernfortschritt und Gerätestände).
 - `tests/*.test.ts`: Tests mit `node:assert`, ohne Framework; `npm test` (`tests/run.ts`) führt jede Datei aus. Online-Abläufe mit zwei Räumen (`src/lib/room.ts`): `tests/room.test.ts`.
-- `supabase/schema.sql` ist idempotent und wird immer ganz im SQL Editor ausgeführt; Prüfschritte je Änderung in `docs/SUPABASE-CHECKLIST.md`. Ohne Datenbank prüfbar: `tests/db.test.ts` führt es in PGlite (echtes Postgres) zweimal aus und macht Rechte-Proben; neue Rechte dort mit einer Probe absichern. Das Deploy bricht ab, solange das Live-Schema Spalten oder RPCs nicht hat, die der Code liest (`scripts/schema-check.ts`).
+- `supabase/schema.sql` ist idempotent und wird immer ganz ausgeführt (wer und wann: „Git und Ablauf“); Prüfschritte je Änderung in `docs/SUPABASE-CHECKLIST.md`. Ohne Datenbank prüfbar: `tests/db.test.ts` führt es in PGlite (echtes Postgres) zweimal aus und macht Rechte-Proben; neue Rechte dort mit einer Probe absichern. Das Deploy bricht ab, solange das Live-Schema Spalten oder RPCs nicht hat, die der Code liest (`scripts/schema-check.ts`).
 - `supabase/functions/ranked/`: Edge Function für gewertete Partien. Signaturen prüft `store()` dort, nicht `judge`; Doppel-Signaturen erkennt `mergeRecords` in `src/core/ranked.ts`. Code aus `src/core` kommt über `scripts/sync-functions.ts` hinein: braucht sie ein neues Modul, dort eintragen.
 
 ## Regeln
@@ -23,8 +23,11 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - Mehrere Sessions dürfen parallel laufen. Committet werden nur eigene Änderungen: vor `git add <datei>` deren `git diff` ansehen. Vor dem PR `git fetch && git rebase origin/main`, damit die CI den aktuellen Stand prüft.
 - Fertig heißt: Prüfbefehle lokal grün, `/code-review` gegen `origin/main` ohne offene Punkte (reine Doku-Änderungen ausgenommen), dann ein PR gegen `main` mit `Closes #<nummer>` für jedes erledigte Issue. Die CI prüft jeden PR mit denselben Schritten wie das Deploy, Smoke-Test inklusive.
 - Mergen darf der Agent selbst, sobald die CI grün ist: `gh pr merge <nr> --squash && git push origin --delete <branch>`, danach den eigenen Worktree samt Branch entfernen (ExitWorktree `remove`). Offen lassen und den Nutzer fragen, wenn der PR eine Entscheidung braucht, die weder im Issue noch in der Spec steht.
-- Rote CI beheben, nicht umgehen. Braucht der Code neues Schema, bleibt `schema-check` rot, bis der Nutzer `supabase/schema.sql` im SQL Editor ausgeführt hat; danach den Lauf neu starten.
-- Ändert ein Merge Code, den `scripts/sync-functions.ts` in die Edge Function kopiert: den Nutzer bitten, `! npm run fn:deploy -- --yes` auszuführen (das darf nur er).
+- Rote CI beheben, nicht umgehen. Braucht der Code neues Schema, bleibt `schema-check` rot, bis das neue Schema live ist: vor dem Merge den Nutzer um sein OK zum Einspielen bitten, danach den Lauf neu starten.
+- Nach dem Merge spielt der Agent selbst live ein, immer vom gemergten Stand (`origin/main`), nie von einem offenen Branch. Reihenfolge: erst das Schema, dann die Function.
+  - `supabase/schema.sql` geändert: die ganze Datei auf der Live-Datenbank ausführen (Supabase-MCP `execute_sql` oder SQL Editor), dann die Prüfschritte der Änderung aus `docs/SUPABASE-CHECKLIST.md`.
+  - `supabase/functions/ranked/` geändert oder Code, den `scripts/sync-functions.ts` hineinkopiert: `npm run fn:deploy -- --yes`.
+  - Löscht oder überschreibt die Schemaänderung bestehende Daten von Spielern: vorher den Nutzer fragen.
 - `.claude/` wird nicht committet.
 
 ## Prüfbefehle (vor „fertig“)
