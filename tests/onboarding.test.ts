@@ -1,6 +1,6 @@
 // Tests der Einführung (reine Funktionen): node --no-warnings tests/onboarding.test.ts
 import assert from 'node:assert/strict';
-import { FIRST_GAME, hintDue, isReturning, knowGameHints, legacyReturning, sanitizeSeen, showFirstGameEnd } from '../src/lib/onboarding.ts';
+import { FIRST_GAME, hintDue, isReturning, knowGameHints, legacyReturning, nextBot, sanitizeSeen, showFirstGameEnd } from '../src/lib/onboarding.ts';
 import { BOTS } from '../src/lib/bots.ts';
 import { rollLoadoutUnlike } from '../src/lib/modes.ts';
 import { sanitizeLoadout } from '../src/core/chess.ts';
@@ -45,6 +45,12 @@ check('Bildschirm nach der ersten Partie: nur nach der ersten, nur gegen Bot, ni
   assert.equal(showFirstGameEnd({ ...bot, gamesStarted: 0 }), false);
   assert.equal(showFirstGameEnd({ ...bot, bot: false }), false);
   assert.equal(showFirstGameEnd({ ...bot, campaign: 0 }), false);
+});
+check('Nochmal nach der ersten Partie: nach einem Sieg über Pip kommt Ludo, sonst wieder Pip; wer stärker begonnen hat, bleibt beim Gegner', () => {
+  assert.equal(nextBot('pip', true), 'ludo');
+  assert.equal(nextBot('pip', false), 'pip');
+  assert.equal(nextBot('wilma', true), 'wilma');
+  assert.equal(nextBot('wilma', false), 'wilma');
 });
 check('Hinweis: nur solange die Karte nicht eingesetzt wurde, Zurücksetzen stellt ihn wieder her', () => {
   assert.equal(hintDue([], 'hero', true), true);
