@@ -2,6 +2,7 @@
 import { chromium, type BrowserContextOptions, type Page } from 'playwright';
 import { preview } from 'vite';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 
 export const outDir = process.argv.find((a) => a.startsWith('--dist='))?.slice(7) ?? 'dist';
 // Keine Wartezeit ohne Grenze: ein Schritt endet nach STEP_MS, ein Abschnitt (auch Start von Server und Browser) nach SECTION_MS.
@@ -83,6 +84,14 @@ export const boardText = (page: Page) =>
 // Auftrittsanimationen abwarten (endlose Animationen zählen nicht, sie enden nie)
 export const settled = (page: Page) => page.waitForFunction(() => document.getAnimations()
   .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity));
+
+const shotsDir = process.argv.find((a) => a.startsWith('--shots='))?.slice(8);
+/** Screenshot nach `<Ordner>/<name>.png`, nur bei `npm run smoke -- <abschnitt> --shots=<Ordner>`; sonst ohne Wirkung. */
+export async function shot(page: Page, name: string) {
+  if (!shotsDir) return;
+  await settled(page);
+  await page.screenshot({ path: join(shotsDir, name + '.png') });
+}
 
 // Nach einem Seitenwechsel holt App.svelte den Fokus auf die neue h1 (nur einem offenen Dialog lässt es ihn);
 // ein vorher geöffnetes Menü verlöre ihn dabei und schlösse sich wieder
