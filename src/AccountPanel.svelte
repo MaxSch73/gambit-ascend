@@ -209,7 +209,7 @@
     </div>
     <h2 id="acc-h">{mode === 'up' ? tr.accUpTitle : tr.accInTitle}</h2>
     {#if !RANKED_OPEN}
-      <p class="muted">{tr.accWhyPaused}</p>
+      <p class="muted">{tr.rankedPaused}</p>
     {:else if mode === 'up'}
       <ul class="perks">
         <li><span class="pi"><Icon name="check" /></span>{tr.accPerk1}</li>

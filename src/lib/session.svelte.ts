@@ -163,9 +163,9 @@ export class App {
   netErrorKey = $state<NetErrorKey | null>(null);
   /** Dieses Gerät wurde per Übergabe-Link abgelöst: stumm, die Partie läuft auf einem anderen Gerät weiter. */
   handedOver = $state(false);
-  /** Meldung zu einem abgewiesenen Übergabe-Link (Wörterbuch-Schlüssel). */
   /** Eine Adresse der pausierten Warteschlange oder Rangliste wurde aufgerufen: Die Startseite erklärt es. */
   pausedNotice = $state(false);
+  /** Meldung zu einem abgewiesenen Übergabe-Link (Wörterbuch-Schlüssel). */
   handoverError = $state<'handoverInvalid' | 'handoverVersion' | 'handoverStale' | 'handoverEnded' | null>(null);
   /** Frisch erzeugter Übergabe-Link (nur im Speicher, solange der Dialog offen ist). */
   handoverLink = $state<string | null>(null);
