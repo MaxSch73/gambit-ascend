@@ -238,6 +238,7 @@
     background: var(--panel); border: 1px solid var(--muted); border-radius: var(--r-m); padding: 16px 22px;
     box-shadow: 0 16px 40px rgb(var(--black-rgb) / .55); text-align: center; z-index: 5;
     width: max-content; max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - var(--bar) - 32px); overflow: auto; box-sizing: border-box; /* bleibt unter der Kopfzeile, sonst scrollt er */
     animation: result-in var(--dur-m) var(--ease) backwards;
   }
   /* Nach Matt erst den kippenden König zeigen, dann das Ergebnis */
