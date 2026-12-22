@@ -70,6 +70,8 @@ html[data-board='tournament'] { --table: #13201a; --panel: #1a2b22; --panel-2: #
 
 * { box-sizing: border-box; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Text als Pseudo-Inhalt (data-c): sonst gilt er als sichtbare Beschriftung, die der Name des Knopfs wiederholen müsste */
+.from-data::after { content: attr(data-c); }
 /* Touch-Ziele: auf schmalen Schirmen mindestens 44 px (Partie ausgenommen, dort ist die Höhe knapp bemessen) */
 @media (max-width: 720px) {
   main:not(.play) :where(.pill, .preset, .opt, .btn, .ghost, .btn-sm, .back-btn, .seg-card) { min-height: 44px; }

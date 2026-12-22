@@ -52,7 +52,7 @@
   - **Chess960** als Option für Lokal, Bot und Online-P2P (nicht gewertet, nicht in der Kampagne): Grundreihe aus einer Nummer 0–959 (`backRank960` in `src/core/chess.ts`), lokal zufällig, online aus den Nonces beider Spieler (`seed960` in `src/lib/modes.ts`). Rochade nach 960-Regeln: König zieht auf den eigenen Turm (`castleOf`, `castle960`). Replay-Link, Zuschauer und PGN (`[Variant "Chess960"]`, `[SetUp]`, `[FEN]`) tragen die Nummer. Tests mit Perft auf 960-Stellungen in `tests/chess960.test.ts`.
   - **Zuschauermodus** per Link `#watch=<raum>`: eigener Kanal `<raum>-watch` (`connectCast` in `src/net.ts`), der Gastgeber veröffentlicht den Stand, Zuschauer prüfen ihn komplett über `play()` (`src/lib/watch.ts`, `watch.svelte.ts`, Bildschirm `src/screens/Watch.svelte`). Bekannte Grenze steht als Kommentar in `watch.svelte.ts`.
   - **Erfolge** rein lokal (`s27:achievements`, `src/lib/achievements.ts`, Texte in `i18n.ts`), Hinweis im Ergebnis-Dialog, Übersicht unter Lernen.
-  - **Fokus-Modus** (Einstellung, Taste F): nur Brett, Spielerleisten, Karten-Chips und Zugliste.
+  - **Fokus-Modus** (Einstellung, Taste F; die Taste ist dort abschaltbar): nur Brett, Spielerleisten, Karten-Chips und Zugliste.
   - **Impressum und Datenschutz** sind eigene Vite-Seiten (`impressum.html`, `datenschutz.html`, Stil `src/legal.css`) im Look der App.
   - **Analyse ohne Worker** rechnet in Häppchen und lässt sich abbrechen (`reviewGameAsync` in `src/lib/review.ts`).
 

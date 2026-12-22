@@ -162,7 +162,7 @@
     const want = formatHash(r);
     if (want === location.hash) return;
     // Erster Lauf (Seite geöffnet): Adresse nur korrigieren, keinen Verlaufseintrag anlegen
-    if (!addressSynced) history.replaceState(null, '', urlOf(r));
+    if (!addressSynced) history.replaceState(history.state, '', urlOf(r));
     else history.pushState(null, '', urlOf(r));
   });
   $effect(() => {
@@ -232,7 +232,8 @@
       app.screen = next;
       if (r.kind === 'menu' && r.page === 'puzzles') app.puzzleMode = r.mode;
       if (next === 'leaderboard') void openLeaderboard();
-      history.replaceState(null, '', urlOf(currentRoute()));
+      // Zustand behalten: nach einem Neuladen mit offenen Regeln steht dort ihr Eintrag, den entfernt der Effekt oben
+      history.replaceState(history.state, '', urlOf(currentRoute()));
     }
   }
 

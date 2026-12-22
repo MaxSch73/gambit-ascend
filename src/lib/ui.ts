@@ -5,6 +5,7 @@ import {
 } from '../core/chess.ts';
 import { champCopy, pieceWithColor, squareStateText, hintChampWaitText, hintKingOnlyText, t, type DictKey, type Lang } from './i18n.ts';
 import type { PuzzleMode } from './route.ts';
+import { LETTERS } from './san.ts';
 
 /** Anzahl eigener Züge von c, die ab Halbzug `ply` noch vor Halbzug `until` liegen. */
 export function ownTurnsUntil(ply: number, until: number, c: Color): number {
@@ -357,9 +358,9 @@ export function moveAnnouncement(sans: readonly string[], turn: Color, over: boo
   return `${turn === 'w' ? tr.black : tr.white}: ${speakable(last, lang)}${over ? '. ' + tr.gameOver : ''}`;
 }
 
-const SPOKEN_PIECE: Record<string, { de: string; en: string }> = {
-  '♞': { de: 'S', en: 'N' }, '♝': { de: 'L', en: 'B' }, '♜': { de: 'T', en: 'R' }, '♛': { de: 'D', en: 'Q' }, '♚': { de: 'K', en: 'K' },
-};
+// Figurine -> Buchstabe der Sprache, aus der Tabelle der Notation
+const SPOKEN_PIECE = Object.fromEntries((Object.keys(LETTERS.figurine) as (keyof typeof LETTERS.figurine)[])
+  .map((k) => [LETTERS.figurine[k], { de: LETTERS.de[k], en: LETTERS.en[k] }]));
 
 /** Zugtext für Screenreader: ohne Symbole. Das Zeichen vor dem Kartennamen fällt weg, Figurinen werden Buchstaben, ⚡ wird ein Wort. */
 export function speakable(text: string, lang: Lang): string {

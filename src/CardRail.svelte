@@ -129,7 +129,7 @@
       >
         <!-- Kurzstatus als Pseudo-Inhalt: als sichtbarer Text müsste der Name ihn an einem Stück wiederholen -->
         {#each cards as card (card.slot)}
-          <span class="ir {card.slot}" class:on={card.on}><Icon name={card.icon} /><span class="tnum" data-c={card.short}></span></span>
+          <span class="ir {card.slot}" class:on={card.on}><Icon name={card.icon} /><span class="tnum from-data" data-c={card.short}></span></span>
         {/each}
       </button>
     {/if}
@@ -270,7 +270,6 @@
       font: 600 var(--fs-12)/1 var(--ui); white-space: nowrap;
     }
     .ir { display: inline-flex; align-items: center; gap: 4px; }
-    .ir .tnum::after { content: attr(data-c); }
     .ir :global(svg) { width: 12px; height: 12px; flex: none; }
     .ir.evo :global(svg) { color: var(--evo-hi); } .ir.hero :global(svg) { color: var(--hero-hi); } .ir.champ :global(svg) { color: var(--champ-hi); }
     .ir.on.evo { color: var(--evo-hi); } .ir.on.hero { color: var(--hero-hi); } .ir.on.champ { color: var(--champ-hi); }

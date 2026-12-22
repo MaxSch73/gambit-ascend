@@ -82,8 +82,8 @@ test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert und sp
   assert.match(heroCopy('n', 'en')!.text, /Rook, Bishop, or Knight.*even if petrified/);
   assert.match(heroCopy('b', 'de')!.text, /Versteinert.*3.*greift nicht an/);
   assert.match(heroCopy('b', 'en')!.text, /Petrifies.*3.*attack/);
-  assert.equal(heroCopy('r', 'de')!.text, 'Unschlagbar für die nächsten 2 gegnerischen Züge.');
-  assert.equal(heroCopy('r', 'en')!.text, 'Cannot be captured for the opponent’s next 2 turns.');
+  assert.equal(heroCopy('r', 'de')!.text, 'Unschlagbar für 2 gegnerische Züge.');
+  assert.equal(heroCopy('r', 'en')!.text, 'Cannot be captured for 2 enemy turns.');
 
   const expectedEnChamps: Record<'k' | 'q', string> = { k: 'Monarch', q: 'Empress' };
   for (const k of Object.keys(CHAMPS) as ('k' | 'q')[]) {

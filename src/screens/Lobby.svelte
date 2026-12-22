@@ -5,7 +5,8 @@
   import { formatDesc, formatName, t, timeControlName } from '../lib/i18n';
   import { watchLink } from '../lib/watch.svelte';
   import { TIME_CONTROLS } from '../lib/clock';
-  import { FORMATS, app } from '../lib/session.svelte';
+  import { app } from '../lib/session.svelte';
+  import { FORMATS } from '../lib/modes';
   import { hostStart, leave, copy, share } from '../lib/online.svelte';
   import { resolveHostColor } from '../lib/matchRules';
   import StartPos from './StartPos.svelte';
