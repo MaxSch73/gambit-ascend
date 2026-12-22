@@ -289,6 +289,12 @@ export async function leaderboard(): Promise<Profile[]> {
   return (data as Profile[] | null) ?? [];
 }
 
+/** Eigener Stand zur Bedingung der Rangliste: verschiedene Gegner in verbuchten Partien; null, wenn nicht abrufbar. */
+export async function myOpponentCount(): Promise<number | null> {
+  const { data, error } = await (await sb()).rpc('my_opponent_count');
+  return error ? null : (data as number);
+}
+
 // ---------- Statistik (nur Admins, RPC admin_stats) ----------
 export interface StatRow { day: string; event: string; key: string; n: number }
 

@@ -50,6 +50,8 @@ export interface MatchOpts {
   /** Senden an den Gegner (der Raum entscheidet, ob er gerade darf). */
   send: { act(gameId: string, payload: object): void; flag(match: string, c: Color): void };
   canSend(): boolean;
+  /** Gemessene Laufzeit zum Gegner in ms (net.ts); fehlt oder 0 = nichts gemessen. */
+  latency?(): number;
   /** Gewertet: eigenen Zug signieren, Wertung erkennen. */
   ranked: Pick<typeof Ranked, 'log' | 'rankedOn'>;
   /** Bot-Suche abbrechen (Partieende, Aufgabe, neue Partie). */
@@ -312,11 +314,13 @@ export function createMatch(o: MatchOpts) {
     void o.ranked.log(g).own(g.s, a).then((sig) => o.send.act(g.id!, sig ? { ...payload, sig } : payload));
   }
 
+  const lag = () => o.latency?.() ?? 0;
+
   /** Zug des Gegners, schon geprüft (`validateRemoteAct`, gewertet auch die Signatur); `ms` = seine gemeldete Restzeit. */
   function remote(a: Action, next: State, ms?: number, now = Date.now()) {
     const g = v.game;
     if (!g || g.s.result) return;
-    settle(g, a, timedAction(g.s, next, a, v.clock, now, ms, clockGrace(g, P2P_CLOCK_TOLERANCE_MS)), now);
+    settle(g, a, timedAction(g.s, next, a, v.clock, now, ms, clockGrace(g, P2P_CLOCK_TOLERANCE_MS), lag()), now);
   }
 
   /** Nachgeholte Züge (schon geprüft): jeder zählt wie ein Zug des Gegners, auch für die Uhr. */
@@ -330,7 +334,7 @@ export function createMatch(o: MatchOpts) {
     for (const a of actions) {
       const g = v.game;
       const n = g && !g.s.result ? play(g.s, a) : null;
-      if (!g || !n || !settle(g, a, timedAction(g.s, n, a, v.clock, now, undefined, clockGrace(g, P2P_CLOCK_TOLERANCE_MS)), now)) return;
+      if (!g || !n || !settle(g, a, timedAction(g.s, n, a, v.clock, now, undefined, clockGrace(g, P2P_CLOCK_TOLERANCE_MS), lag()), now)) return;
     }
   }
 
@@ -411,7 +415,8 @@ export function createMatch(o: MatchOpts) {
     if (v.clock?.running && !(accepted && v.clock.active === g.me) && !o.ranked.rankedOn(g)) {
       // Online entscheidet zuerst, wer am Zug ist, der Gegner erst nach einer Frist: sein Zug kann noch unterwegs sein.
       const grace = !g.id || v.clock.active === g.me ? 0 : accepted ? ACCEPTED_FLAG_GRACE_MS : P2P_CLOCK_TOLERANCE_MS;
-      const flagged = clockCheckFlag(v.clock, now, grace);
+      const theirs = !!g.id && v.clock.active !== g.me;
+      const flagged = clockCheckFlag(v.clock, now, grace, theirs ? lag() : 0);
       if (flagged) {
         const f = flagSide(v.clock, g.s, flagged, now);
         v.clock = f.clock;

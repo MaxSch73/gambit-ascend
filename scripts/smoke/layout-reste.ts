@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { t } from '../../src/lib/i18n.ts';
+import { leaderboardOwnText, leaderboardRuleText, t } from '../../src/lib/i18n.ts';
 import { SUPABASE, returning, withOnlineBuild } from '../smoke-online.ts';
+import { LEADERBOARD_OPPONENTS } from '../../src/lib/rankedOpen.ts';
 import { STEP_MS, base, browser, at, ok, section, known, watch, square, settled, shot } from '../smoke-lib.ts';
 
 const tr = t('de');
@@ -212,13 +213,19 @@ await section('Rangliste am Handy', () => withOnlineBuild(async (online) => {
   const ctx = await browser.newContext({ ...DE, viewport: { width: 360, height: 640 } });
   try {
     ctx.setDefaultTimeout(STEP_MS);
-    await returning(ctx, false);
+    await returning(ctx, true);
     const rows = [WIDE, 'Maximiliane Wolfgang', 'Pip'].map((name, i) => ({ id: String(i), name, rating: 2499 - i, games: 1500, wins: 500, draws: 500, losses: 500 }));
-    await ctx.route(SUPABASE + '/**', (route) => route.fulfill({ json: route.request().url().includes('/rpc/leaderboard') ? rows : null }));
+    await ctx.route(SUPABASE + '/**', (route) => {
+      const url = route.request().url();
+      return route.fulfill({ json: url.includes('/rpc/leaderboard') ? rows : url.includes('/rpc/my_opponent_count') ? 7 : null });
+    });
     const page = watch(await ctx.newPage(), 'leaderboard-handy');
     await page.goto(online + '#leaderboard');
     await page.locator('.lb tbody tr').first().waitFor();
+    await page.getByText(leaderboardRuleText(LEADERBOARD_OPPONENTS, 'de')).waitFor();
+    await page.getByText(leaderboardOwnText(7, LEADERBOARD_OPPONENTS, false, 'de')).waitFor();
     await settled(page);
+    await shot(page, 'rangliste-handy');
     const size = await page.locator('.lb-wrap').evaluate((el) => [el.scrollWidth, el.clientWidth, document.documentElement.scrollWidth, innerWidth]);
     assert.ok(size[0] <= size[1] && size[2] <= size[3], `Rangliste breiter als der Bildschirm (${size.join(', ')})`);
     // Namen ganz lesbar, Bilanz sichtbar

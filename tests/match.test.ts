@@ -1,11 +1,11 @@
 // Partie-Sitzung (src/lib/match.ts): Start, Gesicherte Partie, Puls-Zähler und atomare Abrechnung. node --no-warnings tests/match.test.ts
 import assert from 'node:assert/strict';
-import { type Action, type Color, type Loadout } from '../src/core/chess.ts';
+import { legalActions, newGame, play, type Action, type Color, type Loadout } from '../src/core/chess.ts';
 import type { AchState } from '../src/lib/achievements.ts';
 import type { Glicko } from '../src/core/glicko.ts';
 import { sanitizeBotRating } from '../src/lib/botRating.ts';
 import { CHAPTERS, offerSaveProgress } from '../src/lib/campaign.ts';
-import { clockRemaining } from '../src/lib/clock.ts';
+import { clockRemaining, LAG_CREDIT_MAX_MS, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
 import { createMatch, parseSavedGame, type MatchPersist, type MatchPort, type SavedGame } from '../src/lib/match.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
 import { encodeReplay } from '../src/lib/replay.ts';
@@ -69,6 +69,43 @@ function claimAfter(beats: number[]) {
   return a.v.game!.s.result;
 }
 const roundtrip = (x: unknown) => JSON.parse(JSON.stringify(x));
+
+/** Online-Partie 3+0, wir Weiß: je Zug denkt Schwarz `think` ms, sein Zug ist samt Hin- und Rückweg `rtt` ms später hier. */
+function lagged(measured: number, rtt: number, moves: number, think: number, report: (left: number) => number = (left) => left) {
+  const v = {
+    game: null, clock: null, clockNow: 0, drawOffer: 'none', disconnectedAt: null, peerGone: false, handedOver: false, isHost: false,
+    reactions: {}, reactionTimers: {}, hideResult: false, flipped: false, screen: 'home',
+  } as unknown as MatchPort;
+  const match = createMatch({
+    view: v, send: { act() {}, flag() {} }, canSend: () => false, cancelBot() {}, latency: () => measured,
+    ranked: { log: () => NO_LOG, rankedOn: () => false },
+  });
+  let t = 1_000_000, left = 180_000;
+  const start = { w: { name: 'A', loadout: W }, b: { name: 'B', loadout: B }, hostColor: 'b' as const };
+  match.start(start, newGame(W, B), [], 'id', 'key', 'free', '3+0', t);
+  /** Irgendein Zug, der die Partie nicht beendet. */
+  const next = () => {
+    const s = v.game!.s;
+    const all = legalActions(s).filter((a) => a.t !== 'resign');
+    for (let i = 0; i < all.length; i++) {
+      const a = all[(s.ply * 7 + 3 + i) % all.length];
+      const n = play(s, a);
+      if (n && !n.result) return { a, n };
+    }
+    throw new Error('kein Zug');
+  };
+  for (let i = 0; i < moves; i++) {
+    t += 100;
+    match.own(next().a, t);
+    t += think + rtt;
+    left -= think;
+    match.tick(t - 1);
+    const { a, n } = next();
+    match.remote(a, n, report(left), t);
+    assert.equal(v.game!.s.result, null, 'Zug ' + i);
+  }
+  return { v, match, next, t };
+}
 
 let count = 0;
 const test = (name: string, fn: () => void) => { fn(); count++; console.log('ok ' + name); };
@@ -287,6 +324,25 @@ test('Abbruch: eine eingefrorene Seite zählt ihren Schlaf und übernimmt den Si
 
 test('Abbruch: gedrosselte Takte im Hintergrund (bis 1/min) zählen nicht als Schlaf', () => {
   assert.equal(claimAfter([1_000, 2_000, 62_000, 123_000]), null);
+});
+
+test('Laufzeit: 60 Züge mit 250 ms Hin- und Rückweg, der ehrliche Gegner in Zeitnot fällt nicht', () => {
+  const think = 2_975;
+  const { v, match, next, t } = lagged(250, 250, 60, think);
+  const left = 180_000 - 60 * think;
+  assert.equal(clockRemaining(v.clock!, 'b', t), left);
+  // Auch der Zeitablauf rechnet so: Restzeit, Laufzeit und Frist müssen um sein
+  match.own(next().a, t);
+  const end = t + left + 250 + P2P_CLOCK_TOLERANCE_MS;
+  match.tick(end - 1);
+  assert.equal(v.game!.s.result, null);
+  match.tick(end);
+  assert.deepEqual(v.game!.s.result, { winner: 'w', reason: 'timeout' });
+});
+
+test('Laufzeit: eine aufgeblähte Messung bringt je Zug höchstens die Obergrenze', () => {
+  const { v, t } = lagged(60_000, 0, 10, 1_000, () => 999_999);
+  assert.equal(clockRemaining(v.clock!, 'b', t), 180_000 - 10 * (1_000 - LAG_CREDIT_MAX_MS) + P2P_CLOCK_TOLERANCE_MS);
 });
 
 console.log(`\n${count} Tests ok`);

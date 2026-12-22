@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import type { Action, Color } from '../src/core/chess.ts';
 import { ABORT_MS, DELIVERY_BUFFER_MS, GRACE_MS, judge, newKeyPair, recordText, signText, type RankedRecord } from '../src/core/ranked.ts';
-import { settle, store, submit, sweep, type MatchRow, type RankedDb } from '../src/core/rankedFlow.ts';
+import { settle, store, submit, sweep, SWEEP_LIMIT, type MatchRow, type RankedDb } from '../src/core/rankedFlow.ts';
 import { memoryDb } from './rankedMemory.ts';
 
 // Erst zur Laufzeit geladen: der Adapter gehört zu Deno (typgeprüft von `npm run fn:check`), tsc soll ihm nicht folgen.
@@ -62,8 +62,58 @@ await test('zwei Züge für denselben Halbzug: die Seite wird vermerkt', async (
 
 await test('Sweep bricht alte Partien ohne Zug ab', async () => {
   const { db, data } = memoryDb({ matches: [match(), match({ id: 'm2', status: 'done' })] });
-  assert.equal(await sweep(db, T0 + ABORT_MS + 1), 1);
+  assert.deepEqual(await sweep(db, T0 + ABORT_MS + 1), { settled: 1, failed: [], next: null });
   assert.equal(data.matches[0].status, 'abandoned');
+});
+
+/** Laufende Partien m000…, je zwei mit derselben Anlagezeit, in umgekehrter Reihenfolge abgelegt. */
+const many = (n: number) => Array.from({ length: n }, (_, i) =>
+  match({ id: 'm' + String(i).padStart(3, '0'), created_at: new Date(T0 + Math.floor(i / 2)).toISOString() })).reverse();
+const active = (data: { matches: MatchRow[] }) => data.matches.filter((m) => m.status === 'active').map((m) => m.id);
+
+await test('Sweep blättert über alle Seiten, älteste zuerst, auch wenn beendete Partien herausfallen', async () => {
+  const { db, data } = memoryDb({ matches: many(450), pageSize: 200 });
+  const order: string[] = [];
+  const watched: RankedDb = { ...db, abandon: (id, at) => (order.push(id), db.abandon(id, at)) };
+  assert.deepEqual(await sweep(watched, T0 + 2 * ABORT_MS), { settled: 450, failed: [], next: null });
+  assert.deepEqual(active(data), []);
+  assert.deepEqual(order, many(450).map((m) => m.id).reverse());
+});
+
+await test('Sweep: ein Fehler in einer Partie hält die übrigen nicht auf und wird gemeldet', async () => {
+  const { db, data } = memoryDb({ matches: many(5) });
+  const failing: RankedDb = { ...db, records: async (id) => { if (id === 'm001') throw new Error('weg'); return db.records(id); } };
+  const run = await sweep(failing, T0 + 2 * ABORT_MS);
+  assert.equal(run.settled, 4);
+  assert.deepEqual(run.failed.map((f) => f.id), ['m001']);
+  assert.match(String(run.failed[0].error), /weg/);
+  assert.deepEqual(active(data), ['m001']);
+});
+
+await test('Sweep: je Aufruf begrenzt, der nächste macht an der Marke weiter', async () => {
+  const { db, data } = memoryDb({ matches: many(SWEEP_LIMIT + 300), pageSize: 200 });
+  const now = T0 + 2 * ABORT_MS;
+  const first = await sweep(db, now);
+  assert.ok(first.next && first.settled >= SWEEP_LIMIT && first.settled < SWEEP_LIMIT + 200);
+  const second = await sweep(db, now, first.next);
+  assert.equal(first.settled + second.settled, SWEEP_LIMIT + 300);
+  assert.equal(second.next, null);
+  assert.deepEqual(active(data), []);
+});
+
+await test('Supabase: laufende Partien seitenweise nach Anlagezeit und ID', async () => {
+  const calls: unknown[][] = [];
+  const query: unknown = new Proxy({}, {
+    get: (_, p: string) => p === 'then'
+      ? (done: (v: unknown) => void) => done({ data: [], error: null })
+      : (...args: unknown[]) => (calls.push([p, ...args]), query),
+  });
+  const db: RankedDb = supabaseDb({ from: () => query });
+  await db.activeMatches(null);
+  assert.deepEqual(calls.slice(1), [['eq', 'status', 'active'], ['order', 'created_at'], ['order', 'id'], ['limit', 200]]);
+  calls.length = 0;
+  await db.activeMatches({ created_at: '2026-01-01T12:00:00.123456+00:00', id: 'm1' });
+  assert.deepEqual(calls.at(-1), ['or', 'created_at.gt."2026-01-01T12:00:00.123456+00:00",and(created_at.eq."2026-01-01T12:00:00.123456+00:00",id.gt."m1")']);
 });
 
 await test('Wertung wird neu gerechnet, wenn sich die Profile dazwischen ändern', async () => {
@@ -123,7 +173,7 @@ await test('Supabase: jeder Fehler wirft, auch beim Schreiben', async () => {
   const db: RankedDb = supabaseDb(client({ matches: { error }, match_records: { error }, profiles: { error }, apply_result: { error } }));
   const calls: Record<keyof RankedDb, () => Promise<unknown>> = {
     match: () => db.match('m1'),
-    activeMatches: () => db.activeMatches(),
+    activeMatches: () => db.activeMatches(null),
     records: () => db.records('m1'),
     addRecords: () => db.addRecords('m1', [mate[0]]),
     profiles: () => db.profiles(['u1']),

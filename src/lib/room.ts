@@ -83,7 +83,7 @@ export function currentRecord(v: Pick<RoomView, 'game' | 'clock' | 'room' | 'dra
   return {
     id: g.id, key: g.key, start: g.start, actions: g.actions, at: g.awayAt ?? Date.now(), end: g.s.result, format: g.format, tc: g.tc,
     ...savedDraw(v, g.actions.length),
-    ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running } } : {}),
+    ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running, ...(c.lead ? { lead: c.lead } : {}) } } : {}),
   };
 }
 
@@ -786,6 +786,8 @@ export function createRoom(o: RoomOpts) {
     close,
     canSend,
     supersede,
+    /** Gemessene Laufzeit zum Gegner (net.ts). */
+    latency: () => net?.latency() ?? 0,
     hostStart,
     begin,
     finishDraft,

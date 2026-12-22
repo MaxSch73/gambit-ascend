@@ -17,8 +17,11 @@ export function supabaseDb(db: SupabaseClient): RankedDb {
     async match(id) {
       return ok('matches', await db.from('matches').select(MATCH_COLS).eq('id', id).maybeSingle()) as MatchRow | null;
     },
-    async activeMatches() {
-      return ok('matches', await db.from('matches').select(MATCH_COLS).eq('status', 'active').limit(200)) as MatchRow[];
+    async activeMatches(after) {
+      const q = db.from('matches').select(MATCH_COLS).eq('status', 'active').order('created_at').order('id').limit(200);
+      // Anführungszeichen: Zeitstempel enthalten Zeichen, die im Filter sonst trennen
+      const t = after && `"${after.created_at}"`;
+      return ok('matches', await (after ? q.or(`created_at.gt.${t},and(created_at.eq.${t},id.gt."${after.id}")`) : q)) as MatchRow[];
     },
     async records(match) {
       const rows: RecordRow[] = [];

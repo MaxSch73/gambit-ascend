@@ -24,6 +24,9 @@ onServerReply((match, reply) => room?.deliver(match, reply));
 /** Darf in die laufende Partie gesendet werden: Gegner verbunden und kennt unseren Sitz. */
 export const canSend = () => !!room?.canSend();
 
+/** Gemessene Laufzeit zum Gegner in ms; 0 ohne Messung. */
+export const latency = () => room?.latency() ?? 0;
+
 /** Alles, was Partie, Draft und Zuschauer an den Gegner senden (Bedingungen im Raum). */
 export const send: Room['send'] = {
   act: (gameId, payload) => room?.send.act(gameId, payload),
