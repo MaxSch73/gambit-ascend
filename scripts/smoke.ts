@@ -555,7 +555,7 @@ try {
     at('Tägliches Rätsel');
     const daily = dailyPuzzle(new Date());
     const st = buildPuzzleState(daily.setup);
-    const bad = legalActions(st).find((a) => a.t === 'move' && !daily.steps[0].accept.some((ok) => sameAction(ok, a)));
+    const bad = legalActions(st).find((a) => a.t === 'move' && !a.promo && !daily.steps[0].accept.some((ok) => sameAction(ok, a)));
     assert.ok(bad && bad.t === 'move');
     await page.goto(base + '#puzzles/daily');
     await resetFlash();

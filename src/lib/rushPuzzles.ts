@@ -6,17 +6,18 @@ import { nextStreak } from './progress.ts';
 import { GENERATED } from './rushPuzzles.data.ts';
 
 export interface GeneratedPuzzle {
+  id: string;
   slot?: CardSlot;
   kind?: Kind;
   setup: PuzzleSetup;
   accept: Action[];
 }
 
-function toPuzzle(g: GeneratedPuzzle, i: number): Puzzle {
+function toPuzzle(g: GeneratedPuzzle): Puzzle {
   const card = g.slot && g.kind ? { de: cardName(g.slot, g.kind, 'de'), en: cardName(g.slot, g.kind, 'en') } : null;
   const side = g.setup.turn === 'w' ? { de: 'Weiß', en: 'White' } : { de: 'Schwarz', en: 'Black' };
   return {
-    id: `gen-${i}`,
+    id: g.id,
     // ponytail: Rätsel ohne Karte tragen einen Platzhalter-Slot, `generic` blendet die Kartenbox aus
     slot: g.slot ?? 'evo',
     kind: g.kind ?? 'p',

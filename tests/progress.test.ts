@@ -9,7 +9,7 @@ import {
 } from '../src/lib/progress.ts';
 import { ACH_KEY, readAch } from '../src/lib/achievements.ts';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
-import { PUZZLES, TUTORIAL_PUZZLES } from '../src/lib/puzzles.ts';
+import { PUZZLES, TUTORIAL_PUZZLES, dayNumber } from '../src/lib/puzzles.ts';
 import { CHAPTERS, chapterAfter, offerSaveProgress, visibleChapters } from '../src/lib/campaign.ts';
 
 function memStorage() {
@@ -70,6 +70,14 @@ try {
   assert.equal(readRushBest(), 0);
   assert.equal(readCampaignDone(), CHAPTERS.length, 'überzählige Kapitelzahl wird auf CHAPTERS.length gedeckelt');
   assert.equal(readGamesStarted(), 0);
+
+  // Stand aus einem früheren Rätselpool: unbekannte Kennungen fallen weg, die Serie läuft mit neuen Rätseln weiter
+  localStorage.clear();
+  localStorage.setItem(PUZZLES_KEY, JSON.stringify([PUZZLES[0].id, 'gen-3']));
+  localStorage.setItem(DAILY_KEY, JSON.stringify({ day: dayNumber(new Date('2026-12-09T12:00:00Z')), streak: 4 }));
+  const next = recordPuzzleSolved('daily', 'pos-neu', { now: new Date('2026-12-10T12:00:00Z') });
+  assert.equal(next.daily?.streak, 5);
+  assert.deepEqual(next.solved, [PUZZLES[0].id]);
 
   // Frischer Speicher für Durchlauf: Lösen → Zähler, Tagesserie, Kartenkurs-Schritt und Erfolge
   localStorage.clear();
