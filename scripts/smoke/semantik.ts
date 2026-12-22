@@ -44,7 +44,7 @@ const contrasts = (page: Page, selector: string) => page.locator(selector).evalu
   const bg = luminance();
   paint(getComputedStyle(el).color, opacity);
   const fg = luminance();
-  return { text: el.textContent!.trim(), ratio: Math.round(((Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05)) * 100) / 100 };
+  return { text: el.textContent!.trim() || el.querySelector('[data-c]')?.getAttribute('data-c'), ratio: Math.round(((Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05)) * 100) / 100 };
 }));
 /** „Volle Regel“ an Karten und die Chips des Gegners mit ihrem Zustand */
 async function contrast(page: Page, where: string) {

@@ -119,12 +119,15 @@
   {#if cards.length}
     {#if row}
       <!-- Schmal: Gegnerkarten als eine Zeile aus Icon und Kurzstatus, Tipp öffnet die Details -->
-      <!-- Der Name kommt aus dem Inhalt: so steht der sichtbare Kurzstatus darin -->
-      <button type="button" class="icons" aria-haspopup="dialog" onclick={() => (open = true)}>
+      <button
+        type="button" class="icons" aria-haspopup="dialog"
+        aria-label="{cards.map((x) => `${x.name}, ${x.label}, ${x.short}`).join('; ')}. {tr.cardsOfAria}"
+        onclick={() => (open = true)}
+      >
+        <!-- Kurzstatus als Pseudo-Inhalt: als sichtbarer Text müsste der Name ihn an einem Stück wiederholen -->
         {#each cards as card (card.slot)}
-          <span class="ir {card.slot}" class:on={card.on}><Icon name={card.icon} /><span class="sr">{card.name}, {card.label}, </span><span class="tnum">{card.short}</span><span class="sr">; </span></span>
+          <span class="ir {card.slot}" class:on={card.on}><Icon name={card.icon} /><span class="tnum" data-c={card.short}></span></span>
         {/each}
-        <span class="sr">{tr.cardsOfAria}</span>
       </button>
     {/if}
     <div class="chips" class:row role="group" aria-label="{tr.cardsHeading}: {name}">
@@ -243,6 +246,8 @@
   .seg { display: inline-flex; gap: 2px; }
   .seg i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
   .seg i.f { background: currentColor; }
+  /* Nur für den Namen des Chips. Winzig und links oben, damit der unsichtbare Text nicht über den Chip hinausreicht */
+  .chip .sr { left: 0; top: 0; font-size: 1px; }
   .use { justify-self: start; min-height: 44px; padding: 0 16px; border-radius: var(--r-m); border: 2px solid var(--c, var(--line)); background: transparent; color: var(--ink); font: 600 var(--fs-14)/1 var(--ui); cursor: pointer; }
   .card.hero .use { --c: var(--hero); } .card.champ .use { --c: var(--champ); }
   .use:hover { background: var(--panel-2); }
@@ -258,6 +263,7 @@
       font: 600 var(--fs-12)/1 var(--ui); white-space: nowrap;
     }
     .ir { display: inline-flex; align-items: center; gap: 4px; }
+    .ir .tnum::after { content: attr(data-c); }
     .ir :global(svg) { width: 12px; height: 12px; flex: none; }
     .ir.evo :global(svg) { color: var(--evo-hi); } .ir.hero :global(svg) { color: var(--hero-hi); } .ir.champ :global(svg) { color: var(--champ-hi); }
     .ir.on.evo { color: var(--evo-hi); } .ir.on.hero { color: var(--hero-hi); } .ir.on.champ { color: var(--champ-hi); }
