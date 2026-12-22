@@ -6,8 +6,9 @@ import { chromium, type BrowserContextOptions, type Page } from 'playwright';
 import { preview } from 'vite';
 import type { AddressInfo } from 'node:net';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
-import { legalActions, sameAction, sqName } from '../src/core/chess.ts';
-import { buildPuzzleState } from '../src/lib/puzzles.ts';
+import { legalActions, sameAction, sqName, type Action, type Loadout } from '../src/core/chess.ts';
+import { encodeReplay } from '../src/lib/replay.ts';
+import { TUTORIAL_PUZZLES, buildPuzzleState } from '../src/lib/puzzles.ts';
 import { dailyPuzzle } from '../src/lib/rushPuzzles.ts';
 import { cardCatalog, loadoutCards } from '../src/lib/cards.ts';
 import { chipWaitText, evoChargeShortText, evoProgressText, t } from '../src/lib/i18n.ts';
@@ -370,6 +371,59 @@ try {
     assert.equal(await p3.getByText('Das war deine erste Partie.').count(), 0, 'Bildschirm nach der ersten Partie erscheint erneut');
     await ctx3.close();
     ok('Einführung: schlanke Startseite, Erste Partie gegen Pip, danach und nach „kenne ich schon“ die volle Startseite');
+  });
+
+  // Am Handy gibt es keine Kartenspalte: Hinweis und gegnerischer Karteneinsatz stehen statt der Statuszeile im ersten Bildschirm.
+  // Fester Stand als Gesicherte Partie, damit keine Züge erspielt werden müssen.
+  await section('Kartenmeldung in der Statuszeile am Handy', async () => {
+    const white = { evo: 'p', hero: 'p', champ: 'k' } as const;
+    const black = { evo: 'n', hero: 'b', champ: 'q' } as const;
+    const e2 = 12;
+    const saved = (w: Loadout, b: Loadout, actions: Action[], bot: boolean) => JSON.stringify({
+      v: 1, r: encodeReplay({ w, b, actions }), names: bot ? ['Pip', 'Gast'] : null,
+      me: bot ? 'b' : null, format: 'free', tc: 'none', ...(bot ? { bot: 'pip' } : {}),
+    });
+    const open = async (size: { width: number; height: number }, game: string) => {
+      const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: size, hasTouch: true, isMobile: true });
+      await ctx.addInitScript((g) => localStorage.setItem('s27:saved', g), game);
+      const page = watch(await ctx.newPage(), 'meldung-' + size.width);
+      await page.goto(base);
+      await page.getByRole('button', { name: /^Partie fortsetzen/ }).click();
+      await square(page, 'e2').waitFor();
+      return { ctx, page };
+    };
+    // ganz im ersten Bildschirm und in einer Live-Region, das Brett in voller Breite
+    const shown = async (page: Page, text: string) => {
+      const line = page.locator('[aria-live="polite"] p', { hasText: text });
+      await line.waitFor();
+      await settled(page);
+      const { width, height } = page.viewportSize()!;
+      const box = (await line.boundingBox())!;
+      assert.ok(box.y >= 0 && box.y + box.height <= height, `${width}×${height}: „${text}“ nicht im ersten Bildschirm (${Math.round(box.y + box.height)} px)`);
+      assert.ok((await page.locator('.board').boundingBox())!.width >= width - 5, `${width}×${height}: Brett nicht in voller Breite`);
+    };
+    for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
+      at(`${size.width}×${size.height}: Hinweis`);
+      const { ctx, page } = await open(size, saved(white, black, [], false));
+      await shown(page, 'Jetzt einsetzbar: Schildträger');
+      assert.ok(await page.locator('p.status').isHidden(), 'Statuszeile neben dem Hinweis');
+      at(`${size.width}×${size.height}: Karteneinsatz`);
+      await page.locator('.a-abil .tile.hero').click();
+      await square(page, 'e2').click();
+      await page.locator('.a-abil .tile.hero').click();
+      await shown(page, 'Weiß hat Schildträger eingesetzt');
+      await shown(page, 'Sein Bauer und seine Nachbarn');
+      await ctx.close();
+    }
+    at('gegen Bot');
+    const bot = await open({ width: 390, height: 844 }, saved(white, black, [{ t: 'hero', from: e2 }], true));
+    await shown(bot.page, 'Pip hat Schildträger eingesetzt');
+    await bot.ctx.close();
+    at('Spiegelpartie');
+    const mirror = await open({ width: 390, height: 844 }, saved(white, white, [], false));
+    await shown(mirror.page, 'Jetzt einsetzbar: Schildträger');
+    await mirror.ctx.close();
+    ok('Kartenmeldung am Handy: Hinweis und gegnerischer Einsatz statt der Statuszeile, auch gegen Bot und in der Spiegelpartie');
   });
 
   // Kleinstes Handy 360x640: Startknopf ohne Scrollen sichtbar, kein horizontaler Überlauf, keine „Elo“-Beschriftung bei Bots
@@ -807,6 +861,78 @@ try {
     assert.ok(flashed, 'Rush: kein Aufblinken');
     assert.equal(await page.locator('.fb.wrong').count(), 0, 'Rush: kein Erklärkasten');
     ok('Rush: falscher Zug blinkt rot, kein Erklärkasten');
+    await ctx.close();
+  });
+
+  // Rätsel, Kurse und Rush am Handy: Rückmeldung, Start, Uhr und Brett stehen ohne Scrollen im Bild (hoch und quer)
+  await section('Rätsel am Handy', async () => {
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+    const page = watch(await ctx.newPage(), 'raetsel-handy');
+    // Ganz im Bild und in der Mitte nicht verdeckt (auch nicht von der Tab-Leiste)
+    const inView = async (sel: string, what: string) => {
+      await page.locator(sel).first().waitFor();
+      await settled(page);
+      assert.ok(await page.locator(sel).first().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        // auch knapp über der Unterkante: dort liegt am Handy die Tab-Leiste
+        return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth
+          && [r.y + r.height / 2, r.bottom - 3].every((y) => el.contains(document.elementFromPoint(r.x + r.width / 2, y)));
+      }), `${what} nicht ohne Scrollen sichtbar`);
+    };
+    const task = TUTORIAL_PUZZLES.find((p) => p.steps.length === 1 && p.steps[0].accept[0].t === 'move')!;
+    const right = task.steps[0].accept[0];
+    const wrong = legalActions(buildPuzzleState(task.setup)).find((a) => a.t === 'move' && !task.steps[0].accept.some((x) => sameAction(x, a)));
+    assert.ok(right.t === 'move' && wrong?.t === 'move');
+    await page.goto(base);
+    await page.evaluate((v) => localStorage.setItem('s27:solved', v), JSON.stringify(TUTORIAL_PUZZLES.filter((p) => p !== task).map((p) => p.id)));
+    await page.goto(base + '#puzzles/tutorial');
+    await page.locator('.board.can').waitFor();
+    const margin = await page.locator('.task-big').evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return Math.min(...[...range.getClientRects()].flatMap((r) => [r.left, innerWidth - r.right]));
+    });
+    assert.ok(margin >= 12, `Aufgabentext nur ${margin} px vom Rand`);
+    await move(page, sqName(wrong.from), sqName(wrong.to));
+    await inView('.fb.wrong', 'Rückmeldung nach falschem Zug');
+    await inView('.board', 'Brett für den nächsten Versuch');
+    await move(page, sqName(right.from), sqName(right.to));
+    await inView('.fb.ok', 'Rückmeldung nach richtigem Zug');
+    await inView('.fb.ok .next-btn', 'Weiter-Knopf');
+    ok('Rätsel bei 390×664: Rückmeldung und Weiter ohne Scrollen, Aufgabentext mit Rand');
+
+    at('Rush hochkant und quer');
+    for (const [width, height] of [[390, 664], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(base + '#puzzles/rush');
+      await page.reload();
+      await inView('.mode-box .next-btn', `Rush-Start bei ${width}×${height}`);
+      await page.getByRole('button', { name: 'Start' }).click();
+      await page.locator('.board.can').waitFor();
+      for (const sel of ['.rush-time', '.rush-lives', '.board']) await inView(sel, `${sel} im Rush bei ${width}×${height}`);
+    }
+    ok('Rush: Start sichtbar, danach Uhr, Leben und Brett im Bild');
+
+    at('Querformat');
+    for (const route of ['tutorial', 'basics', 'daily', 'rush', '']) {
+      await page.goto(base + '#puzzles' + (route && '/' + route));
+      await page.reload();
+      await page.locator('.board').waitFor();
+      await settled(page);
+      const bad = await page.evaluate(() => {
+        const boxes = ['.pz-top', '.task-big', '.mode-box', '.board', '.abar', '.side'].flatMap((sel) => {
+          const r = document.querySelector('.pz-page ' + sel)?.getBoundingClientRect();
+          return r && r.width && r.height ? [{ sel, r }] : [];
+        });
+        const hit = boxes.flatMap((a, i) => boxes.slice(i + 1)
+          .filter((b) => a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1)
+          .map((b) => a.sel + ' über ' + b.sel));
+        const width = document.querySelector('.board')!.getBoundingClientRect().width;
+        return [...hit, ...(width >= 260 ? [] : [`Brett ${width} px`]), ...(document.documentElement.scrollWidth > innerWidth ? ['Überlauf'] : [])];
+      });
+      assert.deepEqual(bad, [], `844×390 #puzzles/${route}`);
+    }
+    ok('Querformat 844×390: Brett mindestens 260 px, nichts überlappt');
     await ctx.close();
   });
 

@@ -83,6 +83,16 @@ export function lastAbility(s: State): { slot: 'hero' | 'champ'; kind: Kind } | 
   return kind ? { slot, kind } : null;
 }
 
+/** Gerade gespielte Helden- oder Champion-Karte des Gegners von `me` (null = zu zweit am Gerät: die Seite am Zug liest mit). */
+export function opponentAbility(s: State, me: Color | null): { by: Color; slot: 'hero' | 'champ'; kind: Kind } | null {
+  const used = lastAbility(s);
+  const by = other(s.turn);
+  return used && !s.result && by !== me ? { by, ...used } : null;
+}
+
+/** Kurzsatz einer Helden- oder Champion-Karte für die Gegenseite: die Kurzsätze sprechen den Besitzer an. */
+export const otherGist = (gist: string, lang: Lang) => (lang === 'de' ? gist.replace(/^Dein/, 'Sein') : gist.replace(/^Your/, 'Their'));
+
 /** Ist `a` ein Zug, der nur durch die freigeschaltete Evolution der Figur möglich ist? */
 export function isEvoMove(s: State, a: Action): boolean {
   if (a.t !== 'move') return false;
