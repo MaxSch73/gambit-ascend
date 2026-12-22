@@ -271,7 +271,8 @@ export function createMatch(o: MatchOpts) {
     const g = v.game;
     if (!g || g.s.result) return;
     o.cancelBot();
-    v.drawOffer = 'none';
+    // Nach Zeitablauf oder Abbruch bleibt eine Remis-Zusage gemerkt: Hat der Anbieter doch bestätigt, geht sein Remis vor (peerEnd)
+    if (v.drawOffer !== 'accepted' || result.reason === 'agreement') v.drawOffer = 'none';
     if (v.clock) v.clock = clockStop(v.clock, now);
     v.game = { ...g, s: { ...g.s, result } };
     settleEnded(now);
@@ -400,8 +401,6 @@ export function createMatch(o: MatchOpts) {
         const f = flagSide(v.clock, g.s, flagged, now);
         v.clock = f.clock;
         finish(f.result, now);
-        // Die Zusage bleibt gemerkt: Hat der Anbieter doch rechtzeitig bestätigt, geht sein Remis vor (peerEnd)
-        if (accepted) v.drawOffer = 'accepted';
         if (g.id) o.send.flag(g.id, flagged);
         return;
       }

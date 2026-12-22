@@ -901,6 +901,21 @@ await test('Remis: läuft nach der Zusage die Uhr des schweigenden Anbieters ab,
   B.room.close();
 });
 
+await test('Remis: Sieg durch Abbruch nach der Zusage weicht dem Remis, das der Anbieter schon gewertet hatte', async () => {
+  const { A, B } = await played(['e2e4', 'e7e5'], '3+0');
+  A.draw.offer();
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  A.room.close();
+  await until(() => B.v.peerGone && B.v.disconnectedAt !== null, 'Anbieter weg');
+  B.draw.reply(true);
+  B.match.tick(B.v.disconnectedAt! + 61_000);
+  assert.equal(B.v.game!.s.result?.reason, 'disconnect');
+  assert.equal(parseMatchRecord(JSON.parse(JSON.stringify(currentRecord(B.v))))!.accepted, 2, 'übersteht das Neuladen');
+  B.match.peerEnd({ winner: null, reason: 'agreement' }, 0);
+  assert.deepEqual(B.v.game!.s.result, AGREED);
+  B.room.close();
+});
+
 await test('Remis: Übergabe-Link nimmt Angebot und Zusage mit, auf beiden Seiten', async () => {
   for (const mover of ['offerer', 'accepter'] as const) {
     const { code, A, B } = await offered();
