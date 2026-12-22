@@ -41,7 +41,8 @@ await section('Kartenmeldung in der Statuszeile am Handy', async () => {
     at(`${size.width}×${size.height}: Karteneinsatz`);
     await page.locator('.a-abil .tile.hero').click();
     await square(page, 'e2').click();
-    await page.locator('.a-abil .tile.hero').click();
+    // Ohne click(): die gewählte Kachel ragt am kurzen Handy unten hinaus, Playwright würde erst die Seite scrollen
+    await page.locator('.a-abil .tile.hero').dispatchEvent('click');
     await shown(page, 'Weiß hat Schildträger eingesetzt');
     await shown(page, 'Sein Bauer und seine Nachbarn');
     await ctx.close();

@@ -107,4 +107,5 @@
   .card .kind { font: 600 var(--fs-12) var(--ui); text-transform: uppercase; letter-spacing: .04em; color: var(--ch); }
   .card h3 { margin: 0; font: 400 var(--fs-22)/1.1 var(--display); }
   .card p { margin: 0; font-size: var(--fs-14); line-height: 1.42; color: var(--ink-2); }
+  h2 { flex-wrap: wrap; }
 </style>
