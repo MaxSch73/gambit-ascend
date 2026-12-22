@@ -169,7 +169,7 @@ await test('Supabase: jeder Fehler wirft, auch beim Schreiben', async () => {
   const db: RankedDb = supabaseDb(client({ matches: { error }, match_records: { error }, profiles: { error }, apply_result: { error } }));
   const calls: Record<keyof RankedDb, () => Promise<unknown>> = {
     match: () => db.match('m1'),
-    activeMatches: () => db.activeMatches(),
+    activeMatches: () => db.activeMatches(null),
     records: () => db.records('m1'),
     addRecords: () => db.addRecords('m1', [mate[0]]),
     profiles: () => db.profiles(['u1']),
