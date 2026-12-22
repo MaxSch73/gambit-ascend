@@ -4,14 +4,15 @@ import type { DictKey } from './i18n.ts';
 type Err = { code?: string; message?: string; status?: number; name?: string } | null | undefined | string;
 
 export type AccountErrorKey = Extract<DictKey,
-  'accErrLogin' | 'accErrExists' | 'accErrUnconfirmed' | 'accErrRate' | 'accErrOffline' | 'accErrCaptcha' | 'accErrGeneric' | 'accNameTaken' | 'accNameBlocked'>;
+  'accErrLogin' | 'accErrExists' | 'accErrUnconfirmed' | 'accErrRate' | 'accErrOffline' | 'accErrCaptcha' | 'accErrGeneric' | 'accNameTaken' | 'accNameBlocked' | 'accErrName'>;
 
 export function accountErrorKey(e: unknown): AccountErrorKey {
   if (!e || typeof e !== 'object') return 'accErrGeneric';
   const { code, message = '', status, name } = e as Exclude<Err, string | null | undefined>;
   const m = message.toLowerCase();
   if (code === '23505') return 'accNameTaken'; // eindeutiger Index auf profiles.name
-  if (code === '23514') return 'accNameBlocked'; // Sperrliste (supabase/schema.sql)
+  // Namens-Trigger in supabase/schema.sql: Regel und Sperrliste unterscheidet nur die Meldung
+  if (code === '23514') return m.includes('namensregel') ? 'accErrName' : 'accNameBlocked';
   if (code === 'invalid_credentials' || m.includes('invalid login credentials')) return 'accErrLogin';
   if (code === 'user_already_exists' || m.includes('already registered')) return 'accErrExists';
   if (code === 'email_not_confirmed' || m.includes('email not confirmed')) return 'accErrUnconfirmed';
