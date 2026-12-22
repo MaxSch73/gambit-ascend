@@ -14,7 +14,7 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 
 ## Regeln
 - Neue Karte = Eintrag in `EVOS`/`HEROES`/`CHAMPS` plus Logik in `covers`/`pseudoMoves`/`heroTargets`/`abilityActions`/`perform` plus Test.
-- Kartentexte im Spiel kommen aus `chess.ts`; README nennt keine Werte, sondern verweist dorthin.
+- Kartenwerte und Kurzsätze stehen in `chess.ts`, die vollen Kartenregeln in `src/lib/i18n.ts` (Zahlen aus den Konstanten in `chess.ts`); README nennt keine Werte, sondern verweist dorthin.
 - Vor Änderungen an Netz-Nachrichten (`room.ts`, `protocol.ts`), `supabase/` oder Wertung `CODING_STANDARDS.md` lesen; Reviewer prüfen dagegen.
 
 ## Git und Ablauf

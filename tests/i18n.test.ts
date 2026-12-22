@@ -370,8 +370,8 @@ test('Sichtbare Texte enthalten keine _Avoid_-Wörter aus dem Glossar', () => {
     for (const k of ['k', 'q'] as const) texts[lang].push(...Object.values(champCopy(k, lang)));
     for (const id of ACHIEVEMENTS) texts[lang].push(...Object.values(achCopy(id, lang)));
   }
-  // Kartentexte der Spiellogik (deutsch, Quelle der Karten im Spiel)
-  texts.de.push(...[...Object.values(EVOS), ...Object.values(HEROES), ...Object.values(CHAMPS)].flatMap((c) => [c!.name, c!.gist.de, c!.text, ...('cost' in c! ? [(c as { cost: string }).cost] : [])]));
+  // Namen und Kurzsätze der Spiellogik (deutsch)
+  texts.de.push(...[...Object.values(EVOS), ...Object.values(HEROES), ...Object.values(CHAMPS)].flatMap((c) => [c!.name, c!.gist.de]));
 
   const hits: string[] = [];
   for (const lang of ['de', 'en'] as Lang[]) {
