@@ -56,10 +56,8 @@ export const onact = (a: Action) => match.own(a);
 // ---------- Hilfsfunktionen ----------
 export function cancelBot() {
   botReqGen++;
-  if (app.botThinking) {
-    app.botThinking = false;
-    botClient.cancel();
-  }
+  app.botThinking = false;
+  botClient.cancel(); // beendet auch eine laufende Partieanalyse
 }
 
 export function rerollMirror() {
@@ -234,6 +232,7 @@ export function openReplay(rep: ReplayData) {
 }
 
 export function leaveReplay() {
+  cancelBot();
   app.game = null;
   history.replaceState(null, '', location.pathname + location.search);
   app.screen = 'home';

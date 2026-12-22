@@ -3,7 +3,7 @@
 // Pure TypeScript, zero DOM dependencies, deterministic when seeded.
 
 import {
-  castleOf, play, playKnown, searchStep, positionKey, cloneState, legalActions, inCheck, evolved, isShielded, isFrozen,
+  castleOf, play, playKnown, searchStep, positionKey, cloneState, legalActions, sameAction, inCheck, evolved, isShielded, isFrozen,
   EVOS, fileOf, rankOf, other, covers,
   type State, type Action, type Color, type Kind,
 } from '../core/chess.ts';
@@ -13,6 +13,8 @@ export type BotLevel = 1 | 2 | 3;
 export interface BotResult {
   action: Action;
   score: number;
+  /** Bewertung des Zugs `BotOptions.played` aus derselben Suche, aus Sicht von Weiß. */
+  playedScore?: number;
   depth: number;
   nodes: number;
 }
@@ -24,6 +26,11 @@ export interface BotOptions {
   /** Überschreiben die Stufe: Tiefe der Ruhezugsuche und Zufallsbreite unter fast gleich guten Zügen (cp). */
   maxQDepth?: number;
   varietyCp?: number;
+  /**
+   * Partieanalyse: die gespielte Aktion (null, wenn es keine gab). Sie wird als erster Wurzelzug exakt bewertet,
+   * `action` ist nur dann ein anderer Zug, wenn die Suche ihn höher bewertet. Auch bei nur einem Zug wird gesucht.
+   */
+  played?: Action | null;
   /** Stil des Bots (src/lib/bots.ts); ohne Angabe neutral. */
   weights?: EvalWeights;
 }
@@ -793,10 +800,13 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   if (legal.length === 0) return null;
 
   const sideSign = s.turn === 'w' ? 1 : -1;
-  if (legal.length === 1) {
+  if (legal.length === 1 && opts?.played === undefined) {
     return { action: legal[0], score: evaluate(s), depth: 1, nodes: 1 };
   }
   const rootActions = withoutWastedGlides(s, legal);
+  const played = opts?.played ? legal.find((a) => sameAction(a, opts.played!)) : undefined;
+  if (played && !rootActions.includes(played)) rootActions.push(played);
+  let playedScore: number | undefined;
 
   const cfg = LEVEL_CONFIG[level];
   const budgetMs = Math.max(1, opts?.timeBudgetMs ?? cfg.defaultBudgetMs);
@@ -994,6 +1004,9 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   let orderedRoot = rootActions
     .map((a) => ({ action: a, score: scoreActionForOrdering(searchRoot, a, 0, 0, 0) }))
     .sort((x, y) => y.score - x.score);
+  const playedFirst = (list: typeof orderedRoot) =>
+    played ? [...list].sort((x, y) => Number(y.action === played) - Number(x.action === played)) : list;
+  orderedRoot = playedFirst(orderedRoot);
   // Wurzelzüge einmal exakt ausführen (Partieende inkl. dreifacher Wiederholung), für alle Tiefen wiederverwendet
   const rootChildren = new Map<Action, { state: State; legal: Action[] } | null>();
   const rootChild = (a: Action) => {
@@ -1063,12 +1076,13 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
       bestScore = iterBestScore;
       completedDepth = depth;
       completedRootScores = iterScores;
+      if (played) playedScore = iterScores[0].score;
 
       // Re-order root actions by iteration scores (PV first) for the next depth.
       const scoreMap = new Map(iterScores.map((x) => [x.action, x.score]));
-      orderedRoot = [...orderedRoot].sort(
+      orderedRoot = playedFirst([...orderedRoot].sort(
         (x, y) => (scoreMap.get(y.action) ?? -INF) - (scoreMap.get(x.action) ?? -INF),
-      );
+      ));
 
       // Stop iterative deepening early if a forced mate is already guaranteed.
       if (bestScore >= MATE_THRESHOLD || bestScore <= -MATE_THRESHOLD) break;
@@ -1118,6 +1132,7 @@ export function pickBotMove(s: State, level: BotLevel, opts?: BotOptions): BotRe
   return {
     action: bestAction,
     score: finalScore,
+    playedScore: playedScore === undefined ? undefined : sideSign * playedScore,
     depth: Math.max(1, completedDepth),
     nodes: Math.max(1, nodes),
   };
@@ -1346,8 +1361,14 @@ function winChance(cp: number): number {
  * `maxMoments` decisive evaluation swings (>= 180cp), ordered chronologically.
  * Runs in well under 150ms for a full 60+ ply game.
  * `given`: Bewertungen je Stellung aus einer tieferen Analyse (review.ts) statt der schnellen Taktikbewertung.
+ * `moves`: je Zug die Bewertung aus derselben Suche wie `given` und seine Fehlerstufe; dann gibt es nur Momente zu markierten Zügen.
  */
-export function findKeyMoments(states: State[], maxMoments = 3, given?: number[]): KeyMoment[] {
+export function findKeyMoments(
+  states: State[],
+  maxMoments = 3,
+  given?: number[],
+  moves?: { after: number[]; marks: (string | null)[] },
+): KeyMoment[] {
   if (states.length < 2 || maxMoments <= 0) return [];
 
   const scores = new Array<number>(states.length);
@@ -1367,7 +1388,8 @@ export function findKeyMoments(states: State[], maxMoments = 3, given?: number[]
     const curr = states[i];
     const mover = prev.turn;
     const scoreBefore = scores[i - 1];
-    const scoreAfter = scores[i];
+    const scoreAfter = moves ? moves.after[i - 1] : scores[i];
+    if (moves && !moves.marks[i - 1]) continue;
 
     // Cap raw mate scores for swing magnitude comparison so garbage-time mates
     // don't drown out real middlegame blunders, while preserving exact scoreBefore/scoreAfter.
@@ -1383,7 +1405,7 @@ export function findKeyMoments(states: State[], maxMoments = 3, given?: number[]
       (capBefore <= -100 && capAfter >= 100);
 
     let kind: KeyMoment['kind'];
-    if (moverDelta <= -320) {
+    if (moves?.marks[i - 1] === 'blunder' || moverDelta <= -320) {
       kind = 'blunder';
     } else if (moverDelta <= -180) {
       kind = signFlipped ? 'turning' : 'mistake';
