@@ -19,7 +19,7 @@ export interface KeyMoment {
   swing: number;
   scoreBefore: number;
   scoreAfter: number;
-  kind: 'blunder' | 'mistake' | 'brilliant' | 'turning';
+  kind: 'blunder' | 'mistake' | 'turning';
 }
 
 export interface GameReview {

@@ -54,14 +54,3 @@ export function toggleCardText() { prefs.cardText = !prefs.cardText; writeText('
 export function toggleFocus() { prefs.focus = !prefs.focus; writeText('s27:focus', prefs.focus ? 'on' : 'off'); }
 export function toggleFocusKey() { prefs.focusKey = !prefs.focusKey; writeText('s27:focusKey', prefs.focusKey ? 'on' : 'off'); }
 export function setLang(l: Lang) { prefs.lang = l; writeText('s27:lang', l); }
-export function toggleLang() { setLang(prefs.lang === 'de' ? 'en' : 'de'); }
-
-export function nextTheme() {
-  const i = THEMES.findIndex((t) => t.id === prefs.board);
-  setBoard(THEMES[(i + 1) % THEMES.length].id);
-}
-
-export function nextPieces() {
-  const i = PIECE_SETS.findIndex((p) => p.id === prefs.pieces);
-  setPieces(PIECE_SETS[(i + 1) % PIECE_SETS.length].id);
-}

@@ -3,7 +3,10 @@
 import { other, sanitizeLoadout, type Color, type Kind, type Loadout } from '../core/chess.ts';
 import { sha256Sync } from './protocol.ts';
 
-export type GameFormat = 'mirror' | 'draft' | 'free';
+export const FORMATS = ['mirror', 'draft', 'free'] as const;
+export type GameFormat = (typeof FORMATS)[number];
+/** Prüft fremde Werte (Netz, Speicher). */
+export const isGameFormat = (x: unknown): x is GameFormat => (FORMATS as readonly unknown[]).includes(x);
 
 /** Farbe des eigenen Sitzes, wenn der Gastgeber `hostColor` spielt (Online-Partie, Abwechselnd wählen online). */
 export const seatColor = (hostColor: Color, isHost: boolean): Color => (isHost ? hostColor : other(hostColor));
@@ -11,6 +14,10 @@ export const seatColor = (hostColor: Color, isHost: boolean): Color => (isHost ?
 /** Namen beider Farben, wenn `a` die Farbe `aColor` spielt und `b` die andere. */
 export const pairNames = (aColor: Color, a: string, b: string): Record<Color, string> =>
   aColor === 'w' ? { w: a, b } : { w: b, b: a };
+
+/** Sitznamen beim Abwechselnd-Wählen: Tragen beide nur den Standardnamen (oder denselben), heißen sie nach ihrer Farbe. */
+export const seatNames = (aColor: Color, a: string, b: string, unnamed: readonly string[], colors: Record<Color, string>): Record<Color, string> =>
+  a === b || (unnamed.includes(a) && unnamed.includes(b)) ? colors : pairNames(aColor, a, b);
 
 /** Was Abwechselnd-Wählen über die Sitze wissen muss (DraftSession in session.svelte.ts). */
 type DraftSeats =

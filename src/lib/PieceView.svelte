@@ -1,11 +1,12 @@
 <script lang="ts">
   // Eine Figur mit ihren Zustands-Overlays. Füllt das Elternelement (ein Feld), Größen relativ zum Feld.
   import type { Color, Kind } from '../core/chess';
-  import type { PieceStatus } from './ui';
+  import { pieceCounters, type PieceStatus } from './ui';
   import { pieceUrl } from './pieces';
   import Icon from './Icon.svelte';
 
   let { c, k, st, lifted = false }: { c: Color; k: Kind; st: PieceStatus; lifted?: boolean } = $props();
+  const n = $derived(pieceCounters(st));
 </script>
 
 <!-- Nur Bild: was Screenreader wissen müssen, steht am Feld (`squareLabel`) bzw. neben dem Legendeneintrag -->
@@ -22,13 +23,13 @@
   {/if}
   {#if st.hero}<span class="b tl hero"><Icon name="diamond" /></span>{/if}
   {#if st.champ}
-    <span class="b tl champ" class:ready={st.champ.ready}><Icon name="crown" />{#if !st.champ.ready}<i class="n tnum">{st.champ.wait}</i>{/if}</span>
+    <span class="b tl champ" class:ready={st.champ.ready}><Icon name="crown" />{#if n.champ}<i class="n tnum">{n.champ}</i>{/if}</span>
   {/if}
-  {#if st.shield || st.frozen || st.kingOnly}
+  {#if n.shield || n.frozen || n.kingOnly}
     <span class="tr-stack">
-      {#if st.shield}<span class="b guard"><Icon name="shield" /><i class="n l tnum">{st.shield}</i></span>{/if}
-      {#if st.frozen}<span class="b frost"><Icon name="lock" /><i class="n l tnum">{st.frozen}</i></span>{/if}
-      {#if st.kingOnly}<span class="b limit"><Icon name="dots" /><i class="n l tnum">{st.kingOnly}</i></span>{/if}
+      {#if n.shield}<span class="b guard"><Icon name="shield" /><i class="n l tnum">{n.shield}</i></span>{/if}
+      {#if n.frozen}<span class="b frost"><Icon name="lock" /><i class="n l tnum">{n.frozen}</i></span>{/if}
+      {#if n.kingOnly}<span class="b limit"><Icon name="dots" /><i class="n l tnum">{n.kingOnly}</i></span>{/if}
     </span>
   {/if}
 </div>

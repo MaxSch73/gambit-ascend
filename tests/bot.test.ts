@@ -5,9 +5,10 @@ import {
   type State, type Loadout, type Action, type Kind,
 } from '../src/core/chess.ts';
 import {
-  evaluate, pickBotMove, findKeyMoments, positionHash,
+  evaluate, pickBotMove, positionHash,
   type BotLevel,
 } from '../src/lib/bot.ts';
+import { reviewGame } from '../src/lib/review.ts';
 import { humanThinkMs } from '../src/lib/ui.ts';
 import { handleBotWorkerRequest } from '../src/lib/botWorker.ts';
 import { createBotClient } from '../src/lib/botClient.ts';
@@ -287,17 +288,14 @@ test('pickBotMove: gibt null bei beendeten Partien zurück (Matt, Patt, Aufgabe)
 
 // ---------- 5. Key-Moment Analysis ----------
 
-test('findKeyMoments: erkennt groben Damen-Einsteller präzise auf dem Fehler-Halbzug', () => {
+test('Schlüsselmomente: grober Damen-Einsteller auf dem Fehler-Halbzug', () => {
   const states: State[] = [newGame(NONE, NONE)];
   // 1. e4 e5 2. Nc3 Nf6 3. Qh5?? (hangs Queen cleanly to Nxh5!)
-  const moves = ['e2e4', 'e7e5', 'b1c3', 'g8f6', 'd1h5', 'f6h5', 'f1c4', 'b8c6'];
-  for (const m of moves) {
-    const next = run(states[states.length - 1], m);
-    states.push(next);
+  for (const m of ['e2e4', 'e7e5', 'b1c3', 'g8f6', 'd1h5', 'f6h5', 'f1c4', 'b8c6']) {
+    states.push(run(states[states.length - 1], m));
   }
 
-  const moments = findKeyMoments(states, 3);
-  assert.ok(moments.length >= 1, 'should detect at least one key moment');
+  const { moments } = reviewGame(states);
   const blunder = moments.find((m) => m.ply === 5);
   assert.ok(blunder, `expected blunder on ply 5 (d1h5), got ${JSON.stringify(moments)}`);
   assert.equal(blunder.mover, 'w');
@@ -306,36 +304,25 @@ test('findKeyMoments: erkennt groben Damen-Einsteller präzise auf dem Fehler-Ha
   assert.ok(blunder.scoreAfter < blunder.scoreBefore - 500);
 });
 
-test('findKeyMoments: ruhige Eröffnung hat keine Key-Moments, 60-Halbzug-Partie höchstens 3, chronologisch', () => {
-  // Quiet balanced opening
+test('Schlüsselmomente: ruhige Eröffnung ohne, längere Partie höchstens maxMoments und chronologisch', () => {
   const quiet: State[] = [newGame(NONE, NONE)];
   for (const m of ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'a7a6']) {
     quiet.push(run(quiet[quiet.length - 1], m));
   }
-  assert.equal(findKeyMoments(quiet, 3).length, 0, 'quiet opening should not trigger false blunders');
+  assert.equal(reviewGame(quiet).moments.length, 0, 'quiet opening should not trigger false blunders');
 
-  // Generate a 60-ply game using fast deterministic depth-1 moves for findKeyMoments
-  const gameStates: State[] = [
-    newGame({ evo: 'n', hero: 'b', champ: 'q' }, { evo: 'r', hero: 'p', champ: 'k' }),
-  ];
-  while (gameStates.length < 61) {
-    const curr = gameStates[gameStates.length - 1];
+  // Feste, beliebige Züge: viele Fehler, also mehr Kandidaten als Plätze
+  const states: State[] = [newGame({ evo: 'n', hero: 'b', champ: 'q' }, { evo: 'r', hero: 'p', champ: 'k' })];
+  while (states.length < 31) {
+    const curr = states[states.length - 1];
     if (curr.result) break;
     const legal = legalActions(curr);
-    if (!legal.length) break;
-    // Fast deterministic pick to build a realistic 60-ply sequence quickly
-    const pick = legal[(gameStates.length * 7 + curr.ply * 3) % legal.length];
-    const next = play(curr, pick);
-    if (!next) break;
-    gameStates.push(next);
+    states.push(play(curr, legal[(states.length * 7 + curr.ply * 3) % legal.length])!);
   }
 
-  const moments = findKeyMoments(gameStates, 3);
-
-  assert.ok(moments.length <= 3, 'must respect maxMoments');
-  for (let i = 1; i < moments.length; i++) {
-    assert.ok(moments[i].ply > moments[i - 1].ply, 'moments must be chronologically ordered');
-  }
+  const { moments } = reviewGame(states, { depth: 2, maxMoments: 2 });
+  assert.equal(moments.length, 2, 'must respect maxMoments');
+  assert.ok(moments[1].ply > moments[0].ply, 'moments must be chronologically ordered');
 });
 
 // ---------- 6. Worker Handler & BotClient Fallback ----------

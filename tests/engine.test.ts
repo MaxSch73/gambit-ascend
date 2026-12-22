@@ -39,6 +39,55 @@ test('Startstellung & Balance-Konstanten', () => {
   assert.ok(heroCopy('b', 'de')!.text.includes('Versteinert'));
 });
 
+test('Die beiden Angriffsberechnungen (Züge und covers) stimmen auf Zufallsstellungen überein', () => {
+  // Ohne eigenen König filtert legalActions nichts aus: die Züge zeigen direkt, was die Zugerzeugung angreift.
+  let a = 1;
+  const rnd = (n: number) => { a = (a * 48271) % 2147483647; return a % n; };
+  const KINDS = ['p', 'n', 'b', 'r', 'q'] as const;
+  const seen = new Set<string>();
+  for (let round = 0; round < 3000; round++) {
+    const turn = rnd(2) ? 'w' as const : 'b' as const;
+    const other = turn === 'w' ? 'b' as const : 'w' as const;
+    const free = Array.from({ length: 64 }, (_, i) => i);
+    const pieces = Array.from({ length: 6 + rnd(18) }, (_, i) => {
+      const at = free.splice(rnd(free.length), 1)[0];
+      const c = rnd(2) ? turn : other;
+      const k = KINDS[rnd(KINDS.length)];
+      return { id: i + 1, sq: at, c, k, charge: rnd(2) ? 9 : 0 };
+    });
+    const evo = KINDS[rnd(4)];
+    const timed = () => pieces.filter(() => rnd(8) === 0).map((p) => ({ id: p.id, until: 100 }));
+    const s = createPosition({
+      pieces, turn, ply: 20,
+      loadout: { w: { evo, hero: null, champ: rnd(2) ? 'q' : null }, b: { evo, hero: null, champ: rnd(2) ? 'q' : null } },
+      queenLimit: { w: rnd(4) ? 0 : 30, b: rnd(4) ? 0 : 30 },
+      shield: timed(), frozen: timed(),
+    });
+    const moves = legalActions(s).filter((x) => x.t === 'move');
+    for (let from = 0; from < 64; from++) {
+      const p = s.board[from];
+      if (!p || p.c !== turn) continue;
+      const expected: number[] = [], actual = new Set<number>();
+      for (let to = 0; to < 64; to++) {
+        const q = s.board[to];
+        // Bauern ziehen anders, als sie schlagen: bei ihnen zählen nur die Schläge
+        if (covers(s, from, to) && q?.c !== turn && !(q && isShielded(s, q)) && (p.k !== 'p' || q)) expected.push(to);
+      }
+      for (const m of moves) {
+        if (m.from !== from) continue;
+        const straight = (m.to & 7) === (from & 7) || (m.to >> 3) === (from >> 3);
+        if (p.k === 'p' && !s.board[m.to]) continue;
+        // Farbwechsler: der Schritt geradeaus auf ein leeres Feld greift nicht an
+        if (p.k === 'b' && evolved(s, p) && straight) continue;
+        actual.add(m.to);
+      }
+      assert.deepEqual([...actual].sort((x, y) => x - y), expected, `Stellung ${round}: ${p.c} ${p.k} auf Feld ${from}`);
+      if (expected.length) seen.add(p.k + (evolved(s, p) ? '+' : ''));
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['b', 'b+', 'n', 'n+', 'p', 'p+', 'q', 'r', 'r+'], 'jede Figurenart kam vor');
+});
+
 test('Schäfermatt', () => {
   const s = run(newGame(NONE, NONE), 'e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7');
   assert.deepEqual(s.result, { winner: 'w', reason: 'mate' });
@@ -279,7 +328,7 @@ test('Evo-Läufer (Farbwechsler): 1 Feld gerade NUR auf leeres Feld, kein Schlag
     loadout: { w: { ...NONE, evo: 'b' } },
   });
   assert.equal(inCheck(s, 'b'), false, 'Farbwechsler gibt KEIN orthogonales Schach (e4 -> e5)');
-  // Die Bot-Bewertung liest dieselbe Regel (covers): gerade Nachbarn sind nie gedeckt, die Diagonale schon
+  // covers: gerade Nachbarn sind nie gedeckt, die Diagonale schon
   assert.equal(covers(s, sq('e4'), sq('d4')), false);
   assert.equal(covers(s, sq('e4'), sq('e3')), false);
   assert.equal(covers(s, sq('e4'), sq('f5')), true);

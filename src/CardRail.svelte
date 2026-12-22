@@ -22,6 +22,7 @@
     row = false,
     variant = 'full',
     hints: showHints = false,
+    readonly = false,
     onhint,
   }: {
     s: State;
@@ -41,6 +42,8 @@
     variant?: 'full' | 'chips';
     /** Einführung: Hinweiskasten, sobald eine Karte zum ersten Mal einsetzbar ist (nur eigene Seite im Spiel). */
     hints?: boolean;
+    /** Zuschauer und Replay: nur Zustände, kein „Einsetzen“. */
+    readonly?: boolean;
     /** Die Figuren der Hinweiskarte leuchten auf dem Brett (null = kein Hinweis). */
     onhint?: (spot: { slot: CardSlot; squares: number[] } | null) => void;
   } = $props();
@@ -104,7 +107,7 @@
           <div class="gauge" role="progressbar" aria-label={card.status} aria-valuemin={0} aria-valuemax={card.bar.of} aria-valuenow={card.bar.n}>
             <i style:width="{(100 * card.bar.n) / card.bar.of}%"></i>
           </div>
-          {#if card.slot !== 'evo'}
+          {#if card.slot !== 'evo' && !readonly}
             <button type="button" class="use big" class:lit={canUse(card)} disabled={!canUse(card)} onclick={() => { spot(null); onuse!(card.slot as 'hero' | 'champ'); }}>{tr.deploy}</button>
           {/if}
         {:else if card.slot !== 'evo' && canUse(card)}
@@ -181,7 +184,7 @@
   .hl { margin: 0; font: 600 var(--fs-12)/1.2 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--hc); }
   .steps { margin: 0; padding-left: 1.3em; display: grid; gap: 2px; font-size: var(--fs-13); line-height: 1.35; color: var(--ink-2); }
   .rh { display: flex; align-items: center; gap: 7px; font-size: var(--fs-13); color: var(--muted); min-width: 0; }
-  .who { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
   .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(var(--paper-rgb) / .45); }
   .dot.w { background: var(--ink); } .dot.b { background: var(--table); }
   .tg {

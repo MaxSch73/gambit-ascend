@@ -5,9 +5,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { legalActions, newGame, play, type Action, type State } from '../src/core/chess.ts';
 import { parseSavedGame, readSavedGame } from '../src/lib/match.ts';
-import { decodeReplay, encodeReplay, readReplay } from '../src/lib/replay.ts';
+import { encodeReplay, readReplay } from '../src/lib/replay.ts';
 import { RULES_VERSION } from '../src/lib/rulesVersion.ts';
 
+/** Wie `readReplay`, aber `null` statt des Grundes. */
+const decodeReplay = (input: string) => { const r = readReplay(input); return typeof r === 'string' ? null : r; };
 const test = (name: string, run: () => void) => { run(); console.log('ok ' + name); };
 const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const NONE = { evo: null, hero: null, champ: null };

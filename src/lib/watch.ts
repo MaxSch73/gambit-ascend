@@ -2,12 +2,11 @@
 // Was ankommt, ist fremd: Zuschauer übernehmen nur Züge, die play() vom Startzustand an bestätigt (Regel aus CLAUDE.md).
 import { parseAction, pos960, replayStates, sanitizeLoadout, type Action, type Color, type Loadout, type State } from '../core/chess.ts';
 import { isTimeControlId, type TimeControlId } from './clock.ts';
-import type { GameFormat } from './modes.ts';
+import { isGameFormat, type GameFormat } from './modes.ts';
 import { cleanName } from './protocol.ts';
 
 export const WATCH_V = 1;
 const MAX_ACTIONS = 2000;
-const FORMATS: readonly GameFormat[] = ['mirror', 'draft', 'free'];
 
 export type WatchClock = { ms: Record<Color, number>; active: Color; running: boolean };
 export type WatchPayload = {
@@ -31,7 +30,7 @@ export function readWatchPayload(raw: unknown): WatchView | null {
   if (!raw || typeof raw !== 'object') return null;
   const d = raw as Partial<Record<keyof WatchPayload, any>>;
   if (d.v !== WATCH_V || !d.lo || typeof d.lo !== 'object' || !Array.isArray(d.actions) || d.actions.length > MAX_ACTIONS) return null;
-  if (!isTimeControlId(d.tc) || !FORMATS.includes(d.format)) return null;
+  if (!isTimeControlId(d.tc) || !isGameFormat(d.format)) return null;
   const actions: Action[] = [];
   for (const rawAct of d.actions) {
     const a = parseAction(rawAct);
