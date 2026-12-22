@@ -242,13 +242,21 @@ declare me uuid := auth.uid(); my_rating int; opp public.queue; m uuid; white_fi
 begin
   if me is null then raise exception 'nicht angemeldet'; end if;
   if not public.ranked_open() then raise exception 'gewertete partien pausieren'; end if;
-  if p_format not in ('mirror', 'draft', 'free') or p_tc !~ '^[a-z0-9+]{1,8}$' then raise exception 'ungültig'; end if;
+  -- Bedenkzeiten wie TIME_CONTROLS in src/lib/clock.ts, ohne „ohne Uhr“ (tests/db.test.ts hält beide zusammen)
+  if p_format is null or p_format not in ('mirror', 'draft', 'free')
+    or p_tc is null or p_tc not in ('2+1', '3+0', '3+2', '5+0', '5+3', '10+0', '10+5', '15+10', '30+0') then raise exception 'ungültig'; end if;
   perform public.finalize_stale();
-  select rating into my_rating from public.profiles where id = me;
+  -- Sperre je Konto: gleichzeitige Aufrufe laufen nacheinander. `no key`, damit Partien anderer weiter auf das Profil verweisen können.
+  select rating into my_rating from public.profiles where id = me for no key update;
+  -- Zuerst den eigenen Eintrag: wer ihn gerade paart, ist danach fertig und die Partie unten sichtbar
   delete from public.queue where user_id = me;
-  select * into opp from public.queue
+  if exists (select 1 from public.matches where status = 'active' and me in (white, black)) then
+    raise exception 'partie läuft bereits';
+  end if;
+  select * into opp from public.queue q
     where tc = p_tc and format = p_format and user_id <> me
       and abs(rating - my_rating) <= 150 + extract(epoch from now() - joined_at) * 10
+      and not exists (select 1 from public.matches m where m.status = 'active' and q.user_id in (m.white, m.black))
     order by joined_at limit 1 for update skip locked;
   if found then
     delete from public.queue where user_id = opp.user_id;
@@ -648,5 +656,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select 'd2560f291d1c'::text $$;
+language sql immutable set search_path = '' as $$ select 'efa45b32885a'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;

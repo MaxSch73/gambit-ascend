@@ -1,7 +1,7 @@
 // Speicher-Adapter für core/rankedFlow.ts: die Datenbank als Objekt, für Tests des Ablaufs.
 import type { MatchRow, ProfileRow, RankedDb, RecordRow } from '../src/core/rankedFlow.ts';
 
-export function memoryDb(seed: { matches: MatchRow[]; profiles?: ProfileRow[] }) {
+export function memoryDb(seed: { matches: MatchRow[]; profiles?: ProfileRow[]; pageSize?: number }) {
   const data = {
     matches: structuredClone(seed.matches) as (MatchRow & { result?: string; finished_at?: string })[],
     profiles: structuredClone(seed.profiles ?? []) as ProfileRow[],
@@ -12,7 +12,13 @@ export function memoryDb(seed: { matches: MatchRow[]; profiles?: ProfileRow[] })
   const find = (id: string) => data.matches.find((m) => m.id === id);
   const db: RankedDb = {
     async match(id) { return structuredClone(find(id) ?? null); },
-    async activeMatches() { return structuredClone(data.matches.filter((m) => m.status === 'active')); },
+    async activeMatches(after) {
+      const key = (m: { created_at: string; id: string }) => m.created_at + ' ' + m.id; // ISO-Zeiten sortieren als Text
+      return structuredClone(data.matches
+        .filter((m) => m.status === 'active' && (!after || key(m) > key(after)))
+        .sort((a, b) => (key(a) < key(b) ? -1 : 1))
+        .slice(0, seed.pageSize ?? 200));
+    },
     async records(match) { return structuredClone(data.records.filter((r) => r.match === match)); },
     async addRecords(match, records) {
       for (const r of records) {

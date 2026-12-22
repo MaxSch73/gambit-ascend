@@ -74,6 +74,19 @@ begin
     perform pg_temp.soll('Suche in der Pause', pg_temp.als('authenticated', a, $q$select public.join_queue('5+0', 'mirror')$q$), 'pausieren');
   end if;
 
+  -- Warteschlange: nur bekannte Bedenkzeiten, je Konto eine laufende Partie. Der Schalter gilt nur in dieser Probe.
+  create or replace function public.ranked_open() returns boolean language sql immutable as 'select true';
+  delete from public.queue;
+  perform pg_temp.soll('Unbekannte Bedenkzeit', pg_temp.als('authenticated', a, $q$select public.join_queue('1+0', 'mirror')$q$), 'ungültig');
+  insert into public.matches (id, white, black, room, tc, format) values (laufend, a, c, 'probe', '5+0', 'mirror');
+  perform pg_temp.soll('Suche bei laufender Partie', pg_temp.als('authenticated', a, $q$select public.join_queue('5+0', 'mirror')$q$), 'partie läuft bereits');
+  insert into public.queue (user_id, tc, format, rating) select id, '5+0', 'mirror', rating from public.profiles where id = c;
+  perform pg_temp.soll('Suche', pg_temp.als('authenticated', b, $q$select public.join_queue('5+0', 'mirror')$q$), '^ok 1$');
+  perform pg_temp.soll('Wartende mit laufender Partie werden übergangen',
+    (select count(*)::text from public.matches where status = 'active' and b in (white, black)), '^0$');
+  delete from public.queue;
+  delete from public.matches where id = laufend;
+
   -- Tageszähler
   perform pg_temp.soll('Unbekanntes Ereignis', pg_temp.als('anon', null, $q$select public.count_event('hack', '')$q$), 'unbekanntes Ereignis');
   perform pg_temp.soll('Unbekannter Spielschlüssel', pg_temp.als('anon', null, $q$select public.count_event('game_start', 'x')$q$), 'unbekanntes Ereignis');

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { needs, satisfied } from '../scripts/schema-check.ts';
+import { TIME_CONTROLS } from '../src/lib/clock.ts';
 import { RANKED_OPEN } from '../src/lib/rankedOpen.ts';
 
 // ponytail: Nachbau nur dessen, was schema.sql von Supabase braucht (Rollen, auth, Standardrechte, cron).
@@ -181,6 +182,37 @@ await check('gewertete Partien: Server nimmt neue Suchen nur an, wenn auch die O
   else await assert.rejects(search(), /pausieren/);
   assert.equal((await db.query(`select * from public.queue`)).rows.length, RANKED_OPEN ? 1 : 0);
   assert.equal((await as('anon', null, 'select public.ranked_open() as x'))[0].x, RANKED_OPEN, 'Schalter in Client und Server');
+});
+
+const openRanked = (open: boolean) => db.exec(`create or replace function public.ranked_open() returns boolean language sql immutable as 'select ${open}'`);
+const join = async (n: number, tc = '5+0') => (await as('authenticated', uid(n), `select public.join_queue('${tc}', 'mirror') as id`))[0].id;
+const waiting = async () => (await db.query<{ user_id: string }>('select user_id from public.queue order by joined_at')).rows.map((r) => r.user_id);
+
+await check('Suche: nur mit angebotener Bedenkzeit, je Konto höchstens eine laufende Partie', async () => {
+  await openRanked(true);
+  await db.exec(`delete from public.queue;
+    insert into auth.users (id, email) values ('${uid(901)}', 'q1@example.com'), ('${uid(902)}', 'q2@example.com'), ('${uid(903)}', 'q3@example.com');`);
+  for (const { id } of TIME_CONTROLS.filter((c) => c.id !== 'none')) {
+    await join(901, id);
+    await db.exec('delete from public.queue');
+  }
+  for (const tc of ['none', '1+0', '5+1', '999', 'abc']) await assert.rejects(join(901, tc), /ungültig/, tc);
+
+  assert.equal(await join(901), null);
+  const match = await join(902);
+  assert.ok(match);
+  for (const n of [901, 902]) await assert.rejects(join(n), /partie läuft bereits/);
+  assert.deepEqual(await waiting(), []);
+  // Wer trotz laufender Partie noch wartet, wird übergangen
+  await db.exec(`insert into public.queue (user_id, tc, format, rating, joined_at) values ('${uid(901)}', '5+0', 'mirror', 1200, now() - interval '5 seconds')`);
+  assert.equal(await join(903), null);
+  assert.deepEqual(await waiting(), [uid(901), uid(903)]);
+  await db.exec(`delete from public.queue; update public.matches set status = 'done' where id = '${match}'`);
+  assert.equal(await join(901), null, 'nach der Partie wieder frei');
+
+  await db.exec(`delete from public.queue; delete from public.matches where id = '${match}';
+    delete from auth.users where id in ('${uid(901)}', '${uid(902)}', '${uid(903)}');`);
+  await openRanked(RANKED_OPEN);
 });
 
 await check('beim Ausführen wartende Suchen verfallen nur in der Pause, laufende Partien bleiben spielbar', async () => {

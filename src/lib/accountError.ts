@@ -4,13 +4,14 @@ import type { DictKey } from './i18n.ts';
 type Err = { code?: string; message?: string; status?: number; name?: string } | null | undefined | string;
 
 export type AccountErrorKey = Extract<DictKey,
-  'accErrLogin' | 'accErrExists' | 'accErrUnconfirmed' | 'accErrRate' | 'accErrOffline' | 'accErrCaptcha' | 'accErrGeneric' | 'accNameTaken' | 'accNameBlocked' | 'accErrName'>;
+  'accErrLogin' | 'accErrExists' | 'accErrUnconfirmed' | 'accErrRate' | 'accErrOffline' | 'accErrCaptcha' | 'accErrGeneric' | 'accNameTaken' | 'accNameBlocked' | 'accErrName' | 'rankedRunning'>;
 
 export function accountErrorKey(e: unknown): AccountErrorKey {
   if (!e || typeof e !== 'object') return 'accErrGeneric';
   const { code, message = '', status, name } = e as Exclude<Err, string | null | undefined>;
   const m = message.toLowerCase();
   if (code === '23505') return 'accNameTaken'; // eindeutiger Index auf profiles.name
+  if (m.includes('partie läuft bereits')) return 'rankedRunning'; // join_queue in supabase/schema.sql
   // Namens-Trigger in supabase/schema.sql: Regel und Sperrliste unterscheidet nur die Meldung
   if (code === '23514') return m.includes('namensregel') ? 'accErrName' : 'accNameBlocked';
   if (code === 'invalid_credentials' || m.includes('invalid login credentials')) return 'accErrLogin';

@@ -23,7 +23,8 @@ export interface ApplyResult {
 
 export interface RankedDb {
   match(id: string): Promise<MatchRow | null>;
-  activeMatches(): Promise<MatchRow[]>;
+  /** Eine Seite laufender Partien nach (created_at, id), nach der Marke beginnend. Leer: keine mehr. */
+  activeMatches(after: MatchCursor | null): Promise<MatchRow[]>;
   records(match: string): Promise<RecordRow[]>;
   /** Schon Gespeichertes (Partie, Halbzug, Art, Seite) bleibt unverändert. */
   addRecords(match: string, records: RankedRecord[]): Promise<void>;
@@ -36,6 +37,8 @@ export interface RankedDb {
   applyResult(r: ApplyResult): Promise<boolean>;
 }
 
+/** Stelle im Durchlauf der laufenden Partien; offset ginge nicht, beendete fallen unterwegs heraus. */
+export type MatchCursor = Pick<MatchRow, 'created_at' | 'id'>;
 export type Settled = { status: string; ply?: number };
 
 const ms = (t: string | null) => (t ? Date.parse(t) : null);
@@ -128,9 +131,31 @@ export async function submit(db: RankedDb, uid: string, match: string, records: 
   return settle(db, m, now);
 }
 
-/** Alle laufenden Partien auf Zeit und Abwesenheit prüfen; gibt die Zahl der beendeten zurück. */
-export async function sweep(db: RankedDb, now: number): Promise<number> {
-  let settled = 0;
-  for (const m of await db.activeMatches()) if ((await settle(db, m, now)).status !== 'active') settled++;
-  return settled;
+/** Partien je Aufruf des Sweeps: Laufzeit und Rechenzeit einer Edge Function sind begrenzt. */
+export const SWEEP_LIMIT = 500;
+export interface SweepResult {
+  settled: number;
+  failed: { id: string; error: unknown }[];
+  /** Nicht fertig geworden: hier macht der nächste Aufruf weiter. */
+  next: MatchCursor | null;
+}
+
+/** Laufende Partien auf Zeit und Abwesenheit prüfen, älteste zuerst. */
+export async function sweep(db: RankedDb, now: number, after: MatchCursor | null = null): Promise<SweepResult> {
+  const run: SweepResult = { settled: 0, failed: [], next: null };
+  for (let seen = 0; ; ) {
+    const page = await db.activeMatches(after);
+    if (!page.length) return run;
+    for (const m of page) {
+      try {
+        if ((await settle(db, m, now)).status !== 'active') run.settled++;
+      } catch (error) {
+        run.failed.push({ id: m.id, error });
+      }
+    }
+    const last = page[page.length - 1];
+    after = { created_at: last.created_at, id: last.id };
+    seen += page.length;
+    if (seen >= SWEEP_LIMIT) return { ...run, next: after };
+  }
 }
