@@ -1586,6 +1586,24 @@ export const rulesChampDescText = (firstMove: number, lang: Lang) =>
 export const evoMetaText = (piece: string, need: number, lang: Lang) =>
   lang === 'de' ? `${piece} · ${need} ${need === 1 ? 'Ladung' : 'Ladungen'}` : `${piece} · ${need} ${need === 1 ? 'charge' : 'charges'}`;
 
+/** Zustände einer Figur in der Feldbeschriftung (`squareLabel`). */
+export const squareStateText = (lang: Lang) => {
+  const de = lang === 'de';
+  const turns = (n: number) => (de ? `${n} ${n === 1 ? 'Zug' : 'Züge'}` : `${n} ${n === 1 ? 'move' : 'moves'}`);
+  return {
+    evolved: de ? 'entwickelt' : 'evolved',
+    charge: (cur: number, need: number) => (de ? `Ladung ${cur} von ${need}` : `charge ${cur} of ${need}`),
+    hero: de ? 'Held verfügbar' : 'Hero available',
+    champ: (wait: number) => (wait
+      ? (de ? `Champion bereit in ${turns(wait).replace('Züge', 'Zügen')}` : `Champion ready in ${turns(wait)}`)
+      : (de ? 'Champion bereit' : 'Champion ready')),
+    shield: (n: number) => (de ? `Schild noch ${n} ${n === 1 ? 'gegnerischen Zug' : 'gegnerische Züge'}` : `shield for ${n} more opponent ${n === 1 ? 'move' : 'moves'}`),
+    frozen: (n: number) => (de ? `versteinert noch ${turns(n)}` : `petrified for ${turns(n)}`),
+    kingOnly: (n: number) => (de ? `zieht noch ${turns(n)} nur wie ein König` : `moves only like a king for ${turns(n)}`),
+    check: de ? 'im Schach' : 'in check',
+  };
+};
+
 /** Begriffe für das Glossar der Regeln (Wortlaut nach GLOSSARY.md). */
 export const glossaryTerms = (lang: Lang): { term: string; text: string }[] => {
   const tr = t(lang);
