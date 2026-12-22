@@ -126,10 +126,14 @@
   .bot-card.on { border-color: var(--evo); background: var(--panel-2); }
   .bot-txt { display: grid; gap: 1px; min-width: 0; }
   .bot-txt b { font-size: var(--fs-15); }
-  .bot-txt small { font-size: var(--fs-12); color: var(--muted); overflow-wrap: anywhere; line-height: 1.3; }
+  .bot-txt small { font-size: var(--fs-12); color: var(--muted); line-height: 1.3; }
   .bot-style { margin: 2px 0 0; font-size: var(--fs-14); }
   @media (max-width: 640px) {
     .bots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  /* Sehr schmal: Porträt über dem Text, sonst bricht die Stufe mitten im Wort */
+  @media (max-width: 400px) {
+    .bot-card { flex-direction: column; gap: 4px; text-align: center; }
   }
   .subpick { display: grid; gap: 10px; }
   @media (max-width: 760px) {

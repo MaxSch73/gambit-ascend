@@ -180,7 +180,7 @@
   .hl { margin: 0; font: 600 var(--fs-12)/1.2 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--hc); }
   .steps { margin: 0; padding-left: 1.3em; display: grid; gap: 2px; font-size: var(--fs-13); line-height: 1.35; color: var(--ink-2); }
   .rh { display: flex; align-items: center; gap: 7px; font-size: var(--fs-13); color: var(--muted); min-width: 0; }
-  .who { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
   .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(var(--paper-rgb) / .45); }
   .dot.w { background: var(--ink); } .dot.b { background: var(--table); }
   .tg {

@@ -97,7 +97,8 @@
   .strip.active { border-color: color-mix(in srgb, var(--ink) 70%, var(--line)); }
   .head { display: flex; align-items: center; gap: 4px 8px; min-width: 0; flex: 1 1 0; flex-wrap: wrap; }
   .who { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+  /* Lange Namen brechen um statt abgeschnitten zu werden */
+  .name { font-weight: 600; min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
   .muted { color: var(--muted); font-size: var(--fs-13); }
   .turn { font-size: var(--fs-12); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 8px; white-space: nowrap; }
   /* Bot denkt: drei Punkte laufen nacheinander auf */
@@ -142,7 +143,7 @@
   @media (max-width: 639px), (orientation: portrait), (max-height: 519px) {
     .strip { padding: 4px 8px; gap: 6px 8px; }
     .think { height: 14px; padding: 0 5px; }
-    .name { max-width: 110px; font-size: var(--fs-15); }
+    .name { font-size: var(--fs-15); }
     .react { max-width: 90px; }
     .clock { font-size: var(--fs-14); padding: 5px 6px; min-width: 52px; }
   }
