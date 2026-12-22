@@ -14,7 +14,7 @@ import {
   achCopy, DICT, botLevelName, evoMetaText, evoProgressText, champCopy, detectLang, draftRemainingPicksText, draftStepOfText, draftStepSentence, presetLine,
   evoCopy, forfeitCountdownText, formatDesc, formatName, formatNotation, formatResultReason,
   heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, piecesAria, presetName,
-  puzzleProgressText, slotChampRuleText, themeAria, themeName, timeControlName,
+  puzzleProgressText, slotChampRuleText, themeAria, themeName, timeControlName, watchersText,
   type Lang, type NetErrorKey, type PresetId, type ThemeId,
 } from '../src/lib/i18n.ts';
 import { abilityHint, parseNotation } from '../src/lib/ui.ts';
@@ -391,6 +391,13 @@ test('Ladung im Singular bei 1 (Befund K9: „1 Ladungen“)', () => {
   assert.equal(evoMetaText('Pawn', 1, 'en'), 'Pawn · 1 charge');
   assert.equal(evoProgressText(0, 2, 1, 'de'), '0 von 2 entwickelt · 1 Ladung');
   assert.equal(evoProgressText(0, 2, 3, 'en'), '0 of 2 evolved · 3 charges');
+});
+
+test('Zuschauerzahl steht bei 1 im Singular', () => {
+  assert.equal(watchersText(1, 'de'), '1 schaut zu');
+  assert.equal(watchersText(2, 'de'), '2 schauen zu');
+  assert.equal(watchersText(1, 'en'), '1 watching');
+  assert.equal(watchersText(2, 'en'), '2 watching');
 });
 
 // Englisch darf nicht versehentlich den deutschen Text tragen (z. B. stand „Kartenkurs“ als Titel im englischen Kartenkurs).

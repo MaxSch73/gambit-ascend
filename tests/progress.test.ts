@@ -138,6 +138,11 @@ try {
   assert.equal(recordCampaignWin(CHAPTERS.length - 1, 0), CHAPTERS.length);
   assert.equal(readCampaignDone(), CHAPTERS.length);
 
+  // Ein früheres Kapitel wiederholen setzt den Stand nicht zurück
+  assert.equal(recordCampaignWin(0, 5), 5);
+  assert.equal(recordCampaignWin(0), CHAPTERS.length);
+  assert.equal(readCampaignDone(), CHAPTERS.length);
+
   // Einmaliger Abgleich beim Start holt fehlende Fortschritts-Erfolge und Kartenkurs-Schritt für Altstände nach
   localStorage.removeItem(ACH_KEY);
   let syncedTut = 0;

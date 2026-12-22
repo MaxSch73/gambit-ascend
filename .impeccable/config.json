@@ -1,0 +1,32 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "young serif fallback",
+        "createdAt": "2026-12-14T20:10:03.971Z",
+        "reason": "agent: metrik-angepasste @font-face-Ersatzschriften (size-adjust) für die DESIGN.md-Schriften, keine eigenen Schriften; bestätigt durch Audit und Detektor-Lauf 2026-12-14"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "schibsted grotesk fallback",
+        "createdAt": "2026-12-14T20:10:04.419Z",
+        "reason": "agent: metrik-angepasste @font-face-Ersatzschriften (size-adjust) für die DESIGN.md-Schriften, keine eigenen Schriften; bestätigt durch Audit und Detektor-Lauf 2026-12-14"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "jetbrains mono fallback",
+        "createdAt": "2026-12-14T20:10:04.834Z",
+        "reason": "agent: metrik-angepasste @font-face-Ersatzschriften (size-adjust) für die DESIGN.md-Schriften, keine eigenen Schriften; bestätigt durch Audit und Detektor-Lauf 2026-12-14"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "([^'] )",
+        "createdAt": "2026-12-22T12:03:31.910Z",
+        "reason": "Claude: false positive, tests/licenses.test.ts:39 is a regex that reads font names from app.css, not a font declaration"
+      }
+    ]
+  }
+}
