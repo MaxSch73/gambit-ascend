@@ -8,7 +8,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, lastActionKind,
-  squareAt, drawColor, toggleDrawing, previewDrawings, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, puzzleTitle, opponentAbility, otherGist, type Drawing,
+  squareLabel, squareAt, drawColor, toggleDrawing, previewDrawings, sameLoadout, moveAnnouncement, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, puzzleTitle, opponentAbility, otherGist, type Drawing,
 } from '../src/lib/ui.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
@@ -80,6 +80,35 @@ test('Schild zählt gegnerische Restzüge, Versteinerung eigene Restzüge, Evo-V
   assert.equal(pieceStatus(s, knight).evo!.near, false);
   s.board[sq('g1')] = { ...knight, charge: EVOS.n!.need - 1 };
   assert.equal(pieceStatus(s, s.board[sq('g1')]!).evo!.near, true, 'ein Treffer fehlt');
+});
+
+test('Feldbeschriftung nennt Figur, Zielfeld und jeden sichtbaren Zustand', () => {
+  const s = newGame({ evo: 'n', hero: 'r', champ: 'k' }, { ...NONE, champ: 'q' });
+  const label = (n: string, target = false) => squareLabel(s, sq(n), 'de', target);
+  assert.equal(label('e4'), 'e4');
+  assert.equal(label('e4', true), 'e4, Zug möglich');
+  assert.equal(label('d2'), 'd2, weißer Bauer');
+  assert.equal(label('g1'), 'g1, weißer Springer, Ladung 0 von ' + EVOS.n!.need);
+  assert.equal(label('h1'), 'h1, weißer Turm, Held verfügbar');
+  assert.equal(label('e1'), 'e1, weißer König, Champion bereit in 8 Zügen');
+  s.board[sq('g1')]!.charge = EVOS.n!.need;
+  assert.equal(label('g1'), 'g1, weißer Springer, entwickelt');
+  s.shield = [{ id: s.board[sq('h1')]!.id, until: 4 }];
+  s.frozen = [{ id: s.board[sq('h1')]!.id, until: 3 }];
+  s.heroUsed.w = true;
+  assert.equal(label('h1', true), 'h1, weißer Turm, Schild noch 2 gegnerische Züge, versteinert noch 2 Züge, Zug möglich');
+  s.ply = 15; s.turn = 'b';
+  assert.equal(label('e1'), 'e1, weißer König, Champion bereit');
+  s.queenLimit.b = 18;
+  assert.equal(label('d8'), 'd8, schwarze Dame, Champion bereit in 1 Zug, zieht noch 2 Züge nur wie ein König');
+  assert.equal(squareLabel(s, sq('h1'), 'en', false), 'h1, white Rook');
+});
+
+test('Feldbeschriftung nennt das Schach am König der Seite am Zug', () => {
+  const s = createPosition({ pieces: [{ sq: sq('e1'), c: 'w', k: 'k' }, { sq: sq('e8'), c: 'b', k: 'r' }, { sq: sq('a8'), c: 'b', k: 'k' }] });
+  assert.equal(squareLabel(s, sq('e1'), 'de', false), 'e1, weißer König, im Schach');
+  assert.equal(squareLabel(s, sq('e1'), 'en', false), 'e1, white King, in check');
+  assert.equal(squareLabel(s, sq('a8'), 'de', false), 'a8, schwarzer König');
 });
 
 test('Notation wird für die Anzeige zerlegt', () => {

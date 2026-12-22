@@ -11,6 +11,7 @@ export type PresetId = 'balanced' | 'attack' | 'fortress' | 'classical';
 export type NetErrorKey =
   | 'connProblem'
   | 'directFailed'
+  | 'relayTrying'
   | 'missingHostCommit'
   | 'hostCommitMismatch'
   | 'peerCommitMismatch'
@@ -403,6 +404,8 @@ const DE = {
   timeOut: 'Zeit abgelaufen',
   offerDraw: 'Remis anbieten',
   drawOffered: 'Remis angeboten',
+  drawAccepted: 'Remis zugesagt, warte auf die Bestätigung',
+  draftAborted: 'Die Kartenwahl wurde abgebrochen: Eine Seite hat neu geladen oder die Verbindung verloren. Der Gastgeber kann sie neu starten.',
   drawOfferIncoming: 'Dein Gegner bietet Remis an',
   accept: 'Annehmen',
   decline: 'Ablehnen',
@@ -646,6 +649,7 @@ const DE = {
   // Netzfehler
   errConnProblem: 'Die Verbindung zum Raum klappt nicht. Prüf dein Internet oder probier ein anderes Netz.',
   errDirectFailed: 'Die Direktverbindung zwischen euren Geräten kommt nicht zustande, weil eines der beiden Netze sie blockiert. Das passiert oft in Firmen-, Schul- und Mobilfunknetzen. Probiert ein anderes Netz, zum Beispiel WLAN statt mobiler Daten.',
+  errRelayTrying: 'Die direkte Verbindung klappt nicht. Jetzt wird eine Weiterleitung versucht, das kann bis zu zwei Minuten dauern.',
   errMissingHostCommit: 'Die Verbindung wurde abgelehnt. Starte eine neue Partie.',
   errHostCommitMismatch: 'Start abgelehnt: Die Karten des Gastgebers haben sich vor dem Start geändert. Starte eine neue Partie.',
   errPeerCommitMismatch: 'Start abgelehnt: Die Karten deines Gegners haben sich vor dem Start geändert. Startet noch einmal.',
@@ -1012,6 +1016,8 @@ const EN: Dict = {
   timeOut: 'Time out',
   offerDraw: 'Offer draw',
   drawOffered: 'Draw offered',
+  drawAccepted: 'Draw accepted, waiting for confirmation',
+  draftAborted: 'Card selection was cancelled: one side reloaded or lost the connection. The host can start it again.',
   drawOfferIncoming: 'Your opponent offers a draw',
   accept: 'Accept',
   decline: 'Decline',
@@ -1255,6 +1261,7 @@ const EN: Dict = {
   // Net errors
   errConnProblem: 'Can’t connect to the room. Check your internet or try another network.',
   errDirectFailed: 'Your two devices can’t connect directly because one of the networks blocks it. This often happens on work, school and mobile networks. Try another network, for example Wi-Fi instead of mobile data.',
+  errRelayTrying: 'The direct connection isn’t working. Now trying a relay instead, which can take up to two minutes.',
   errMissingHostCommit: 'The connection was refused. Start a new game.',
   errHostCommitMismatch: 'Start refused: the host’s cards changed before the start. Start a new game.',
   errPeerCommitMismatch: 'Start refused: your opponent’s cards changed before the start. Start again.',
@@ -1453,6 +1460,7 @@ export function netErrorText(key: NetErrorKey, lang: Lang): string {
   switch (key) {
     case 'connProblem': return d.errConnProblem;
     case 'directFailed': return d.errDirectFailed;
+    case 'relayTrying': return d.errRelayTrying;
     case 'missingHostCommit': return d.errMissingHostCommit;
     case 'hostCommitMismatch': return d.errHostCommitMismatch;
     case 'peerCommitMismatch': return d.errPeerCommitMismatch;
@@ -1581,6 +1589,24 @@ export const rulesChampDescText = (firstMove: number, lang: Lang) =>
 
 export const evoMetaText = (piece: string, need: number, lang: Lang) =>
   lang === 'de' ? `${piece} · ${need} ${need === 1 ? 'Ladung' : 'Ladungen'}` : `${piece} · ${need} ${need === 1 ? 'charge' : 'charges'}`;
+
+/** Zustände einer Figur in der Feldbeschriftung (`squareLabel`). */
+export const squareStateText = (lang: Lang) => {
+  const de = lang === 'de';
+  const turns = (n: number) => (de ? `${n} ${n === 1 ? 'Zug' : 'Züge'}` : `${n} ${n === 1 ? 'move' : 'moves'}`);
+  return {
+    evolved: de ? 'entwickelt' : 'evolved',
+    charge: (cur: number, need: number) => (de ? `Ladung ${cur} von ${need}` : `charge ${cur} of ${need}`),
+    hero: de ? 'Held verfügbar' : 'Hero available',
+    champ: (wait: number) => (wait
+      ? (de ? `Champion bereit in ${turns(wait).replace('Züge', 'Zügen')}` : `Champion ready in ${turns(wait)}`)
+      : (de ? 'Champion bereit' : 'Champion ready')),
+    shield: (n: number) => (de ? `Schild noch ${n} ${n === 1 ? 'gegnerischen Zug' : 'gegnerische Züge'}` : `shield for ${n} more opponent ${n === 1 ? 'move' : 'moves'}`),
+    frozen: (n: number) => (de ? `versteinert noch ${turns(n)}` : `petrified for ${turns(n)}`),
+    kingOnly: (n: number) => (de ? `zieht noch ${turns(n)} nur wie ein König` : `moves only like a king for ${turns(n)}`),
+    check: de ? 'im Schach' : 'in check',
+  };
+};
 
 /** Begriffe für das Glossar der Regeln (Wortlaut nach GLOSSARY.md). */
 export const glossaryTerms = (lang: Lang): { term: string; text: string }[] => {
