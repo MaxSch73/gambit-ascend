@@ -8,6 +8,7 @@ import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { legalActions, sameAction, sqName } from '../src/core/chess.ts';
 import { buildPuzzleState } from '../src/lib/puzzles.ts';
 import { dailyPuzzle } from '../src/lib/rushPuzzles.ts';
+import { smokeUpdate } from './smoke-update.ts';
 
 const outDir = process.argv[2] ?? 'dist';
 const server = await preview({ build: { outDir }, preview: { port: 4299, strictPort: true, open: false }, logLevel: 'warn' });
@@ -582,6 +583,8 @@ try {
     console.log('ok Rangliste: Fehlerfall zeigt Hinweis und Erneut versuchen');
     await ctx.close();
   }
+
+  await smokeUpdate(browser, outDir, watch);
 
   assert.deepEqual(errors, [], 'Fehler in der Seite');
   console.log('\nSmoke-Test ok');

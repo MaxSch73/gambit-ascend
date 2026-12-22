@@ -1,9 +1,10 @@
 // Service Worker, vom Build (Plugin `sw` in vite.config.ts) mit VERSION und FILES davor nach dist/sw.js geschrieben.
 // Lädt beim Installieren alle Dateien vor und liefert sie aus dem Cache: Bot, Rätsel und lokale Partien gehen offline.
+// `no-cache` fragt beim Server nach: GitHub Pages erlaubt zehn Minuten HTTP-Cache, sonst landet nach einem Deploy die alte index.html im neuen Cache.
 // Eine neue Version wartet, bis die Seite sie mit 'skip' freigibt (Update-Hinweis), statt eine laufende Partie umzuschalten.
 const CACHE = 'ga-' + VERSION;
 
-self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', ...FILES]))));
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', ...FILES].map((u) => new Request(u, { cache: 'no-cache' }))))));
 
 self.addEventListener('activate', (e) =>
   e.waitUntil(
