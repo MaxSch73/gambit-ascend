@@ -74,7 +74,7 @@
   <ul aria-label="{tr.cardsHeading}: {name}">
     {#each cards as card (card.slot)}
       <li
-        class="card {card.slot}" class:on={card.on} class:off={card.off} class:hinted={hint?.slot === card.slot}
+        class="card {card.slot}" class:on={card.on} class:off={card.off} class:hinted={hint?.slot === card.slot} aria-describedby={card.hint ? `${uid}-why` : undefined}
         onmouseenter={() => spot(card)} onmouseleave={() => spot(null)}
         onfocusin={() => spot(card)} onfocusout={() => spot(null)}
       >
