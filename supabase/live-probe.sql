@@ -124,6 +124,14 @@ begin
   end loop;
   perform pg_temp.soll('Gerätewechsel ersetzt den Eintrag, nur eigene Seite',
     (select jsonb_array_length(keys_w) || ' ' || (keys_w->0->>'from') || ' ' || jsonb_array_length(keys_b) from public.matches where id = laufend), '^1 0 0$');
+  insert into public.match_records (match_id, ply, kind, by, sig) values (laufend, 1999, 'act', 'b', 'x');
+  perform pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', laufend, schluessel));
+  perform pg_temp.soll('Gerätewechsel: nur lückenlose Halbzüge zählen', (select keys_w->0->>'from' from public.matches where id = laufend), '^0$');
+  insert into public.match_records (match_id, ply, kind, by, sig) values (laufend, 0, 'act', 'w', 'x');
+  perform pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', laufend, schluessel));
+  perform pg_temp.soll('Gerätewechsel: ab dem ersten Halbzug ohne Zug',
+    (select jsonb_array_length(keys_w) || ' ' || (keys_w->-1->>'from') from public.matches where id = laufend), ' 1$');
+  delete from public.match_records where match_id = laufend;
   perform pg_temp.soll('Gerätewechsel: fremde Partie', pg_temp.als('authenticated', c, format('select public.switch_key(%L, %L)', laufend, schluessel)), 'nicht beteiligt');
   perform pg_temp.soll('Gerätewechsel: beendete Partie', pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', fertig, schluessel)), 'keine laufende partie');
 

@@ -295,8 +295,8 @@ begin
   else raise exception 'nicht beteiligt'; end if;
 end $$;
 
--- Gerätewechsel (#34): Neuer Schlüssel für die eigene Seite der eigenen laufenden Partie. Er gilt ab dem nächsten
--- Halbzug, den der Server noch nicht kennt (keys_w/keys_b: Liste {from, key}); Einträge davor prüft der Server weiter
+-- Gerätewechsel (#34): Neuer Schlüssel für die eigene Seite der eigenen laufenden Partie. Er gilt ab dem ersten
+-- Halbzug ohne gespeicherten Zug in der lückenlosen Folge ab 0 (keys_w/keys_b: Liste {from, key}); Einträge davor prüft der Server weiter
 -- mit dem alten Schlüssel, ab dann nur mit dem neuen (src/core/ranked.ts, keyForPly). Gibt den Halbzug zurück.
 alter table public.matches add column if not exists keys_w jsonb not null default '[]';
 alter table public.matches add column if not exists keys_b jsonb not null default '[]';
@@ -308,7 +308,8 @@ begin
   if p_key !~ '^[A-Za-z0-9+/=]{80,200}$' then raise exception 'ungültig'; end if;
   select * into mt from public.matches where id = p_match for update;
   if not found or mt.status <> 'active' then raise exception 'keine laufende partie'; end if;
-  p := coalesce((select max(ply) from public.match_records where match_id = p_match and kind = 'act'), -1) + 1;
+  p := (select min(n) from generate_series(0, 2001) n where not exists (select 1 from public.match_records
+    where match_id = p_match and kind = 'act' and ply = n and action->>'t' is distinct from 'resign'));
   if me = mt.white and mt.key_w is not null then
     update public.matches set keys_w = coalesce((select jsonb_agg(e) from jsonb_array_elements(keys_w) e where (e->>'from')::int < p), '[]'::jsonb)
       || jsonb_build_array(jsonb_build_object('from', p, 'key', p_key)) where id = p_match;
@@ -648,5 +649,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select 'd2560f291d1c'::text $$;
+language sql immutable set search_path = '' as $$ select '87fa3e9b9489'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;

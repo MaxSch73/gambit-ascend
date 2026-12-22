@@ -195,6 +195,19 @@ await check('beim Ausführen wartende Suchen verfallen nur in der Pause, laufend
   await as('authenticated', A, `select public.switch_key('${id}', '${KEY}')`);
 });
 
+await check('Gerätewechsel: der neue Schlüssel gilt ab dem ersten Halbzug ohne gespeicherten Zug', async () => {
+  const [{ id }] = (await db.query<{ id: string }>(`select id from public.matches where room = 'raum'`)).rows;
+  const add = (ply: number, by: string, action: string) =>
+    db.query(`insert into public.match_records (match_id, ply, kind, by, action, sig) values ($1, $2, 'act', $3, $4, 'x')`, [id, ply, by, action]);
+  const from = async () => (await as('authenticated', A, `select public.switch_key('${id}', '${KEY}') as p`))[0].p;
+  await add(1999, 'b', '{"t": "move", "from": 48, "to": 40}');
+  assert.equal(await from(), 0);
+  await add(0, 'w', '{"t": "move", "from": 12, "to": 28}');
+  await add(1, 'b', '{"t": "resign", "c": "b"}');
+  assert.equal(await from(), 1, 'eine Aufgabe ist kein Zug');
+  await db.exec(`delete from public.match_records where match_id = '${id}'`);
+});
+
 await check('Datenexport: die Karten der eigenen Partie sind lesbar, fremde Partien nicht', async () => {
   const lo = { evo: 'n', hero: 'b', champ: 'k' };
   await as('authenticated', A, `select public.report_setup(id, '${JSON.stringify({ w: lo, b: lo })}') from public.matches where room = 'raum'`);
