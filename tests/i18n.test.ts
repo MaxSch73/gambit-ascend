@@ -13,8 +13,8 @@ import { ACHIEVEMENTS } from '../src/lib/achievements.ts';
 import {
   achCopy, DICT, botLevelName, evoMetaText, evoProgressText, champCopy, detectLang, draftRemainingPicksText, draftStepOfText, draftStepSentence, presetLine,
   evoCopy, forfeitCountdownText, formatDesc, formatName, formatNotation, formatResultReason,
-  heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, piecesAria, presetName,
-  puzzleProgressText, slotChampRuleText, themeAria, themeName, timeControlName, watchersText,
+  heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, presetName,
+  puzzleProgressText, slotChampRuleText, themeName, timeControlName, watchersText,
   type Lang, type NetErrorKey, type PresetId, type ThemeId,
 } from '../src/lib/i18n.ts';
 import { abilityHint, parseNotation } from '../src/lib/ui.ts';
@@ -118,10 +118,6 @@ test('Alle 10 Karten, 6 Figuren, 3 Themen und 4 Vorlagen sind lokalisiert und sp
   assert.equal(themeName('walnut', 'en'), 'Walnut');
   assert.equal(themeName('slate', 'en'), 'Slate');
   assert.equal(themeName('tournament', 'en'), 'Tournament');
-  assert.equal(themeAria('Nussbaum', 'de'), 'Brettfarben: Nussbaum, wechseln');
-  assert.equal(themeAria('Walnut', 'en'), 'Board colors: Walnut, change');
-  assert.equal(piecesAria('Merida', 'de'), 'Figuren: Merida, wechseln');
-  assert.equal(piecesAria('Chessnut', 'en'), 'Pieces: Chessnut, change');
 
   for (const id of ['balanced', 'attack', 'fortress', 'classical'] as PresetId[]) {
     assert.ok(presetName(id, 'de').length > 0);
@@ -321,7 +317,7 @@ test('v2-Helfer für Formate, Bot, Uhr, Draft, Analyse & Puzzles funktionieren i
   assert.equal(timeControlName('2+1', 'de'), '2+1');
   assert.equal(timeControlName('30+0', 'en'), '30+0');
 
-  for (const kind of ['blunder', 'mistake', 'brilliant', 'turning'] as KeyMoment['kind'][]) {
+  for (const kind of ['blunder', 'mistake', 'turning'] as KeyMoment['kind'][]) {
     assert.ok(keyMomentLabel(kind, 'de').length > 3);
     assert.ok(keyMomentLabel(kind, 'en').length > 3);
   }

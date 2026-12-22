@@ -252,17 +252,12 @@ const DE = {
   soundOnAria: 'Ton einschalten',
   soundOffTitle: 'Ton aus',
   soundOnTitle: 'Ton an',
-  themeTitle: 'Brettfarben wechseln',
-  piecesTitle: 'Figurensatz wechseln',
-  langAria: 'Sprache: Deutsch, zu Englisch wechseln',
-  langTitle: 'Switch to English',
   rules: 'Regeln',
   navMain: 'Hauptmenü',
   navMainMobile: 'Hauptmenü mobil',
   navPlay: 'Spielen',
   navLearn: 'Lernen',
   navMore: 'Mehr',
-  navSubmenuAria: 'Untermenü',
   settingsTitle: 'Einstellungen',
   settingsSound: 'Ton',
   settingsOn: 'An',
@@ -343,7 +338,6 @@ const DE = {
   homeH1And: ' und ',
   homeChampPlural: 'Champions',
   homeH1After: '.',
-  homeLead: 'Vor der Partie wählst du bis zu drei Karten. Danach gelten die normalen Schachregeln, nur können deine Figuren mehr.',
   yourName: 'Dein Name',
   modeLocalTitle: 'Zu zweit spielen',
   modeLocalDesc: 'Abwechselnd an einem Gerät',
@@ -410,7 +404,6 @@ const DE = {
   tc10_5: '10+5',
   tc15_10: '15+10',
   tc30_0: '30+0',
-  timeOut: 'Zeit abgelaufen',
   offerDraw: 'Remis anbieten',
   drawOffered: 'Remis angeboten',
   drawAccepted: 'Remis zugesagt, warte auf die Bestätigung',
@@ -418,7 +411,6 @@ const DE = {
   drawOfferIncoming: 'Dein Gegner bietet Remis an',
   accept: 'Annehmen',
   decline: 'Ablehnen',
-  drawByAgreement: 'Remis nach Vereinbarung',
 
   // Reaktionen (Emotes)
   emotesLabel: 'Reaktionen',
@@ -444,7 +436,6 @@ const DE = {
   analyzing: 'Partie wird ausgewertet …',
   momentBlunder: 'Grober Fehler',
   momentMistake: 'Ungenauigkeit',
-  momentBrilliant: 'Glanzzug',
   momentTurning: 'Wendepunkt',
 
   // Taktik-Puzzles
@@ -527,7 +518,6 @@ const DE = {
   rankedSearch: 'Gegner suchen',
   rankedSearching: 'Suche läuft …',
   leaderboardTitle: 'Rangliste',
-  leaderboardDesc: 'Die besten Spieler nach Online-Wertung.',
   onlineScore: 'Online-Wertung',
   metaDescription: 'Gambit Ascend: Schach mit Evolutionen, Helden und Champions. Lokal oder online gegeneinander.',
   leaderboardEmpty: 'Noch keine gewerteten Partien.',
@@ -557,8 +547,6 @@ const DE = {
   accOr: 'oder',
   accEmail: 'E-Mail',
   accPassword: 'Passwort',
-  accToSignUp: 'Noch kein Konto? Registrieren',
-  accToSignIn: 'Schon ein Konto? Anmelden',
   accForgot: 'Passwort vergessen',
   accResetSent: 'Falls es das Konto gibt, ist eine E-Mail zum Zurücksetzen unterwegs.',
   accConfirmMail: 'Fast geschafft: Bitte bestätige deine E-Mail-Adresse über den Link im Postfach.',
@@ -871,17 +859,12 @@ const EN: Dict = {
   soundOnAria: 'Unmute sound',
   soundOffTitle: 'Mute',
   soundOnTitle: 'Unmute',
-  themeTitle: 'Switch board theme',
-  piecesTitle: 'Switch piece set',
-  langAria: 'Language: English, switch to German',
-  langTitle: 'Auf Deutsch wechseln',
   rules: 'Rules',
   navMain: 'Main menu',
   navMainMobile: 'Main menu, mobile',
   navPlay: 'Play',
   navLearn: 'Learn',
   navMore: 'More',
-  navSubmenuAria: 'submenu',
   settingsTitle: 'Settings',
   settingsSound: 'Sound',
   settingsOn: 'On',
@@ -962,7 +945,6 @@ const EN: Dict = {
   homeH1And: ', and ',
   homeChampPlural: 'Champions',
   homeH1After: '.',
-  homeLead: 'Pick up to three cards before the game. After that, normal chess rules apply, but your pieces can do more.',
   yourName: 'Your name',
   modeLocalTitle: 'Two players',
   modeLocalDesc: 'Take turns on one device',
@@ -1029,7 +1011,6 @@ const EN: Dict = {
   tc10_5: '10+5',
   tc15_10: '15+10',
   tc30_0: '30+0',
-  timeOut: 'Time out',
   offerDraw: 'Offer draw',
   drawOffered: 'Draw offered',
   drawAccepted: 'Draw accepted, waiting for confirmation',
@@ -1037,7 +1018,6 @@ const EN: Dict = {
   drawOfferIncoming: 'Your opponent offers a draw',
   accept: 'Accept',
   decline: 'Decline',
-  drawByAgreement: 'Draw by agreement',
 
   // Reactions (Emotes)
   emotesLabel: 'Reactions',
@@ -1063,7 +1043,6 @@ const EN: Dict = {
   analyzing: 'Analyzing the game…',
   momentBlunder: 'Blunder',
   momentMistake: 'Mistake',
-  momentBrilliant: 'Brilliant',
   momentTurning: 'Turning point',
 
   // Card puzzles
@@ -1146,7 +1125,6 @@ const EN: Dict = {
   rankedSearch: 'Find opponent',
   rankedSearching: 'Searching…',
   leaderboardTitle: 'Leaderboard',
-  leaderboardDesc: 'The best players by online score.',
   onlineScore: 'Online score',
   metaDescription: 'Gambit Ascend: chess with evolutions, heroes and champions. Play locally or online.',
   leaderboardEmpty: 'No rated games yet.',
@@ -1176,8 +1154,6 @@ const EN: Dict = {
   accOr: 'or',
   accEmail: 'Email',
   accPassword: 'Password',
-  accToSignUp: 'No account yet? Sign up',
-  accToSignIn: 'Already have an account? Sign in',
   accForgot: 'Forgot password',
   accResetSent: 'If the account exists, a reset email is on its way.',
   accConfirmMail: 'Almost done: please confirm your email address via the link in your inbox.',
@@ -1544,16 +1520,9 @@ export function keyMomentLabel(kind: KeyMoment['kind'], lang: Lang): string {
   switch (kind) {
     case 'blunder': return d.momentBlunder;
     case 'mistake': return d.momentMistake;
-    case 'brilliant': return d.momentBrilliant;
     case 'turning': return d.momentTurning;
   }
 }
-
-export const themeAria = (name: string, lang: Lang) =>
-  lang === 'de' ? `Brettfarben: ${name}, wechseln` : `Board colors: ${name}, change`;
-
-export const piecesAria = (name: string, lang: Lang) =>
-  lang === 'de' ? `Figuren: ${name}, wechseln` : `Pieces: ${name}, change`;
 
 export const connReadyText = (name: string, lang: Lang) =>
   lang === 'de' ? `${name} ist verbunden` : `${name} connected`;
