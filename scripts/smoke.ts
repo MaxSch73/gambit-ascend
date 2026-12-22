@@ -590,6 +590,9 @@ try {
         await page.setViewportSize({ width, height: 640 });
         await whole(page, `${lang} bei ${width} px`);
       }
+      at(`${lang} bei 1280×800`); // unter dem Brett ist die Leiste auch am Desktop schmal
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await whole(page, `${lang} bei 1280×800`);
       // Rätsel quer: Die Leiste steht in der Seitenspalte und ist viel schmaler als das Fenster.
       // Ein Tag, dessen Rätsel alle drei Kacheln zeigt
       at(`${lang}: Rätsel bei 844×390`);

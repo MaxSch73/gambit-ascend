@@ -215,7 +215,7 @@
   }
   /* Schmale Kacheln: die Symbole sitzen auf dem Rand, damit Name und Status die ganze Breite bekommen.
      Nach der Breite der Leiste, nicht des Fensters: in der Seitenspalte (Handy quer) ist sie viel schmaler. */
-  @container (max-width: 463px) {
+  @container (max-width: 559px) {
     .tile { padding: 3px; gap: 0; }
     .sb { line-height: 1.2; }
     .hd .ic, .hd .why { position: absolute; top: -7px; width: 12px; height: 12px; margin: 0; padding: 1px; box-sizing: content-box; border-radius: var(--r-pill); background: var(--panel); }

@@ -429,11 +429,11 @@
 {#snippet news()}
   <div class="news" class:check aria-live="polite">
     {#if used}
-      <p class={used.slot}><b>{check ? tr.checkPrefix : ''}{cardUsedText(names[used.by], used.card.name, prefs.lang)}.</b> {otherGist(used.card.gist, prefs.lang)}</p>
+      <p class={used.slot}><span class="ic"><Icon name={used.card.icon} /></span><b>{check ? tr.checkPrefix : ''}{cardUsedText(names[used.by], used.card.name, prefs.lang)}.</b> {otherGist(used.card.gist, prefs.lang)}</p>
     {/if}
     <!-- Kurzes Handy: nur eine Meldung, sonst rutscht das Brett; der gegnerische Einsatz geht vor -->
     {#if due && !(used && shortPhone.current)}
-      <p class="due {due.slot}"><b>{check && !used ? tr.checkPrefix : ''}{tr.hintTitle}: {due.name}.</b> {due.gist}</p>
+      <p class="due {due.slot}"><span class="ic"><Icon name={due.icon} /></span><b>{check && !used ? tr.checkPrefix : ''}{tr.hintTitle}: {due.name}.</b> {due.gist}</p>
     {/if}
   </div>
 {/snippet}
@@ -662,8 +662,10 @@
   .status:is(.covered, .hinting) { display: none; }
   .news { display: grid; gap: 5px; }
   .news:not(:has(p)) { position: absolute; } /* leer: kein Abstand, die Live-Region bleibt aber bestehen */
-  .news p { margin: 0; font-size: var(--fs-14); line-height: 1.35; color: var(--ink-2); border-left: 3px solid; padding-left: 8px; }
-  .news .evo { border-color: var(--evo-hi); } .news .hero { border-color: var(--hero-hi); } .news .champ { border-color: var(--champ-hi); }
+  .news p { margin: 0; font-size: var(--fs-14); line-height: 1.35; color: var(--ink-2); }
+  /* Kartenart am Symbol, in derselben Farbe wie in der Fähigkeiten-Leiste */
+  .news .ic { display: inline-block; width: 13px; height: 13px; margin-right: 6px; vertical-align: -2px; }
+  .news .evo .ic { color: var(--evo-hi); } .news .hero .ic { color: var(--hero-hi); } .news .champ .ic { color: var(--champ-hi); --icon-rim: var(--champ-hi); }
   .news b { color: var(--ink); }
   .news.check b { color: var(--danger-ink); }
   .status.check { color: var(--danger-ink); font-weight: 600; }
