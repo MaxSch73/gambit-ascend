@@ -6,7 +6,8 @@ import { draftOptions, draftProgress, type DraftSlot } from '../src/lib/modes.ts
 import { createDraw } from '../src/lib/draw.ts';
 import { onlineDraftStep } from '../src/lib/onlineDraft.ts';
 import { commitLoadout, makeNonce, seatProof, type MatchRecord } from '../src/lib/protocol.ts';
-import { NO_LOG } from '../src/lib/rankedLog.ts';
+import { NO_LOG, type RankedLog } from '../src/lib/rankedLog.ts';
+import { makeTakeover } from '../src/lib/handover.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
 import { createClock, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
 import { connect, type Net } from '../src/net.ts';
@@ -16,6 +17,8 @@ import { createMatch, type MatchPort } from '../src/lib/match.ts';
 
 // ---------- Umgebung: lokales Netz und Speicher wie im Browser mit ?net=local ----------
 const channels = new Map<string, Set<MockBC>>();
+/** Sieht jede Nachricht auf dem Weg: `undefined` lässt sie durch, eine Liste ersetzt sie (leer: geht verloren). */
+let tap: ((msg: { from: string; to?: string; type: string; data?: any }) => any[] | void) | null = null;
 class MockBC {
   name: string;
   closed = false;
@@ -29,8 +32,9 @@ class MockBC {
   postMessage(data: any) {
     if (this.closed) throw new Error('InvalidStateError: channel closed');
     const snapshot = JSON.parse(JSON.stringify(data));
+    const out: any[] = tap?.(snapshot) ?? [snapshot];
     const peers = [...(channels.get(this.name) ?? [])];
-    setTimeout(() => { for (const p of peers) if (p !== this && !p.closed && p.onmessage) p.onmessage({ data: snapshot }); }, 0);
+    for (const msg of out) setTimeout(() => { for (const p of peers) if (p !== this && !p.closed && p.onmessage) p.onmessage({ data: msg }); }, 0);
   }
   close() { this.closed = true; channels.get(this.name)?.delete(this); }
 }
@@ -45,7 +49,7 @@ Object.assign(globalThis, {
 
 // ---------- Hilfen ----------
 let count = 0;
-const test = async (name: string, fn: () => Promise<void>) => { await fn(); count++; console.log('ok ' + name); };
+const test = async (name: string, fn: () => Promise<void>) => { tap = null; await fn(); count++; console.log('ok ' + name); };
 async function until(cond: () => unknown, what: string, ms = 2000) {
   const end = Date.now() + ms;
   while (!cond()) {
@@ -81,22 +85,23 @@ function wire(v: ReturnType<typeof makeView>, ranked: RankedPort, opts: Omit<Roo
     view: v, ranked, cancelBot() {}, canSend: () => room.canSend(),
     send: { act: (id, p) => room.send.act(id, p), flag: (id, c) => room.send.flag(id, c) },
   });
-  room = createRoom({ ...opts, view: v, game: { ...match, showReaction() {} }, ranked });
+  const reactions: [Color, string][] = [];
+  room = createRoom({ ...opts, view: v, game: { ...match, showReaction: (c, id) => { reactions.push([c, id]); } }, ranked });
   const draw = createDraw({ view: v, matchView: match.view, log: ranked.log, finish: match.finish, send: room.send });
   const draftStep = (phase: 'ban' | 'pick', slot: DraftSlot, kind: Kind | null) =>
     onlineDraftStep({ view: v, send: room.send, finish: room.finishDraft }, phase, slot, kind);
-  return { v, room, match, draw, draftStep };
+  return { v, room, match, draw, draftStep, reactions };
 }
-async function side(code: string, host: boolean, name: string, lo: Loadout, extra: Partial<RoomOpts> = {}) {
-  const s = wire(makeView(name, lo), unranked, { code, host, compat: 'test', setHash() {}, reopen() {}, admitMs: 400, startMs: 400, busyMs: 150, ...extra });
+async function side(code: string, host: boolean, name: string, lo: Loadout, extra: Partial<RoomOpts> = {}, ranked = unranked) {
+  const s = wire(makeView(name, lo), ranked, { code, host, compat: 'test', setHash() {}, reopen() {}, admitMs: 400, startMs: 400, busyMs: 150, ...extra });
   await s.room.ready;
   return s;
 }
 type Side = Awaited<ReturnType<typeof side>>;
 
-async function lobby(code = newCode()) {
-  const A = await side(code, true, 'Anna', L1);
-  const B = await side(code, false, 'Ben', L2);
+async function lobby(code = newCode(), ranked = unranked) {
+  const A = await side(code, true, 'Anna', L1, {}, ranked);
+  const B = await side(code, false, 'Ben', L2, {}, ranked);
   await until(() => A.v.peerConnected && B.v.peerConnected && A.v.peerCommit && B.v.peerCommit, 'Lobby verbunden');
   await pause();
   return { code, A, B };
@@ -960,6 +965,498 @@ await test('Duplizierter Tab: ein mitkopierter Merker der Kartenwahl meldet kein
   assert.ok(copy.v.game);
   assert.equal(copy.v.draftAborted, false);
   copy.room.close(); B.room.close();
+});
+
+// ---------- Regeln des Protokolls: ohne die jeweilige Regel wird hier etwas rot ----------
+const NO_HASH = '0'.repeat(64);
+/** Alle Nachrichten eines Typs mitschneiden, ohne sie zu verändern. */
+function record(type: string) {
+  const seen: any[] = [];
+  tap = (m) => { if (m.type === type) seen.push(m); };
+  return seen;
+}
+/** Nachrichten eines Typs unterwegs ändern oder verschlucken. */
+function tamper(type: string, fn: (m: any) => any[]) {
+  tap = (m) => (m.type === type ? fn(m) : undefined);
+}
+const withData = (m: any, patch: object) => ({ ...m, data: { ...m.data, ...patch } });
+/** Eine (auch mitgeschnittene) Nachricht an alle im Raum zustellen. */
+function deliver(code: string, msg: unknown) {
+  for (const p of channels.get('schach-2027:' + code) ?? []) p.onmessage?.({ data: JSON.parse(JSON.stringify(msg)) });
+}
+async function noGame(...sides: Side[]) {
+  await pause(60);
+  for (const s of sides) assert.equal(s.v.game, null);
+}
+
+await test('Aufdecken: Karten des Gasts, die nicht zu seinem Commitment passen, starten keine Partie', async () => {
+  const { A, B } = await lobby();
+  tamper('reveal-res', (m) => [withData(m, { loadout: L3 })]);
+  A.room.hostStart('w');
+  await until(() => A.v.netErrorKey === 'peerCommitMismatch' && B.v.netErrorKey === 'revealedAborted', 'Abbruch auf beiden Seiten');
+  await noGame(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Aufdecken: es zählt das Commitment vom Klick, nicht ein später geschicktes', async () => {
+  const hellos = record('hello');
+  const { A, B } = await lobby();
+  const hello = [...hellos].reverse().find((m) => m.data.host === false);
+  const nonce = makeNonce();
+  const commit = await commitLoadout(L3, nonce);
+  // Nach dem Klick: neues Commitment und das dazu passende Aufdecken
+  tamper('reveal-res', (m) => [withData(hello, { commit }), withData(m, { loadout: L3, nonce })]);
+  A.room.hostStart('w');
+  await until(() => A.v.netErrorKey === 'peerCommitMismatch', 'abgelehnt');
+  await noGame(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Aufdecken: der Gast deckt nur das Commitment auf, das der Gastgeber nennt', async () => {
+  const { A, B } = await lobby();
+  tamper('reveal-req', (m) => [withData(m, { expect: NO_HASH })]);
+  A.room.hostStart('w');
+  await until(() => B.v.netErrorKey === 'startAborted', 'Gast lehnt ab');
+  await noGame(A, B);
+  A.room.close(); B.room.close();
+});
+
+await test('Aufdecken: nach einem abgebrochenen Start deckt der Gast nicht sofort wieder auf', async () => {
+  const { A, B } = await lobby();
+  tamper('reveal-res', () => []);
+  A.room.hostStart('w');
+  await until(() => A.v.netErrorKey === 'startTimeout', 'Start ohne Antwort');
+  tap = null;
+  await pause();
+  A.room.hostStart('w');
+  await until(() => B.v.netErrorKey === 'revealedAborted', 'Gast sperrt den zweiten Versuch');
+  await noGame(A, B);
+  A.room.hostStart('w');
+  await until(() => A.v.game && B.v.game, 'der dritte Versuch gilt wieder');
+  A.room.close(); B.room.close();
+});
+
+await test('Aufdecken: in laufender Partie deckt der Gast nichts auf', async () => {
+  const reqs = record('reveal-req');
+  const { code, A, B } = await started();
+  const errs = record('reveal-err');
+  deliver(code, reqs[0]);
+  await until(() => errs.length, 'Ablehnung');
+  assert.equal(errs[0].data.reason, 'in-game');
+  assert.equal(B.v.netErrorKey, null);
+  A.room.close(); B.room.close();
+});
+
+await test('Aufdecken: eine aufgedeckte Nonce wird nicht wiederverwendet', async () => {
+  const msgs: any[] = [];
+  tap = (m) => { msgs.push(m); };
+  const { A, B } = await started();
+  await pause();
+  for (const [type, host, lo] of [['reveal-req', true, L1], ['reveal-res', false, L2]] as const) {
+    const revealed = await commitLoadout(lo, msgs.find((m) => m.type === type).data.nonce);
+    const last = [...msgs].reverse().find((m) => m.type === 'hello' && !!m.data.host === host);
+    assert.notEqual(last.data.commit, revealed, host ? 'Gastgeber' : 'Gast');
+  }
+  A.room.close(); B.room.close();
+});
+
+await test('Aufdecken: bricht die Verbindung vor `start` ab, steigt der Gast beim Wiederverbinden ein', async () => {
+  const { code, A, B } = await lobby();
+  tamper('start', () => []);
+  A.room.hostStart('w');
+  await until(() => A.v.game, 'Partie beim Gastgeber');
+  writeJson(recKey(code, true), currentRecord(A.v));
+  A.room.close();
+  await pause();
+  assert.equal(B.v.game, null);
+  const A2 = await side(code, true, 'Anna', L1);
+  await until(() => B.v.game && A2.v.peerConnected && B.v.peerConnected, 'Gast steigt ein');
+  assert.deepEqual(B.v.game!.start, A2.v.game!.start);
+  A2.room.close(); B.room.close();
+});
+
+await test('Protokoll: Gegner mit anderer Version gilt nicht als verbunden', async () => {
+  const code = newCode();
+  const A = await side(code, true, 'Anna', L1);
+  const B = await side(code, false, 'Ben', L2, { compat: 'alt' });
+  await until(() => A.v.netErrorKey === 'versionMismatch' && B.v.netErrorKey === 'versionMismatch', 'Meldung');
+  await pause();
+  assert.deepEqual([A.v.peerConnected, B.v.peerConnected], [false, false]);
+  A.room.close(); B.room.close();
+});
+
+await test('Protokoll: was nur der Gastgeber schickt, wirkt beim Gastgeber nicht', async () => {
+  const hellos = record('hello');
+  const { code, A, B } = await lobby();
+  const { from } = hellos.find((m) => m.data.host === false);
+  const answers: string[] = [];
+  tap = (m) => { if (m.type.startsWith('reveal-') && m.type !== 'reveal-req' || m.type === 'draft-ready') answers.push(m.type); };
+  const id = makeNonce();
+  for (const [type, data] of [
+    ['lobby-cfg', { format: 'mirror', tc: '3+0', c960: true }],
+    ['watchers', { n: 5 }],
+    ['reveal-req', { matchId: id, hostColor: 'w', name: 'X', loadout: L1, nonce: makeNonce(), expect: NO_HASH }],
+    ['draft-start', { matchId: id, hostColor: 'w', tc: 'none', name: 'X', nonce: makeNonce() }],
+  ] as const) deliver(code, { from, type, data });
+  await pause(60);
+  assert.deepEqual([A.v.onlineFormat, A.v.onlineTc, A.v.c960, A.v.watchers, A.v.draftSession, A.v.netErrorKey], ['free', 'none', false, 0, null, null]);
+  assert.deepEqual(answers, []);
+  B.room.close(); A.room.close();
+});
+
+// ---------- Wiederaufnahme ----------
+/** Partie, deren Gast gegangen ist; X steht im Raum und kennt die Herausforderung des Gastgebers. */
+async function impostor() {
+  const { code, A, B } = await played(['e2e4']);
+  const { id, key } = A.v.game!;
+  B.room.close();
+  await until(() => A.v.peerGone, 'Gast weg');
+  const X: Net = await connect(code);
+  let chal = '';
+  X.on('hello', (d) => { chal = d.chal; });
+  await until(() => chal, 'hello vom Gastgeber');
+  X.send('hello', { v: 'test', name: 'Ben', commit: 'c'.repeat(64), chal: makeNonce(), match: id, host: false });
+  return { code, A, X, id: id!, key: key!, chal };
+}
+
+await test('Wiederaufnahme: `hello` mit der Partie-ID ohne Sitz-Nachweis zählt nicht als Gegner', async () => {
+  const { A, X, id } = await impostor();
+  X.send('act', { ply: 1, a: mv('e7e5') });
+  X.send('draw-offer', { match: id, ply: 1 });
+  X.send('emote', { match: id, id: 'gg' });
+  await pause(60);
+  assert.equal(A.v.peerConnected, false);
+  assert.equal(A.v.game!.actions.length, 1);
+  assert.equal(A.v.drawOffer, 'none');
+  assert.deepEqual(A.reactions, []);
+  X.leave(); A.room.close();
+});
+
+await test('Wiederaufnahme: falscher Sitz-Nachweis wird sofort abgewiesen', async () => {
+  const { A, X, id } = await impostor();
+  X.send('resume', { match: id, n: 1, proof: NO_HASH });
+  await until(() => A.v.netErrorKey === 'intruder', 'abgewiesen', 200);
+  assert.equal(A.v.peerConnected, false);
+  X.leave(); A.room.close();
+});
+
+await test('Wiederaufnahme: ein mitgeschnittener Sitz-Nachweis gilt nicht noch einmal', async () => {
+  const { code, A, B } = await played(['e2e4']);
+  const { id } = A.v.game!;
+  const rec = snapshot(B);
+  B.room.close();
+  await until(() => A.v.peerGone, 'Gast weg');
+  const hellos: any[] = [], resumes: any[] = [];
+  tap = (m) => { if (m.type === 'hello') hellos.push(m); if (m.type === 'resume') resumes.push(m); };
+  writeJson(recKey(code, false), rec);
+  const B2 = await side(code, false, 'Ben', L2);
+  await until(() => A.v.peerConnected && B2.v.peerConnected, 'Ben ist zurück');
+  const guest = hellos.find((m) => m.data.host === false).from;
+  const old = resumes.find((m) => m.from === guest);
+  B2.room.close();
+  await until(() => A.v.peerGone, 'Gast wieder weg');
+  const X: Net = await connect(code);
+  await pause();
+  X.send('hello', { v: 'test', name: 'Ben', commit: 'c'.repeat(64), chal: makeNonce(), match: id, host: false });
+  X.send('resume', old.data);
+  await until(() => A.v.netErrorKey === 'intruder', 'abgewiesen', 200);
+  assert.equal(A.v.peerConnected, false);
+  X.leave(); A.room.close();
+});
+
+// ---------- Übergabe ----------
+await test('Übergabe: ohne Partieschlüssel löst niemand das Gerät ab', async () => {
+  const { code, A, B } = await started();
+  const X: Net = await connect(code);
+  await pause();
+  X.sendAll('takeover', makeTakeover(NO_HASH, A.v.game!.id!, 'h'));
+  X.sendAll('takeover', { ...makeTakeover(A.v.game!.key!, A.v.game!.id!, 'h'), proof: NO_HASH });
+  await pause(60);
+  assert.deepEqual([A.v.handedOver, B.v.handedOver], [false, false]);
+  X.leave(); A.room.close(); B.room.close();
+});
+
+await test('Übergabe: eine wiederholte oder alte `takeover`-Nachricht löst nichts ab', async () => {
+  const { code, A, B } = await started();
+  writeJson(recKey(code, true), currentRecord(A.v));
+  const { key, id } = A.v.game!;
+  const sent = record('takeover');
+  const A2 = await side(code, true, 'Anna', L1, { takeover: { key: key!, id: id!, seat: 'h', until: Date.now() + 30_000 } });
+  await until(() => A.v.handedOver && A2.v.peerConnected, 'übergeben');
+  const X: Net = await connect(code);
+  await pause();
+  X.sendAll('takeover', sent[0].data); // mitgehört und erneut gesendet
+  X.sendAll('takeover', makeTakeover(key!, id!, 'h', Date.now() - 10 * 60_000));
+  await pause(60);
+  assert.equal(A2.v.handedOver, false);
+  X.leave(); A2.room.close(); B.room.close();
+});
+
+await test('Übergabe: der Nachweis wird nur gesendet, solange er gilt und noch nicht angenommen ist', async () => {
+  const { code, A, B } = await started();
+  writeJson(recKey(code, true), currentRecord(A.v));
+  const { key, id } = A.v.game!;
+  const claim: TakeoverClaim = { key: key!, id: id!, seat: 'h', until: Date.now() + 30_000 };
+  A.room.close();
+  const sent = record('takeover');
+  const expired = await side(code, true, 'Anna', L1, { takeover: { ...claim, until: Date.now() - 1 } });
+  await until(() => expired.v.peerConnected, 'verbunden');
+  assert.equal(sent.length, 0, 'abgelaufen');
+  expired.room.close();
+  let done = 0;
+  const A2 = await side(code, true, 'Anna', L1, { takeover: claim, takeoverDone: () => { done++; } });
+  await until(() => A2.v.peerConnected && B.v.peerConnected, 'verbunden');
+  assert.equal(done, 1);
+  const before = sent.length;
+  const recB = snapshot(B);
+  B.room.close();
+  await until(() => A2.v.peerGone, 'Gast weg');
+  writeJson(recKey(code, false), recB);
+  const B2 = await side(code, false, 'Ben', L2);
+  await until(() => A2.v.peerConnected && B2.v.peerConnected, 'Gast zurück');
+  assert.equal(sent.length, before, 'angenommen');
+  A2.room.close(); B2.room.close();
+});
+
+await test('Übergabe: eine gewertete Partie lässt sich nicht mit dem Partieschlüssel ablösen', async () => {
+  const { code, A, B } = await rankedStarted();
+  const X: Net = await connect(code);
+  await pause();
+  X.sendAll('takeover', makeTakeover(A.v.game!.key!, A.v.game!.id!, 'h'));
+  await pause(60);
+  assert.equal(A.v.handedOver, false);
+  X.leave(); A.room.close(); B.room.close();
+});
+
+await test('Übergabe: eine beendete Partie bleibt auf ihrem Gerät', async () => {
+  const { code, A, B } = await started();
+  A.match.own({ t: 'resign', c: 'w' });
+  await until(() => B.v.game!.s.result, 'Ende');
+  const X: Net = await connect(code);
+  await pause();
+  X.sendAll('takeover', makeTakeover(A.v.game!.key!, A.v.game!.id!, 'h'));
+  await pause(60);
+  assert.equal(A.v.handedOver, false);
+  X.leave(); A.room.close(); B.room.close();
+});
+
+// ---------- Gerätewechsel gewertet ----------
+const rtake = (key: string, game: string | null = null) => ({ match: MATCH, seat: 'w', nonce: makeNonce(), at: Date.now(), sig: 'ok:' + key, game });
+
+await test('Gerätewechsel gewertet: dasselbe `rtake` bekommt den Stand nur einmal', async () => {
+  const { code, A, B } = await rankedStarted();
+  const X: Net = await connect(code);
+  const recs: unknown[] = [];
+  X.onAny('rrec', (d) => recs.push(d));
+  await pause();
+  const m = rtake('anna-neu');
+  X.sendAll('rtake', m);
+  await until(() => recs.length, 'Stand');
+  await pause(60);
+  const once = recs.length;
+  X.sendAll('rtake', m);
+  await pause(60);
+  assert.equal(recs.length, once);
+  X.leave(); A.room.close(); B.room.close();
+});
+
+await test('Gerätewechsel gewertet: der Stand mit Partieschlüssel geht nur an den Anfragenden', async () => {
+  const { code, A, B } = await rankedStarted();
+  const X: Net = await connect(code);
+  const Y: Net = await connect(code);
+  const got: unknown[] = [], overheard: unknown[] = [];
+  X.onAny('rrec', (d) => got.push(d));
+  Y.onAny('rrec', (d) => overheard.push(d));
+  await pause();
+  X.sendAll('rtake', rtake('anna-neu'));
+  await until(() => got.length, 'Stand');
+  await pause(60);
+  assert.deepEqual(overheard, []);
+  X.leave(); Y.leave(); A.room.close(); B.room.close();
+});
+
+await test('Gerätewechsel gewertet: das Echo des eigenen Schlüssels löst das eigene Gerät nicht ab', async () => {
+  const { code, A, B } = await rankedStarted();
+  const X: Net = await connect(code);
+  await pause();
+  X.sendAll('rtake', rtake('anna-alt', A.v.game!.id!));
+  await pause(60);
+  assert.equal(A.v.handedOver, false);
+  X.leave(); A.room.close(); B.room.close();
+});
+
+await test('Gerätewechsel gewertet: ein Stand für den anderen Sitz wird nicht übernommen', async () => {
+  const { code, A, B } = await rankedStarted();
+  localStorage.removeItem(recKey(code, false));
+  let reopened = false;
+  // Gast-Seite, aber mit der Farbe des Gastgebers: der gelieferte Stand passt nicht zum Sitz
+  const N = await rankedSide(code, false, 'Anna', 'w', 'anna-neu', { resuming: true, reopen: () => { reopened = true; } });
+  await pause(300);
+  assert.equal(reopened, false);
+  assert.equal(N.v.ranked!.resuming, true);
+  N.room.close(); A.room.close(); B.room.close();
+});
+
+// ---------- Signierte Züge (die Signaturen sind nachgebaut: gültig ist genau "sig") ----------
+const signedLog: RankedLog = {
+  ...NO_LOG,
+  own: async () => 'sig', ownDraw: async () => 'sig',
+  foreign: async (_s, _a, sig) => sig === 'sig', foreignDraw: async (_s, sig) => sig === 'sig',
+  catchup: async (_s, actions, sigs) => { const i = actions.findIndex((_, n) => (sigs as string[] | undefined)?.[n] !== 'sig'); return i < 0 ? actions.length : i; },
+  sigs: (_from, actions) => actions.map(() => 'sig'),
+};
+const signed = { ...unranked, log: () => signedLog } as RankedPort;
+/** Partie mit Signaturprüfung nach 1. e4. */
+async function signedStarted() {
+  const { code, A, B } = await lobby(newCode(), signed);
+  A.room.hostStart('w');
+  await until(() => A.v.game && B.v.game, 'Partie begonnen');
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'signierter Zug kommt an');
+  return { code, A, B };
+}
+
+await test('Signierte Züge: ein Zug ohne gültige Signatur ändert die Stellung nicht', async () => {
+  const { A, B } = await signedStarted();
+  tamper('act', (m) => [withData(m, { sig: 'falsch' })]);
+  move(B, mv('e7e5'));
+  await pause(60);
+  assert.equal(A.v.game!.actions.length, 1);
+  A.room.close(); B.room.close();
+});
+
+await test('Signierte Züge: nachgeholt wird nur, was gültig signiert ist', async () => {
+  for (const valid of [true, false]) {
+    const { code, A, B } = await signedStarted();
+    const rec = snapshot(B);
+    B.room.close();
+    await until(() => A.v.peerGone, 'Gast weg');
+    writeJson(recKey(code, false), { ...rec, actions: [] });
+    if (!valid) tamper('catchup', (m) => [withData(m, { sigs: ['falsch'] })]);
+    const B2 = await side(code, false, 'Ben', L2, {}, signed);
+    await until(() => A.v.peerConnected && B2.v.peerConnected, 'wieder verbunden');
+    await pause(60);
+    assert.equal(B2.v.game!.actions.length, valid ? 1 : 0);
+    A.room.close(); B2.room.close();
+    tap = null;
+  }
+});
+
+await test('Signierte Züge: ein Remis-Angebot ohne gültige Signatur erscheint nicht', async () => {
+  const { A, B } = await signedStarted();
+  tamper('draw-offer', (m) => [withData(m, { sig: 'falsch' })]);
+  A.draw.offer();
+  await pause(60);
+  assert.equal(B.v.drawOffer, 'none');
+  A.room.close(); B.room.close();
+});
+
+await test('Signierte Züge: eine Remis-Zusage ohne gültige Signatur beendet nichts', async () => {
+  const { A, B } = await signedStarted();
+  A.draw.offer();
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  tamper('draw-reply', (m) => [withData(m, { sig: 'falsch' })]);
+  B.draw.reply(true);
+  await pause(60);
+  assert.equal(A.v.game!.s.result, null);
+  assert.equal(A.v.drawOffer, 'outgoing');
+  A.room.close(); B.room.close();
+});
+
+// ---------- Remis-Antwort und Stummschaltung ----------
+await test('Remis-Antwort: eine Zusage ohne eigenes Angebot beendet nichts', async () => {
+  const { A, B } = await played(['e2e4']);
+  B.room.send.drawReply({ match: B.v.game!.id, ply: 1, accept: true });
+  await pause(60);
+  assert.equal(A.v.game!.s.result, null);
+  assert.equal(B.v.game!.s.result, null);
+  A.room.close(); B.room.close();
+});
+
+await test('Stummschaltung: stumm kommt keine Reaktion an, danach wieder', async () => {
+  const { A, B } = await started();
+  const id = A.v.game!.id!;
+  A.room.send.emote(id, 'gg');
+  await until(() => B.reactions.length, 'Reaktion');
+  assert.deepEqual(B.reactions, [['w', 'gg']]);
+  B.v.emotesMuted = true;
+  A.room.send.emote(id, 'wp');
+  await pause(60);
+  assert.equal(B.reactions.length, 1);
+  B.v.emotesMuted = false;
+  A.room.send.emote(id, 'thanks');
+  await until(() => B.reactions.length === 2, 'wieder laut');
+  A.room.close(); B.room.close();
+});
+
+await test('Reaktionen: unbekannte Kürzel und fremde Partien werden verworfen', async () => {
+  const { A, B } = await started();
+  A.room.send.emote(A.v.game!.id!, 'beschimpfung');
+  A.room.send.emote(makeNonce(), 'gg');
+  await pause(60);
+  assert.deepEqual(B.reactions, []);
+  A.room.close(); B.room.close();
+});
+
+// ---------- Nachrichten gelten nur für die laufende Partie oder Wahl und ihren Stand ----------
+await test('Kartenwahl: ein Schritt zu einer anderen Wahl oder Schrittnummer zählt nicht', async () => {
+  const { A, B } = await lobby();
+  A.v.onlineFormat = 'draft';
+  A.room.hostStart('b'); // Gast ist Weiß und sperrt zuerst
+  await until(() => B.v.draftSession?.mode === 'online' && A.v.draftSession?.mode === 'online' && A.v.draftSession.guestNonce, 'Wahl begonnen');
+  const ds = B.v.draftSession!;
+  if (ds.mode !== 'online') throw new Error('kein Online-Draft');
+  const ban = { matchId: ds.matchId, step: 0, slot: 'evo', kind: 'p' };
+  B.room.send.draftBan({ ...ban, matchId: makeNonce() });
+  B.room.send.draftBan({ ...ban, step: 1 });
+  await pause(60);
+  assert.equal(A.v.draftSession!.state.step, 0);
+  A.room.close(); B.room.close();
+});
+
+await test('Laufende Partie: weder eine neue Partie noch eine neue Kartenwahl drängt sich darüber', async () => {
+  const hellos = record('hello');
+  const { code, A, B } = await started();
+  const { from } = hellos.find((m) => m.data.host === true);
+  const sent: string[] = [];
+  tap = (m) => { sent.push(m.type); };
+  A.room.hostStart('w');
+  deliver(code, { from, type: 'draft-start', data: { matchId: makeNonce(), hostColor: 'w', tc: 'none', name: 'Anna', nonce: makeNonce() } });
+  await pause(60);
+  assert.deepEqual(sent, []);
+  assert.equal(B.v.draftSession, null);
+  A.room.close(); B.room.close();
+});
+
+await test('Nachrichten mit fremder Partie-ID oder falschem Anschluss ändern nichts', async () => {
+  const hellos = record('hello');
+  const { code, A, B } = await started('free', '3+0');
+  const { from } = hellos.find((m) => m.data.host === true);
+  const { id } = B.v.game!;
+  const other = makeNonce();
+  const send = (type: string, data: object) => deliver(code, { from, type, data });
+  // Nachholen: fremde Partie oder ein Anfang, der nicht an den eigenen Stand anschließt
+  send('catchup', { match: other, from: 0, actions: [mv('e2e4')] });
+  send('catchup', { match: id, from: 1, actions: [mv('e2e4')] });
+  send('draw-offer', { match: other, ply: 0 });
+  await pause(60);
+  assert.equal(B.v.game!.actions.length, 0);
+  assert.equal(B.v.drawOffer, 'none');
+  // Ergebnis: B hat zugesagt, eine Bestätigung für diese Partie würde also gelten
+  A.draw.offer();
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  tap = (m) => (m.type === 'draw-reply' ? [] : undefined);
+  B.draw.reply(true);
+  send('end', { match: other, end: AGREED });
+  await pause(60);
+  assert.equal(B.v.game!.s.result, null);
+  // Flagge: die eigene Uhr ist abgelaufen, eine Meldung für diese Partie würde also gelten
+  const now = Date.now();
+  B.v.clock = { ...createClock('3+0', now - 200_000), running: true, active: 'w', lastTick: now - 200_000 };
+  send('flag', { match: other, c: 'w' });
+  await pause(60);
+  assert.equal(B.v.game!.s.result, null);
+  A.room.close(); B.room.close();
 });
 
 console.log(`\n${count} Raum-Szenarien bestanden`);
