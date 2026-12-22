@@ -43,12 +43,13 @@ await section('Übergabe-Link', async () => {
   await a.getByText('Partie auf anderem Gerät fortgesetzt').waitFor();
   const frozen = await boardText(a);
   await move(a, 'g1', 'f3'); // altes Gerät sendet nichts mehr
-  await a.waitForTimeout(300); // wie beim Zuschauer: auf „nichts passiert“ lässt sich nicht warten
   assert.equal(await boardText(a), frozen, 'altes Gerät darf nicht mehr ziehen');
   // Neues Gerät ist verbunden und am Zug (Weiß): Zug erscheint bei B
   await c.waitForFunction(() => !document.querySelector('.warn'));
-  await move(c, 'g1', 'f3');
-  await b.waitForFunction(() => document.querySelector('.board [aria-label^="f3"]')?.getAttribute('aria-label')?.includes(','));
+  await move(c, 'd2', 'd4');
+  await b.waitForFunction(() => document.querySelector('.board [aria-label^="d4"]')?.getAttribute('aria-label')?.includes(','));
+  // Hätte A noch gesendet, wäre g1-f3 vor diesem Zug bei B angekommen
+  assert.equal((await square(b, 'f3').getAttribute('aria-label'))!.includes(','), false, 'Zug des alten Geräts kommt nicht an');
   ok('Übergabe-Link: Tab C übernimmt den Sitz von Tab A, Zug kommt bei B an, A schweigt');
 
   // Manipulierter Link wird mit klarer Meldung abgewiesen

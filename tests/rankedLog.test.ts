@@ -44,7 +44,7 @@ const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
 const mv = (u: string): Action => ({ t: 'move', from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) });
 const [e2e4, e7e5, g1f3] = [mv('e2e4'), mv('e7e5'), mv('g1f3')];
 const after = (...as: Action[]): State => as.reduce((s, a) => play(s, a)!, newGame(LO, LO));
-const settle = () => new Promise((r) => setTimeout(r, 20));
+const settle = () => new Promise((r) => setImmediate(r)); // Einreichen läuft nur in Microtasks, die sind dann durch
 
 await test('eigener Zug: gültige Signatur, beim Server erst nach der Kartenmeldung', async () => {
   const f = fakeServer();

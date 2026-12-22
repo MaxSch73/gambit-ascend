@@ -1,6 +1,7 @@
 // TURN-Ausweg (#6): Client, Umschalten in net.ts und die Edge Function „turn“ mit nachgestellten Antworten.
 // node --no-warnings tests/turn.test.ts
 import assert from 'node:assert/strict';
+import { mock } from 'node:test';
 import { connect } from '../src/net.ts';
 import { fetchTurn, type IceServer } from '../src/lib/turn.ts';
 import { createHandler, type Deps } from '../supabase/functions/turn/handler.ts';
@@ -12,7 +13,9 @@ async function test(name: string, fn: () => void | Promise<void>) {
   console.log('ok', name);
 }
 console.error = () => {}; // die Function protokolliert die nachgestellten Fehler
-const tick = () => new Promise((r) => setTimeout(r, 10));
+// Fristen laufen auf einer gestellten Uhr: tick() lässt nur die offenen Promises durch, sleep() stellt sie vor.
+mock.timers.enable({ apis: ['setTimeout'] });
+const tick = () => new Promise((r) => setImmediate(r));
 const reply = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 
 const SERVERS: IceServer[] = [{ urls: ['turn:turn.cloudflare.com:3478?transport=udp'], username: 'u1', credential: 'c1' }];
@@ -59,7 +62,7 @@ function fakeTrystero() {
 const FAILED = { code: 'peer-connect-failed' };
 
 const TRYING = { code: 'relay-trying' };
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => { mock.timers.tick(ms); return tick(); };
 
 async function open(turn: () => Promise<IceServer[] | null>, relayWaitMs = 60_000) {
   const fake = fakeTrystero();

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { base, at, ok, section, known, watch, square, boardText, move } from '../smoke-lib.ts';
+import { base, at, ok, section, known, watch, square, move } from '../smoke-lib.ts';
 
 // Online in zwei Tabs: Gastgeber öffnet Raum, Gast tritt per Link bei, Weiß zieht, Schwarz sieht den Zug
 await section('Online-Partie und Zuschauer', async () => {
@@ -37,10 +37,13 @@ await section('Online-Partie und Zuschauer', async () => {
   await guest.getByText('1 schaut zu').waitFor({ timeout: 10_000 });
   await move(guest, 'e7', 'e5');
   await watcher.waitForFunction(() => document.querySelector('.board [aria-label^="e5"]')?.getAttribute('aria-label')?.includes(','), null, { timeout: 10_000 });
-  const before = await boardText(watcher);
   await move(watcher, 'g1', 'f3'); // Zuschauer kann nicht ziehen
-  await watcher.waitForTimeout(300); // Dass nichts passiert, hat keinen Zustand zum Warten; die Pause gibt einem fälschlichen Zug Zeit anzukommen
-  assert.equal(await boardText(watcher), before, 'Zuschauer darf nicht ziehen');
+  // Gegenprobe statt Pause: Der nächste echte Zug kommt danach an; wäre g1-f3 durchgegangen, stünde er schon da
+  await move(host, 'd2', 'd4');
+  for (const p of [guest, watcher]) {
+    await p.waitForFunction(() => document.querySelector('.board [aria-label^="d4"]')?.getAttribute('aria-label')?.includes(','), null, { timeout: 10_000 });
+    for (const [sq, occupied] of [['g1', true], ['f3', false]] as const) assert.equal((await square(p, sq).getAttribute('aria-label'))!.includes(','), occupied, 'Zuschauer darf nicht ziehen: ' + sq);
+  }
   ok('Zuschauer: sieht Züge, kann nicht ziehen, Spieler sehen die Zahl');
   await ctx.close();
 });
