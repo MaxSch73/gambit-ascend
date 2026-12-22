@@ -331,13 +331,14 @@ try {
     await p2.goto(base);
     await p2.getByRole('button', { name: 'Ich kenne das Spiel schon' }).click();
     await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
+    assert.equal(await p2.getByRole('radio', { name: /Wilma/ }).getAttribute('aria-checked'), 'true', 'Wilma ist nicht vorgewählt');
     await p2.reload();
     await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
     await ctx2.close();
   });
 
   await section('Einführung: Bildschirm nach der ersten Partie', async () => {
-    // Bildschirm nach der ersten Partie: erscheint nur einmal; „Kampagne, Kapitel 1“ startet Kapitel 1, die zweite Partie endet wie bisher
+    // Bildschirm nach der ersten Partie: erscheint nur einmal; „Nochmal“ vor „Kampagne, Kapitel 1“, die zweite Partie endet wie bisher
     const ctx3 = await fresh();
     const p3 = watch(await ctx3.newPage(), 'einführung-ende');
     const resign = async () => {
@@ -356,6 +357,10 @@ try {
     for (const name of ['Veteran', 'Seher', 'Monarch']) await result.getByText(name + ':', { exact: true }).waitFor();
     await result.getByRole('link', { name: 'Oder erst den Kartenkurs ansehen' }).waitFor();
     assert.equal(await result.getByRole('button', { name: /Neue Partie|Revanche/ }).count(), 0, 'Neben dem nächsten Schritt noch eine zweite Partie-Wahl');
+    assert.equal(await result.getByRole('button', { name: 'Partie analysieren' }).count(), 0, '„Analyse“ ohne genug Züge');
+    assert.equal(await result.locator('.elo-line span').count(), 0, 'Differenz trotz vorläufiger Wertung');
+    const next = await result.locator('button.result-main, button.result-second').allTextContents();
+    assert.match(next.join('|'), /^\s*Nochmal\s*Gegen Pip[^|]*\|\s*Kampagne, Kapitel 1/, 'Reihenfolge der nächsten Schritte');
     await result.getByRole('button', { name: 'Kampagne, Kapitel 1' }).click();
     await square(p3, 'e2').waitFor();
     assert.ok(await p3.evaluate(() => (JSON.parse(localStorage.getItem('s27:saved') ?? '{}').campaign) === 0), 'Kapitel 1 nicht gestartet');
@@ -458,6 +463,73 @@ try {
     await page.locator('.a-opp .icons').click();
     await page.getByRole('dialog').waitFor();
     ok('Partie bei 360 px: Brett randlos, Fähigkeiten-Leiste sichtbar, Gegnerkarten als Icon-Zeile');
+    await ctx.close();
+  });
+
+  // Ganze Partie nur mit der Tastatur: Pfeile bewegen auf dem Brett nur den Fokus, außerhalb blättern sie im Zugverlauf
+  await section('Partie per Tastatur', async () => {
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
+    const page = watch(await ctx.newPage(), 'keyboard');
+    await page.goto(base + '#local');
+    await page.locator('.page-actions .btn-primary').click(); // Spiegelpartie mit den gewürfelten, durch PIN_PAGE festen Karten
+    await square(page, 'e2').waitFor();
+    const history = page.locator('.hist-bar');
+    const onBoard = () => page.evaluate(() => !!document.activeElement?.matches('.board .sq'));
+    const tabToBoard = async (key: 'Tab' | 'Shift+Tab') => {
+      for (let i = 0; i < 30 && !(await onBoard()); i++) await page.keyboard.press(key);
+      assert.ok(await onBoard(), 'Brett per Tab nicht erreichbar');
+    };
+    // Vom fokussierten Feld mit den Pfeiltasten zum Zielfeld (Weiß unten)
+    const goTo = async (to: string) => {
+      const from = await page.evaluate(() => document.activeElement!.getAttribute('aria-label')!.slice(0, 2));
+      const dx = to.charCodeAt(0) - from.charCodeAt(0), dy = Number(to[1]) - Number(from[1]);
+      for (let i = 0; i < Math.abs(dy); i++) await page.keyboard.press(dy > 0 ? 'ArrowUp' : 'ArrowDown');
+      for (let i = 0; i < Math.abs(dx); i++) await page.keyboard.press(dx > 0 ? 'ArrowRight' : 'ArrowLeft');
+      assert.equal(await history.count(), 0, `Pfeiltasten auf dem Weg nach ${to} blättern im Zugverlauf`);
+      assert.match((await page.evaluate(() => document.activeElement!.getAttribute('aria-label'))) ?? '', new RegExp('^' + to), `Fokus nicht auf ${to}`);
+    };
+    const play = async (from: string, to: string) => {
+      await goTo(from);
+      await page.keyboard.press('Enter');
+      await goTo(to);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction((sq) => /^.., (?!Zug möglich)/.test(document.querySelector(`.board [aria-label^="${sq}"]`)?.getAttribute('aria-label') ?? ''), to);
+    };
+
+    await tabToBoard('Tab');
+    await play('e2', 'e4');
+    await play('e7', 'e5');
+    await play('f1', 'c4');
+    await play('b8', 'c6');
+    ok('Tastatur: vier Züge, der Zugverlauf bleibt stehen');
+
+    // Karteneinsatz: Bollwerk (die festgelegten Karten) auf den Turm h1, „Einsetzen“ und Figurenwahl nur per Tastatur
+    at('Karteneinsatz per Tastatur');
+    const use = page.getByRole('button', { name: /Bollwerk einsetzen/ });
+    const tabToUse = async () => {
+      for (let i = 0; i < 30 && !(await use.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+    };
+    await tabToUse(); // mehrere Türme: erst werden sie markiert
+    await tabToBoard('Shift+Tab');
+    await goTo('h1');
+    await page.keyboard.press('Enter');
+    await tabToUse(); // ohne Ziel: der zweite Druck spielt die Fähigkeit
+    await page.locator('.a-moves').getByText(/Bollwerk/).first().waitFor();
+    await tabToBoard('Shift+Tab');
+    await play('g8', 'f6');
+    await play('g1', 'f3');
+    assert.equal(await history.count(), 0, 'Zugverlauf steht nicht mehr am Ende');
+    ok('Tastatur: Karteneinsatz und weitere Züge');
+
+    // Außerhalb des Bretts blättern die Pfeile weiter durch den Verlauf
+    at('Verlauf außerhalb des Bretts');
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press('ArrowLeft');
+    await history.waitFor();
+    await page.keyboard.press('ArrowRight');
+    await history.waitFor({ state: 'detached' });
+    ok('Tastatur: außerhalb des Bretts blättern die Pfeile im Verlauf');
     await ctx.close();
   });
 

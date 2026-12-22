@@ -1,5 +1,6 @@
 <script lang="ts">
   import { botRatingText } from '../lib/botRating';
+  import { isProvisional } from '../core/glicko';
   import { signedDelta } from '../lib/ratingText';
   import Game, { type ClockView, type DrawControl, type EmoteControl } from '../Game.svelte';
   import { prefs } from '../lib/prefs.svelte';
@@ -12,7 +13,8 @@
   import { cardStats } from '../lib/analysis';
   import { app } from '../lib/session.svelte';
   import { botClient, sendEmote, offerDraw, replyDraw, restart, startCampaign, toMenu, onact, leaveReplay, matchView } from '../lib/play.svelte';
-  import { showFirstGameEnd } from '../lib/onboarding';
+  import { nextBot, showFirstGameEnd } from '../lib/onboarding';
+  import { MIN_ANALYSIS_PLIES } from '../lib/analysis';
   import { readGamesStarted } from '../lib/progress';
   import { loadoutCards } from '../lib/cards';
   import { forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
@@ -68,7 +70,8 @@
     const first = $derived.by(() => {
       const g = app.game;
       if (!g?.s.result || !g.me) return null;
-      return showFirstGameEnd({ gamesStarted: readGamesStarted(), bot: !!g.bot, campaign: g.campaign }) ? loadoutCards(g.s.loadout[g.me], prefs.lang) : null;
+      if (!g.bot?.id || !showFirstGameEnd({ gamesStarted: readGamesStarted(), bot: true, campaign: g.campaign })) return null;
+      return { cards: loadoutCards(g.s.loadout[g.me], prefs.lang), next: botById(nextBot(g.bot.id, g.s.result.winner === g.me)) };
     });
     const forfeitSecs = $derived.by<number | null>(() => {
       if (!app.game || !forfeitPending(matchView(app.game))) return null;
@@ -149,7 +152,7 @@
     <h2 id="result-h" tabindex="-1" {@attach focusResult}>{app.game.s.result.winner ? winsText(app.game.s.result.winner === 'w' ? app.gameNames.w : app.gameNames.b, prefs.lang) : tr.draw}</h2>
     <p>{formatResultReason(app.game.s.result, prefs.lang)}</p>
     {#if app.game.bot?.delta !== undefined}
-      <p class="elo-line tnum">{tr.botElo} <b>{botRatingText(app.botRating, tr.ratingProvisionalWord)}</b> <span class:up={app.game.bot.delta > 0} class:down={app.game.bot.delta < 0}>({signedDelta(app.game.bot.delta)})</span></p>
+      <p class="elo-line tnum">{tr.botElo} <b>{botRatingText(app.botRating, tr.ratingProvisionalWord)}</b>{#if !isProvisional(app.botRating)} <span class:up={app.game.bot.delta > 0} class:down={app.game.bot.delta < 0}>({signedDelta(app.game.bot.delta)})</span>{/if}</p>
     {/if}
     {#if app.ratingChange && app.ratingChange.match === app.ranked?.id && app.ranked?.gameId === app.game.id}
       <p class="elo-line tnum">{tr.rankedChange} <b>{app.ratingChange.rating}</b> <span class:up={app.ratingChange.delta > 0} class:down={app.ratingChange.delta < 0}>({signedDelta(app.ratingChange.delta)})</span></p>
@@ -173,9 +176,13 @@
       <!-- Platz für „Fortschritt sichern“ (Anmelden) und Erfolge: unter den Karten, vor dem nächsten Schritt -->
       <p class="first-lead">{tr.firstEndDone} {tr.firstEndCards}</p>
       <ul class="first-cards">
-        {#each first as c (c.slot)}<li><b>{c.name}:</b> {c.gist}</li>{/each}
+        {#each first.cards as c (c.slot)}<li><b>{c.name}:</b> {c.gist}</li>{/each}
       </ul>
-      <button type="button" id="first-next" class="btn-primary result-main" onclick={() => startCampaign(0)}><b>{tr.firstEndNext}</b></button>
+      <button type="button" class="btn-primary result-main" onclick={() => restart(false, first.next.id)}>
+        <b>{tr.firstEndAgain}</b>
+        <small>{tr.againRematchVs} {first.next.name} ({first.next.elo})</small>
+      </button>
+      <button type="button" id="first-next" class="btn-ghost result-second" onclick={() => startCampaign(0)}>{tr.firstEndNext}</button>
       <p class="first-alt"><a href="#puzzles/tutorial">{tr.firstEndCourse}</a></p>
     {:else if canRestart}
       <button type="button" class="btn-primary result-main" disabled={busy} onclick={() => restart(false)}>
@@ -190,7 +197,9 @@
       {#if canRestart && app.game.campaign === undefined && !first}
         <button type="button" class="btn-ghost" disabled={busy} onclick={() => restart(true)}>{tr.rematchSwap}</button>
       {/if}
-      <button type="button" class="btn-ghost" onclick={() => { app.hideResult = true; app.gameView?.review(); }}>{tr.reviewGame}</button>
+      {#if app.game.actions.length >= MIN_ANALYSIS_PLIES}
+        <button type="button" class="btn-ghost" onclick={() => { app.hideResult = true; app.gameView?.review(); }}>{tr.reviewGame}</button>
+      {/if}
       <button type="button" class="btn-ghost" onclick={toMenu}>{app.game.start ? tr.leaveRoom : tr.mainMenu}</button>
       <FeedbackLink variant="ghost" />
     </div>
@@ -246,6 +255,7 @@
   .first-lead { color: var(--ink) !important; margin-top: 12px !important; }
   .first-cards { list-style: none; margin: 8px auto 0; padding: 0; max-width: 46ch; text-align: left; display: grid; gap: 6px; font-size: var(--fs-14); }
   .first-cards b { color: var(--ink); }
+  .result-second { width: 100%; margin-top: 8px; }
   .first-alt { font-size: var(--fs-14); }
   .ach-new { margin: 10px 0 0; font-size: var(--fs-14); color: var(--ink-2); }
   .ach-new span { font: 700 var(--fs-12) var(--ui); color: var(--evo-hi); margin-right: 4px; }

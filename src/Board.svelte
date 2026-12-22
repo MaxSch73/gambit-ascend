@@ -382,6 +382,7 @@
     else if (e.key === 'End') dc = 7 - col(sq);
     else return;
     e.preventDefault();
+    e.stopPropagation(); // Pfeiltasten der Partie (Zugliste) nicht mitbewegen
     const nc = Math.max(0, Math.min(7, col(sq) + dc));
     const nr = Math.max(0, Math.min(7, row(sq) + dr));
     const next = sqOf(nc, nr);
