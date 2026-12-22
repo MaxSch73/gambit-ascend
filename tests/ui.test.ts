@@ -568,7 +568,14 @@ test('otherGist: jeder Kurzsatz einer Helden- oder Champion-Karte spricht über 
   for (const card of [...Object.values(HEROES), ...Object.values(CHAMPS)]) {
     assert.match(otherGist(card.gist.de, 'de'), /^Seine? /);
     assert.match(otherGist(card.gist.en, 'en'), /^Their /);
+    // „gegnerisch“ hieße aus Sicht des Betroffenen die Figuren und Züge des Einsetzenden
+    assert.doesNotMatch(otherGist(card.gist.de, 'de'), /gegner/i);
+    assert.doesNotMatch(otherGist(card.gist.en, 'en'), /enemy|opponent/i);
   }
+  assert.equal(otherGist(HEROES.b!.gist.de, 'de'), 'Sein Läufer versteinert eine deiner Figuren für 3 Züge.');
+  assert.equal(otherGist(HEROES.b!.gist.en, 'en'), 'Their bishop petrifies one of your pieces for 3 turns.');
+  assert.equal(otherGist(HEROES.r!.gist.de, 'de'), 'Sein Turm ist 2 deiner Züge lang unschlagbar.');
+  assert.equal(otherGist(HEROES.r!.gist.en, 'en'), 'Their rook cannot be captured for 2 of your turns.');
 });
 
 console.log(count + ' UI-Tests bestanden');
