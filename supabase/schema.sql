@@ -141,6 +141,8 @@ alter table public.matches add column if not exists setup_b jsonb;
 alter table public.matches add column if not exists seen_w timestamptz;
 alter table public.matches add column if not exists seen_b timestamptz;
 alter table public.matches add column if not exists equivocated text check (equivocated in ('w', 'b'));
+-- Grund des verbuchten Ergebnisses (Werte wie das Urteil in src/core/ranked.ts)
+alter table public.matches add column if not exists reason text;
 -- Konto löschen (#22): Partien bleiben, der gelöschte Spieler wird null (anonym). Für Bestand: Spalten freigeben, Fremdschlüssel ersetzen.
 alter table public.matches alter column white drop not null;
 alter table public.matches alter column black drop not null;
@@ -169,6 +171,8 @@ create table if not exists public.match_records (
   at timestamptz not null default now(),
   primary key (match_id, ply, kind, by)
 );
+-- Seit wann die Gegenseite den Eintrag haben konnte (selbst eingereicht oder in einer Antwort bekommen)
+alter table public.match_records add column if not exists got_at timestamptz;
 alter table public.match_records enable row level security;
 drop policy if exists "eigene zuege" on public.match_records;
 create policy "eigene zuege" on public.match_records for select
@@ -649,5 +653,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select '87fa3e9b9489'::text $$;
+language sql immutable set search_path = '' as $$ select '0dcc875b3d84'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;

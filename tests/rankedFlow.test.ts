@@ -1,7 +1,7 @@
 // Ablauf der Edge Function (speichern, abrechnen) mit beiden Datenbank-Adaptern: node --no-warnings tests/rankedFlow.test.ts
 import assert from 'node:assert/strict';
 import type { Action, Color } from '../src/core/chess.ts';
-import { ABORT_MS, newKeyPair, recordText, signText, type RankedRecord } from '../src/core/ranked.ts';
+import { ABORT_MS, DELIVERY_BUFFER_MS, GRACE_MS, judge, newKeyPair, recordText, signText, type RankedRecord } from '../src/core/ranked.ts';
 import { settle, store, submit, sweep, type MatchRow, type RankedDb } from '../src/core/rankedFlow.ts';
 import { memoryDb } from './rankedMemory.ts';
 
@@ -35,12 +35,16 @@ const mate = await Promise.all(MATE.map((u, i) => signed(i, u)));
 await test('Züge einreichen: Lebenszeichen, speichern, werten', async () => {
   const { db, data } = memoryDb({ matches: [match()], profiles: profiles() });
   data.now = T0 + 1000;
-  assert.deepEqual(await submit(db, 'u1', 'm1', mate.slice(0, 2), T0 + 1000), { status: 'active', ply: 2 });
+  const first = await submit(db, 'u1', 'm1', mate.slice(0, 2), T0 + 1000);
+  assert.deepEqual([first!.status, first!.ply], ['active', 2]);
   assert.equal(data.matches[0].seen_w, new Date(T0 + 1000).toISOString());
-  assert.deepEqual(await submit(db, 'u2', 'm1', mate, T0 + 2000), { status: 'done' });
+  const last = await submit(db, 'u2', 'm1', mate, T0 + 2000);
+  assert.deepEqual([last!.status, last!.result, last!.reason], ['done', 'b', 'mate']);
   assert.equal(data.matches[0].result, 'b');
   assert.ok(data.profiles[1].rating > 1200 && data.profiles[0].rating < 1200);
-  assert.deepEqual(await submit(db, 'u1', 'm1', [], T0 + 3000), { status: 'done' });
+  const late = await submit(db, 'u1', 'm1', [], T0 + 3000);
+  assert.deepEqual([late!.status, late!.result, late!.reason, late!.ply], ['done', 'b', 'mate', 4]);
+  assert.deepEqual(late!.records.map((r) => [r.ply, r.by]), [[1, 'b'], [3, 'b']], 'auch nach dem Ende kommen die Züge der Gegenseite');
 });
 
 await test('fremde oder unbekannte Partie', async () => {
@@ -71,7 +75,7 @@ await test('Wertung wird neu gerechnet, wenn sich die Profile dazwischen ändern
     return ps;
   } };
   await store(db, match(), mate);
-  assert.deepEqual(await settle(flaky, match(), T0 + 2000), { status: 'done' });
+  assert.deepEqual(await settle(flaky, match(), T0 + 2000), { status: 'done', result: 'b', reason: 'mate' });
   assert.equal(reads, 2);
 });
 
@@ -83,7 +87,7 @@ await test('Fehler eines Adapters: der Ablauf wirft, die Partie bleibt laufend',
     await assert.rejects(submit(failing, 'u1', 'm1', records, now), new RegExp('db ' + broken));
     assert.equal(data.matches[0].status, 'active', broken);
   };
-  for (const broken of ['match', 'setSeen', 'records', 'addRecords', 'profiles', 'applyResult'] as const) await run(broken, mate, T0 + 2000);
+  for (const broken of ['match', 'setSeen', 'records', 'addRecords', 'profiles', 'applyResult', 'markReceived'] as const) await run(broken, broken === 'markReceived' ? mate.slice(0, 2) : mate, T0 + 2000);
   await run('abandon', [], late);
   await run('setEquivocated', [mate[0], await signed(0, 'e2e4')], T0);
 });
@@ -126,6 +130,8 @@ await test('Supabase: jeder Fehler wirft, auch beim Schreiben', async () => {
     setSeen: () => db.setSeen('m1', 'w', new Date(T0).toISOString()),
     setEquivocated: () => db.setEquivocated('m1', 'w'),
     abandon: () => db.abandon('m1', new Date(T0).toISOString()),
+    markReceived: () => db.markReceived('m1', 'w', [0], new Date(T0).toISOString()),
+    setReason: () => db.setReason('m1', 'b', 'mate'),
     applyResult: () => db.applyResult({ p_match: 'm1', p_res: 'd', p_rating_w: 1, p_rd_w: 1, p_vol_w: 1, p_games_w: 1, p_rating_b: 1, p_rd_b: 1, p_vol_b: 1, p_games_b: 1 }),
   };
   for (const [name, call] of Object.entries(calls)) await assert.rejects(call(), /weg/, name);
@@ -140,6 +146,120 @@ await test('Anmeldung: ungültiges Token ist kein Konto, eine Störung wirft', a
   assert.equal(await userId(client({ auth: { data: { user: { id: 'u1' } } } }), 'x'), 'u1');
   for (const status of [400, 401, 403, 404]) assert.equal(await userId(client({ auth: { error: { status, message: 'weg' } } }), 'x'), null);
   for (const status of [0, 429, 500, undefined]) await assert.rejects(userId(client({ auth: { error: { status, message: 'weg' } } }), 'x'), /weg/);
+});
+
+// ---------- Annahme ----------
+const stored = (data: ReturnType<typeof memoryDb>['data']) => data.records.map((r) => `${r.ply}${r.by}${r.kind}`);
+/** 3+0, ohne Karten; Weiß ist u1. */
+const blitz = () => memoryDb({ matches: [match({ tc: '3+0' })], profiles: profiles() });
+const LIMIT = 180_000;
+
+await test('gespeichert wird nur, was zum Stand passt: höhere Halbzüge und die falsche Seite verfallen', async () => {
+  const { db, data } = blitz();
+  const wrongSide = { ply: 1, kind: 'act' as const, by: 'w' as const, action: mv('e7e5') };
+  await submit(db, 'u2', 'm1', [await signed(1999, 'a7a6'), { ...wrongSide, sig: await signText(keys.w.priv, recordText('m1', wrongSide)) }, mate[0]], T0);
+  assert.deepEqual(stored(data), ['0wact']);
+  const reply = await submit(db, 'u1', 'm1', [mate[2]], T0);
+  assert.deepEqual(stored(data), ['0wact'], 'Lücke vor Halbzug 2');
+  assert.equal(reply!.ply, 1);
+});
+
+await test('eine Einreichung zählt fortlaufend, auch unsortiert', async () => {
+  const { db, data } = memoryDb({ matches: [match()], profiles: profiles() });
+  await store(db, match(), [mate[2], mate[0], mate[1]]);
+  assert.deepEqual(stored(data), ['0wact', '1bact', '2wact']);
+});
+
+await test('ein illegaler Zug am richtigen Halbzug wird gespeichert und verliert', async () => {
+  const { db, data } = memoryDb({ matches: [match()], profiles: profiles() });
+  await submit(db, 'u2', 'm1', [mate[0], await signed(1, 'e7e4'), await signed(2, 'e2e4')], T0);
+  assert.deepEqual(stored(data), ['0wact', '1bact']);
+  assert.equal(data.matches[0].result, 'w');
+  assert.equal(data.matches[0].reason, 'illegal');
+});
+
+await test('Remis-Zustimmung nur bis zum aktuellen Halbzug, Aufgabe nur für die eigene Seite', async () => {
+  const { db, data } = blitz();
+  const draw = async (ply: number) => {
+    const r = { ply, kind: 'draw' as const, by: 'b' as const };
+    return { ...r, sig: await signText(keys.b.priv, recordText('m1', r)) };
+  };
+  const foreignResign = { ply: 0, kind: 'act' as const, by: 'b' as const, action: { t: 'resign' as const, c: 'w' as const } };
+  await store(db, match(), [mate[0], await draw(1), await draw(2), { ...foreignResign, sig: await signText(keys.b.priv, recordText('m1', foreignResign)) }]);
+  assert.deepEqual(stored(data).sort(), ['0wact', '1bdraw']);
+});
+
+await test('gleichzeitige Einreichungen: jeder Zug einmal, lückenlos, mit erstem Empfangszeitpunkt', async () => {
+  const { db, data } = memoryDb({ matches: [match()], profiles: profiles() });
+  data.now = T0 + 1000;
+  await Promise.all([
+    submit(db, 'u1', 'm1', mate.slice(0, 3), T0 + 1000),
+    submit(db, 'u2', 'm1', mate.slice(0, 3), T0 + 1000, 0),
+  ]);
+  assert.deepEqual(stored(data).sort(), ['0wact', '1bact', '2wact']);
+  assert.ok(data.records.every((r) => r.got_at === new Date(T0 + 1000).toISOString()), 'beide Seiten haben alles');
+});
+
+// ---------- Zustellung und Uhr ----------
+await test('nur an den Server geschickter Zug: die Gegenseite bekommt ihn, ihre Uhr läuft erst ab dann', async () => {
+  const { db, data } = blitz();
+  data.now = T0;
+  await submit(db, 'u1', 'm1', [mate[0]], T0);
+  await submit(db, 'u2', 'm1', [mate[0], mate[1]], T0);
+  const later = T0 + LIMIT + GRACE_MS + 1000;
+  data.now = later;
+  const reply = await submit(db, 'u1', 'm1', [], later, 1);
+  assert.equal(reply!.status, 'active', 'kein Zeitsieg');
+  assert.equal(reply!.ply, 2);
+  assert.deepEqual(reply!.records, [mate[1]], 'mit Signatur');
+  assert.equal(data.records[1].got_at, new Date(later).toISOString());
+});
+
+await test('Empfang zählt nur einmal; wer den Zug hat und schweigt, verliert', async () => {
+  const { db, data } = blitz();
+  data.now = T0;
+  await submit(db, 'u2', 'm1', [mate[0], mate[1]], T0);
+  await submit(db, 'u1', 'm1', [], T0 + 10_000, 1);
+  const got = data.records[1].got_at;
+  await submit(db, 'u1', 'm1', [], T0 + 30_000, 1);
+  await submit(db, 'u1', 'm1', [mate[1]], T0 + 40_000, 1);
+  assert.equal(data.records[1].got_at, got);
+  const end = await submit(db, 'u1', 'm1', [], T0 + 10_000 + LIMIT + GRACE_MS + 1, 2);
+  assert.deepEqual([end!.status, end!.result, end!.reason], ['done', 'b', 'timeout']);
+});
+
+await test('nimmt die Gegenseite nichts an, läuft ihre Uhr spätestens nach dem Zustellpuffer', async () => {
+  const { db, data } = blitz();
+  data.now = T0;
+  await submit(db, 'u2', 'm1', [mate[0], mate[1]], T0);
+  // Lebenszeichen ohne Abruf der Züge
+  const before = await submit(db, 'u1', 'm1', [], T0 + DELIVERY_BUFFER_MS + LIMIT, 99);
+  assert.equal(before!.status, 'active');
+  const after = await submit(db, 'u1', 'm1', [], T0 + DELIVERY_BUFFER_MS + LIMIT + GRACE_MS + 1, 99);
+  assert.deepEqual([after!.status, after!.result], ['done', 'b']);
+});
+
+await test('der Zustellpuffer gilt je Seite für die ganze Partie', () => {
+  const lo = { w: NONE, b: NONE };
+  // Weiß bekommt jeden Zug von Schwarz erst 40 s später und zieht dann sofort
+  const acts = [
+    { ply: 0, by: 'w' as const, action: mv('g1f3'), at: 0, gotAt: 0 },
+    { ply: 1, by: 'b' as const, action: mv('g8f6'), at: 0, gotAt: 40_000 },
+    { ply: 2, by: 'w' as const, action: mv('f3g1'), at: 40_000, gotAt: 40_000 },
+    { ply: 3, by: 'b' as const, action: mv('f6g8'), at: 40_000, gotAt: 80_000 },
+  ];
+  // Vom zweiten Verzug sind nur noch 20 s gedeckt, die übrigen 20 s gehen von der Uhr ab
+  const verdict = (now: number) => judge({ lo, acts, draws: [], equivocated: null, tc: '3+0', startedAt: 0, now, seen: { w: now, b: now } });
+  assert.equal(verdict(80_000 - 20_000 + LIMIT + GRACE_MS).result, null);
+  assert.equal(verdict(80_000 - 20_000 + LIMIT + GRACE_MS + 1).result, 'b');
+});
+
+await test('Supabase: Züge werden seitenweise gelesen, bis alle da sind', async () => {
+  const all = Array.from({ length: 1203 }, (_, i) => ({ ply: i }));
+  const ranges: [number, number][] = [];
+  const q = { from: () => q, select: () => q, eq: () => q, order: () => q, range: (a: number, b: number) => { ranges.push([a, b]); return Promise.resolve({ data: all.slice(a, b + 1), error: null }); } };
+  assert.equal((await supabaseDb(q).records('m1')).length, 1203);
+  assert.ok(ranges.every(([a, b]) => b - a < 1000));
 });
 
 console.log(`\n${count} Ablauf-Prüfungen bestanden`);

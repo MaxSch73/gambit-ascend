@@ -1,15 +1,17 @@
 // Zugprotokoll der gewerteten Partie: signierte Züge und Remis-Zustimmungen beider Seiten, die beim Server eingereicht
 // werden (src/core/ranked.ts, Edge Function „ranked“). Jeder eigene Zug wird signiert und mit Signatur an den Gegner
-// geschickt; Züge des Gegners gelten nur mit gültiger Signatur. Beide reichen alles ein, der Server spielt nach und wertet.
+// geschickt; Züge des Gegners gelten nur mit gültiger Signatur. Beide reichen alles ein, der Server spielt nach und wertet;
+// was diesem Gerät fehlt, kommt mit seiner Antwort zurück.
 // Ohne Svelte und ohne Supabase: der Server kommt als Adapter herein (echter in ranked.svelte.ts, Fake in
 // tests/rankedLog.test.ts). Ungewertete Partien bekommen NO_LOG, das nichts signiert und alles annimmt.
 import { newGame, other, play, type Action, type Color, type Loadout, type State } from '../core/chess.ts';
 import { actionKey, recordText, signText, verifyRecord, type RankedRecord, type SeatKeys } from '../core/ranked.ts';
+import type { Reply } from '../core/rankedFlow.ts';
 import type { MatchRecord } from './protocol.ts';
 
 export interface RankedServer {
-  /** Einträge einreichen; liefert den Status der Partie beim Server ('active' = läuft noch). */
-  submit(match: string, recs: RankedRecord[]): Promise<string>;
+  /** Einträge einreichen und Fehlendes abholen; `have`: so weit ist das eigene Brett. */
+  submit(match: string, recs: RankedRecord[], have: number): Promise<Reply>;
   /** Öffentliche Schlüssel beider Seiten samt Gerätewechseln. */
   keys(match: string): Promise<Record<Color, SeatKeys>>;
   /** Vom Server schon gespeicherte Züge in Reihenfolge. */
@@ -40,6 +42,8 @@ export interface RankedLog {
   /** Karten beider Seiten melden; eingereicht wird erst danach (report_setup nimmt sie nur bis Halbzug 2). */
   setup(lo: Record<Color, Loadout>): void;
   flush(): Promise<void>;
+  /** Takt (etwa sekündlich): einreichen und abholen, wenn es wieder Zeit ist. */
+  beat(): void;
   /** Schlüssel beider Seiten (Cache; `fresh`: neu laden, der Gegner kann das Gerät gewechselt haben). */
   seatKeys(fresh?: boolean): Promise<Record<Color, SeatKeys> | null>;
 }
@@ -47,15 +51,27 @@ export interface RankedLog {
 const byOf = (s: State, a: Action): Color => (a.t === 'resign' ? a.c : s.turn);
 const sigOf = (x: unknown) => (typeof x === 'string' ? x : '');
 
+/** Abstand der Abrufe: normal, und wenn auf den Server gewartet wird (Gegner weg, Züge kommen nur darüber, Uhr abgelaufen). */
+const BEAT_MS = 20_000;
+const URGENT_BEAT_MS = 3000;
+
 export function createRankedLog(o: {
   match: string; color: Color; priv: JsonWebKey; server: RankedServer;
   saved?: Partial<LogState>; onChange?: (st: LogState) => void;
+  /** Halbzug des eigenen Bretts. */
+  have?: () => number;
+  urgent?: () => boolean;
+  /** Antwort mit nachgelieferten Einträgen oder einem Ende; noch bevor die Partie als entschieden gilt. */
+  deliver?: (reply: Reply) => Promise<void> | void;
 }): RankedLog {
   const { match, color, server } = o;
   const st: LogState = { recs: o.saved?.recs ?? [], sent: o.saved?.sent ?? 0, done: o.saved?.done ?? false, keys: o.saved?.keys };
   let setupSent: Promise<void> = Promise.resolve();
   let flushing = false;
   let freshAt = -Infinity;
+  let serverPly = Infinity; // Stand beim Server: was ab hier liegt, hat er noch nicht angenommen
+  let submitAt = -Infinity;
+  let viaServer = false; // Züge des Gegners kamen zuletzt nur über den Server
   const changed = () => o.onChange?.({ ...st, recs: [...st.recs] });
 
   function add(recs: RankedRecord[]) {
@@ -97,13 +113,23 @@ export function createRankedLog(o: {
 
   async function flush(): Promise<void> {
     if (st.done || flushing) return;
-    const batch = st.recs.slice(st.sent, st.sent + 60);
+    // Noch nie Eingereichtes und alles ab dem Stand des Servers, in Zugreihenfolge
+    const batch = st.recs.map((_, i) => i).filter((i) => i >= st.sent || st.recs[i].ply >= serverPly)
+      .sort((a, b) => st.recs[a].ply - st.recs[b].ply).slice(0, 60);
     flushing = true;
+    submitAt = server.now();
+    let done = false;
     try {
       await setupSent;
-      const status = await server.submit(match, batch);
-      st.sent += batch.length;
-      st.done = status !== 'active';
+      const reply = await server.submit(match, batch.map((i) => st.recs[i]), o.have?.() ?? 0);
+      const included = new Set(batch);
+      while (st.sent < st.recs.length && included.has(st.sent)) st.sent++;
+      serverPly = reply.ply;
+      done = reply.status !== 'active';
+      const news = reply.records.filter((r) => r.kind === 'act' && !st.recs.some((x) => x.kind === 'act' && x.ply === r.ply && x.by === r.by));
+      if (news.length) viaServer = true;
+      if (news.length || done) await o.deliver?.(reply);
+      st.done = done;
       changed();
     } catch {
       return; // nächster Versuch beim nächsten Eintrag oder Lebenszeichen, nicht sofort (sonst Dauerschleife ohne Netz)
@@ -119,6 +145,7 @@ export function createRankedLog(o: {
     async foreign(s, a, sig) {
       const rec: RankedRecord = { ply: s.ply, kind: 'act', by: byOf(s, a), action: a, sig: sigOf(sig) };
       if (!(await check(rec))) return false;
+      viaServer = false; // kam direkt vom Gegner
       add([rec]);
       return true;
     },
@@ -158,6 +185,7 @@ export function createRankedLog(o: {
     },
     setup(lo) { setupSent = server.reportSetup(match, lo).catch(() => {}); },
     flush,
+    beat() { if (server.now() - submitAt >= (viaServer || o.urgent?.() ? URGENT_BEAT_MS : BEAT_MS)) void flush(); },
     seatKeys,
   };
 }
@@ -169,5 +197,5 @@ export const NO_LOG: RankedLog = {
   catchup: async (_s, actions) => actions.length,
   sigs: (_f, actions) => actions.map(() => ''),
   trusted: async () => false,
-  setup() {}, flush: async () => {}, seatKeys: async () => null,
+  setup() {}, flush: async () => {}, beat() {}, seatKeys: async () => null,
 };

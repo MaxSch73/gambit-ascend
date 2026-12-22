@@ -3,7 +3,7 @@ import type { MatchRow, ProfileRow, RankedDb, RecordRow } from '../src/core/rank
 
 export function memoryDb(seed: { matches: MatchRow[]; profiles?: ProfileRow[] }) {
   const data = {
-    matches: structuredClone(seed.matches) as (MatchRow & { result?: string; finished_at?: string })[],
+    matches: structuredClone(seed.matches) as (MatchRow & { finished_at?: string })[],
     profiles: structuredClone(seed.profiles ?? []) as ProfileRow[],
     records: [] as (RecordRow & { match: string })[],
     /** Ankunftszeit neuer Einträge (in der echten Datenbank `default now()`). */
@@ -13,12 +13,19 @@ export function memoryDb(seed: { matches: MatchRow[]; profiles?: ProfileRow[] })
   const db: RankedDb = {
     async match(id) { return structuredClone(find(id) ?? null); },
     async activeMatches() { return structuredClone(data.matches.filter((m) => m.status === 'active')); },
-    async records(match) { return structuredClone(data.records.filter((r) => r.match === match)); },
+    async records(match) { return structuredClone(data.records.filter((r) => r.match === match).map(({ match: _, ...r }) => r)); },
     async addRecords(match, records) {
       for (const r of records) {
         if (data.records.some((x) => x.match === match && x.ply === r.ply && x.kind === r.kind && x.by === r.by)) continue;
-        data.records.push({ match, ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? null, at: new Date(data.now).toISOString() });
+        data.records.push({ match, ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? null, sig: r.sig, at: new Date(data.now).toISOString(), got_at: null });
       }
+    },
+    async markReceived(match, by, plies, at) {
+      for (const r of data.records) if (r.match === match && r.kind === 'act' && r.by === by && plies.includes(r.ply)) r.got_at ??= at;
+    },
+    async setReason(match, result, reason) {
+      const m = find(match)!;
+      if (m.result === result) m.reason ??= reason;
     },
     async profiles(ids) { return structuredClone(data.profiles.filter((p) => ids.includes(p.id))); },
     async setSeen(match, side, at) { find(match)![`seen_${side}`] = at; },
@@ -30,6 +37,7 @@ export function memoryDb(seed: { matches: MatchRow[]; profiles?: ProfileRow[] })
     async applyResult(r) {
       const m = find(r.p_match)!;
       const w = data.profiles.find((p) => p.id === m.white)!, b = data.profiles.find((p) => p.id === m.black)!;
+      if (m.status !== 'active') return true;
       if (w.games !== r.p_games_w || b.games !== r.p_games_b) return false;
       Object.assign(w, { rating: r.p_rating_w, rd: r.p_rd_w, vol: r.p_vol_w, games: w.games + 1 });
       Object.assign(b, { rating: r.p_rating_b, rd: r.p_rd_b, vol: r.p_vol_b, games: b.games + 1 });

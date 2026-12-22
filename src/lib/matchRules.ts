@@ -25,10 +25,10 @@ export interface MatchView {
 
 /**
  * Läuft die Frist, nach der die Partie durch den Abgang des Gegners gewonnen ist?
- * Gewertet und selbst am Zug: kein Sieg durch Warten, sondern weiterziehen; dann läuft beim Server die Uhr des Gegners.
+ * Gewertet: nie; über Abwesenheit entscheidet allein der Server.
  */
 export function forfeitPending(m: MatchView): boolean {
-  return m.online && !m.over && m.peerGone && m.disconnectedAt !== null && !(m.ranked && m.myTurn);
+  return m.online && !m.over && m.peerGone && m.disconnectedAt !== null && !m.ranked;
 }
 
 /** Übergabe-Link nur ohne Konto (nicht gewertet), einmal, und solange die Partie läuft. */

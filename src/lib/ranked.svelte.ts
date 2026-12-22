@@ -2,10 +2,11 @@
 import { account, joinQueue, leaderboard, leaveQueue, leaveQueueOnExit, loadMatch, matchActs, matchKeys, matchResult, pollQueue, registerKey, reportSetup, runningMatch, submitRanked, switchKey } from './account.svelte';
 import { keyForPly, newKeyPair, ratingChange, signText, verifyText } from '../core/ranked';
 import { createRankedLog, NO_LOG, type RankedLog, type RankedServer } from './rankedLog';
+import type { Reply } from '../core/rankedFlow';
 import type { Color } from '../core/chess';
 import { isToken, makeNonce } from './protocol';
 import type { GameFormat } from './modes';
-import type { TimeControlId } from './clock';
+import { clockRemaining, type TimeControlId } from './clock';
 import { writeSession } from './storage';
 import { app } from './session.svelte';
 import { openRoom, hostStart } from './online.svelte';
@@ -20,6 +21,13 @@ const server: RankedServer = {
 };
 let inst: { id: string; pub: string; log: RankedLog } | null = null;
 
+/** Nachgeliefertes spielt der Raum ein (online.svelte.ts meldet sich hier an). */
+let receive: (match: string, reply: Reply) => Promise<void> | undefined = () => undefined;
+export const onServerReply = (fn: typeof receive) => { receive = fn; };
+/** Wartet dieses Gerät auf den Server: Gegner nicht direkt verbunden oder eine Uhr abgelaufen. */
+const awaitingServer = () => !!app.game && !app.game.s.result
+  && (!app.peerConnected || (!!app.clock?.running && clockRemaining(app.clock, app.clock.active, Date.now()) <= 0));
+
 /** Zugprotokoll der gewerteten Partie dieses Geräts (auch ohne laufendes Brett, etwa beim Gerätewechsel), sonst null.
  *  Entsteht aus app.ranked (auch nach Neuladen) und spiegelt seinen Stand dorthin zurück. */
 export function rankedLog(): RankedLog | null {
@@ -31,6 +39,9 @@ export function rankedLog(): RankedLog | null {
       id, pub,
       log: createRankedLog({
         match: id, color: r.color, priv: r.key.priv, server, saved: r,
+        have: () => (app.game && app.game.id === app.ranked?.gameId ? app.game.s.ply : 0),
+        urgent: awaitingServer,
+        deliver: (reply) => receive(id, reply),
         // Nur die aktuelle Instanz schreibt: nach einem Gerätewechsel (gleiche Partie, neuer Schlüssel) nicht mehr die alte
         onChange: (st) => { if (app.ranked?.id === id && app.ranked.key?.pub === pub) app.ranked = { ...app.ranked, ...st }; },
       }),
@@ -157,10 +168,10 @@ export function initRankedEffects() {
     rankedLog()?.setup(g.s.loadout);
   });
 
-  // Lebenszeichen alle 20 s, auch nach Partieende, bis der Server entschieden hat (Zeit, Abwesenheit)
+  // Lebenszeichen und Abruf, auch nach Partieende, bis der Server entschieden hat; der Abstand steht in rankedLog.ts
   $effect(() => {
     if (!app.rankedLive) return;
-    const iv = setInterval(() => void rankedLog()?.flush(), 20_000);
+    const iv = setInterval(() => rankedLog()?.beat(), 1000);
     return () => clearInterval(iv);
   });
 

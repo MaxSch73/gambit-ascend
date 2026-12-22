@@ -12,7 +12,7 @@ import { isFirstGame } from './onboarding.ts';
 import { ABANDON_TIMEOUT_MS, clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, timeoutResult, type TimeControlId, type TimedAction } from './clock.ts';
 import { forfeitPending, type MatchView } from './matchRules.ts';
 import { isGameFormat, pairNames, seatColor, type GameFormat } from './modes.ts';
-import { cleanName, endedByMove, mergeResults, withoutUnmoved, type MatchStart } from './protocol.ts';
+import { cleanName, endedByMove, mergeResults, serverResult, withoutUnmoved, type MatchStart } from './protocol.ts';
 import { dayNumber } from './puzzles.ts';
 import { encodeReplay, readReplay, rulesProblem, type ReplayData, type ReplayProblem } from './replay.ts';
 import type { App } from './session.svelte.ts';
@@ -293,6 +293,9 @@ export function createMatch(o: MatchOpts) {
     return true;
   }
 
+  /** Gewertet stellt nur der Server Zeit und Abwesenheit fest: die eigene Uhr beendet nichts. */
+  const clockGrace = (g: Game, ms: number) => (o.ranked.rankedOn(g) ? Infinity : ms);
+
   /** Eigener Zug (auch des Bots und lokal beider Seiten). Online: gewertet erst signieren, dann senden. */
   function own(a: Action, now = Date.now()) {
     const g = v.game;
@@ -302,7 +305,7 @@ export function createMatch(o: MatchOpts) {
     if (!n) return;
     if (a.t === 'resign') o.cancelBot();
     const ply = g.s.ply;
-    const r = timedAction(g.s, n, a, v.clock, now);
+    const r = timedAction(g.s, n, a, v.clock, now, undefined, clockGrace(g, 0));
     if (!settle(g, a, r, now) || !g.id) return;
     // Ohne bestätigten Gegner bleibt der Zug lokal; nach dem Wiederverbinden holt `catchup` ihn nach.
     const payload = r.ms !== undefined ? { ply, a, ms: r.ms } : { ply, a };
@@ -313,20 +316,21 @@ export function createMatch(o: MatchOpts) {
   function remote(a: Action, next: State, ms?: number, now = Date.now()) {
     const g = v.game;
     if (!g || g.s.result) return;
-    settle(g, a, timedAction(g.s, next, a, v.clock, now, ms, P2P_CLOCK_TOLERANCE_MS), now);
+    settle(g, a, timedAction(g.s, next, a, v.clock, now, ms, clockGrace(g, P2P_CLOCK_TOLERANCE_MS)), now);
   }
 
   /** Nachgeholte Züge (schon geprüft): jeder zählt wie ein Zug des Gegners, auch für die Uhr. */
   function catchup(actions: Action[], now = Date.now()) {
     const over = v.game?.s.result;
     if (over) {
+      if (v.game?.decided !== undefined) return; // der Server hat entschieden
       if (!endedByMove(over)) overrule(actions, now);
       return;
     }
     for (const a of actions) {
       const g = v.game;
       const n = g && !g.s.result ? play(g.s, a) : null;
-      if (!g || !n || !settle(g, a, timedAction(g.s, n, a, v.clock, now, undefined, P2P_CLOCK_TOLERANCE_MS), now)) return;
+      if (!g || !n || !settle(g, a, timedAction(g.s, n, a, v.clock, now, undefined, clockGrace(g, P2P_CLOCK_TOLERANCE_MS)), now)) return;
     }
   }
 
@@ -363,7 +367,8 @@ export function createMatch(o: MatchOpts) {
   /** Ergebnis des Gegners nach dem Wiederverbinden (schon geprüft), nach den nachgeholten Zügen. */
   function peerEnd(theirs: GameResult, awayMs: number, now = Date.now()) {
     const g = v.game;
-    if (!g) return;
+    // Ein Ende ohne Zug stellt gewertet nur der Server fest
+    if (!g || g.decided !== undefined || (o.ranked.rankedOn(g) && !endedByMove(theirs))) return;
     beat(now); // die Meldung kann vor dem ersten Takt nach dem Aufwachen ankommen
     // Frisch aufgewacht zählt der Schlaf als eigene Abwesenheit, auch wenn die Trennung erst jetzt auffiel.
     const away = slept && now - slept.woke <= ABANDON_TIMEOUT_MS ? Math.max(awayMs, now - slept.from) : awayMs;
@@ -373,10 +378,20 @@ export function createMatch(o: MatchOpts) {
     v.game = { ...g, s: { ...g.s, result: r } };
   }
 
+  /** Ergebnis, das der Server verbucht hat: gilt auch gegen ein abweichendes eigenes. */
+  function verdict(result: 'w' | 'b' | 'd', reason?: string, now = Date.now()) {
+    const g = v.game;
+    if (!g) return;
+    const r = serverResult(result, reason);
+    v.game = { ...g, decided: reason ?? '' };
+    if (!g.s.result) finish(r, now);
+    else if (g.s.result.winner !== r.winner) v.game = { ...v.game, s: { ...g.s, result: r } };
+  }
+
   /** Flagge vom Gegner: nur, wenn die Uhr auch hier innerhalb der P2P-Toleranz abgelaufen ist. */
   function remoteFlag(c: Color, now = Date.now()) {
     const g = v.game;
-    if (!g || g.s.result || !v.clock || v.clock.tc === 'none') return;
+    if (!g || g.s.result || o.ranked.rankedOn(g) || !v.clock || v.clock.tc === 'none') return;
     if (clockRemaining(v.clock, c, now) > P2P_CLOCK_TOLERANCE_MS) return;
     const f = flagSide(v.clock, g.s, c, now);
     v.clock = f.clock;
@@ -393,7 +408,7 @@ export function createMatch(o: MatchOpts) {
     // Nach der Remis-Zusage stellt nur der Anbieter den Ablauf der eigenen Uhr fest: er entscheidet, ob das Remis noch
     // rechtzeitig kam. Schweigt er, verliert er selbst nach einer langen Frist auf Zeit.
     const accepted = v.drawOffer === 'accepted';
-    if (v.clock?.running && !(accepted && v.clock.active === g.me)) {
+    if (v.clock?.running && !(accepted && v.clock.active === g.me) && !o.ranked.rankedOn(g)) {
       // Online entscheidet zuerst, wer am Zug ist, der Gegner erst nach einer Frist: sein Zug kann noch unterwegs sein.
       const grace = !g.id || v.clock.active === g.me ? 0 : accepted ? ACCEPTED_FLAG_GRACE_MS : P2P_CLOCK_TOLERANCE_MS;
       const flagged = clockCheckFlag(v.clock, now, grace);
@@ -437,5 +452,5 @@ export function createMatch(o: MatchOpts) {
     return true;
   }
 
-  return { view, reset, start, startLocal, startBot, openReplay, finish, own, remote, catchup, peerEnd, remoteFlag, tick, save, persist, resume };
+  return { view, reset, start, startLocal, startBot, openReplay, finish, own, remote, catchup, peerEnd, verdict, remoteFlag, tick, save, persist, resume };
 }

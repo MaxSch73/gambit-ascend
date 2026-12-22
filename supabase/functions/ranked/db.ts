@@ -2,7 +2,9 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import type { MatchRow, ProfileRow, RankedDb, RecordRow } from '../_shared/core/rankedFlow.ts';
 
-const MATCH_COLS = 'id, white, black, status, tc, created_at, key_w, key_b, keys_w, keys_b, loadout_w, loadout_b, seen_w, seen_b, equivocated';
+const MATCH_COLS = 'id, white, black, status, tc, created_at, key_w, key_b, keys_w, keys_b, loadout_w, loadout_b, seen_w, seen_b, equivocated, result, reason';
+/** Seitengröße beim Lesen der Züge, unter der Zeilengrenze je Abfrage von PostgREST. */
+const PAGE = 500;
 
 /** Antwort auspacken: supabase-js meldet Fehler als Wert, hier werfen sie. */
 function ok<T>(what: string, res: { data: T; error: { message: string } | null }): T {
@@ -19,13 +21,28 @@ export function supabaseDb(db: SupabaseClient): RankedDb {
       return ok('matches', await db.from('matches').select(MATCH_COLS).eq('status', 'active').limit(200)) as MatchRow[];
     },
     async records(match) {
-      return ok('match_records', await db.from('match_records').select('ply, kind, by, action, at').eq('match_id', match)) as RecordRow[];
+      const rows: RecordRow[] = [];
+      for (;;) {
+        const page = ok('match_records', await db.from('match_records').select('ply, kind, by, action, sig, at, got_at').eq('match_id', match)
+          .order('ply').order('kind').order('by').range(rows.length, rows.length + PAGE - 1)) as RecordRow[] | null;
+        rows.push(...(page ?? []));
+        if ((page?.length ?? 0) < PAGE) return rows;
+      }
     },
     async addRecords(match, records) {
       ok('match_records', await db.from('match_records').upsert(
         records.map((r) => ({ match_id: match, ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? null, sig: r.sig })),
         { onConflict: 'match_id,ply,kind,by', ignoreDuplicates: true },
       ));
+    },
+    async markReceived(match, by, plies, at) {
+      for (let i = 0; i < plies.length; i += PAGE) {
+        ok('match_records', await db.from('match_records').update({ got_at: at }).eq('match_id', match).eq('kind', 'act').eq('by', by)
+          .in('ply', plies.slice(i, i + PAGE)).is('got_at', null));
+      }
+    },
+    async setReason(match, result, reason) {
+      ok('matches', await db.from('matches').update({ reason }).eq('id', match).eq('result', result).is('reason', null));
     },
     async profiles(ids) {
       return ok('profiles', await db.from('profiles').select('id, rating, rd, vol, games').in('id', ids)) as ProfileRow[];

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { newGame, play, type Action, type Color, type Loadout, type State } from '../src/core/chess.ts';
 import { newKeyPair, recordText, signText, verifyRecord, type RankedRecord, type SeatKeys } from '../src/core/ranked.ts';
+import type { Reply } from '../src/core/rankedFlow.ts';
 import { createRankedLog, type LogState, type RankedServer } from '../src/lib/rankedLog.ts';
 
 let count = 0;
@@ -19,12 +20,16 @@ function fakeServer(keys: Record<Color, SeatKeys> = { w: seat(W.pub), b: seat(B.
   let clock = 0;
   const srv = {
     keys, acts: [] as { ply: number; action: Action }[], fail: false, status: 'active',
+    /** Stand des Servers; ohne Angabe gilt alles als angenommen. */
+    ply: undefined as number | undefined, deliver: [] as RankedRecord[], have: [] as number[],
+    wait: (ms: number) => { clock += ms; },
     log, got,
     server: {
       // Rückgabetypen ausgeschrieben: srv verweist auf sich selbst, sonst TS7022
-      submit: async (_m: string, recs: RankedRecord[]): Promise<string> => {
+      submit: async (_m: string, recs: RankedRecord[], have: number): Promise<Reply> => {
         if (srv.fail) throw new Error('offline');
-        log.push(`submit:${recs.length}`); got.push(...recs); return srv.status;
+        log.push(`submit:${recs.length}`); got.push(...recs); srv.have.push(have);
+        return { status: srv.status, ply: srv.ply ?? Number.MAX_SAFE_INTEGER, records: srv.deliver };
       },
       keys: async (): Promise<Record<Color, SeatKeys>> => srv.keys,
       acts: async (): Promise<{ ply: number; action: Action }[]> => srv.acts,
@@ -150,6 +155,65 @@ await test('Serverfehler beim Einreichen: nichts geht verloren, flush schickt na
   await log.own(after(e2e4, e7e5), g1f3);
   await settle();
   assert.equal(f.got.length, 1, 'Server hat entschieden: kein weiteres Einreichen');
+});
+
+await test('was beim Server über seinem Stand liegt, wird erneut eingereicht, bis er es hat', async () => {
+  const f = fakeServer();
+  const log = createRankedLog({ match: MATCH, color: 'b', priv: B.priv, server: f.server, have: () => 2 });
+  f.ply = 0; // der Zug von Weiß ist noch nicht angekommen, der eigene darum nicht angenommen
+  await log.own(after(e2e4), e7e5);
+  await settle();
+  assert.deepEqual(f.have, [2]);
+  f.ply = 2;
+  await log.flush();
+  assert.equal(f.got.length, 2);
+  assert.equal(f.got[1].ply, 1);
+  await log.flush();
+  assert.equal(f.got.length, 2, 'angenommen: nicht noch einmal');
+});
+
+await test('Nachgeliefertes geht vor dem Ende an den Empfänger', async () => {
+  const f = fakeServer();
+  const seen: string[] = [];
+  let done = false;
+  const log = createRankedLog({
+    match: MATCH, color: 'b', priv: B.priv, server: f.server, onChange: (st) => (done = st.done),
+    deliver: async (r) => { seen.push(`${r.status}:${r.records.length}:${done}`); },
+  });
+  await log.flush();
+  assert.deepEqual(seen, [], 'nichts Neues');
+  f.status = 'done';
+  f.deliver = [{ ply: 0, kind: 'act', by: 'w', action: e2e4, sig: 'x' }];
+  await log.flush();
+  assert.deepEqual(seen, ['done:1:false']);
+  assert.equal(done, true);
+});
+
+await test('Takt: sonst alle 20 s; alle 3 s ohne Gegner oder solange Züge nur über den Server kommen', async () => {
+  const f = fakeServer();
+  let urgent = false;
+  const log = createRankedLog({ match: MATCH, color: 'b', priv: B.priv, server: f.server, urgent: () => urgent });
+  const beats = async (ms: number) => {
+    const before = f.log.length;
+    f.wait(ms);
+    log.beat();
+    await settle();
+    return f.log.length > before;
+  };
+  assert.equal(await beats(0), true, 'gleich beim ersten Mal');
+  assert.equal(await beats(5000), false);
+  assert.equal(await beats(15_000), true);
+  urgent = true;
+  assert.equal(await beats(3000), true);
+  urgent = false;
+  assert.equal(await beats(3000), false);
+  f.deliver = [{ ply: 0, kind: 'act', by: 'w', action: e2e4, sig: await signAs(W, 0, 'w', 'act', e2e4) }];
+  assert.equal(await beats(20_000), true);
+  f.deliver = [];
+  assert.equal(await beats(3000), true, 'P2P fällt offenbar aus');
+  assert.equal(await log.foreign(after(e2e4, e7e5), g1f3, await signAs(W, 2, 'w', 'act', g1f3)), true);
+  await settle();
+  assert.equal(await beats(3000), false, 'P2P geht wieder');
 });
 
 console.log(`\n${count} Zugprotokoll-Tests bestanden`);

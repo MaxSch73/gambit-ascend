@@ -36,6 +36,8 @@ export type GameSession = {
   tc: TimeControlId;
   /** Bot-Partie: Stärkegruppe und Bot mit Charakter (src/lib/bots.ts; fehlt bei älteren gespeicherten Partien). */
   bot?: { level: BotLevel; id?: BotId; delta?: number };
+  /** Gewertet: Der Server hat entschieden, mit diesem Grund (leer: keiner genannt). */
+  decided?: string;
   /** Kapitel der Kampagne (Index in CHAPTERS). */
   campaign?: number;
   /** Nach einem Kampagnen-Sieg: Kapitelstand vor der Partie (gesetzt = Sieg schon verbucht). */

@@ -1,7 +1,8 @@
 // Edge Function „ranked“: nimmt signierte Züge gewerteter Partien an und wertet sie mit derselben Spiellogik
 // wie der Browser (Kopie in ../_shared, erzeugt von `npm run fn:deploy`). Ablauf: docs/ONLINE.md.
 //
-// POST { match, records }  Spieler (Authorization: Bearer <JWT>): Züge einreichen, Lebenszeichen, Urteil.
+// POST { match, records, have }  Spieler (Authorization: Bearer <JWT>): Züge einreichen, Lebenszeichen; Antwort: Urteil und
+//                                die Züge der Gegenseite ab Halbzug `have`.
 // POST { sweep: true }      pg_cron (Header x-sweep-secret): alle laufenden Partien auf Zeit/Abwesenheit prüfen.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { submit, sweep } from '../_shared/core/rankedFlow.ts';
@@ -21,7 +22,7 @@ const json = (body: unknown, status = 200) =>
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
-  let body: { match?: unknown; records?: unknown; sweep?: unknown };
+  let body: { match?: unknown; records?: unknown; have?: unknown; sweep?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -40,8 +41,9 @@ Deno.serve(async (req) => {
     if (!uid) return json({ error: 'auth' }, 401);
     if (typeof body.match !== 'string' || !/^[0-9a-f-]{36}$/.test(body.match)) return json({ error: 'match' }, 400);
 
-    const settled = await submit(db, uid, body.match, body.records, Date.now());
-    return settled ? json(settled) : json({ error: 'match' }, 404);
+    const have = Number.isInteger(body.have) && (body.have as number) > 0 ? (body.have as number) : 0;
+    const reply = await submit(db, uid, body.match, body.records, Date.now(), have);
+    return reply ? json(reply) : json({ error: 'match' }, 404);
   } catch (e) {
     console.error(e);
     return json({ error: 'server' }, 500);

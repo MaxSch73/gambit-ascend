@@ -16,7 +16,7 @@ const test = async (name: string, fn: () => void | Promise<void>) => { await fn(
 /** Partie aus UCI-Zügen, Zug i kommt bei t0 + i * step beim Server an. */
 function input(ucis: string[], over: Partial<JudgeInput> = {}, step = 1000): JudgeInput {
   const t0 = 1_000_000;
-  const acts = ucis.map((u, i) => ({ ply: i, by: (i % 2 ? 'b' : 'w') as Color, action: mv(u), at: t0 + i * step }));
+  const acts = ucis.map((u, i) => ({ ply: i, by: (i % 2 ? 'b' : 'w') as Color, action: mv(u), at: t0 + i * step, gotAt: t0 + i * step }));
   const last = acts.length ? acts[acts.length - 1].at : t0;
   return {
     lo: { w: NONE, b: NONE }, acts, draws: [], equivocated: null, tc: '5+0',

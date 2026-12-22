@@ -5,6 +5,7 @@ import { PROVISIONAL_RD } from '../core/glicko.ts';
 import { formatRating } from './ratingText.ts';
 import type { Action, Color, Loadout } from '../core/chess.ts';
 import { parseRecord, parseSeatKeys, type RankedRecord, type SeatKeys } from '../core/ranked.ts';
+import type { Reply } from '../core/rankedFlow.ts';
 import { accountErrorKey, type AccountErrorKey } from './accountError.ts';
 import { needsAccountCheck } from './route.ts';
 import { withMyCards, type CardRow } from './dataExport.ts';
@@ -269,13 +270,17 @@ export async function reportSetup(match: string, lo: Record<Color, Loadout>): Pr
   await (await sb()).rpc('report_setup', { p_match: match, p_lo: lo });
 }
 
-/** Signierte Einträge an die Edge Function „ranked“; liefert den Status der Partie beim Server. */
-export async function submitRanked(match: string, records: RankedRecord[]): Promise<string> {
-  const { data, error } = await (await sb()).functions.invoke('ranked', { body: { match, records } });
+/** Signierte Einträge an die Edge Function „ranked“; liefert den Stand beim Server samt den Einträgen des Gegners ab `have`. */
+export async function submitRanked(match: string, records: RankedRecord[], have: number): Promise<Reply> {
+  const { data, error } = await (await sb()).functions.invoke('ranked', { body: { match, records, have } });
   if (error) throw error;
-  const status = (data as { status?: string } | null)?.status ?? 'active';
-  if (status !== 'active') void refreshProfile();
-  return status;
+  const d = (data ?? {}) as Partial<Reply>;
+  const reply: Reply = {
+    ...d, status: d.status ?? 'active', ply: d.ply ?? Number.MAX_SAFE_INTEGER,
+    records: (Array.isArray(d.records) ? d.records : []).flatMap((r) => parseRecord(r) ?? []),
+  };
+  if (reply.status !== 'active') void refreshProfile();
+  return reply;
 }
 
 export async function leaderboard(): Promise<Profile[]> {

@@ -5,7 +5,8 @@
 //
 // Ablauf: `hello` (Commitment, Herausforderung, Partie-ID) -> beim Start `reveal-req`/`reveal-res`/`start`; beide Nonces
 // ergeben über `matchStart` (protocol.ts) Partiebeginn und Partieschlüssel. Nach dem Wiederverbinden beweisen beide mit
-// `resume` ihren Sitz und holen fehlende Züge per `catchup` nach; danach schickt `end` das eigene Ergebnis. Wer in einer laufenden Partie seinen Sitz nicht beweist,
+// `resume` ihren Sitz und holen fehlende Züge per `catchup` nach; danach schickt `end` das eigene Ergebnis. Gewertet liefert
+// zusätzlich der Server fehlende Züge und sein Ergebnis (`deliver`). Wer in einer laufenden Partie seinen Sitz nicht beweist,
 // wird abgewiesen (`busy`) und übersprungen.
 import type { NetErrorKey } from './i18n.ts';
 import { newGame, sanitizeLoadout, other, type Color, type Loadout } from '../core/chess.ts';
@@ -21,6 +22,8 @@ import type { App, DraftSession } from './session.svelte.ts';
 import type * as Play from './play.svelte.ts';
 import type { Match } from './match.ts';
 import type * as Ranked from './ranked.svelte.ts';
+import type { RankedLog } from './rankedLog.ts';
+import type { Reply } from '../core/rankedFlow.ts';
 
 /** Ein verschicktes Commitment samt dem, was es verbirgt. */
 export type Sent = { lo: Loadout; nonce: string; commit: string };
@@ -36,7 +39,7 @@ export type RoomView = Pick<App,
   | 'game' | 'clock' | 'drawOffer' | 'draftSession' | 'ranked' | 'emotesMuted' | 'watchers' | 'disconnectedAt'
   | 'peerConnected' | 'peerGone' | 'peerName' | 'peerCommit' | 'starting' | 'draftAborted' | 'netErrorKey' | 'netKind' | 'handedOver'>;
 /** Partie-Sitzung (match.ts) plus Reaktion des Gegners anzeigen. */
-export type GamePort = Pick<Match, 'start' | 'reset' | 'finish' | 'remote' | 'catchup' | 'peerEnd' | 'remoteFlag'> & Pick<typeof Play, 'showReaction'>;
+export type GamePort = Pick<Match, 'start' | 'reset' | 'finish' | 'remote' | 'catchup' | 'peerEnd' | 'remoteFlag' | 'verdict'> & Pick<typeof Play, 'showReaction'>;
 export type RankedPort = Pick<typeof Ranked, 'log' | 'rankedLog' | 'rankedOn' | 'makeRTake' | 'checkRTake'>;
 /** Nachweis aus einem Übergabe-Link: gilt bis `until`, solange der Gegner uns noch nicht angenommen hat. */
 export type TakeoverClaim = { key: string; id: string; seat: Seat; until: number };
@@ -326,6 +329,32 @@ export function createRoom(o: RoomOpts) {
     void sendHello();
   }
 
+  /** Züge des Gegners auf dem Nachhol-Weg einspielen (nach dem Wiederverbinden oder vom Server): über play(), gewertet
+   *  nur der signierte Anfang (ungewertet gilt alles). */
+  async function takeOver(g: NonNullable<RoomView['game']>, log: RankedLog, raw: unknown, sigs: unknown) {
+    if (!g.me) return;
+    // Nach einem Ende ohne Zug prüfen, ob die Züge des Gegners selbst zu einem Ergebnis führen (match.catchup)
+    const s = withoutUnmoved(g.s);
+    let actions = raw;
+    if (Array.isArray(raw)) {
+      const all = applyCatchup(s, g.me, raw).actions;
+      const n = await log.catchup(s, all, sigs);
+      if (v.game !== g) return;
+      actions = all.slice(0, n);
+    }
+    game.catchup(applyCatchup(s, g.me, actions).actions);
+  }
+
+  /** Antwort des Servers zur gewerteten Partie `match`: fehlende Züge des Gegners einspielen, dann sein Ergebnis. */
+  async function onDelivery(match: string, reply: Reply) {
+    const g = v.game, log = ranked.rankedLog();
+    if (closed || !log || v.ranked?.id !== match || !g?.id || g.id !== v.ranked.gameId || !g.me) return;
+    // Weitere Arten von Einträgen bekommen hier ihren eigenen Zweig
+    const acts = reply.records.filter((r) => r.kind === 'act' && r.by !== g.me && r.ply >= g.s.ply);
+    if (acts.length) await takeOver(g, log, acts.map((r) => r.action), acts.map((r) => r.sig));
+    if (reply.status === 'done' && reply.result && v.game?.id === g.id) game.verdict(reply.result, reply.reason);
+  }
+
   function close() {
     closed = true;
     markDraft(false); // bewusst verlassen, kein Abbruch
@@ -569,17 +598,7 @@ export function createRoom(o: RoomOpts) {
     async function onCatchup(d: any) {
       const g = v.game;
       if (closed || !v.peerConnected || !g?.id || !g.me || !d || d.match !== g.id || d.from !== g.actions.length) return;
-      let raw: unknown = d.actions;
-      // Nach einem Ende ohne Zug prüfen, ob die Züge des Gegners selbst zu einem Ergebnis führen (match.catchup)
-      const s = withoutUnmoved(g.s);
-      if (Array.isArray(raw)) {
-        // Gewertet: nur der signierte Anfang zählt (ungewertet gilt alles)
-        const all = applyCatchup(s, g.me, raw).actions;
-        const n = await ranked.log(g).catchup(s, all, d.sigs);
-        if (v.game !== g) return;
-        raw = all.slice(0, n);
-      }
-      game.catchup(applyCatchup(s, g.me, raw).actions);
+      await takeOver(g, ranked.log(g), d.actions, d.sigs);
     }
 
     // Voller Raum: Beide Spieler melden das auch einem Dritten, mit dem sie nicht verbunden sind (turnAway)
@@ -759,6 +778,10 @@ export function createRoom(o: RoomOpts) {
 
   return {
     ready,
+    /** In der Reihe der Züge vom Gegner: Signaturprüfung ist asynchron, nichts darf sich überholen. */
+    deliver(match: string, reply: Reply): Promise<void> {
+      return (actQueue = actQueue.then(() => onDelivery(match, reply)));
+    },
     get closed() { return closed; },
     close,
     canSend,

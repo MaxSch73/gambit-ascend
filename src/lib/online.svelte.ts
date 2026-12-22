@@ -7,7 +7,7 @@ import { readJson, readSession, readText, recKey, writeJson, writeSession } from
 import { app, type DraftSession } from './session.svelte';
 import { cancelBot, match, matchView, showReaction } from './play.svelte';
 import { mayHandover } from './matchRules';
-import { log, rankedLog, rankedOn, makeRTake, checkRTake } from './ranked.svelte';
+import { log, rankedLog, rankedOn, makeRTake, checkRTake, onServerReply } from './ranked.svelte';
 import { createRoom, currentRecord, resetRoomView, type Room, type TakeoverClaim } from './room';
 import { createSeatLock } from './seatLock';
 
@@ -19,6 +19,7 @@ let opening = 0; // nur das zuletzt verlangte Öffnen zählt
 let lastLoKey = '';
 // Auf diesem Gerät per Übergabe-Link geöffnet: beweist den Sitz per `takeover`, bis der Gegner uns übernommen hat.
 let takeover: TakeoverClaim | null = null;
+onServerReply((match, reply) => room?.deliver(match, reply));
 
 /** Darf in die laufende Partie gesendet werden: Gegner verbunden und kennt unseren Sitz. */
 export const canSend = () => !!room?.canSend();

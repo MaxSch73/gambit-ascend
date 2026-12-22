@@ -343,6 +343,15 @@ export function parseResult(x: unknown): GameResult | null {
   return reason ? { winner: x.winner, reason } : null;
 }
 
+/** Verbuchtes Ergebnis des Servers als Spielergebnis; für Gründe ohne eigenen Code siehe `serverOnlyReason`. */
+export function serverResult(result: 'w' | 'b' | 'd', reason?: string): GameResult {
+  const code = reason === 'absent' ? 'disconnect' : parseResultReason(reason) ?? (result === 'd' ? 'agreement' : 'disconnect');
+  return { winner: result === 'd' ? null : result, reason: code };
+}
+/** Grund, den kein Ergebniscode beschreibt: Die Anzeige nennt dann nur, dass der Server entschieden hat. */
+export const serverOnlyReason = (reason: string | undefined): boolean =>
+  reason !== undefined && reason !== 'absent' && parseResultReason(reason) === null;
+
 // Ergebnisse ohne Zug stehen nicht in der Zugliste. Alle anderen entstehen durch eine Aktion und gehen diesen vor.
 const RANK_WITHOUT_MOVE: Partial<Record<ResultReason, number>> = { disconnect: 0, timeout: 1, 'timeout-material': 1, agreement: 2 };
 

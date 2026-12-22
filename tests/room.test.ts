@@ -7,7 +7,10 @@ import { draftOptions, draftProgress, type DraftSlot } from '../src/lib/modes.ts
 import { createDraw } from '../src/lib/draw.ts';
 import { onlineDraftStep } from '../src/lib/onlineDraft.ts';
 import { commitLoadout, makeNonce, parseMatchRecord, seatProof, type MatchRecord } from '../src/lib/protocol.ts';
-import { NO_LOG, type RankedLog } from '../src/lib/rankedLog.ts';
+import { createRankedLog, NO_LOG, type RankedLog } from '../src/lib/rankedLog.ts';
+import { newKeyPair, parseSeatKeys } from '../src/core/ranked.ts';
+import { submit } from '../src/core/rankedFlow.ts';
+import { memoryDb } from './rankedMemory.ts';
 import { decodeHandover, encodeHandover, makeTakeover } from '../src/lib/handover.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
 import { clockRemaining, createClock, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
@@ -56,6 +59,10 @@ mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
 let hashing = 0; // Commitments rechnen echt asynchron, solange bleibt die Uhr stehen
 const digest = crypto.subtle.digest.bind(crypto.subtle);
 crypto.subtle.digest = async (...a) => { hashing++; try { return await digest(...a); } finally { hashing--; } };
+for (const name of ['sign', 'verify', 'importKey'] as const) {
+  const real = (crypto.subtle[name] as (...a: unknown[]) => Promise<unknown>).bind(crypto.subtle);
+  (crypto.subtle as any)[name] = async (...a: unknown[]) => { hashing++; try { return await real(...a); } finally { hashing--; } };
+}
 /** Ein Schritt: offene Promises durchlassen, dann die Uhr um `ms` vorstellen, wenn nichts mehr rechnet. */
 async function step(ms = 1) {
   await new Promise((r) => setImmediate(r));
@@ -590,6 +597,165 @@ await test('Gerätewechsel gewertet: rtake mit falscher Signatur bekommt keinen 
   assert.equal(N.v.ranked!.resuming, true);
   assert.equal(localStorage.getItem(recKey(code, true)), null, 'nichts gespeichert');
   X.leave(); N.room.close(); A.room.close(); B.room.close();
+});
+
+
+// ---------- Gewertet mit Server: Ablauf der Edge Function auf dem Speicher-Adapter, echtes Zugprotokoll ----------
+const signKeys = { w: await newKeyPair(), b: await newKeyPair() };
+
+/** Laufende gewertete Partie ohne Züge: Anna (Weiß, Gastgeberin) und Ben, beide am selben Server. */
+async function serverGame(tc: RoomView['onlineTc'] = 'none') {
+  const { code, A, B } = await started('free', tc);
+  const lo = A.v.game!.s.loadout;
+  writeJson(recKey(code, true), currentRecord(A.v));
+  writeJson(recKey(code, false), currentRecord(B.v));
+  A.room.close(); B.room.close();
+  const { db, data } = memoryDb({
+    matches: [{
+      id: MATCH, white: 'w', black: 'b', status: 'active', tc, created_at: new Date().toISOString(),
+      key_w: signKeys.w.pub, key_b: signKeys.b.pub, keys_w: null, keys_b: null, loadout_w: lo.w, loadout_b: lo.b,
+      seen_w: null, seen_b: null, equivocated: null,
+    }],
+    profiles: ['w', 'b'].map((id) => ({ id, rating: 1200, rd: 100, vol: 0.06, games: 20 })),
+  });
+  const join = async (color: Color) => {
+    const host = color === 'w';
+    const v = makeView(host ? 'Anna' : 'Ben', host ? L1 : L2);
+    v.ranked = { id: MATCH, color, key: { pub: signKeys[color].pub, priv: signKeys[color].priv }, resuming: false, gameId: null } as unknown as RoomView['ranked'];
+    let s: ReturnType<typeof wire>;
+    const log: RankedLog = createRankedLog({
+      match: MATCH, color, priv: signKeys[color].priv,
+      server: {
+        submit: async (m, recs, have) => {
+          data.now = Date.now();
+          return (await submit(db, color, m, JSON.parse(JSON.stringify(recs)), Date.now(), have))!;
+        },
+        keys: async () => ({ w: parseSeatKeys(signKeys.w.pub, []), b: parseSeatKeys(signKeys.b.pub, []) }),
+        acts: async () => [], reportSetup: async () => {}, sleep: async () => {}, now: () => Date.now(),
+      },
+      onChange: (st) => { v.ranked = { ...v.ranked!, ...st }; },
+      have: () => v.game?.s.ply ?? 0,
+      urgent: () => !v.peerConnected,
+      deliver: (reply) => s.room.deliver(MATCH, reply),
+    });
+    const on = () => !v.ranked!.done && !!v.game?.id && v.game.id === v.ranked!.gameId;
+    const port = {
+      log: () => (on() ? log : NO_LOG), rankedLog: () => log, rankedOn: on,
+      makeRTake: async () => null, checkRTake: async () => null,
+    } as unknown as RankedPort;
+    s = wire(v, port, { code, host, compat: 'test', setHash() {}, reopen() {}, admitMs: 400, startMs: 400 });
+    await s.room.ready;
+    v.ranked = { ...v.ranked!, gameId: v.game!.id };
+    return Object.assign(s, { log });
+  };
+  const RA = await join('w');
+  const RB = await join('b');
+  await until(() => RA.v.peerConnected && RB.v.peerConnected, 'gewertete Partie verbunden');
+  return { code, A: RA, B: RB, data };
+}
+type Ranked = Awaited<ReturnType<typeof serverGame>>['A'];
+
+/** Zeit vergehen lassen wie in der App: Takt der Partie und des Zugprotokolls auf beiden Seiten. */
+async function run(sides: Ranked[], ms: number, until_?: () => unknown) {
+  for (const end = Date.now() + ms; Date.now() < end && !until_?.(); ) {
+    for (const s of sides) { s.match.tick(Date.now()); s.log.beat(); }
+    await pause(250);
+  }
+}
+const moves = (p: Ranked) => p.v.game!.actions.length;
+
+await test('Gewertet, P2P fällt in einer Richtung aus: die Züge kommen über den Server, doppelt Angekommenes wirkt einmal', async () => {
+  const { A, B } = await serverGame();
+  const held: any[] = [];
+  let senderChannel = '';
+  tap = (m) => {
+    if (m.type !== 'act' || m.data.ply % 2) return;
+    held.push(m);
+    senderChannel = m.from;
+    return [];
+  };
+  move(A, mv('e2e4'));
+  await run([A, B], 25_000, () => moves(B) === 1);
+  assert.equal(moves(B), 1, 'über den Server nachgeliefert');
+  move(B, mv('e7e5'));
+  await until(() => moves(A) === 2, 'Rückrichtung geht direkt');
+  const start = Date.now();
+  move(A, mv('g1f3'));
+  await run([A, B], 25_000, () => moves(B) === 3);
+  assert.ok(Date.now() - start <= 5000, 'fragt jetzt öfter');
+  assert.ok(senderChannel && held.length === 2);
+  tap = null;
+  for (const ch of channels.values()) for (const p of ch) p.onmessage?.({ data: held[1] }); // der verspätete Zug kommt doch noch
+  await pause(200);
+  assert.equal(moves(B), 3);
+  assert.deepEqual(A.v.game!.s, B.v.game!.s);
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet, P2P fällt ganz aus: beide spielen über den Server weiter, kein Abbruch; dann kommt P2P zurück', async () => {
+  const { code, A, B } = await serverGame();
+  const ids: string[] = []; // Kennungen im lokalen Netz: Weiß, Schwarz
+  for (const p of [A, B]) {
+    let id = '';
+    tap = (m) => { id ||= m.from; };
+    p.room.send.emote(p.v.game!.id!, 'gg');
+    await until(() => id, 'Kennung');
+    ids.push(id);
+  }
+  const [idA, idB] = ids;
+  const probe = new MockBC('schach-2027:' + code);
+  const say = (from: string, type: string) => probe.postMessage({ from, type });
+  tap = null;
+  say(idA, '_leave');
+  say(idB, '_leave');
+  await until(() => A.v.peerGone && B.v.peerGone, 'beide ohne Gegner');
+  move(A, mv('e2e4'));
+  await run([A, B], 10_000, () => moves(B) === 1);
+  assert.equal(moves(B), 1);
+  move(B, mv('e7e5'));
+  await run([A, B], 10_000, () => moves(A) === 2);
+  move(A, mv('g1f3'));
+  await run([A, B], 10_000, () => moves(B) === 3);
+  await run([A, B], 3 * 60_000);
+  assert.equal(A.v.game!.s.result, null, 'kein lokales Ende durch Abbruch');
+  assert.equal(B.v.game!.s.result, null);
+  assert.deepEqual(A.v.game!.s, B.v.game!.s);
+  tap = null;
+  say(idB, '_join');
+  await run([A, B], 20_000, () => A.v.peerConnected && B.v.peerConnected);
+  assert.ok(A.v.peerConnected && B.v.peerConnected, 'wieder direkt verbunden');
+  move(B, mv('b8c6'));
+  await until(() => moves(A) === 4, 'direkt angekommen');
+  assert.deepEqual(A.v.game!.s, B.v.game!.s);
+  probe.close();
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet: eine abgelaufene Uhr beendet die Partie erst mit dem Urteil des Servers', async () => {
+  const { A, B, data } = await serverGame('3+0');
+  move(A, mv('e2e4'));
+  await until(() => moves(B) === 1, 'Zug beim Gast');
+  await run([A, B], 3 * 60_000 + 5000);
+  assert.equal(A.v.game!.s.result, null);
+  assert.equal(B.v.game!.s.result, null);
+  assert.equal(clockRemaining(B.v.clock!, 'b', Date.now()), 0);
+  await run([A, B], 30_000, () => A.v.game!.s.result && B.v.game!.s.result);
+  assert.equal(data.matches[0].result, 'w');
+  for (const p of [A, B]) assert.deepEqual(p.v.game!.s.result, { winner: 'w', reason: 'timeout' });
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet: Zug nach der lokalen Null zählt, solange der Server die Partie als laufend führt', async () => {
+  const { A, B, data } = await serverGame('3+0');
+  move(A, mv('e2e4'));
+  await until(() => moves(B) === 1, 'Zug beim Gast');
+  await run([A, B], 3 * 60_000 + 5000);
+  move(B, mv('e7e5'));
+  await until(() => moves(A) === 2, 'Zug kommt an');
+  await run([A, B], 10_000);
+  assert.equal(data.matches[0].status, 'active');
+  assert.equal(A.v.game!.s.result, null);
+  A.room.close(); B.room.close();
 });
 
 await test('Abwechselnd wählen online: Sperre mit fremdem Slot vom Gegner bleibt wirkungslos (Regression)', async () => {

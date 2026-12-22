@@ -3,7 +3,8 @@
 // kein DOM. Die Partie selbst läuft P2P; der Server spielt die signierten Züge mit `play()` nach.
 //
 // Sicherheitsidee: Jeder Zug wird vom Zieher signiert, sein öffentlicher Schlüssel ist beim Server an sein
-// Konto gebunden. Beide Clients reichen alle Züge ein, die sie kennen. Wer schweigt, verliert auf Zeit;
+// Konto gebunden. Beide Clients reichen alle Züge ein, die sie kennen; was einer Seite fehlt, liefert der Server ihr nach,
+// und ihre Uhr zählt erst, wenn sie den Zug haben konnte. Wer schweigt, verliert auf Zeit;
 // wer dem Server einen anderen Zug meldet als dem Gegner, hat zwei Signaturen für denselben Halbzug
 // erzeugt und verliert ebenfalls. So kann ein Verlierer die Wertung nicht mehr verhindern.
 
@@ -73,6 +74,33 @@ export function mergeRecords(known: StoredRecord[], incoming: RankedRecord[], eq
   return { fresh, equivocated };
 }
 
+/** Was vom Geprüften zum gespeicherten Stand passt, und der Halbzug, bis zu dem dieser danach reicht: Züge nur fortlaufend
+ *  von der Seite am Zug (ein illegaler gehört noch dazu, danach keiner mehr), Aufgaben nur für die eigene Seite und wie
+ *  Remis-Zustimmungen nicht über den Stand hinaus. Ohne Karten (`lo` null) zählen nur Halbzug und Seite. */
+export function acceptRecords(known: StoredRecord[], fresh: RankedRecord[], lo: Record<Color, Loadout> | null): { records: RankedRecord[]; ply: number } {
+  let s = lo && newGame(lo.w, lo.b);
+  let ply = 0;
+  let over = false;
+  const take = (at: number, by: string, a: Action) => {
+    if (over || at !== ply || by !== (ply % 2 ? 'b' : 'w')) return false;
+    const n = s && play(s, a);
+    if (s && !n) over = true;
+    else {
+      ply++;
+      if (n) { s = n; over = !!n.result; }
+    }
+    return true;
+  };
+  const byPly = <T extends { ply: number }>(list: T[]) => [...list].sort((a, b) => a.ply - b.ply);
+  for (const r of byPly(known)) {
+    const a = storedAction(r);
+    if (a && a.t !== 'resign') take(r.ply, r.by, a);
+  }
+  const records = byPly(fresh).filter((r) => r.action && r.action.t !== 'resign' && take(r.ply, r.by, r.action));
+  for (const r of fresh) if ((r.kind === 'draw' || (r.action?.t === 'resign' && r.action.c === r.by)) && r.ply <= ply) records.push(r);
+  return { records, ply };
+}
+
 // ---------- Signaturen (ECDSA P-256, überall in WebCrypto vorhanden) ----------
 
 const ALG = { name: 'ECDSA', namedCurve: 'P-256' } as const;
@@ -132,6 +160,10 @@ export async function verifyRecord(keys: Record<Color, SeatKeys>, match: string,
 
 /** Puffer für Netzlatenz zwischen P2P-Uhr und Server-Zeitstempeln. */
 export const GRACE_MS = 15_000;
+/** So viel Zustellverzug deckt der Server je Seite über die ganze Partie: Bedenkzeit läuft erst, wenn die Seite den Zug
+ *  des Gegners haben konnte, spätestens aber, wenn dieser Puffer aufgebraucht ist. Eine Summe, weil man sonst durch
+ *  verspätetes Einreichen fremder Züge je Zug Zeit gewänne. */
+export const DELIVERY_BUFFER_MS = 60_000;
 /** Ohne Bedenkzeit: so lange darf ein einzelner Zug dauern. */
 export const NO_CLOCK_MOVE_MS = 10 * 60_000;
 /** Wer am Zug ist und so lange kein Lebenszeichen schickt, hat die Partie verlassen. */
@@ -141,8 +173,8 @@ export const ABORT_MS = 10 * 60_000;
 
 export interface JudgeInput {
   lo: Record<Color, Loadout>;
-  /** Signaturgeprüfte Züge mit erster Ankunftszeit beim Server (ms). */
-  acts: { ply: number; by: Color; action: Action; at: number }[];
+  /** Signaturgeprüfte Züge mit erster Ankunftszeit beim Server (ms) und `gotAt`: seit wann die Gegenseite ihn haben konnte. */
+  acts: { ply: number; by: Color; action: Action; at: number; gotAt?: number | null }[];
   draws: { ply: number; by: Color }[];
   /** Hat eine Seite zwei verschiedene Züge für denselben Halbzug signiert? */
   equivocated: Color | null;
@@ -165,7 +197,10 @@ export function judge(x: JudgeInput): Verdict {
   // Aufgaben vor dem Zug desselben Halbzugs: Wer aufgibt, gibt die Stellung vor diesem Zug auf.
   const acts = [...x.acts].sort((a, b) => a.ply - b.ply || (a.action.t === 'resign' ? -1 : 1));
   let s = newGame(x.lo.w, x.lo.b);
-  let lastAt: number | null = null;
+  let last: { at: number; gotAt: number | null } | null = null;
+  const buffer: Record<Color, number> = { w: DELIVERY_BUFFER_MS, b: DELIVERY_BUFFER_MS };
+  /** Ab wann die Bedenkzeit von `c` nach dem letzten Zug läuft; `moved`: ein eigener Zug beweist den Empfang. */
+  const startOf = (c: Color, moved = Infinity) => Math.max(last!.at, Math.min(last!.gotAt ?? Infinity, last!.at + buffer[c], moved));
   const spent: Record<Color, number> = { w: 0, b: 0 };
   const moves: Record<Color, number> = { w: 0, b: 0 };
   for (const a of acts) {
@@ -176,9 +211,13 @@ export function judge(x: JudgeInput): Verdict {
     if (!n) return { result: other(a.by), reason: 'illegal' };
     if (a.action.t !== 'resign') {
       // Uhr ruht vor dem ersten Zug (wie in src/lib/clock.ts), danach zählt die Zeit seit dem vorigen Zug
-      if (lastAt !== null) spent[a.by] += Math.max(0, a.at - lastAt);
+      if (last) {
+        const from = startOf(a.by, a.at);
+        buffer[a.by] -= from - last.at;
+        spent[a.by] += Math.max(0, a.at - from);
+      }
       moves[a.by]++;
-      lastAt = a.at;
+      last = { at: a.at, gotAt: a.gotAt ?? null };
     }
     s = n;
     if (s.result) return { result: res(s.result.winner), reason: s.result.reason };
@@ -186,11 +225,11 @@ export function judge(x: JudgeInput): Verdict {
   const agreed = (c: Color) => x.draws.some((d) => d.by === c && d.ply === s.ply);
   if (agreed('w') && agreed('b')) return { result: 'd', reason: 'agreement' };
 
-  if (lastAt === null) {
+  if (!last) {
     return x.now - x.startedAt > ABORT_MS ? { result: 'abort', reason: 'no-moves' } : { result: null, ply: s.ply };
   }
   const turn = s.turn;
-  const waited = x.now - lastAt;
+  const waited = Math.max(0, x.now - startOf(turn));
   let left: number;
   if (isTimeControlId(x.tc) && x.tc !== 'none') {
     const tc = getTimeControl(x.tc);
