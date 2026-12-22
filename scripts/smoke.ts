@@ -415,6 +415,14 @@ try {
       await shown(page, 'Sein Bauer und seine Nachbarn');
       await ctx.close();
     }
+    // Kurzes Handy: Einsatz und eigener Hinweis stehen zugleich an; nur der Einsatz erscheint, sonst rutscht das Brett
+    at('360×640: Einsatz und Hinweis zugleich');
+    const both = await open({ width: 360, height: 640 }, saved(white, white, [{ t: 'hero', from: e2 }], false));
+    await shown(both.page, 'Weiß hat Schildträger eingesetzt');
+    await both.page.locator('.a-abil .tile.hero.ready').waitFor();
+    await settled(both.page);
+    assert.equal(await both.page.locator('.news p').count(), 1, 'zwei Kartenmeldungen am kurzen Handy');
+    await both.ctx.close();
     at('gegen Bot');
     const bot = await open({ width: 390, height: 844 }, saved(white, black, [{ t: 'hero', from: e2 }], true));
     await shown(bot.page, 'Pip hat Schildträger eingesetzt');

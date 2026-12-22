@@ -431,7 +431,8 @@
     {#if used}
       <p class={used.slot}><b>{check ? tr.checkPrefix : ''}{cardUsedText(names[used.by], used.card.name, prefs.lang)}.</b> {otherGist(used.card.gist, prefs.lang)}</p>
     {/if}
-    {#if due}
+    <!-- Kurzes Handy: nur eine Meldung, sonst rutscht das Brett; der gegnerische Einsatz geht vor -->
+    {#if due && !(used && shortPhone.current)}
       <p class="due {due.slot}"><b>{check && !used ? tr.checkPrefix : ''}{tr.hintTitle}: {due.name}.</b> {due.gist}</p>
     {/if}
   </div>
