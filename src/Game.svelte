@@ -805,12 +805,14 @@
     .a-opp, .a-me, .a-abil, .a-moves, .a-actions, .a-cards { padding: 0; }
     .a-side { grid-area: side; display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; overflow: auto; }
     .a-moves { flex: none; max-height: 72px; overflow: auto; }
+    .a-moves :global(.movelist) { flex: none; }
     .a-actions, .a-cards { flex: none; }
     .opp-flat { display: block; }
     .oc { display: none; }
     .btn { min-height: 32px; font-size: var(--fs-13); padding: 0 8px; }
     /* Status und Knöpfe nebeneinander: mit 44 px hohen Tippflächen blieben die Gegnerkarten sonst unter dem Rand */
     .a-side, .a-actions { gap: 4px 8px; }
+    .a-moves { max-height: none; }
     .a-actions { flex-direction: row; flex-wrap: wrap; align-items: center; }
     .abil { flex: 1 1 8rem; }
     .ctl { flex: 1 1 auto; }
