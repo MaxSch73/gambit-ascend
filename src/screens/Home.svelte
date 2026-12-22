@@ -8,7 +8,7 @@
   import BotPortrait from '../lib/BotPortrait.svelte';
   import { rankedShown } from '../lib/account.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { botStrength, formatName, t, timeControlName } from '../lib/i18n';
+  import { botLevelName, formatName, t, timeControlName } from '../lib/i18n';
   import { CARD_SLOTS, cardName, slotIcon, type CardSlot } from '../lib/cards';
   import type { Kind } from '../core/chess';
   import { BOTS, botById } from '../lib/bots';
@@ -105,7 +105,7 @@
           <button type="button" class="bot" style="--i:{i}" role="radio" aria-checked={app.botId === b.id} onclick={() => (app.botId = b.id)}>
             <BotPortrait bot={b} size={44} />
             <span class="nm">{b.name}</span>
-            <span class="elo">{botStrength(b, prefs.lang)}</span>
+            <span class="elo"><span class="lvl">{botLevelName(b.level, prefs.lang)}</span><span class="num">{b.elo}</span></span>
           </button>
         {/each}
       </div>
@@ -208,7 +208,7 @@
   .bot:hover { background: var(--panel-2); }
   .bot[aria-checked='true'] { border-color: var(--evo); background: var(--panel-2); }
   .nm { font-weight: 700; }
-  .elo { font: 500 var(--fs-12) var(--mono); color: var(--muted); }
+  .elo { display: grid; justify-items: center; font: 500 var(--fs-12)/1.3 var(--mono); color: var(--muted); }
   .style { color: var(--muted); font-size: var(--fs-14); margin: 0; min-height: 1.4em; }
   .scale { color: var(--muted); font-size: var(--fs-12); margin: 0 0 18px; }
   /* Deine Karten: drei Plätze in den Mechanik-Farben, direkt über dem Start */
@@ -342,8 +342,8 @@
     .slots { gap: 6px; }
     .slot { min-height: 56px; }
   }
-  /* Niedrige Bildschirme: kompakte Bot-Kacheln, damit der Start ohne Scrollen sichtbar bleibt */
-  @media (max-height: 699px) {
+  /* Niedrige Bildschirme und Handys (dort steht oft noch „Weiterspielen“ darüber): kompakte Bot-Kacheln, damit der Start ohne Scrollen sichtbar bleibt */
+  @media (max-height: 699px), (max-width: 720px) and (max-height: 899px) {
     .bot { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; column-gap: 6px; padding: 6px 4px; }
     .bot :global(svg), .bot :global(img) { width: 32px; height: 32px; }
     .bot .nm { text-align: left; }

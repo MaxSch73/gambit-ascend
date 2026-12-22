@@ -300,7 +300,7 @@
   }
   .side-card.acting { border-color: var(--evo); background: rgb(var(--evo-rgb) / .06); }
   .side-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .side-name { font-weight: 600; font-size: var(--fs-14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .side-name { font-weight: 600; font-size: var(--fs-14); min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
   .side-col { margin-left: auto; font-size: var(--fs-12); color: var(--muted); flex: none; }
   .side-slots { display: flex; flex-wrap: wrap; gap: 5px; }
   .slot-pill {

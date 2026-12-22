@@ -97,7 +97,8 @@
   .strip.active { border-color: color-mix(in srgb, var(--ink) 70%, var(--line)); }
   .head { display: flex; align-items: center; gap: 4px 8px; min-width: 0; flex: 1 1 0; flex-wrap: wrap; }
   .who { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 9.375rem; }
+  /* Lange Namen brechen um statt abgeschnitten zu werden */
+  .name { font-weight: 600; min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
   .muted { color: var(--muted); font-size: var(--fs-13); }
   /* Reicht die Breite nicht, rückt die Bot-Stärke unter den Namen, statt ihn zu kürzen */
   .who:has(.strength) { flex-wrap: wrap; row-gap: 0; }
@@ -145,10 +146,10 @@
   @media (max-width: 639px), (orientation: portrait), (max-height: 519px) {
     .strip { padding: 4px 8px; gap: 6px 8px; }
     .think { height: 14px; padding: 0 5px; }
-    .name { max-width: 6.875rem; font-size: var(--fs-15); }
+    .name { font-size: var(--fs-15); }
     .react { max-width: 5.625rem; }
     .clock { font-size: var(--fs-14); padding: 5px 6px; min-width: 52px; }
   }
-  /* Große Schrift (em folgt der Browser-Schrift): Name bricht um, statt gekürzt zu werden */
-  @media (max-width: 18em) { .name { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } .who { flex-wrap: wrap; } }
+  /* Große Schrift (em folgt der Browser-Schrift): Die Teile neben dem Namen rücken darunter */
+  @media (max-width: 18em) { .who { flex-wrap: wrap; } }
 </style>

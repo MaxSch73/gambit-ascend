@@ -116,6 +116,12 @@
     return { name: info.name, sub: info.shortMeta, gist: info.gist, text: info.cost ? `${info.text} ${info.cost}` : info.text };
   }
 
+  /** Namen in der Liste: Karten mit mehreren Rätseln werden durchgezählt („Veteran 2“). */
+  const pillNames = $derived.by(() => {
+    const names = list.map((p) => cardMeta(p.slot, p.kind).name);
+    return names.map((n, i) => (names.indexOf(n) === names.lastIndexOf(n) ? n : `${n} ${names.slice(0, i + 1).filter((x) => x === n).length}`));
+  });
+
   $effect(() => {
     void sel;
     void abil;
@@ -421,7 +427,6 @@
   <nav class="strip" aria-label={tr.puzzleListAria}>
     {#each list as p, i}
       {@const solved = solvedIds.includes(p.id)}
-      {@const meta = cardMeta(p.slot, p.kind)}
       <button
         type="button"
         class="pill {p.slot}"
@@ -431,7 +436,7 @@
         onclick={() => loadPuzzle(i)}
       >
         <span class="ic"><Icon name={slotIcon(p.slot)} /></span>
-        <span class="pn">{meta.name}</span>
+        <span class="pn">{pillNames[i]}</span>
         {#if solved}
           <span class="chk" aria-label={tr.puzzleSolved}><Icon name="check" /></span>
         {/if}
