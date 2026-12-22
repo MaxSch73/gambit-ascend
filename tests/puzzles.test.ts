@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {
   CHAMP_FIRST_PLY,
+  covers,
   EVOS,
   fileOf,
   inCheck,
@@ -12,6 +13,7 @@ import {
   play,
   rankOf,
   sameAction,
+  searchStep,
   type Action,
   type Color,
   type State,
@@ -27,6 +29,7 @@ import {
   taskMarks,
   demoAction,
 } from '../src/lib/puzzles.ts';
+import { MARGIN, actionValue, forcesMate, rival } from './solver.ts';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
 import { POOL, dailyPuzzle, nextStreak, rushOrder } from '../src/lib/rushPuzzles.ts';
 
@@ -123,8 +126,8 @@ test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', ()
     assert.ok((s.board[a.from]?.charge ?? 0) >= 2);
     const after = play(s, a)!;
     assert.ok(after, 'Veteran-Zug legal');
-    // e6 darf d5 wegen Fesselung durch Te1 nicht schlagen
-    assert.equal(play(after, { t: 'move', from: parseSq('e6'), to: parseSq('d5') }), null, 'e6 ist gefesselt');
+    // Gabel: der Bauer greift von d5 aus Springer c6 und Turm e6 an
+    assert.ok(covers(after, a.to, parseSq('c6')) && covers(after, a.to, parseSq('e6')), 'Bauer greift zwei Figuren an');
     // Falle e5-f5 verliert gegen g6xf5
     const trap = play(s, { t: 'move', from: parseSq('e5'), to: parseSq('f5') })!;
     assert.ok(play(trap, { t: 'move', from: parseSq('g6'), to: parseSq('f5') }), 'e5-f5 wird von g6 geschlagen');
@@ -194,7 +197,7 @@ test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', ()
     }
   }
 
-  // 5. Schildträger: schützt Bauer + benachbarte gefesselte Dame vor Te8xDe5
+  // 5. Schildträger: schützt Bauer und beide Nachbarn gegen die Bauerngabel
   {
     const p = getPuzzle('shieldbearer')!;
     const s = buildPuzzleState(p.setup);
@@ -203,12 +206,11 @@ test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', ()
     assert.equal(s.board[a1.from]?.k, 'p');
     const s1 = play(s, a1)!;
     assert.ok(s1);
-    assert.ok(isShielded(s1, s1.board[parseSq('d5')]!), 'Bauer d5 geschützt');
-    assert.ok(isShielded(s1, s1.board[parseSq('e5')]!), 'Dame e5 geschützt');
-    assert.equal(play(s1, { t: 'move', from: parseSq('e8'), to: parseSq('e5') }), null, 'Te8 darf geschützte Dame nicht schlagen');
+    for (const name of ['d6', 'e6', 'f6']) assert.ok(isShielded(s1, s1.board[parseSq(name)]!), `${name} geschützt`);
+    for (const name of ['d6', 'f6']) assert.equal(play(s1, { t: 'move', from: parseSq('e7'), to: parseSq(name) }), null, `e7 darf ${name} nicht schlagen`);
   }
 
-  // 6. Kundschafter: Tausch mit eigenem Turm (R/B/N), ohne Schach, gefolgt von Td8#
+  // 6. Kundschafter: Tausch mit eigenem Turm (R/B/N), ohne Schach, gefolgt von Tc8#
   {
     const p = getPuzzle('scout')!;
     const s = buildPuzzleState(p.setup);
@@ -223,7 +225,7 @@ test('Regelkonformität der 10 Karten-Puzzles gemäß Grandmaster-Rebalance', ()
     const s1 = play(s, a1)!;
     assert.ok(s1);
     assert.equal(inCheck(s1, 'b'), false, 'Kundschafter-Tausch gibt kein Schach');
-    assert.equal(s1.board[parseSq('d7')]?.k, 'r', 'Turm steht auf d7');
+    assert.equal(s1.board[parseSq('c2')]?.k, 'r', 'Turm steht auf c2');
     const s2 = play(s1, p.steps[0].reply!)!;
     assert.ok(s2);
     const s3 = play(s2, p.steps[1].accept[0])!;
@@ -344,11 +346,9 @@ const GOALS: Record<string, Goal> = {
   'camel-smother': 'mate',
   'colorchanger-block': 'defend',
   'ram-skewer': 'winQueen',
-  'shield-wall': 'defend',
   'seer-pinned': 'defend',
   'bulwark-guard': 'mate',
   'monarch-march': 'mate',
-  'empress-rescue': 'defend',
   'scout-ram': 'mate',
 };
 const key = (a: Action) => JSON.stringify(a.t === 'move' ? [a.t, a.from, a.to, a.promo ?? null] : a.t === 'hero' ? [a.t, a.from, a.target ?? null] : a.t === 'champ' ? [a.t, a.from, a.to] : [a.t]);
@@ -398,6 +398,43 @@ test('Neue Motive: jede Lösung ist über play() eindeutig', () => {
       if (reply) s = play(s, reply)!;
     }
   }
+});
+
+// Kursaufgaben, deren Ziel die Suche aus tests/solver.ts prüft: Die Karte leistet, was der Text sagt.
+const course = (id: string) => {
+  const p = getPuzzle(id)!;
+  return { s: buildPuzzleState(p.setup), accept: p.steps[0].accept };
+};
+const DEPTH = 6; // reicht bis zum dritten eigenen Zug samt Antwort
+const best = (s: State, actions: Action[]) => Math.max(...actions.map((a) => actionValue(s, a, DEPTH)));
+const others = (s: State, accept: Action[]) => legalActions(s).filter((a) => !accept.some((ok) => sameAction(ok, a)));
+const onlyAccepted = (s: State, accept: Action[]) =>
+  assert.equal(rival(s, accept, best(s, accept) - MARGIN + 1, DEPTH), undefined, 'jeder andere Zug ist klar schlechter');
+
+test('Schildträger: die Lösung ist klar besser als jeder Zug ohne Karte', () => {
+  const { s, accept } = course('shieldbearer');
+  const without = others(s, accept).filter((a) => a.t !== 'hero');
+  assert.ok(best(s, accept) >= best(s, without) + MARGIN, `${best(s, accept)} gegen ${best(s, without)}`);
+});
+
+test('Veteran: die Lösung ist klar besser als jeder andere Zug', () => {
+  const { s, accept } = course('veteran');
+  onlyAccepted(s, accept);
+});
+
+test('Kaiserin-Rettung: die Dame ist angegriffen, danach nicht mehr schlagbar und bleibt erhalten', () => {
+  const { s, accept } = course('empress-rescue');
+  const attacked = (st: State, by: Color) => covers(st, st.board.findIndex((x) => x?.c === by && x.k === 'n'), queenSq(st, other(by)));
+  assert.ok(attacked(s, 'b'), 'die Dame steht im Angriff');
+  const n = play(s, accept[0])!;
+  assert.ok(!legalActions(n).some((a) => a.t !== 'resign' && a.t !== 'hero' && a.to === queenSq(n, 'w')), 'Dame nicht sofort schlagbar');
+  onlyAccepted(s, accept);
+});
+
+test('Shield wall: akzeptiert genau den Zug, nach dem kein erzwungenes Matt folgt', () => {
+  const { s, accept } = course('shield-wall');
+  const holds = legalActions(s).filter((a) => !forcesMate(searchStep(s, a), 3));
+  assert.deepEqual(keys(accept), keys(holds));
 });
 
 if (isRebalancedEngine) {

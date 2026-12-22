@@ -29,6 +29,8 @@ export type GameSession = {
   actions: Action[];
   id?: string;
   key?: string;
+  /** Online: seit wann (ms) die Verbindung zum Gegner fehlt (eigene Beobachtung für dessen Ergebnis). */
+  awayAt?: number;
   format: GameFormat;
   tc: TimeControlId;
   /** Bot-Partie: Stärkegruppe und Bot mit Charakter (src/lib/bots.ts; fehlt bei älteren gespeicherten Partien). */
@@ -185,6 +187,8 @@ export class App {
   gameNames = $derived(this.game?.names ?? { w: this.tr.white, b: this.tr.black });
   rankedLive = $derived(!!this.ranked?.key && !this.ranked.done && !!this.ranked.gameId);
   link = $derived(location.origin + location.pathname + location.search + '#room=' + this.room);
+  /** Die Verbindung kommt gar nicht zustande (Kopfzeile und Lobby). */
+  noConnection = $derived(this.netErrorKey === 'directFailed' || this.netErrorKey === 'connProblem');
   /** Verbindungszustand für Lobby und Kopfzeile. */
   conn = $derived(!this.room ? null : !this.netKind ? 'connecting' : this.peerGone ? 'lost' : this.peerConnected ? 'ready' : 'waiting');
   connText = $derived(
@@ -194,7 +198,11 @@ export class App {
         ? this.tr.connLost
         : this.conn === 'ready'
           ? connReadyText(this.peerName ?? this.tr.defaultOpponent, prefs.lang)
-          : this.tr.connWaiting,
+          : this.netErrorKey === 'roomBusy'
+            ? this.tr.connFull
+            : this.noConnection
+              ? this.tr.connFailed
+              : this.isHost ? this.tr.connWaiting : this.tr.connConnecting,
   );
 }
 

@@ -5,12 +5,12 @@
 //
 // Ablauf: `hello` (Commitment, Herausforderung, Partie-ID) -> beim Start `reveal-req`/`reveal-res`/`start`; beide Nonces
 // ergeben über `matchStart` (protocol.ts) Partiebeginn und Partieschlüssel. Nach dem Wiederverbinden beweisen beide mit
-// `resume` ihren Sitz und holen fehlende Züge per `catchup` nach. Wer in einer laufenden Partie seinen Sitz nicht beweist,
+// `resume` ihren Sitz und holen fehlende Züge per `catchup` nach; danach schickt `end` das eigene Ergebnis. Wer in einer laufenden Partie seinen Sitz nicht beweist,
 // wird abgewiesen (`busy`) und übersprungen.
 import type { NetErrorKey } from './i18n.ts';
 import { newGame, sanitizeLoadout, other, type Color, type Loadout } from '../core/chess.ts';
 import { checkTakeover, makeReplayGuard, makeTakeover } from './handover.ts';
-import { applyCatchup, checkSeatProof, cleanName, commitLoadout, isToken, makeNonce, matchStart, parseMatchRecord, seatProof, validateRemoteAct, verifyCommit, type MatchRecord, type MatchStart, type Seat } from './protocol.ts';
+import { applyCatchup, checkSeatProof, cleanName, commitLoadout, isToken, makeNonce, matchStart, parseMatchRecord, parseResult, seatProof, validateRemoteAct, verifyCommit, withoutUnmoved, type MatchRecord, type MatchStart, type Seat } from './protocol.ts';
 import { applyDraftMove, createDraft, draftLoadouts, isDraftComplete, seatColor, type GameFormat } from './modes.ts';
 import { clockStop, isTimeControlId, type TimeControlId } from './clock.ts';
 import { isValidEmoteId } from './emotes.ts';
@@ -35,7 +35,7 @@ export type RoomView = Pick<App,
   | 'game' | 'clock' | 'drawOffer' | 'draftSession' | 'ranked' | 'emotesMuted' | 'watchers' | 'disconnectedAt'
   | 'peerConnected' | 'peerGone' | 'peerName' | 'peerCommit' | 'starting' | 'netErrorKey' | 'netKind' | 'handedOver'>;
 /** Partie-Sitzung (match.ts) plus Reaktion des Gegners anzeigen. */
-export type GamePort = Pick<Match, 'start' | 'reset' | 'finish' | 'remote' | 'catchup' | 'remoteFlag'> & Pick<typeof Play, 'showReaction'>;
+export type GamePort = Pick<Match, 'start' | 'reset' | 'finish' | 'remote' | 'catchup' | 'peerEnd' | 'remoteFlag'> & Pick<typeof Play, 'showReaction'>;
 export type RankedPort = Pick<typeof Ranked, 'log' | 'rankedLog' | 'rankedOn' | 'makeRTake' | 'checkRTake'>;
 /** Nachweis aus einem Übergabe-Link: gilt bis `until`, solange der Gegner uns noch nicht angenommen hat. */
 export type TakeoverClaim = { key: string; id: string; seat: Seat; until: number };
@@ -55,6 +55,7 @@ export interface RoomOpts {
   rtakeUntil?: number;
   admitMs?: number;
   startMs?: number;
+  busyMs?: number;
 }
 
 export type Room = ReturnType<typeof createRoom>;
@@ -63,17 +64,24 @@ const TAKEOVER_MS = 30_000;
 /** Jede `takeover`/`rtake`-Nachricht gilt nur einmal und nur frisch (Wiederholung durch Mithörer), über alle Räume. */
 const freshClaim = makeReplayGuard();
 
+/** Fehler der Verbindung als Meldung: Kommt nur die Direktverbindung nicht zustande (trystero-Code), nennt sie die Ursache. */
+export function connErrorKey(err: unknown): NetErrorKey {
+  const code = (err as { code?: unknown } | null)?.code;
+  return code === 'peer-connect-failed' || code === 'handshake-failed' ? 'directFailed' : 'connProblem';
+}
+
 function isGameFormat(x: unknown): x is GameFormat {
   return x === 'mirror' || x === 'draft' || x === 'free';
 }
 
 /** Stand der laufenden Online-Partie zum Speichern oder Übergeben. */
-export function currentRecord(v: Pick<RoomView, 'game' | 'clock' | 'room'>): MatchRecord | null {
+export function currentRecord(v: Pick<RoomView, 'game' | 'clock' | 'room' | 'drawOffer'>): MatchRecord | null {
   const g = v.game;
   if (!g?.id || !g.key || !g.start || !v.room) return null;
   const c = v.clock;
   return {
-    id: g.id, key: g.key, start: g.start, actions: g.actions, at: Date.now(), end: g.s.result, format: g.format, tc: g.tc,
+    id: g.id, key: g.key, start: g.start, actions: g.actions, at: g.awayAt ?? Date.now(), end: g.s.result, format: g.format, tc: g.tc,
+    ...(v.drawOffer === 'outgoing' ? { offer: g.actions.length } : {}),
     ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running } } : {}),
   };
 }
@@ -101,6 +109,8 @@ export function createRoom(o: RoomOpts) {
   const { code, host, view: v, game, ranked } = o;
   const ADMIT_MS = o.admitMs ?? 8000;
   const START_MS = o.startMs ?? 5000;
+  const BUSY_MS = o.busyMs ?? 2000;
+  let busyTimer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
   let net: Net | null = null;
   let nonce = makeNonce();
@@ -119,6 +129,7 @@ export function createRoom(o: RoomOpts) {
   let replied = false;
   let seatShown = false; // Gegner weiß, dass wir in der aktuellen Partie sitzen
   let peerN: number | null = null; // Aktionsanzahl des Gegners laut `resume`
+  let awayMs = 0; // so lange fehlte die Verbindung vor dem letzten `resume`
   let admitTimer: ReturnType<typeof setTimeout> | undefined;
   // Nacheinander abarbeiten: Signaturprüfung ist asynchron, ein Zug darf den nächsten nicht überholen
   let actQueue = Promise.resolve();
@@ -160,6 +171,13 @@ export function createRoom(o: RoomOpts) {
     cur.send('resume', { match: g.id, n: g.actions.length, proof: seatProof(g.key, peerChal, v.isHost ? 'h' : 'g') });
     seatShown = true;
     maybeCatchup(cur);
+    sendEnd(cur);
+  }
+
+  /** Eigenes Ergebnis, erst wenn beide Sitze bewiesen sind und nach `resume` und den Zügen, die er zum Prüfen braucht. */
+  function sendEnd(cur: Net) {
+    const g = v.game;
+    if (g?.id && g.s.result && v.peerConnected && seatShown) cur.send('end', { match: g.id, end: g.s.result });
   }
 
   /** Schickt dem Gegner die Aktionen, die ihm laut `resume` fehlen. */
@@ -173,11 +191,26 @@ export function createRoom(o: RoomOpts) {
     peerN = g.actions.length;
   }
 
+  /** Wer seinen Gegner hat, sagt allen weiteren im Raum, dass er voll ist. */
+  function turnAway(cur: Net) {
+    if (v.peerConnected) for (const id of cur.others()) cur.sendTo(id, 'busy', {});
+  }
+
+  /** „Raum ist voll“ erst nach kurzer Frist: Ein neu ladender Gast hört das auch, solange der Gastgeber noch die alte
+   *  Verbindung hält. */
+  function roomFull() {
+    clearTimeout(busyTimer);
+    busyTimer = setTimeout(() => {
+      if (!closed && !v.peerConnected && v.netErrorKey !== 'versionMismatch') v.netErrorKey = 'roomBusy';
+    }, BUSY_MS);
+  }
+
   /** Gegner ist weg: in laufender Partie beginnt die Abbruch-Frist (einmal, nicht bei jedem Abgang neu). */
   function peerLost() {
     resetConn();
     v.peerGone = true;
     if (v.game?.id && !v.game.s.result && v.disconnectedAt === null) v.disconnectedAt = Date.now();
+    if (v.game?.id && v.game.awayAt === undefined) v.game = { ...v.game, awayAt: Date.now() };
   }
 
   function rejectPeer(cur: Net) {
@@ -270,6 +303,7 @@ export function createRoom(o: RoomOpts) {
     closed = true;
     clearTimeout(admitTimer);
     clearTimeout(startTimer);
+    clearTimeout(busyTimer);
     net?.leave();
   }
 
@@ -290,8 +324,11 @@ export function createRoom(o: RoomOpts) {
     if (v.clock && rec.clock) {
       v.clock = { ...v.clock, ...rec.clock, running: rec.state.result ? false : rec.clock.running, flagged: null, stopped: !!rec.state.result };
     }
+    // Die Zusage des Gegners kann noch kommen: ohne offenes Angebot würde sie abgelehnt
+    if (rec.offer !== undefined) v.drawOffer = 'outgoing';
     v.peerGone = true;
     if (!rec.state.result) v.disconnectedAt = Date.now();
+    v.game = { ...v.game!, awayAt: rec.at || Date.now() };
   }
 
   const ready = connect(code).then((connNet) => {
@@ -306,7 +343,10 @@ export function createRoom(o: RoomOpts) {
       if (closed || !takeover || Date.now() > takeover.until || v.peerConnected) return;
       connNet.sendAll('takeover', makeTakeover(takeover.key, takeover.id, takeover.seat));
     };
-    connNet.onPeer = sendTakeover;
+    connNet.onPeer = () => {
+      sendTakeover();
+      turnAway(connNet);
+    };
     sendTakeover();
 
     // Gewertete Partie auf neuem Gerät: Sitz mit dem neuen Server-Schlüssel beweisen, bis die Partie läuft und der Gegner uns hat
@@ -318,9 +358,11 @@ export function createRoom(o: RoomOpts) {
     };
     void rtakePump();
 
-    connNet.onError = () => {
+    connNet.onError = (err) => {
       if (closed) return;
-      v.netErrorKey = 'connProblem';
+      const key = connErrorKey(err);
+      if (key === 'directFailed' && v.peerConnected) return; // ein Dritter kam nicht durch: die Partie steht
+      v.netErrorKey = key;
     };
 
     connNet.onJoin = () => {
@@ -375,7 +417,7 @@ export function createRoom(o: RoomOpts) {
       peerChal = d.chal;
       v.peerName = cleanName(d.name, '') || null;
       v.peerCommit = d.commit;
-      if (v.netErrorKey === 'versionMismatch') v.netErrorKey = null;
+      if (v.netErrorKey === 'versionMismatch' || v.netErrorKey === 'roomBusy') v.netErrorKey = null;
 
       // Verbindung brach nach dem Aufdecken ab: Hat der Gastgeber die Partie begonnen, steigen wir ein.
       if (first && pendingGuest) {
@@ -397,6 +439,7 @@ export function createRoom(o: RoomOpts) {
       v.peerGone = false;
       v.disconnectedAt = null;
       if (v.isHost && v.screen === 'lobby') sendLobbyCfg(connNet);
+      turnAway(connNet);
     });
 
     connNet.on('watchers', (d) => {
@@ -423,9 +466,23 @@ export function createRoom(o: RoomOpts) {
       v.disconnectedAt = null;
       v.netErrorKey = null;
       peerN = Number.isInteger(d.n) && d.n >= 0 ? d.n : g.actions.length;
+      const { awayAt, ...rest } = g;
+      awayMs = awayAt === undefined ? 0 : Date.now() - awayAt;
+      v.game = rest;
+      const shown = seatShown;
       sendResume(connNet);
       maybeCatchup(connNet);
+      if (shown) sendEnd(connNet);
+      turnAway(connNet);
     });
+
+    connNet.on('end', (d) => { actQueue = actQueue.then(() => onEnd(d)); });
+    function onEnd(d: any) {
+      const g = v.game;
+      if (closed || !v.peerConnected || !g?.id || d?.match !== g.id) return;
+      const result = parseResult(d.end);
+      if (result) game.peerEnd(result, awayMs);
+    }
 
     // Gewertete Partie, Gerätewechsel: Wer mit dem beim Server gültigen Schlüssel unseres Gegners (oder unseres Sitzes) signiert,
     // ist dessen neues Gerät. Hat es die Partie noch nicht, bekommt es den Stand (`rrec`); hat es sie, löst es das alte ab.
@@ -472,20 +529,30 @@ export function createRoom(o: RoomOpts) {
       const g = v.game;
       if (closed || !v.peerConnected || !g?.id || !g.me || !d || d.match !== g.id || d.from !== g.actions.length) return;
       let raw: unknown = d.actions;
+      // Nach einem Ende ohne Zug prüfen, ob die Züge des Gegners selbst zu einem Ergebnis führen (match.catchup)
+      const s = withoutUnmoved(g.s);
       if (Array.isArray(raw)) {
         // Gewertet: nur der signierte Anfang zählt (ungewertet gilt alles)
-        const all = applyCatchup(g.s, g.me, raw).actions;
-        const n = await ranked.log(g).catchup(g.s, all, d.sigs);
+        const all = applyCatchup(s, g.me, raw).actions;
+        const n = await ranked.log(g).catchup(s, all, d.sigs);
         if (v.game !== g) return;
         raw = all.slice(0, n);
       }
-      game.catchup(applyCatchup(g.s, g.me, raw).actions);
+      game.catchup(applyCatchup(s, g.me, raw).actions);
     }
 
+    // Voller Raum: Beide Spieler melden das auch einem Dritten, mit dem sie nicht verbunden sind (turnAway)
+    connNet.onAny('busy', () => {
+      // Nicht beim Gerätewechsel (der Gegner hält noch kurz das alte Gerät) und nicht mit eigener Partie: Wer
+      // zurückkehrt, hat seinen Sitz, und jeder im Raum könnte die Meldung schicken.
+      if (closed || v.peerConnected || v.game?.id || takeover || v.ranked?.resuming) return;
+      roomFull();
+    });
+
     connNet.on('busy', () => {
-      if (closed) return;
+      if (closed || v.game?.id) return;
       v.peerConnected = false;
-      if (v.netErrorKey !== 'versionMismatch') v.netErrorKey = 'roomBusy';
+      roomFull();
     });
 
     connNet.on('reveal-req', async (d) => {

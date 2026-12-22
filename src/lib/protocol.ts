@@ -10,6 +10,7 @@ import {
   pos960,
   type Action,
   type Color,
+  type GameResult,
   type Loadout,
   type ResultReason,
   type State,
@@ -290,11 +291,14 @@ export interface MatchRecord {
   key: string;
   start: MatchStart;
   actions: Action[];
+  /** Zuletzt gespeichert, bei getrennter Verbindung: seit wann getrennt. */
   at: number;
   /** Ende ohne Zug (Zeit, Remis-Einigung, Abbruch): steht nicht in `actions`, darum extra. */
   end?: State['result'];
   format?: GameFormat;
   tc?: TimeControlId;
+  /** Eigenes offenes Remis-Angebot: Zugzahl, bei der es gemacht wurde; nach einem Zug verfällt es. */
+  offer?: number;
   /** Uhrenstand beim letzten Speichern; `lastTick` ist absolut, die Zeit während des Neuladens zählt also mit. */
   clock?: SavedClock;
 }
@@ -330,6 +334,38 @@ export function parseResultReason(x: unknown): ResultReason | null {
   return Object.hasOwn(LEGACY_REASON, x) ? LEGACY_REASON[x] : null;
 }
 
+/** Ergebnis aus fremden Daten (Netz, Speicher); sonst null. */
+export function parseResult(x: unknown): GameResult | null {
+  if (!isRecord(x) || (x.winner !== 'w' && x.winner !== 'b' && x.winner !== null)) return null;
+  const reason = parseResultReason(x.reason);
+  return reason ? { winner: x.winner, reason } : null;
+}
+
+// Ergebnisse ohne Zug stehen nicht in der Zugliste. Alle anderen entstehen durch eine Aktion und gehen diesen vor.
+const RANK_WITHOUT_MOVE: Partial<Record<ResultReason, number>> = { disconnect: 0, timeout: 1, 'timeout-material': 1, agreement: 2 };
+
+export const endedByMove = (r: GameResult): boolean => RANK_WITHOUT_MOVE[r.reason] === undefined;
+
+/** Stellung ohne ein Ende, das nicht durch einen Zug kam: So lassen sich die Züge des Gegners noch prüfen. */
+export const withoutUnmoved = (s: State): State => (s.result && !endedByMove(s.result) ? { ...s, result: null } : s);
+
+/**
+ * Eigenes Ergebnis und das des Gegners zusammenführen, auf beiden Seiten mit demselben Ausgang: Ergebnis durch einen Zug
+ * vor Remis-Einigung vor Zeitablauf vor Abbruch, bei gleichrangigem Widerspruch Remis. Ein Ergebnis durch einen Zug kommt
+ * nur über die Zugliste, nie aus der Behauptung des Gegners; ein anderes höherrangiges nur, wenn es zur eigenen
+ * Beobachtung passt (`fits`).
+ */
+export function mergeResults(mine: GameResult | null, theirs: GameResult, fits: boolean): GameResult | null {
+  const rank = RANK_WITHOUT_MOVE[theirs.reason];
+  if (rank === undefined) return mine;
+  if (!mine) return fits ? theirs : null;
+  const own = RANK_WITHOUT_MOVE[mine.reason];
+  if (own === undefined || rank < own) return mine;
+  if (rank > own) return fits ? theirs : mine;
+  if (mine.winner === theirs.winner && mine.reason === theirs.reason) return mine;
+  return { winner: null, reason: mine.reason === theirs.reason ? mine.reason : 'timeout' };
+}
+
 /** Liest eine gespeicherte Partie und spielt sie zur Prüfung komplett über `play()` nach. */
 export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State }) | null {
   if (!isRecord(raw) || !isToken(raw.id, 32) || !isToken(raw.key, 64)) return null;
@@ -339,10 +375,8 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
   const start: MatchStart = { w: synced.w, b: synced.b, hostColor: synced.hostColor, ...(synced.p960 !== undefined ? { p960: synced.p960 } : {}) };
   let state = synced.state;
   const end = raw.end;
-  const reason = isRecord(end) ? parseResultReason(end.reason) : null;
-  if (!state.result && isRecord(end) && (end.winner === 'w' || end.winner === 'b' || end.winner === null) && reason) {
-    state = { ...state, result: { winner: end.winner, reason } };
-  }
+  const result = parseResult(end);
+  if (!state.result && result) state = { ...state, result };
   const format: GameFormat | undefined = raw.format === 'mirror' || raw.format === 'draft' || raw.format === 'free' ? raw.format : undefined;
   const tc = isTimeControlId(raw.tc) ? raw.tc : undefined;
   const clock = tc && tc !== 'none' ? parseSavedClock(raw.clock) : undefined;
@@ -352,5 +386,6 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
     ...(format ? { format } : {}),
     ...(tc ? { tc } : {}),
     ...(clock ? { clock } : {}),
+    ...(!state.result && raw.offer === synced.actions.length ? { offer: synced.actions.length } : {}),
   };
 }

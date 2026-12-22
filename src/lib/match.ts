@@ -8,10 +8,11 @@ import type { Glicko } from '../core/glicko.ts';
 import { BOT_RATING, rateVsBot } from './botRating.ts';
 import { botById, BOTS, type BotId } from './bots.ts';
 import { CHAPTERS } from './campaign.ts';
-import { clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, type TimeControlId, type TimedAction } from './clock.ts';
+import { isFirstGame } from './onboarding.ts';
+import { ABANDON_TIMEOUT_MS, clockCheckFlag, clockRemaining, clockStop, createClock, flagSide, isAbandoned, isTimeControlId, P2P_CLOCK_TOLERANCE_MS, timedAction, timeoutResult, type TimeControlId, type TimedAction } from './clock.ts';
 import { forfeitPending, type MatchView } from './matchRules.ts';
 import { pairNames, seatColor, type GameFormat } from './modes.ts';
-import { cleanName, type MatchStart } from './protocol.ts';
+import { cleanName, endedByMove, mergeResults, withoutUnmoved, type MatchStart } from './protocol.ts';
 import { dayNumber } from './puzzles.ts';
 import { decodeReplay, encodeReplay, type ReplayData } from './replay.ts';
 import type { App } from './session.svelte.ts';
@@ -60,6 +61,10 @@ export interface MatchOpts {
 export type Match = ReturnType<typeof createMatch>;
 type Game = NonNullable<App['game']>;
 
+/** Ab dieser Lücke im Takt hat das Gerät geschlafen (eingefroren). Gedrosselte Hintergrund-Tabs takten mindestens einmal
+ *  je Minute und bleiben erreichbar; die Toleranz fängt die Streuung dieses Takts ab. */
+const SLEEP_GAP_MS = ABANDON_TIMEOUT_MS + P2P_CLOCK_TOLERANCE_MS;
+
 /** Gesicherte Partie (GLOSSARY.md): die laufende lokale, Bot- oder Kampagnen-Partie im Gerätespeicher.
  *  Uhr als Restzeiten ohne Zeitstempel, sie steht also, solange die App zu ist. */
 export interface SavedGame {
@@ -104,6 +109,14 @@ export function parseSavedGame(raw: unknown): { game: Game; ms?: Record<Color, n
 
 export function createMatch(o: MatchOpts) {
   const v = o.view;
+  let lastBeat = 0;
+  let slept: { from: number; woke: number } | null = null;
+
+  /** Lebenszeichen dieses Geräts; eine zu große Lücke davor war Schlaf und damit Abwesenheit. */
+  function beat(now: number) {
+    if (now - lastBeat > SLEEP_GAP_MS) slept = { from: lastBeat, woke: now };
+    lastBeat = now;
+  }
 
   /** Ausschnitt der Partie für die Regeln in matchRules.ts; derselbe für Anzeige und Durchsetzung. */
   function view(g: Game): MatchView {
@@ -118,6 +131,8 @@ export function createMatch(o: MatchOpts) {
   function reset(tc: TimeControlId, now = Date.now()) {
     v.drawOffer = 'none';
     v.disconnectedAt = null;
+    lastBeat = now;
+    slept = null;
     clearTimeout(v.reactionTimers.w);
     clearTimeout(v.reactionTimers.b);
     v.reactions = {};
@@ -171,8 +186,9 @@ export function createMatch(o: MatchOpts) {
       const cur = p.readBotRating();
       const oppElo = g.bot.id ? botById(g.bot.id).elo : BOT_RATING[g.bot.level];
       const score = res.winner === null ? 0.5 : res.winner === g.me ? 1 : 0;
-      const next = rateVsBot(cur, oppElo, score);
-      p.writeBotRating(next);
+      // Die erste Partie zählt nicht: Ausprobieren kostet keine Punkte
+      const next = isFirstGame(p.gamesStarted()) ? cur : rateVsBot(cur, oppElo, score);
+      if (next !== cur) p.writeBotRating(next);
       if (g.bot.id) p.onBotEnd?.(g.bot.id, other(g.me), res.winner === null ? null : res.winner !== g.me);
       bot = { ...g.bot, delta: Math.round(next.rating) - Math.round(cur.rating) };
     }
@@ -285,11 +301,59 @@ export function createMatch(o: MatchOpts) {
 
   /** Nachgeholte Züge (schon geprüft): jeder zählt wie ein Zug des Gegners, auch für die Uhr. */
   function catchup(actions: Action[], now = Date.now()) {
+    const over = v.game?.s.result;
+    if (over) {
+      if (!endedByMove(over)) overrule(actions, now);
+      return;
+    }
     for (const a of actions) {
       const g = v.game;
       const n = g && !g.s.result ? play(g.s, a) : null;
       if (!g || !n || !settle(g, a, timedAction(g.s, n, a, v.clock, now), now)) return;
     }
+  }
+
+  /** Nachgeholte Züge nach einem Ende ohne Zug: sie zählen nur, wenn sie selbst zum Ergebnis führen. */
+  function overrule(actions: Action[], now: number) {
+    const g = v.game!;
+    let s = withoutUnmoved(g.s);
+    const done: Action[] = [];
+    for (const a of actions) {
+      const n = play(s, a);
+      if (!n) return;
+      s = n;
+      done.push(a);
+      if (s.result) break;
+    }
+    if (!s.result) return;
+    v.game = { ...g, s, actions: [...g.actions, ...done] };
+    settleEnded(now);
+  }
+
+  /** Passt ein Ergebnis ohne Zug zu dem, was dieses Gerät selbst gesehen hat? `awayMs`: so lange fehlte die Verbindung. */
+  function observed(g: Game, r: GameResult, awayMs: number, now: number): boolean {
+    if (r.reason === 'disconnect') return awayMs >= ABANDON_TIMEOUT_MS - P2P_CLOCK_TOLERANCE_MS;
+    if (r.reason === 'agreement') return r.winner === null && v.drawOffer === 'outgoing';
+    const c = v.clock;
+    if (!c || c.tc === 'none') return false;
+    // Ein festgestellter Abbruch hat die Uhr angehalten; für den Zeitablauf zählt sie weiter.
+    const running = c.running || (g.s.result?.reason === 'disconnect' && g.actions.length > 0);
+    const left = c.ms[c.active] - (running ? now - c.lastTick : 0);
+    const expected = timeoutResult(g.s, c.active);
+    return left <= P2P_CLOCK_TOLERANCE_MS && r.winner === expected.winner && r.reason === expected.reason;
+  }
+
+  /** Ergebnis des Gegners nach dem Wiederverbinden (schon geprüft), nach den nachgeholten Zügen. */
+  function peerEnd(theirs: GameResult, awayMs: number, now = Date.now()) {
+    const g = v.game;
+    if (!g) return;
+    beat(now); // die Meldung kann vor dem ersten Takt nach dem Aufwachen ankommen
+    // Frisch aufgewacht zählt der Schlaf als eigene Abwesenheit, auch wenn die Trennung erst jetzt auffiel.
+    const away = slept && now - slept.woke <= ABANDON_TIMEOUT_MS ? Math.max(awayMs, now - slept.from) : awayMs;
+    const r = mergeResults(g.s.result, theirs, observed(g, theirs, away, now));
+    if (!r || r === g.s.result) return;
+    if (!g.s.result) return finish(r, now);
+    v.game = { ...g, s: { ...g.s, result: r } };
   }
 
   /** Flagge vom Gegner: nur, wenn die Uhr auch hier innerhalb der P2P-Toleranz abgelaufen ist. */
@@ -302,8 +366,10 @@ export function createMatch(o: MatchOpts) {
     finish(f.result, now);
   }
 
-  /** Takt (alle 100 ms, solange Uhr oder Abbruch-Frist läuft): Zeitablauf und Sieg durch Abgang des Gegners. */
+  /** Takt (alle 100 ms, solange eine Online-Partie, Uhr oder Abbruch-Frist läuft): eigener Schlaf, Zeitablauf und Sieg
+   *  durch Abgang des Gegners. */
   function tick(now = Date.now()) {
+    beat(now);
     v.clockNow = now;
     const g = v.game;
     if (!g || g.s.result) return;
@@ -349,5 +415,5 @@ export function createMatch(o: MatchOpts) {
     return true;
   }
 
-  return { view, reset, start, startLocal, startBot, openReplay, finish, own, remote, catchup, remoteFlag, tick, save, persist, resume };
+  return { view, reset, start, startLocal, startBot, openReplay, finish, own, remote, catchup, peerEnd, remoteFlag, tick, save, persist, resume };
 }

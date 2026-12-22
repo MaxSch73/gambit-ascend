@@ -32,7 +32,7 @@ _Avoid_: Zusammenfassung, Tagline
 _Nicht zu verwechseln mit_: Hinweis (erscheint nur einmal, wenn eine Karte erstmals einsetzbar ist)
 
 **Hinweis**:
-Hervorgehobener Kasten „Jetzt einsetzbar“ an einer eigenen Karte, sobald sie in einer Partie zum ersten Mal einsetzbar ist; er bleibt, bis der Spieler diese Kartenart einmal eingesetzt hat, danach erscheint er auf dem Gerät nicht mehr, bis der Spieler die Hinweise in den Einstellungen zurücksetzt. Im Code `hintDue`, gespeichert unter `HINTS_KEY`.
+Hervorgehobener Kasten „Jetzt einsetzbar“ an einer eigenen Karte, sobald sie in einer Partie zum ersten Mal einsetzbar ist; er bleibt, bis der Spieler diese Kartenart einmal eingesetzt hat, danach erscheint er auf dem Gerät nicht mehr, bis der Spieler die Hinweise in den Einstellungen zurücksetzt. Wo keine Kartenspalte zu sehen ist (Handy), steht er während des eigenen Zugs als Zeile statt der Statuszeile. Im Code `hintDue`, gespeichert unter `HINTS_KEY`.
 _Avoid_: Tooltip
 _Nicht zu verwechseln mit_: Kurzsatz (steht immer auf der Karte); dem Grund, warum eine Karte gerade nicht geht (Tooltip am Kartenstatus)
 
@@ -90,7 +90,7 @@ Spielstärke eines angemeldeten Spielers aus gewerteten Partien.
 _Avoid_: Elo, Rating, Ranking
 
 **Bot-Wertung**:
-Spielstärke aus Partien gegen Bots, nur auf dem eigenen Gerät.
+Spielstärke aus Partien gegen Bots, nur auf dem eigenen Gerät. Die erste Partie auf dem Gerät zählt nicht.
 _Avoid_: Bot-Elo, Elo
 
 **Bot-Stärke**:

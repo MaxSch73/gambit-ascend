@@ -21,8 +21,20 @@
     <h2>Aufruf der Seite</h2>
     <p>Die Seite liegt bei GitHub Pages (GitHub, Inc.). Beim Abruf verarbeitet GitHub technisch nötige Daten wie die IP-Adresse, siehe die <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>. Es gibt keine Werbung, keine Analyse-Werkzeuge und keine Cookies.</p>
 
+    <h2>Dienste und Länder</h2>
+    <p>Je nachdem, was du nutzt, verbindet sich dein Browser mit diesen Diensten. Jeder von ihnen sieht dabei deine IP-Adresse:</p>
+    <ul>
+      <li>GitHub Pages (GitHub, Inc., USA): liefert die Seite aus.</li>
+      <li>Supabase (Supabase, Inc., USA): anonyme Zähler, Konto und gewertete Partien. Die Datenbank liegt in der EU (Irland, bei Amazon Web Services).</li>
+      <li>Cloudflare (Cloudflare, Inc., USA): STUN-Server für Online-Partien und Turnstile bei der Anmeldung.</li>
+      <li>Nostr-Relays: Verbindungsaufbau für Online-Partien (siehe unten).</li>
+      <li>Google (Google, USA): nur, wenn du mir eine E-Mail schreibst, weil dort mein Postfach liegt.</li>
+    </ul>
+    <p>Dabei können Daten in die USA und in andere Länder außerhalb der EU gelangen.</p>
+
     <h2>Speicher im Browser</h2>
-    <p>Einstellungen und Fortschritt (Sprache, Kampagne, Rätsel, Bot-Wertung, Erfolge, Stand der Einführung, zuletzt gewählter Gegner, begonnene Partien) liegen im lokalen Speicher deines Browsers und verlassen ihn nicht. Sie dienen nur dazu, dass das Spiel funktioniert und sich an deinen Stand erinnert. Du kannst sie jederzeit über die Browser-Einstellungen löschen.</p>
+    <p>Einstellungen und Fortschritt (Sprache, Spielername, Kartenwahl, Kampagne, Rätsel, Bot-Wertung, Erfolge, Stand der Einführung, zuletzt gewählter Gegner, begonnene Partien samt dem Schlüssel für das Wiederverbinden) liegen im Speicher deines Browsers. Sie dienen nur dazu, dass das Spiel funktioniert und sich an deinen Stand erinnert. Von dort gehen bei Online-Partien dein Spielername, deine Karten und der Partieverlauf an Gegner und Zuschauer. Mit einem Konto und in gewerteten Partien gehen zusätzlich die unten unter „Konto und gewertete Partien“ genannten Daten an Supabase. Alles andere bleibt auf deinem Gerät. Außerdem legt der Browser die Spieldateien ab, damit die Seite auch ohne Netz startet.</p>
+    <p>Meldest du dich an, liegt auch die Anmeldesitzung im lokalen Speicher (Einträge, die mit „sb-“ beginnen: Zugangs-Token, E-Mail-Adresse und Konto-Kennung), bis du dich abmeldest. Damit verbindet sich die Seite schon beim Aufruf mit Supabase. Während einer gewerteten Partie liegt im Sitzungsspeicher des Tabs zusätzlich dein geheimer Signaturschlüssel. Du kannst all das jederzeit über die Browser-Einstellungen löschen.</p>
 
     <h2>Anonyme Zähler</h2>
     <p>Damit ich sehe, ob das Spiel genutzt wird und wo es Fehler gibt, zählt die Seite einige Ereignisse: Partie begonnen, beendet oder abgebrochen (mit Spielart und Format, etwa „gegen den Bot, freie Wahl“) und Fehler im Browser (nur die grobe Fehlerart, ohne Adressen, Namen oder Zahlen). Gespeichert wird je Tag und Ereignis nur eine Anzahl, zum Beispiel „12. Dezember, Partie begonnen, Online, 8“. Es gibt dabei keine Kennung, kein Cookie und keinen Eintrag im Browser-Speicher; einzelne Besuche lassen sich nicht unterscheiden.</p>
@@ -30,16 +42,19 @@
     <p>Eine Messung, ob jemand wiederkommt, ist derzeit ausgeschaltet.</p>
 
     <h2>Online-Partien ohne Konto</h2>
-    <p>Online-Partien verbinden die beiden Browser direkt (WebRTC). Dabei sieht dein Gegner technisch deine IP-Adresse, so wie du seine; das gilt auch für Zuschauer. Für den Verbindungsaufbau tauschen die Browser verschlüsselte Nachrichten über öffentliche Nostr-Relays aus und fragen einen STUN-Server von Cloudflare nach der eigenen öffentlichen Adresse. Partiedaten speichert dabei kein Server. Der Link „Auf anderem Gerät fortsetzen“ enthält deinen Platz in der Partie; er wird nirgends gespeichert, sondern nur von dir weitergegeben.</p>
+    <p>Online-Partien verbinden die beiden Browser direkt (WebRTC). Dabei sieht dein Gegner technisch deine IP-Adresse, so wie du seine; das gilt auch für Zuschauer. Für den Verbindungsaufbau fragen die Browser den STUN-Server von Cloudflare (stun.cloudflare.com) nach der eigenen öffentlichen Adresse und tauschen verschlüsselte Nachrichten über öffentliche Nostr-Relays aus: relay.guggero.org, relay.masize.com, nostr.liberty.fans, nostr.sathoarder.com und yabu.me. Diese Relays sehen deine IP-Adresse, den Zeitpunkt und eine aus dem Raum abgeleitete Kennung, aber nicht den Inhalt der Nachrichten. Betrieben werden sie von Dritten, auch außerhalb der EU; was sie protokollieren und wie lange, bestimmen ihre Betreiber. Partiedaten speichert dabei kein Server. Der Link „Auf anderem Gerät fortsetzen“ enthält deinen Platz in der Partie; er wird nirgends gespeichert, sondern nur von dir weitergegeben.</p>
 
     <h2>Konto und gewertete Partien (freiwillig)</h2>
-    <p>Wer ein Konto anlegt, dessen Daten speichert der Dienst Supabase: E-Mail-Adresse, Passwort (nur als Hash), Anzeigename, Online-Wertung, Partiestatistik, die Partien mit Ergebnis und Wertungsänderung sowie die signierten Züge gewerteter Partien. Anzeigename und Wertung sind in der Rangliste für alle sichtbar. Bei Anmeldung und Registrierung prüft Cloudflare Turnstile, dass kein Bot am Werk ist. Rechtsgrundlage ist die Bereitstellung des Kontos, das du anforderst (Art. 6 Abs. 1 lit. b DSGVO).</p>
+    <p>Gewertete Partien und die Rangliste können zeitweise abgeschaltet sein; was hier dazu steht, gilt, solange sie angeboten werden, und für bereits gespeicherte Daten.</p>
+    <p>Wer ein Konto anlegt, dessen Daten speichert der Dienst Supabase: E-Mail-Adresse, Passwort (nur als Hash), Anmeldezeiten, Anzeigename, Online-Wertung und Partiestatistik. Zu jeder gewerteten Partie kommen Ergebnis und Wertungsänderung, die gewählten Karten, die öffentlichen Signaturschlüssel, die signierten Züge und Zeitstempel dazu; während der Gegnersuche auch Bedenkzeit, Format und Wertung. Bei Zugriffen protokolliert Supabase außerdem technisch die IP-Adresse. Mails zum Konto, etwa zur Bestätigung oder zum neuen Passwort, verschickt Supabase.</p>
+    <p><strong>Öffentlich lesbar</strong> ist jedes Profil, auch ohne gespielte Partie und unabhängig von der Rangliste: Anzeigename, Wertung samt ihrer Rechenwerte, Zahl der Partien, Siege, Remis und Niederlagen, Zeitpunkt der Registrierung und eine interne Kennung. E-Mail-Adresse und Passwort gehören nicht dazu. Dein Gegner in einer gewerteten Partie kann außerdem die Daten dieser Partie lesen, also Züge, Karten und öffentliche Schlüssel.</p>
+    <p>Bei Anmeldung, Registrierung und neuem Passwort prüft Cloudflare Turnstile, dass kein Bot am Werk ist. Rechtsgrundlage ist die Bereitstellung des Kontos, das du anforderst (Art. 6 Abs. 1 lit. b DSGVO).</p>
 
     <h2>Wie lange Daten bleiben</h2>
     <ul>
       <li>Signierte Züge beendeter gewerteter Partien: 30 Tage nach Partieende, dann automatisch gelöscht.</li>
       <li>Abgebrochene oder strittige Partien: 30 Tage nach dem Ende, dann samt Zügen gelöscht.</li>
-      <li>Ergebnis, Wertung und Wertungsänderung abgeschlossener Partien sowie dein Profil: solange dein Konto besteht.</li>
+      <li>Ergebnis, Wertung, Wertungsänderung, Karten und öffentliche Schlüssel abgeschlossener Partien sowie dein Profil: solange dein Konto besteht.</li>
       <li>Nach dem Löschen des Kontos bleiben abgeschlossene Partien für die Wertung des Gegners erhalten, aber ohne Verbindung zu dir.</li>
       <li>Anonyme Tageszahlen: ohne Frist (kein Personenbezug).</li>
     </ul>

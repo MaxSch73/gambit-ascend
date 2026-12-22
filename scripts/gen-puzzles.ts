@@ -1,5 +1,6 @@
-// Rätsel-Generator: Bot spielt gegen Bot, gesucht werden Stellungen mit genau einem klar besten Zug,
-// der eine Karte nutzt (Held, Champion oder Evolutionszug). Ausgabe: eine JSON-Zeile pro Rätsel.
+// Rätsel-Generator: Bot spielt gegen Bot, gesucht werden Stellungen mit genau einem klar besten Zug
+// (gern mit Held, Champion oder Evolutionszug). Jeder Fund muss zusätzlich die Suche ohne Bot aus
+// tests/solver.ts bestehen. Ausgabe: eine JSON-Zeile pro Rätsel.
 //
 //   node --no-warnings scripts/gen-puzzles.ts --games=20 --seed=1 > out.jsonl
 //
@@ -9,13 +10,16 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { newGame, play, legalActions, type Action, type Kind, type Loadout, type State } from '../src/core/chess.ts';
 import { evaluate, pickBotMove } from '../src/lib/bot.ts';
 import { isEvoMove } from '../src/lib/ui.ts';
-import type { PuzzleSetup } from '../src/lib/puzzles.ts';
+import { buildPuzzleState, type PuzzleSetup } from '../src/lib/puzzles.ts';
+import { flaw } from '../tests/solver.ts';
 
 const arg = (k: string, d: number) => Number(process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?? d);
 
 const GAP = 200; // bester Zug mindestens 2 Bauern besser als der zweitbeste
 const MIN_WIN = 150; // und danach klar vorn
+const PER_COLOR = 55; // Obergrenze im Pool je Farbe, hält Bundle und Testlauf klein
 const DEPTH = 3;
+const CHECK_DEPTH = 4; // Gegenprobe ohne Bot, wie in tests/rushPuzzles.test.ts
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -27,12 +31,16 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+/** pickBotMove bewertet aus Sicht von Weiß. */
+const sign = (s: State) => (s.turn === 'w' ? 1 : -1);
+
 /** Wert eines Zuges aus Sicht des Ziehenden: Gegner sucht danach mit fester Tiefe. */
 function value(s: State, a: Action): number {
   const n = play(s, a)!;
   if (n.result) return n.result.winner === null ? 0 : n.result.winner === s.turn ? 30000 : -30000;
   const r = pickBotMove(n, 2, { timeBudgetMs: 1e9, maxDepth: DEPTH - 1 });
-  return r ? -r.score : 0;
+  // ein späteres Matt zählt weniger als das sofortige
+  return r ? Math.max(-29000, Math.min(29000, sign(s) * r.score)) : 0;
 }
 
 /** Karte, um die es im Rätsel geht, oder null, wenn der Zug keine Karte nutzt. */
@@ -80,15 +88,19 @@ function generate(games: number, seed: number) {
       if (!mv) break;
       if (s.ply >= 12 && s.ply - lastHit > 6) {
         const quick = pickBotMove(s, 2, { timeBudgetMs: 1e9, maxDepth: DEPTH });
-        const static0 = (s.turn === 'w' ? 1 : -1) * evaluate(s);
+        const static0 = sign(s) * evaluate(s);
+        const found = quick ? sign(s) * quick.score : 0;
         // Nur Stellungen, in denen ein Zug klar etwas gewinnt (Material oder Matt)
-        if (quick && quick.score >= MIN_WIN && quick.score - static0 >= GAP) {
+        if (quick && found >= MIN_WIN && found - static0 >= GAP) {
           const scored = legalActions(s).filter((a) => a.t !== 'resign').map((a) => ({ a, v: value(s, a) })).sort((x, y) => y.v - x.v);
           const [best, second] = scored;
           if (best && best.v >= MIN_WIN && (!second || best.v - second.v >= GAP)) {
-            const c = cardOf(s, best.a);
-            console.log(JSON.stringify({ ...(c ?? {}), setup: toSetup(s), accept: [best.a], v: best.v }));
-            lastHit = s.ply;
+            const setup = toSetup(s);
+            // geprüft wird die Stellung, die später gespielt wird (ohne Vorgeschichte)
+            if (!flaw(buildPuzzleState(setup), [best.a], CHECK_DEPTH, true)) {
+              console.log(JSON.stringify({ ...(cardOf(s, best.a) ?? {}), setup, accept: [best.a] }));
+              lastHit = s.ply;
+            }
           }
         }
       }
@@ -97,9 +109,16 @@ function generate(games: number, seed: number) {
   }
 }
 
+/** Kennung aus der Stellung (FNV-1a): bleibt beim Neuerzeugen gleich und trifft nie eine andere. */
+function id(key: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
+  return 'pos-' + (h >>> 0).toString(36);
+}
+
 function merge(files: string[]) {
   const seen = new Set<string>();
-  const out: unknown[] = [];
+  const out: { setup: PuzzleSetup }[] = [];
   for (const f of files) {
     for (const line of readFileSync(f, 'utf8').split('\n')) {
       if (!line.trim().startsWith('{')) continue;
@@ -107,15 +126,24 @@ function merge(files: string[]) {
       const key = JSON.stringify([p.setup.pieces, p.setup.turn]);
       if (seen.has(key)) continue;
       seen.add(key);
-      delete p.v;
-      out.push(p);
+      out.push({ id: id(key), ...p });
     }
   }
+  // gleich viele für beide Farben. Rätsel mit Karte sind selten und bleiben alle (soweit Platz ist),
+  // der Rest wird mit gleichmäßig verteilten Taktiken ohne Karte aufgefüllt.
+  const colors = (['w', 'b'] as const).map((c) => out.filter((p) => p.setup.turn === c));
+  const n = Math.min(PER_COLOR, ...colors.map((x) => x.length));
+  const spread = <T>(x: T[], k: number) => Array.from({ length: Math.min(k, x.length) }, (_, i) => x[Math.floor((i * x.length) / Math.min(k, x.length))]);
+  const keep = new Set(colors.flatMap((x) => {
+    const cards = spread(x.filter((p) => 'slot' in p), n);
+    return [...cards, ...spread(x.filter((p) => !('slot' in p)), n - cards.length)];
+  }));
+  const balanced = out.filter((p) => keep.has(p));
   writeFileSync('src/lib/rushPuzzles.data.ts',
     '// Generiert mit scripts/gen-puzzles.ts, nicht von Hand bearbeiten.\n' +
     "import type { GeneratedPuzzle } from './rushPuzzles.ts';\n\n" +
-    `export const GENERATED: readonly GeneratedPuzzle[] = ${JSON.stringify(out)};\n`);
-  console.log(`${out.length} Rätsel geschrieben.`);
+    `export const GENERATED: readonly GeneratedPuzzle[] = ${JSON.stringify(balanced)};\n`);
+  console.log(`${balanced.length} Rätsel geschrieben (${n} je Farbe).`);
 }
 
 const mi = process.argv.indexOf('--merge');

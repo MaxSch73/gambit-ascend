@@ -58,6 +58,15 @@ function botGame(t0: number, persist?: MatchPersist) {
   a.match.startBot(W, B, 'b', 'pip', 'Anna', 'mirror', '5+0', undefined, undefined, t0);
   return a;
 }
+/** Gegner meldet nach dem Wiederverbinden den Sieg durch Abbruch; diese Seite hat selbst kaum eine Trennung gemessen. */
+function claimAfter(beats: number[]) {
+  const a = session();
+  const t0 = 1_000_000;
+  a.match.startLocal(W, B, 'mirror', 'none', undefined, t0);
+  for (const b of beats) a.match.tick(t0 + b);
+  a.match.peerEnd({ winner: 'w', reason: 'disconnect' }, 100, t0 + beats.at(-1)! + 100);
+  return a.v.game!.s.result;
+}
 const roundtrip = (x: unknown) => JSON.parse(JSON.stringify(x));
 
 let count = 0;
@@ -153,6 +162,7 @@ test('Atomare Abrechnung: Sieg im letzten Kampagnen-Kapitel löst Kampagne, Bot-
   const store = makeStore();
   const lastChapter = CHAPTERS.length - 1;
   store.s.campaignDone = lastChapter;
+  store.s.gamesStarted = 1; // nicht die erste Partie, die zählt zur Bot-Wertung
   const a = session(store.persist);
   a.match.startBot(W, B, 'w', 'pip', 'Anna', 'free', 'none', undefined, lastChapter, 1000);
   assert.ok(store.s.saved);
@@ -169,6 +179,19 @@ test('Atomare Abrechnung: Sieg im letzten Kampagnen-Kapitel löst Kampagne, Bot-
   assert.equal(store.s.botRating.games, 1);
   assert.deepEqual(store.s.botEnds, [{ botId: 'pip', botColor: 'b', botWon: false }]);
   assert.equal(store.s.saved, null, 'Gesicherte Partie nach Partieende gelöscht');
+});
+
+test('Die erste Partie des Geräts ändert die Bot-Wertung nicht, die zweite schon', () => {
+  const store = makeStore();
+  const a = session(store.persist);
+  const before = store.s.botRating;
+  const resign = () => { a.match.startBot(W, B, 'w', 'pip', 'Anna', 'free', 'none'); a.match.own({ t: 'resign', c: 'w' }); };
+  resign();
+  assert.deepEqual(store.s.botRating, before);
+  assert.equal(store.s.botEnds.length, 1, 'Bot-Spruch auch nach der ersten Partie');
+  resign();
+  assert.ok(store.s.botRating.rating < before.rating);
+  assert.equal(store.s.botRating.games, 1);
 });
 
 test('Kampagnen-Partie merkt sich den Kapitelstand vor der Partie: „Fortschritt sichern“ nur beim ersten Sieg in Kapitel 1', () => {
@@ -223,6 +246,14 @@ test('Puls-Zähler zählt nur echte gestartete Partien, nicht Fortsetzen einer G
   a.match.startLocal(W, B, 'free', 'none', undefined, 60);
   assert.equal(a.v.game!.pulse, false);
   assert.equal(store.s.gamesStarted, 3);
+});
+
+test('Abbruch: eine eingefrorene Seite zählt ihren Schlaf und übernimmt den Sieg des Gegners', () => {
+  assert.deepEqual(claimAfter([1_000, 71_000]), { winner: 'w', reason: 'disconnect' });
+});
+
+test('Abbruch: gedrosselte Takte im Hintergrund (bis 1/min) zählen nicht als Schlaf', () => {
+  assert.equal(claimAfter([1_000, 2_000, 62_000, 123_000]), null);
 });
 
 console.log(`\n${count} Tests ok`);

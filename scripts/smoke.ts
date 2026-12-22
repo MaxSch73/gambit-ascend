@@ -6,11 +6,15 @@ import { chromium, type BrowserContextOptions, type Page } from 'playwright';
 import { preview } from 'vite';
 import type { AddressInfo } from 'node:net';
 import { BASICS_TASKS } from '../src/lib/basics.ts';
-import { legalActions, sameAction, sqName } from '../src/core/chess.ts';
-import { buildPuzzleState } from '../src/lib/puzzles.ts';
+import { legalActions, sameAction, sqName, type Action, type Loadout } from '../src/core/chess.ts';
+import { encodeReplay } from '../src/lib/replay.ts';
+import { TUTORIAL_PUZZLES, buildPuzzleState } from '../src/lib/puzzles.ts';
 import { dailyPuzzle } from '../src/lib/rushPuzzles.ts';
+import { cardCatalog, loadoutCards } from '../src/lib/cards.ts';
+import { chipWaitText, evoChargeShortText, evoProgressText, t } from '../src/lib/i18n.ts';
 import { RANKED_OPEN } from '../src/lib/rankedOpen.ts';
 import { smokeUpdate } from './smoke-update.ts';
+import { ownStorage, smokeQueue, smokeRoom } from './smoke-wait.ts';
 
 const outDir = process.argv[2] ?? 'dist';
 // Keine Wartezeit ohne Grenze: ein Schritt endet nach STEP_MS, ein Abschnitt (auch Start von Server und Browser) nach SECTION_MS.
@@ -197,6 +201,8 @@ try {
     const start = page.getByRole('button', { name: 'Partie starten' });
     await start.waitFor();
     await settled(page);
+    // Ausgeliefert wird Englisch (index.html), bei deutscher Oberfläche stellt die App die Seitensprache um
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'de', 'Seitensprache bei deutscher Oberfläche');
     at('Startseite geladen, Sichtbarkeit');
     for (const [what, loc] of [
       ['Bot-Wahl', page.getByRole('radio', { name: /Kasimir/ })],
@@ -215,6 +221,42 @@ try {
     await square(page, 'e2').waitFor();
     ok('Handy-Startseite: Bot, Zeit, Start ohne Scrollen, Partie startet');
     await ctx.close();
+  });
+
+  // Kleine Handys: Die Seite bleibt bei jedem Zug stehen, nur die Zugliste scrollt mit, auch beim Zurückblättern
+  await section('Zugliste am Handy', async () => {
+    const files = [...'abcdefgh'];
+    const plies = [...files.map((f) => [f, 2, 3]), ['a', 3, 4], ['b', 3, 4]] // zehn Züge: je ein Bauernschritt pro Seite
+      .flatMap(([f, from, to]) => [[`${f}${from}`, `${f}${to}`], [`${f}${9 - Number(from)}`, `${f}${9 - Number(to)}`]]);
+    for (const [width, height] of [[360, 640], [375, 667], [390, 664]]) {
+      const size = `${width}×${height}`;
+      at(size);
+      const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width, height }, hasTouch: true, isMobile: true });
+      const page = watch(await ctx.newPage(), 'movelist-' + size);
+      await page.goto(base + '#local');
+      await page.getByRole('radio', { name: /^Spiegelpartie/ }).click();
+      await page.getByRole('button', { name: 'Partie starten' }).click();
+      await square(page, 'a2').waitFor();
+      const currentVisible = () => page.waitForFunction(() => {
+        const cur = document.querySelector('.moves .mv.cur')?.getBoundingClientRect();
+        const list = document.querySelector('.moves')!.getBoundingClientRect();
+        return !!cur && cur.left >= list.left - 1 && cur.right <= list.right + 1 && cur.top >= list.top - 1 && cur.bottom <= list.bottom + 1;
+      });
+      for (const [i, [from, to]] of plies.entries()) {
+        at(`${size}, Halbzug ${i + 1}`);
+        await move(page, from, to);
+        await page.locator('.moves button.mv').nth(i).waitFor({ state: 'attached' });
+        await currentVisible();
+        assert.equal(await page.evaluate(() => window.scrollY), 0, `${size}: Seite nach Halbzug ${i + 1} gescrollt`);
+      }
+      assert.ok(await page.locator('.moves').evaluate((el) => el.scrollWidth > el.clientWidth), `${size}: Zugliste läuft gar nicht über`);
+      at(size + ', zurückblättern');
+      const prev = page.locator('.movelist .nb:not(.desk)').first();
+      for (let i = 1; i < plies.length; i++) await prev.click();
+      await currentVisible();
+      await ctx.close();
+    }
+    ok('Zugliste am Handy: Seite bleibt stehen, aktueller Zug bleibt sichtbar');
   });
 
   // Einführung: leerer Speicher zeigt die schlanke Startseite; „Erste Partie“ startet gegen Pip ohne Uhr mit Veteran, Seher, Monarch;
@@ -290,13 +332,14 @@ try {
     await p2.goto(base);
     await p2.getByRole('button', { name: 'Ich kenne das Spiel schon' }).click();
     await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
+    assert.equal(await p2.getByRole('radio', { name: /Wilma/ }).getAttribute('aria-checked'), 'true', 'Wilma ist nicht vorgewählt');
     await p2.reload();
     await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
     await ctx2.close();
   });
 
   await section('Einführung: Bildschirm nach der ersten Partie', async () => {
-    // Bildschirm nach der ersten Partie: erscheint nur einmal; „Kampagne, Kapitel 1“ startet Kapitel 1, die zweite Partie endet wie bisher
+    // Bildschirm nach der ersten Partie: erscheint nur einmal; „Nochmal“ vor „Kampagne, Kapitel 1“, die zweite Partie endet wie bisher
     const ctx3 = await fresh();
     const p3 = watch(await ctx3.newPage(), 'einführung-ende');
     const resign = async () => {
@@ -315,6 +358,10 @@ try {
     for (const name of ['Veteran', 'Seher', 'Monarch']) await result.getByText(name + ':', { exact: true }).waitFor();
     await result.getByRole('link', { name: 'Oder erst den Kartenkurs ansehen' }).waitFor();
     assert.equal(await result.getByRole('button', { name: /Neue Partie|Revanche/ }).count(), 0, 'Neben dem nächsten Schritt noch eine zweite Partie-Wahl');
+    assert.equal(await result.getByRole('button', { name: 'Partie analysieren' }).count(), 0, '„Analyse“ ohne genug Züge');
+    assert.equal(await result.locator('.elo-line span').count(), 0, 'Differenz trotz vorläufiger Wertung');
+    const next = await result.locator('button.result-main, button.result-second').allTextContents();
+    assert.match(next.join('|'), /^\s*Nochmal\s*Gegen Pip[^|]*\|\s*Kampagne, Kapitel 1/, 'Reihenfolge der nächsten Schritte');
     await result.getByRole('button', { name: 'Kampagne, Kapitel 1' }).click();
     await square(p3, 'e2').waitFor();
     assert.ok(await p3.evaluate(() => (JSON.parse(localStorage.getItem('s27:saved') ?? '{}').campaign) === 0), 'Kapitel 1 nicht gestartet');
@@ -324,6 +371,67 @@ try {
     assert.equal(await p3.getByText('Das war deine erste Partie.').count(), 0, 'Bildschirm nach der ersten Partie erscheint erneut');
     await ctx3.close();
     ok('Einführung: schlanke Startseite, Erste Partie gegen Pip, danach und nach „kenne ich schon“ die volle Startseite');
+  });
+
+  // Am Handy gibt es keine Kartenspalte: Hinweis und gegnerischer Karteneinsatz stehen statt der Statuszeile im ersten Bildschirm.
+  // Fester Stand als Gesicherte Partie, damit keine Züge erspielt werden müssen.
+  await section('Kartenmeldung in der Statuszeile am Handy', async () => {
+    const white = { evo: 'p', hero: 'p', champ: 'k' } as const;
+    const black = { evo: 'n', hero: 'b', champ: 'q' } as const;
+    const e2 = 12;
+    const saved = (w: Loadout, b: Loadout, actions: Action[], bot: boolean) => JSON.stringify({
+      v: 1, r: encodeReplay({ w, b, actions }), names: bot ? ['Pip', 'Gast'] : null,
+      me: bot ? 'b' : null, format: 'free', tc: 'none', ...(bot ? { bot: 'pip' } : {}),
+    });
+    const open = async (size: { width: number; height: number }, game: string) => {
+      const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: size, hasTouch: true, isMobile: true });
+      await ctx.addInitScript((g) => localStorage.setItem('s27:saved', g), game);
+      const page = watch(await ctx.newPage(), 'meldung-' + size.width);
+      await page.goto(base);
+      await page.getByRole('button', { name: /^Partie fortsetzen/ }).click();
+      await square(page, 'e2').waitFor();
+      return { ctx, page };
+    };
+    // ganz im ersten Bildschirm und in einer Live-Region, das Brett in voller Breite
+    const shown = async (page: Page, text: string) => {
+      const line = page.locator('[aria-live="polite"] p', { hasText: text });
+      await line.waitFor();
+      await settled(page);
+      const { width, height } = page.viewportSize()!;
+      const box = (await line.boundingBox())!;
+      assert.ok(box.y >= 0 && box.y + box.height <= height, `${width}×${height}: „${text}“ nicht im ersten Bildschirm (${Math.round(box.y + box.height)} px)`);
+      assert.ok((await page.locator('.board').boundingBox())!.width >= width - 5, `${width}×${height}: Brett nicht in voller Breite`);
+    };
+    for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
+      at(`${size.width}×${size.height}: Hinweis`);
+      const { ctx, page } = await open(size, saved(white, black, [], false));
+      await shown(page, 'Jetzt einsetzbar: Schildträger');
+      assert.ok(await page.locator('p.status').isHidden(), 'Statuszeile neben dem Hinweis');
+      at(`${size.width}×${size.height}: Karteneinsatz`);
+      await page.locator('.a-abil .tile.hero').click();
+      await square(page, 'e2').click();
+      await page.locator('.a-abil .tile.hero').click();
+      await shown(page, 'Weiß hat Schildträger eingesetzt');
+      await shown(page, 'Sein Bauer und seine Nachbarn');
+      await ctx.close();
+    }
+    // Kurzes Handy: Einsatz und eigener Hinweis stehen zugleich an; nur der Einsatz erscheint, sonst rutscht das Brett
+    at('360×640: Einsatz und Hinweis zugleich');
+    const both = await open({ width: 360, height: 640 }, saved(white, white, [{ t: 'hero', from: e2 }], false));
+    await shown(both.page, 'Weiß hat Schildträger eingesetzt');
+    await both.page.locator('.a-abil .tile.hero.ready').waitFor();
+    await settled(both.page);
+    assert.equal(await both.page.locator('.news p').count(), 1, 'zwei Kartenmeldungen am kurzen Handy');
+    await both.ctx.close();
+    at('gegen Bot');
+    const bot = await open({ width: 390, height: 844 }, saved(white, black, [{ t: 'hero', from: e2 }], true));
+    await shown(bot.page, 'Pip hat Schildträger eingesetzt');
+    await bot.ctx.close();
+    at('Spiegelpartie');
+    const mirror = await open({ width: 390, height: 844 }, saved(white, white, [], false));
+    await shown(mirror.page, 'Jetzt einsetzbar: Schildträger');
+    await mirror.ctx.close();
+    ok('Kartenmeldung am Handy: Hinweis und gegnerischer Einsatz statt der Statuszeile, auch gegen Bot und in der Spiegelpartie');
   });
 
   // Kleinstes Handy 360x640: Startknopf ohne Scrollen sichtbar, kein horizontaler Überlauf, keine „Elo“-Beschriftung bei Bots
@@ -365,6 +473,140 @@ try {
     await page.getByRole('dialog').waitFor();
     ok('Partie bei 360 px: Brett randlos, Fähigkeiten-Leiste sichtbar, Gegnerkarten als Icon-Zeile');
     await ctx.close();
+  });
+
+  // Ganze Partie nur mit der Tastatur: Pfeile bewegen auf dem Brett nur den Fokus, außerhalb blättern sie im Zugverlauf
+  await section('Partie per Tastatur', async () => {
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block' });
+    const page = watch(await ctx.newPage(), 'keyboard');
+    await page.goto(base + '#local');
+    await page.locator('.page-actions .btn-primary').click(); // Spiegelpartie mit den gewürfelten, durch PIN_PAGE festen Karten
+    await square(page, 'e2').waitFor();
+    const history = page.locator('.hist-bar');
+    const onBoard = () => page.evaluate(() => !!document.activeElement?.matches('.board .sq'));
+    const tabToBoard = async (key: 'Tab' | 'Shift+Tab') => {
+      for (let i = 0; i < 30 && !(await onBoard()); i++) await page.keyboard.press(key);
+      assert.ok(await onBoard(), 'Brett per Tab nicht erreichbar');
+    };
+    // Vom fokussierten Feld mit den Pfeiltasten zum Zielfeld (Weiß unten)
+    const goTo = async (to: string) => {
+      const from = await page.evaluate(() => document.activeElement!.getAttribute('aria-label')!.slice(0, 2));
+      const dx = to.charCodeAt(0) - from.charCodeAt(0), dy = Number(to[1]) - Number(from[1]);
+      for (let i = 0; i < Math.abs(dy); i++) await page.keyboard.press(dy > 0 ? 'ArrowUp' : 'ArrowDown');
+      for (let i = 0; i < Math.abs(dx); i++) await page.keyboard.press(dx > 0 ? 'ArrowRight' : 'ArrowLeft');
+      assert.equal(await history.count(), 0, `Pfeiltasten auf dem Weg nach ${to} blättern im Zugverlauf`);
+      assert.match((await page.evaluate(() => document.activeElement!.getAttribute('aria-label'))) ?? '', new RegExp('^' + to), `Fokus nicht auf ${to}`);
+    };
+    const play = async (from: string, to: string) => {
+      await goTo(from);
+      await page.keyboard.press('Enter');
+      await goTo(to);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction((sq) => /^.., (?!Zug möglich)/.test(document.querySelector(`.board [aria-label^="${sq}"]`)?.getAttribute('aria-label') ?? ''), to);
+    };
+
+    await tabToBoard('Tab');
+    await play('e2', 'e4');
+    await play('e7', 'e5');
+    await play('f1', 'c4');
+    await play('b8', 'c6');
+    ok('Tastatur: vier Züge, der Zugverlauf bleibt stehen');
+
+    // Karteneinsatz: Bollwerk (die festgelegten Karten) auf den Turm h1, „Einsetzen“ und Figurenwahl nur per Tastatur
+    at('Karteneinsatz per Tastatur');
+    const use = page.getByRole('button', { name: /Bollwerk einsetzen/ });
+    const tabToUse = async () => {
+      for (let i = 0; i < 30 && !(await use.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+    };
+    await tabToUse(); // mehrere Türme: erst werden sie markiert
+    await tabToBoard('Shift+Tab');
+    await goTo('h1');
+    await page.keyboard.press('Enter');
+    await tabToUse(); // ohne Ziel: der zweite Druck spielt die Fähigkeit
+    await page.locator('.a-moves').getByText(/Bollwerk/).first().waitFor();
+    await tabToBoard('Shift+Tab');
+    await play('g8', 'f6');
+    await play('g1', 'f3');
+    assert.equal(await history.count(), 0, 'Zugverlauf steht nicht mehr am Ende');
+    ok('Tastatur: Karteneinsatz und weitere Züge');
+
+    // Außerhalb des Bretts blättern die Pfeile weiter durch den Verlauf
+    at('Verlauf außerhalb des Bretts');
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press('ArrowLeft');
+    await history.waitFor();
+    await page.keyboard.press('ArrowRight');
+    await history.waitFor({ state: 'detached' });
+    ok('Tastatur: außerhalb des Bretts blättern die Pfeile im Verlauf');
+    await ctx.close();
+  });
+
+  // Fähigkeiten-Leiste am Handy: jeder Kartenname (auch als „… einsetzen“) und jeder Status steht vollständig in seiner Kachel, ohne Wortbruch.
+  // Die Texte aller Karten und Zustände werden in die Kacheln einer laufenden Partie gesetzt, statt jeden Zustand zu erspielen.
+  await section('Fähigkeiten-Leiste am Handy', async () => {
+    for (const lang of ['de', 'en'] as const) {
+      const tr = t(lang);
+      const ctx = await known({ locale: lang === 'de' ? 'de-DE' : 'en-US', serviceWorkers: 'block', viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+      const page = watch(await ctx.newPage(), 'kacheln');
+      await page.goto(base);
+      await page.getByRole('button', { name: tr.startMatch }).click();
+      await page.locator('.a-abil .tile.champ').waitFor();
+      const statuses = [tr.abilArmed, tr.abilHere, tr.abilNotYourTurn, tr.abilInsteadMove, tr.abilNoTarget, tr.chipUsed, chipWaitText(8, lang)];
+      const cases = cardCatalog(lang).flatMap((slot) => slot.opts.map((card) => ({
+        slot: slot.id,
+        names: slot.id === 'evo' ? [card.name] : [card.name, tr.abilUse.replace('{name}', card.name)],
+        statuses: slot.id === 'evo' ? [evoChargeShortText(0, 4, lang), evoProgressText(8, 8, 4, lang), tr.evoNoneLeft] : statuses,
+      })));
+      const whole = async (view: Page, where: string) => {
+        const bad = await view.evaluate((cases) => cases.flatMap(({ slot, names, statuses }) => {
+          const tile = document.querySelector<HTMLElement>('.bar .tile.' + slot)!;
+          const name = tile.querySelector<HTMLElement>('b')!;
+          const status = tile.querySelector<HTMLElement>('.sb')!;
+          const statusText = [...status.childNodes].reverse().find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())!;
+          const inside = (el: HTMLElement) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const box = tile.getBoundingClientRect();
+            return el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1 // gerundete Zeilenhöhe
+              && [...range.getClientRects()].every((r) => r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom);
+          };
+          const wordsWhole = (node: Node) => [...node.textContent!.matchAll(/\S+/g)].every((m) => {
+            const range = document.createRange();
+            range.setStart(node, m.index);
+            range.setEnd(node, m.index + m[0].length);
+            return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size === 1;
+          });
+          return names.flatMap((n) => statuses.flatMap((s) => {
+            name.textContent = n;
+            statusText.textContent = s;
+            return inside(name) && inside(status) && wordsWhole(name.firstChild!) && wordsWhole(statusText) ? [] : [`${n} / ${s}`];
+          }));
+        }), cases);
+        assert.deepEqual(bad.slice(0, 5), [], `${where}: ${bad.length} Kacheltexte abgeschnitten oder mitten im Wort umbrochen`);
+      };
+      for (const width of [360, 390, 414]) {
+        at(`${lang} bei ${width} px`);
+        await page.setViewportSize({ width, height: 640 });
+        await whole(page, `${lang} bei ${width} px`);
+      }
+      at(`${lang} bei 1280×800`); // unter dem Brett ist die Leiste auch am Desktop schmal
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await whole(page, `${lang} bei 1280×800`);
+      // Rätsel quer: Die Leiste steht in der Seitenspalte und ist viel schmaler als das Fenster.
+      // Ein Tag, dessen Rätsel alle drei Kacheln zeigt
+      at(`${lang}: Rätsel bei 844×390`);
+      const day = new Date(2026, 0, 1, 12);
+      while (Object.values(dailyPuzzle(day).setup.loadout[dailyPuzzle(day).setup.turn]).filter(Boolean).length < 3) day.setDate(day.getDate() + 1);
+      const puzzle = watch(await ctx.newPage(), 'kacheln-raetsel'); // eigener Tab: die laufende Partie behielte den Bildschirm
+      await puzzle.clock.setFixedTime(day);
+      await puzzle.setViewportSize({ width: 844, height: 390 });
+      await puzzle.goto(base + '#puzzles/daily');
+      await puzzle.locator('.abar .tile.champ').waitFor();
+      await whole(puzzle, `${lang}: Rätsel bei 844×390`);
+      await ctx.close();
+    }
+    ok('Fähigkeiten-Leiste am Handy: Namen und Status aller Karten vollständig (360, 390, 414 px und Rätsel quer, DE und EN)');
   });
 
   // Online in zwei Tabs: Gastgeber öffnet Raum, Gast tritt per Link bei, Weiß zieht, Schwarz sieht den Zug
@@ -409,6 +651,64 @@ try {
     ok('Zuschauer: sieht Züge, kann nicht ziehen, Spieler sehen die Zahl');
     await ctx.close();
   });
+
+  // Eingeladener Neuling: Einführungssatz, Weg zu den Regeln, eigene Karten in der Lobby und vor dem ersten Zug; Wiederkehrende ohne Satz
+  await section('Gastlobby für Neue', async () => {
+    const ctx = await newContext({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const host = watch(await ctx.newPage(), 'gastlobby-host');
+    await host.goto(base + '?net=local#online');
+    await host.getByRole('button', { name: 'Raum erstellen' }).click();
+    await host.waitForURL(/#room=/);
+    const link = await host.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
+    const guest = watch(await ctx.newPage(), 'gastlobby-guest');
+    await ownStorage(guest, 'guest');
+    await guest.goto(link);
+    const lead = guest.getByText(t('de').firstLead);
+    await lead.waitFor();
+    at('Regeln aus der Gastlobby');
+    await guest.locator('.guest-intro').getByRole('button', { name: 'Regeln' }).click();
+    await guest.getByRole('dialog').waitFor();
+    await guest.keyboard.press('Escape');
+    await guest.getByRole('dialog').waitFor({ state: 'detached' });
+    at('eigene Karten in der Lobby');
+    await host.getByRole('radio', { name: t('de').formatFree }).click();
+    const lobbyCards = guest.locator('.guest-intro .card-gists li');
+    const texts = async (items: typeof lobbyCards) => (await items.allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
+    const expected = (lo: Parameters<typeof loadoutCards>[0]) => loadoutCards(lo, 'de').map((c) => `${c.label} · ${c.name}: ${c.gist}`);
+    await lobbyCards.first().waitFor();
+    assert.deepEqual(await texts(lobbyCards), expected({ evo: 'n', hero: 'b', champ: 'k' }), 'Kurzsätze der eigenen Karten');
+    // Spiegelpartie: die Karten stehen erst beim Start fest
+    await host.getByRole('radio', { name: 'Spiegelpartie' }).click();
+    await lobbyCards.first().waitFor({ state: 'detached' });
+    await host.getByRole('radio', { name: 'Weiß' }).click();
+    const start = host.getByRole('button', { name: 'Partie starten' });
+    await start.click();
+    at('Karten vor dem ersten Zug');
+    const sheet = guest.getByRole('dialog', { name: 'Deine Karten' });
+    await sheet.waitFor();
+    const shown = await texts(sheet.locator('.card-gists li'));
+    const mine = await guest.evaluate(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith('guest:s27:match:'))?.[1] ?? 'null'));
+    assert.deepEqual(shown, expected(mine.start.b.loadout), 'gezeigte Karten sind nicht die eigenen');
+    assert.equal(shown.length, 3);
+    await sheet.getByRole('button', { name: 'Schließen' }).click();
+    await move(host, 'e2', 'e4');
+    await move(guest, 'e7', 'e5');
+    await host.waitForFunction(() => document.querySelector('.board [aria-label^="e5"]')?.getAttribute('aria-label')?.includes(','));
+    assert.equal(await sheet.count(), 0, 'Karten-Blatt kehrt wieder');
+    at('Wiederkehrende');
+    const back = watch(await (await known({ locale: 'de-DE', serviceWorkers: 'block' })).newPage(), 'gastlobby-wieder');
+    await back.goto(base + '?net=local#room=abcdef');
+    await back.getByRole('button', { name: 'Verlassen' }).waitFor();
+    assert.equal(await back.getByText(t('de').firstLead).count(), 0, 'Wiederkehrende sehen den Einführungssatz');
+    await back.context().close();
+    ok('Gastlobby: Satz, Regeln und Karten für Neue, nichts davon für Wiederkehrende');
+    await ctx.close();
+  });
+
+  await section('Wartezustände im Raum', () => smokeRoom(base, known, watch, at));
+  ok('Leerer Raum erklärt sich mit Bot-Ausweg, dritte Person liest „Raum ist voll“ und schaut zu');
+  await section('Warteschlange am Handy', () => smokeQueue(browser, watch, STEP_MS, at));
+  ok('Warteschlange: Fehler, Suchstatus und Ausweg nach 30 s bei 375×740 sichtbar');
 
   // Übergabe-Link: Partie in Tab A (Weiß) gegen Tab B, Übergabe von A nach Tab C, Zug von C kommt bei B an, A schweigt
   await section('Übergabe-Link', async () => {
@@ -555,7 +855,7 @@ try {
     at('Tägliches Rätsel');
     const daily = dailyPuzzle(new Date());
     const st = buildPuzzleState(daily.setup);
-    const bad = legalActions(st).find((a) => a.t === 'move' && !daily.steps[0].accept.some((ok) => sameAction(ok, a)));
+    const bad = legalActions(st).find((a) => a.t === 'move' && !a.promo && !daily.steps[0].accept.some((ok) => sameAction(ok, a)));
     assert.ok(bad && bad.t === 'move');
     await page.goto(base + '#puzzles/daily');
     await resetFlash();
@@ -582,6 +882,78 @@ try {
     assert.ok(flashed, 'Rush: kein Aufblinken');
     assert.equal(await page.locator('.fb.wrong').count(), 0, 'Rush: kein Erklärkasten');
     ok('Rush: falscher Zug blinkt rot, kein Erklärkasten');
+    await ctx.close();
+  });
+
+  // Rätsel, Kurse und Rush am Handy: Rückmeldung, Start, Uhr und Brett stehen ohne Scrollen im Bild (hoch und quer)
+  await section('Rätsel am Handy', async () => {
+    const ctx = await known({ locale: 'de-DE', serviceWorkers: 'block', viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+    const page = watch(await ctx.newPage(), 'raetsel-handy');
+    // Ganz im Bild und in der Mitte nicht verdeckt (auch nicht von der Tab-Leiste)
+    const inView = async (sel: string, what: string) => {
+      await page.locator(sel).first().waitFor();
+      await settled(page);
+      assert.ok(await page.locator(sel).first().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        // auch knapp über der Unterkante: dort liegt am Handy die Tab-Leiste
+        return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth
+          && [r.y + r.height / 2, r.bottom - 3].every((y) => el.contains(document.elementFromPoint(r.x + r.width / 2, y)));
+      }), `${what} nicht ohne Scrollen sichtbar`);
+    };
+    const task = TUTORIAL_PUZZLES.find((p) => p.steps.length === 1 && p.steps[0].accept[0].t === 'move')!;
+    const right = task.steps[0].accept[0];
+    const wrong = legalActions(buildPuzzleState(task.setup)).find((a) => a.t === 'move' && !task.steps[0].accept.some((x) => sameAction(x, a)));
+    assert.ok(right.t === 'move' && wrong?.t === 'move');
+    await page.goto(base);
+    await page.evaluate((v) => localStorage.setItem('s27:solved', v), JSON.stringify(TUTORIAL_PUZZLES.filter((p) => p !== task).map((p) => p.id)));
+    await page.goto(base + '#puzzles/tutorial');
+    await page.locator('.board.can').waitFor();
+    const margin = await page.locator('.task-big').evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return Math.min(...[...range.getClientRects()].flatMap((r) => [r.left, innerWidth - r.right]));
+    });
+    assert.ok(margin >= 12, `Aufgabentext nur ${margin} px vom Rand`);
+    await move(page, sqName(wrong.from), sqName(wrong.to));
+    await inView('.fb.wrong', 'Rückmeldung nach falschem Zug');
+    await inView('.board', 'Brett für den nächsten Versuch');
+    await move(page, sqName(right.from), sqName(right.to));
+    await inView('.fb.ok', 'Rückmeldung nach richtigem Zug');
+    await inView('.fb.ok .next-btn', 'Weiter-Knopf');
+    ok('Rätsel bei 390×664: Rückmeldung und Weiter ohne Scrollen, Aufgabentext mit Rand');
+
+    at('Rush hochkant und quer');
+    for (const [width, height] of [[390, 664], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(base + '#puzzles/rush');
+      await page.reload();
+      await inView('.mode-box .next-btn', `Rush-Start bei ${width}×${height}`);
+      await page.getByRole('button', { name: 'Start' }).click();
+      await page.locator('.board.can').waitFor();
+      for (const sel of ['.rush-time', '.rush-lives', '.board']) await inView(sel, `${sel} im Rush bei ${width}×${height}`);
+    }
+    ok('Rush: Start sichtbar, danach Uhr, Leben und Brett im Bild');
+
+    at('Querformat');
+    for (const route of ['tutorial', 'basics', 'daily', 'rush', '']) {
+      await page.goto(base + '#puzzles' + (route && '/' + route));
+      await page.reload();
+      await page.locator('.board').waitFor();
+      await settled(page);
+      const bad = await page.evaluate(() => {
+        const boxes = ['.pz-top', '.task-big', '.mode-box', '.board', '.abar', '.side'].flatMap((sel) => {
+          const r = document.querySelector('.pz-page ' + sel)?.getBoundingClientRect();
+          return r && r.width && r.height ? [{ sel, r }] : [];
+        });
+        const hit = boxes.flatMap((a, i) => boxes.slice(i + 1)
+          .filter((b) => a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1)
+          .map((b) => a.sel + ' über ' + b.sel));
+        const width = document.querySelector('.board')!.getBoundingClientRect().width;
+        return [...hit, ...(width >= 260 ? [] : [`Brett ${width} px`]), ...(document.documentElement.scrollWidth > innerWidth ? ['Überlauf'] : [])];
+      });
+      assert.deepEqual(bad, [], `844×390 #puzzles/${route}`);
+    }
+    ok('Querformat 844×390: Brett mindestens 260 px, nichts überlappt');
     await ctx.close();
   });
 
