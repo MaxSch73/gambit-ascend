@@ -1,6 +1,6 @@
 // Partieanalyse nach dem Spiel: Bewertung jeder Stellung, bester Zug, Fehlerstufen und Schlüsselmomente.
 // Läuft im Bot-Worker (botWorker.ts), rechnet mit derselben Suche wie der Bot.
-import type { Action, Color, State } from '../core/chess.ts';
+import { legalActions, play, positionKey, type Action, type Color, type State } from '../core/chess.ts';
 import { findKeyMoments, pickBotMove } from './bot.ts';
 import { MATE_CP, winChance, type GameReview, type Mark } from './analysis.ts';
 
@@ -21,34 +21,49 @@ function terminalEval(s: State, prev: number): number {
 }
 
 /**
- * Bewertet jede Stellung mit fester Zeit pro Halbzug (Standard: insgesamt etwa 12 s).
- * ponytail: Bewertung schwankt etwas mit der Rechenzeit; feste Knotenzahl statt Zeit, falls reproduzierbare Ergebnisse nötig werden.
+ * Feste Suchtiefe ohne Zeitgrenze: jedes Gerät kommt zu denselben Bewertungen und Marken.
+ * Der Verlust eines Zugs ist bester gegen gespielten Zug aus derselben Suche, nicht der Vergleich zweier Stellungen.
  */
-type ReviewOpts = { msPerPly?: number; maxDepth?: number; maxMoments?: number };
+export const REVIEW_DEPTH = 3;
 
-function evalPly(s: State, prev: number, ms: number, maxDepth: number): [number, Action | null] {
-  if (s.result) return [terminalEval(s, prev), null];
-  const r = pickBotMove(s, 3, { timeBudgetMs: ms, maxDepth, varietyCp: 0, seed: 1 });
-  return [r ? Math.max(-MATE_CP, Math.min(MATE_CP, r.score)) : 0, r?.action ?? null];
+type ReviewOpts = { depth?: number; maxMoments?: number };
+
+/** Bewertung der Stellung, bester Zug und Bewertung des gespielten Zugs (beide aus Sicht von Weiß). */
+type Ply = [number, Action | null, number | null];
+
+/** Die Aktion, die aus `s` zu `next` geführt hat; null, wenn kein Zug (Aufgabe, Zeit, Einigung). */
+function playedAction(s: State, next: State | undefined): Action | null {
+  if (!next) return null;
+  const key = positionKey(next, false);
+  const san = next.history[next.history.length - 1];
+  return legalActions(s).find((a) => {
+    const n = play(s, a)!;
+    return n.history[n.history.length - 1] === san && positionKey(n, false) === key;
+  }) ?? null;
 }
 
-function finish(states: State[], evals: number[], best: (Action | null)[], maxMoments: number): GameReview {
+function evalPly(s: State, next: State | undefined, prev: number, depth: number): Ply {
+  if (s.result) return [terminalEval(s, prev), null, null];
+  const r = pickBotMove(s, 3, { timeBudgetMs: Infinity, maxDepth: depth, varietyCp: 0, played: playedAction(s, next) });
+  const clamp = (v: number) => Math.max(-MATE_CP, Math.min(MATE_CP, v));
+  if (!r) return [0, null, null];
+  return [clamp(r.score), r.action, r.playedScore === undefined ? null : clamp(r.playedScore)];
+}
+
+function finish(states: State[], plies: Ply[], maxMoments: number): GameReview {
+  const evals = plies.map((p) => p[0]);
+  const after = plies.map((p) => p[2] ?? p[0]);
   const marks: (Mark | null)[] = [];
-  for (let i = 0; i + 1 < states.length; i++) marks.push(classify(evals[i], evals[i + 1], states[i].turn));
-  return { evals, best, marks, moments: findKeyMoments(states, maxMoments, evals) };
+  for (let i = 0; i + 1 < states.length; i++) marks.push(classify(evals[i], after[i], states[i].turn));
+  return { evals, best: plies.map((p) => p[1]), marks, moments: findKeyMoments(states, maxMoments, evals, { after, marks }) };
 }
-
-const msFor = (states: State[], opts?: ReviewOpts) => opts?.msPerPly ?? Math.max(40, Math.min(250, Math.floor(12000 / Math.max(1, states.length))));
 
 export function reviewGame(states: State[], opts?: ReviewOpts): GameReview {
-  const ms = msFor(states, opts);
-  const evals: number[] = [];
-  const best: (Action | null)[] = [];
-  for (const s of states) {
-    const [e, a] = evalPly(s, evals[evals.length - 1] ?? 0, ms, opts?.maxDepth ?? 12);
-    evals.push(e); best.push(a);
+  const plies: Ply[] = [];
+  for (let i = 0; i < states.length; i++) {
+    plies.push(evalPly(states[i], states[i + 1], plies[i - 1]?.[0] ?? 0, opts?.depth ?? REVIEW_DEPTH));
   }
-  return finish(states, evals, best, opts?.maxMoments ?? 3);
+  return finish(states, plies, opts?.maxMoments ?? 3);
 }
 
 /**
@@ -56,14 +71,11 @@ export function reviewGame(states: State[], opts?: ReviewOpts): GameReview {
  * Liefert null, sobald cancelled() wahr ist.
  */
 export async function reviewGameAsync(states: State[], cancelled: () => boolean, opts?: ReviewOpts): Promise<GameReview | null> {
-  const ms = Math.min(120, msFor(states, opts)); // ponytail: Häppchen bis 120 ms; feiner nur, wenn das noch ruckelt
-  const evals: number[] = [];
-  const best: (Action | null)[] = [];
-  for (const s of states) {
+  const plies: Ply[] = [];
+  for (let i = 0; i < states.length; i++) {
     await new Promise((r) => setTimeout(r, 0));
     if (cancelled()) return null;
-    const [e, a] = evalPly(s, evals[evals.length - 1] ?? 0, ms, opts?.maxDepth ?? 12);
-    evals.push(e); best.push(a);
+    plies.push(evalPly(states[i], states[i + 1], plies[i - 1]?.[0] ?? 0, opts?.depth ?? REVIEW_DEPTH));
   }
-  return cancelled() ? null : finish(states, evals, best, opts?.maxMoments ?? 3);
+  return cancelled() ? null : finish(states, plies, opts?.maxMoments ?? 3);
 }

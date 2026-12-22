@@ -372,6 +372,16 @@ await testAsync('botWorker & botClient: Request-Handler und Node-Fallback funkti
   client.cancel();
   assert.equal(await running, null, 'abgebrochene Analyse liefert null');
 
+  // Eine neue Anfrage (nächste Partie, anderes Replay) wartet nicht hinter einer laufenden Analyse
+  const stale = client.analyzeGame(longStates, 1);
+  const move = client.requestMove(s, 1);
+  assert.equal(await stale, null, 'überholte Analyse liefert null');
+  assert.ok((await move)?.action);
+  const older = client.analyzeGame(longStates, 1);
+  const newer = client.analyzeGame(states, 1);
+  assert.equal(await older, null);
+  assert.equal((await newer)?.evals.length, 2);
+
   client.dispose();
   assert.equal(await client.requestMove(s, 1), null);
 });
