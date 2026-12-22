@@ -96,6 +96,7 @@ await section('Fokus: Reaktionen und Übergabe', async () => {
   const link = await a.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
   const b = watch(await ctx.newPage(), 'fokus-b');
   await b.goto(link);
+  await a.getByRole('button', { name: 'Weitere Optionen' }).click();
   await a.getByRole('radio', { name: 'Weiß' }).click();
   await a.getByRole('button', { name: 'Partie starten' }).click(); // wartet, bis der Gast da ist
   await square(a, 'e2').waitFor();

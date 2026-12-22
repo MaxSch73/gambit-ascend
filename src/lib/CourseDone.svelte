@@ -39,6 +39,6 @@
   .count { margin: 0; font-size: var(--fs-15); line-height: 1.48; color: var(--ink); }
   .lbl { font: 700 var(--fs-12) var(--ui); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
   .rule { margin: 0; color: var(--muted); font-size: var(--fs-14); }
-  .btn-primary { display: inline-flex; align-items: center; gap: 8px; }
+  .btn-primary { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
   .bic { width: 14px; height: 14px; display: block; flex: none; }
 </style>
