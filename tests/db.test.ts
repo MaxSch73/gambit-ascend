@@ -68,6 +68,63 @@ await check('authenticated: nur eigener Name schreibbar, Wertung nur über servi
   await as('service_role', null, `select public.apply_result(gen_random_uuid(), 'w', 1, 1, 1, 0, 1, 1, 1, 0)`);
 });
 
+// Namensregel: ^[A-Za-z0-9]+([_-][A-Za-z0-9]+)*$, 2 bis 20 Zeichen
+const uid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+const nameOf = async (id: string) => (await db.query<{ name: string }>(`select name from public.profiles where id = '${id}'`)).rows[0].name;
+const register = async (n: number, name: string) => {
+  await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [uid(n), `${n}@example.com`, JSON.stringify({ name })]);
+  return nameOf(uid(n));
+};
+const rename = (id: string, name: string) => as('authenticated', id, `update public.profiles set name = '${name}' where id = '${id}'`);
+const ZERO_WIDTH = String.fromCodePoint(0x200b);
+const invalid = ['Max Muster', ' Max', '   ', 'Jörg', `Ma${ZERO_WIDTH}x`, 'Мах', 'Max\n', 'Ma--x', 'Ma_-x', '-Max', 'Max-', '_Max', 'Max_', 'M', 'x'.repeat(21)];
+
+await check('Namensregel: Umbenennen auf ungültige oder gesperrte Namen scheitert, gültige gehen', async () => {
+  for (const n of invalid) await assert.rejects(rename(A, n), { code: '23514', message: /namensregel/ }, JSON.stringify(n));
+  await assert.rejects(rename(A, 'Sys-Admin'), { code: '23514', message: /gesperrt/ });
+  for (const n of ['Ab', 'a-b_c9', 'x'.repeat(20), 'Anne']) { await rename(A, n); assert.equal(await nameOf(A), n); }
+  await denied('authenticated', A, 'select public.check_profile_name()');
+});
+
+await check('Registrierung scheitert nie am Namen, vergebene Namen erfüllen die Regel', async () => {
+  const valid = /^(?=.{2,20}$)[A-Za-z0-9]+([_-][A-Za-z0-9]+)*$/;
+  let n = 100;
+  // Randleerzeichen werden abgeschnitten, ' Max' ist bei der Registrierung also gültig
+  for (const bad of [...invalid.filter((x) => x !== ' Max'), '', 'Sys-Admin']) assert.match(await register(++n, bad), /^Spieler(-[0-9a-f]{4})?$/, JSON.stringify(bad));
+  assert.equal(await register(++n, '  Kasia '), 'Kasia');
+  assert.match(await register(++n, 'kasia'), /^kasia-[0-9a-f]{4}$/);
+  // gekürzt wird nach 15 Zeichen: kein "--" und kein "_-" vor dem Kürzel
+  for (const [i, long] of ['abcdefghijklmn-opqr', 'ABCDEFGHIJKLMN_opqr'].entries()) {
+    assert.equal(await register(200 + i, long), long);
+    const second = await register(210 + i, long);
+    assert.match(second, valid);
+    assert.notEqual(second, long);
+  }
+  // auch wenn das Kürzel selbst schon vergeben ist
+  await register(300, 'Doppel');
+  await register(301, `Doppel-${uid(302).slice(0, 4)}`);
+  assert.match(await register(302, 'Doppel'), valid);
+});
+
+await check('Profil mit altem Namen: Wertung, andere Spalten, erneuter Lauf und Umbenennen gehen', async () => {
+  const old = uid(400), other = uid(401);
+  await register(400, 'Alt');
+  await register(401, 'Gegner');
+  await db.exec(`alter table public.profiles disable trigger profiles_name_check;
+    update public.profiles set name = 'Jörg der Admin' where id = '${old}';
+    alter table public.profiles enable trigger profiles_name_check;`);
+  const [{ id }] = (await db.query<{ id: string }>(`insert into public.matches (white, black, room, tc, format)
+    values ('${old}', '${other}', 'alt', '5+0', 'mirror') returning id`)).rows;
+  await as('service_role', null, `select public.apply_result('${id}', 'w', 1210, 300, 0.06, 0, 1190, 300, 0.06, 0)`);
+  await db.exec(schema);
+  await db.exec(`update public.profiles set rd = 200, name = name where id = '${old}'`);
+  assert.deepEqual((await db.query(`select name, rating, games, rd from public.profiles where id = '${old}'`)).rows[0],
+    { name: 'Jörg der Admin', rating: 1210, games: 1, rd: 200 });
+  await rename(old, 'Joerg');
+  assert.equal(await nameOf(old), 'Joerg');
+  await db.exec(`delete from public.matches where id = '${id}'`);
+});
+
 await check('schema_info() (als anon) deckt alles, was der Code braucht (wie scripts/schema-check.ts live)', async () => {
   const have = (await as('anon', null, 'select public.schema_info() as x'))[0].x as string[];
   const missing = needs().filter((n) => !satisfied(n, have));
@@ -104,6 +161,57 @@ await check('Datenexport: die Karten der eigenen Partie sind lesbar, fremde Part
   const sql = `select loadout_w, loadout_b, setup_w, setup_b from public.matches where room = 'raum'`;
   assert.deepEqual((await as('authenticated', A, sql))[0].setup_w, { w: lo, b: lo });
   assert.deepEqual(await as('authenticated', '00000000-0000-0000-0000-00000000000c', sql), []);
+});
+
+await check('Fehlertypen: bei voller Liste ersetzt ein neuer den seltensten und zählt weiter', async () => {
+  const rows = async (where: string) => (await db.query(`select day::text, event, key, n::int from public.daily_counts where ${where} order by 1, 2, 3`)).rows;
+  const today = `day = current_date and event = 'error'`;
+  const n = async (key: string) => (await db.query<{ n: number }>(`select n::int from public.daily_counts where ${today} and key = '${key}'`)).rows[0]?.n;
+  const report = (key: string) => as('anon', null, `select public.count_event('error', '${key}')`);
+  await db.exec(`insert into public.daily_counts (day, event, key, n)
+    select current_date, 'error', 'TypeError: voll ' || i, case when i = 1 then 2 else 3 end from generate_series(1, 200) i;
+    insert into public.daily_counts (day, event, key, n) values (current_date - 1, 'error', 'TypeError: gestern', 1)`);
+  const others = await rows(`not (${today})`);
+  await report('RangeError: oft');
+  assert.equal(await n('RangeError: oft'), 3, 'Anzahl des ersetzten + 1');
+  assert.equal(await n('TypeError: voll 1'), undefined, 'der seltenste weicht');
+  for (let i = 0; i < 9; i++) await report('RangeError: oft');
+  for (let i = 0; i < 250; i++) await report(`SyntaxError: einmal ${i}`);
+  assert.equal(await n('RangeError: oft'), 12, 'häufiger Typ bleibt');
+  assert.equal((await rows(today)).length, 200, 'Liste wächst nicht');
+  assert.deepEqual(await rows(`not (${today})`), others, 'andere Ereignisse und Tage unberührt');
+});
+
+await check('Katalogprobe: keine Schreibrechte auf Tabellen in public außer profiles.name', async () => {
+  // MAINTAIN gibt es erst ab Postgres 17
+  const [{ v }] = (await db.query<{ v: number }>(`select current_setting('server_version_num')::int as v`)).rows;
+  const tablePrivs = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', ...(v >= 170000 ? ['MAINTAIN'] : [])];
+  const { rows } = await db.query<{ x: string }>(`
+    with t as (select c.oid, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f')),
+      r(rol) as (values ('anon'), ('authenticated'))
+    select rol || ' ' || relname || ' ' || p as x from r, t, unnest(array['${tablePrivs.join("','")}']) p
+      where has_table_privilege(rol, t.oid, p)
+    union all
+    select rol || ' ' || relname || ' ' || p || ' ' || a.attname from r, t, unnest(array['INSERT', 'UPDATE', 'REFERENCES']) p, pg_attribute a
+      where a.attrelid = t.oid and a.attnum > 0 and not a.attisdropped and has_column_privilege(rol, t.oid, a.attnum, p)
+    order by 1`);
+  assert.deepEqual(rows.map((r) => r.x), ['authenticated profiles UPDATE name']);
+});
+
+await check('Tabellenrechte: anon und authenticated schreiben nirgends außer im eigenen Namen', async () => {
+  for (const role of ['anon', 'authenticated']) {
+    const user = role === 'anon' ? null : A;
+    for (const [t, col] of [['profiles', 'rating'], ['queue', 'tc'], ['matches', 'tc'], ['match_records', 'sig'], ['daily_counts', 'n']]) {
+      await denied(role, user, `insert into public.${t} default values`);
+      await denied(role, user, `update public.${t} set ${col} = ${col}`);
+      await denied(role, user, `delete from public.${t}`);
+      await denied(role, user, `truncate public.${t} cascade`);
+    }
+    await denied(role, user, 'select * from public.queue');
+    await as(role, user, 'select * from public.matches');
+    await as(role, user, 'select * from public.match_records');
+  }
 });
 
 await db.close();

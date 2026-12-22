@@ -1,6 +1,6 @@
 // Anmelde- und Registrierungsformular (src/lib/accountForm.ts): node --no-warnings tests/accountForm.test.ts
 import assert from 'node:assert/strict';
-import { checkAccountForm, defaultAccMode, looksLikeEmail, suggestName, NAME_MAX, PW_MIN } from '../src/lib/accountForm.ts';
+import { checkAccountForm, defaultAccMode, isValidName, looksLikeEmail, suggestName, NAME_MAX, PW_MIN } from '../src/lib/accountForm.ts';
 import { DICT } from '../src/lib/i18n.ts';
 
 let count = 0;
@@ -24,6 +24,17 @@ test('Registrieren: Name 2–20 Zeichen (ohne Rand), E-Mail, Passwort ab 6 Zeich
   assert.deepEqual(checkAccountForm('up', { ...ok, name: 'x'.repeat(NAME_MAX + 1) }), { name: 'accErrName' });
   assert.deepEqual(checkAccountForm('up', { ...ok, password: 'x'.repeat(PW_MIN - 1) }), { password: 'accErrPwShort' });
   assert.deepEqual(checkAccountForm('up', { name: '', email: '', password: '' }), { name: 'accErrName', email: 'accErrEmail', password: 'accErrPwShort' });
+});
+
+test('Namensregel: A–Z, Ziffern, dazwischen einzeln _ oder -', () => {
+  for (const ok of ['Ab', 'Max', 'a-b_c9', 'x'.repeat(NAME_MAX)]) assert.ok(isValidName(ok), ok);
+  for (const bad of ['', 'M', 'x'.repeat(NAME_MAX + 1), 'Max Muster', 'Jörg', 'Ma' + String.fromCodePoint(0x200b) + 'x', 'Мах', 'Max\n', 'Ma--x', 'Ma_-x', '-Max', 'Max-', '_Max', 'Max_']) {
+    assert.equal(isValidName(bad), false, JSON.stringify(bad));
+  }
+  const form = { email: 'a@b.de', password: 'x'.repeat(PW_MIN) };
+  assert.deepEqual(checkAccountForm('up', { ...form, name: 'Jörg' }), { name: 'accErrName' });
+  assert.deepEqual(checkAccountForm('up', { ...form, name: ' Max ' }), {});
+  assert.equal(suggestName('Max Muster', []), '');
 });
 
 test('Anmelden: Name egal, Passwort nur nicht leer (alte Konten dürfen kurze Passwörter haben)', () => {
