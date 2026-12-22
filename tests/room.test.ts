@@ -1,6 +1,7 @@
 // Szenario-Tests für den Raum (src/lib/room.ts): zwei oder drei Instanzen über ein nachgebautes BroadcastChannel,
 // Oberfläche als einfaches Objekt, Spielaktionen mit echter chess.ts. node --no-warnings tests/room.test.ts
 import assert from 'node:assert/strict';
+import { mock } from 'node:test';
 import { newGame, type Action, type Color, type Kind, type Loadout } from '../src/core/chess.ts';
 import { draftOptions, draftProgress, type DraftSlot } from '../src/lib/modes.ts';
 import { createDraw } from '../src/lib/draw.ts';
@@ -50,14 +51,27 @@ Object.assign(globalThis, {
 // ---------- Hilfen ----------
 let count = 0;
 const test = async (name: string, fn: () => Promise<void>) => { tap = null; await fn(); count++; console.log('ok ' + name); };
-async function until(cond: () => unknown, what: string, ms = 2000) {
-  const end = Date.now() + ms;
+// Die Uhr (setTimeout, Date) ist gestellt: Zustellungen und Fristen laufen der Reihe nach, egal wie belastet der Rechner ist.
+mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+let hashing = 0; // Commitments rechnen echt asynchron, solange bleibt die Uhr stehen
+const digest = crypto.subtle.digest.bind(crypto.subtle);
+crypto.subtle.digest = async (...a) => { hashing++; try { return await digest(...a); } finally { hashing--; } };
+/** Ein Schritt: offene Promises durchlassen, dann die Uhr um `ms` vorstellen, wenn nichts mehr rechnet. */
+async function step(ms = 1) {
+  await new Promise((r) => setImmediate(r));
+  if (!hashing) mock.timers.tick(ms);
+}
+async function until(cond: () => unknown, what: string) {
+  const end = Date.now() + 60_000; // gestellte Zeit, keine Laufzeitgrenze
   while (!cond()) {
     if (Date.now() > end) throw new Error('Zeitüberschreitung: ' + what);
-    await new Promise((r) => setTimeout(r, 5));
+    await step();
   }
 }
-const pause = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+/** `ms` gestellte Zeit vergehen lassen. */
+async function pause(ms = 30) {
+  for (const end = Date.now() + ms; Date.now() < end; ) await step();
+}
 
 const L1: Loadout = { evo: 'p', hero: 'n', champ: 'q' };
 const L2: Loadout = { evo: 'b', hero: 'r', champ: 'k' };
@@ -467,7 +481,7 @@ await test('Eindringling: Peer ohne Sitznachweis in laufender Partie wird nach d
   let busy = false;
   C.on('busy', () => (busy = true));
   C.onJoin = () => C.send('hello', { v: 'test', name: 'C', commit: 'c'.repeat(64), chal: makeNonce(), match: null });
-  await until(() => busy, 'busy an den Eindringling', 3000);
+  await until(() => busy, 'busy an den Eindringling');
   assert.equal(A.v.netErrorKey, 'intruder');
   assert.equal(A.v.peerConnected, false);
   C.leave(); A.room.close();
@@ -538,7 +552,7 @@ await test('Gerätewechsel gewertet: neues Gerät holt den Stand per rrec, löst
   let reopened = false;
   const N = await rankedSide(code, true, 'Anna', 'w', 'anna-neu', { resuming: true, reopen: () => { reopened = true; } });
   assert.equal(N.v.game, null);
-  await until(() => reopened, 'rrec angenommen, Raum soll neu öffnen', 4000);
+  await until(() => reopened, 'rrec angenommen, Raum soll neu öffnen');
   assert.equal(N.v.ranked!.resuming, false);
   assert.equal(N.v.ranked!.gameId, A.v.game!.id);
   N.room.close();
@@ -546,10 +560,10 @@ await test('Gerätewechsel gewertet: neues Gerät holt den Stand per rrec, löst
   const N2 = await rankedSide(code, true, 'Anna', 'w', 'anna-neu', { rtakeUntil: Date.now() + 30_000 });
   assert.equal(N2.v.game!.actions.length, 2, 'Stand aus rrec');
   assert.deepEqual(N2.v.game!.s, B.v.game!.s);
-  await until(() => A.v.handedOver, 'altes Gerät abgelöst', 4000);
+  await until(() => A.v.handedOver, 'altes Gerät abgelöst');
   assert.equal(A.v.netErrorKey, 'handedOver');
   assert.equal(A.v.ranked!.key, undefined, 'altes Gerät signiert nichts mehr');
-  await until(() => N2.v.peerConnected && B.v.peerConnected, 'Gegner mit neuem Gerät verbunden', 4000);
+  await until(() => N2.v.peerConnected && B.v.peerConnected, 'Gegner mit neuem Gerät verbunden');
   move(N2, mv('g1f3'));
   await until(() => B.v.game!.actions.length === 3, 'Zug vom neuen Gerät kommt an');
   move(B, mv('b8c6'));
@@ -1135,7 +1149,8 @@ await test('Wiederaufnahme: `hello` mit der Partie-ID ohne Sitz-Nachweis zählt 
 await test('Wiederaufnahme: falscher Sitz-Nachweis wird sofort abgewiesen', async () => {
   const { A, X, id } = await impostor();
   X.send('resume', { match: id, n: 1, proof: NO_HASH });
-  await until(() => A.v.netErrorKey === 'intruder', 'abgewiesen', 200);
+  await pause(60); // weit unter der Frist für Peers ohne Nachweis
+  assert.equal(A.v.netErrorKey, 'intruder');
   assert.equal(A.v.peerConnected, false);
   X.leave(); A.room.close();
 });
@@ -1159,7 +1174,8 @@ await test('Wiederaufnahme: ein mitgeschnittener Sitz-Nachweis gilt nicht noch e
   await pause();
   X.send('hello', { v: 'test', name: 'Ben', commit: 'c'.repeat(64), chal: makeNonce(), match: id, host: false });
   X.send('resume', old.data);
-  await until(() => A.v.netErrorKey === 'intruder', 'abgewiesen', 200);
+  await pause(60); // weit unter der Frist für Peers ohne Nachweis
+  assert.equal(A.v.netErrorKey, 'intruder');
   assert.equal(A.v.peerConnected, false);
   X.leave(); A.room.close();
 });

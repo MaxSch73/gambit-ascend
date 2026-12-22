@@ -1,5 +1,6 @@
 // Tests für Netzwerk, Protokoll und Speicher: node --no-warnings tests/net.test.ts
 import assert from 'node:assert/strict';
+import { deliver, drain } from './wait.ts';
 import { newGame, play, sanitizeLoadout, type Action, type Loadout } from '../src/core/chess.ts';
 import { connect, newRoomCode, parseRoom } from '../src/net.ts';
 import { base64UrlDecode, base64UrlEncode } from '../src/lib/replay.ts';
@@ -392,11 +393,11 @@ await test('local()-Transport: Idempotentes leave, pagehide-Aufräumen, Stale-Gu
       if (this.closed) throw new Error('InvalidStateError: channel closed');
       const snapshot = JSON.parse(JSON.stringify(data));
       const peers = [...(channels.get(this.name) ?? [])];
-      setTimeout(() => {
+      deliver(() => {
         for (const p of peers) {
           if (p !== this && !p.closed && p.onmessage) p.onmessage({ data: snapshot });
         }
-      }, 0);
+      });
     }
     close() {
       this.closed = true;
@@ -415,8 +416,6 @@ await test('local()-Transport: Idempotentes leave, pagehide-Aufräumen, Stale-Gu
   (globalThis as any).addEventListener = (t: string, fn: EventListener) => { if (t === 'pagehide') pagehideListeners.add(fn); };
   (globalThis as any).removeEventListener = (t: string, fn: EventListener) => { if (t === 'pagehide') pagehideListeners.delete(fn); };
 
-  const flush = () => new Promise<void>((r) => setTimeout(r, 20));
-
   try {
     let aJoins = 0, aLeaves = 0, bJoins = 0;
     const aMsgs: any[] = [];
@@ -428,7 +427,7 @@ await test('local()-Transport: Idempotentes leave, pagehide-Aufräumen, Stale-Gu
     const b = await connect('room42');
     b.onJoin = () => bJoins++;
 
-    await flush();
+    await drain();
     assert.equal(a.peerCount, 1);
     assert.equal(b.peerCount, 1);
     assert.equal(aJoins, 1);
@@ -436,53 +435,53 @@ await test('local()-Transport: Idempotentes leave, pagehide-Aufräumen, Stale-Gu
     assert.equal(pagehideListeners.size, 2);
 
     b.send('ping', { n: 1 });
-    await flush();
+    await drain();
     assert.deepEqual(aMsgs, [{ n: 1 }]);
 
     // 3. Peer tritt bei und verlässt wieder -> darf A & B nicht stören
     const c = await connect('room42');
-    await flush();
+    await drain();
     c.send('ping', { n: 999 });
-    await flush();
+    await drain();
     assert.deepEqual(aMsgs, [{ n: 1 }]);
     assert.equal(aJoins, 1);
     c.leave();
-    await flush();
+    await drain();
     assert.equal(aLeaves, 0);
     assert.equal(a.peerCount, 1);
 
     // Aktiver Peer B verlässt -> A bemerkt es
     b.leave();
-    await flush();
+    await drain();
     assert.equal(aLeaves, 1);
     assert.equal(a.peerCount, 0);
     assert.equal(pagehideListeners.size, 1);
 
     // skip(): A weist den aktiven Peer ab und nimmt den wartenden
     const d = await connect('room42');
-    await flush();
+    await drain();
     assert.equal(aJoins, 2);
     let eJoins = 0;
     const e = await connect('room42');
     e.onJoin = () => eJoins++;
-    await flush();
+    await drain();
     assert.equal(eJoins, 0); // A ist schon mit D verbunden
     d.send('ping', { n: 3 });
-    await flush();
+    await drain();
     assert.deepEqual(aMsgs, [{ n: 1 }, { n: 3 }]);
     a.skip();
-    await flush();
+    await drain();
     assert.equal(aJoins, 3);
     assert.equal(eJoins, 1);
     d.send('ping', { n: 4 }); // abgewiesen: wird ignoriert
     e.send('ping', { n: 5 });
-    await flush();
+    await drain();
     assert.deepEqual(aMsgs, [{ n: 1 }, { n: 3 }, { n: 5 }]);
     e.leave();
-    await flush();
+    await drain();
     assert.equal(a.peerCount, 0); // D bleibt gesperrt und rückt nicht nach
     d.leave();
-    await flush();
+    await drain();
 
     // Doppeltes leave() darf nicht werfen; Nachrichten danach werden ignoriert
     a.leave();
@@ -608,25 +607,23 @@ await test('Netz: neues Gerät übernimmt den Sitz, der Gegner wechselt, das alt
     constructor(name: string) { this.name = name; (channels.get(name) ?? channels.set(name, new Set()).get(name)!).add(this); }
     postMessage(data: any) {
       const snap = JSON.parse(JSON.stringify(data));
-      for (const p of [...(channels.get(this.name) ?? [])]) if (p !== this) setTimeout(() => !p.closed && p.onmessage?.({ data: snap }), 0);
+      for (const p of [...(channels.get(this.name) ?? [])]) if (p !== this) deliver(() => !p.closed && p.onmessage?.({ data: snap }));
     }
     close() { this.closed = true; channels.get(this.name)?.delete(this); }
   }
   const orig = { bc: (globalThis as any).BroadcastChannel, loc: (globalThis as any).location };
   (globalThis as any).BroadcastChannel = MockBC;
-  (globalThis as any).location = { search: '?net=local' };
-  const flush = () => new Promise<void>((r) => setTimeout(r, 30));
-  try {
+  (globalThis as any).location = { search: '?net=local' };  try {
     const key = sha256Sync('hk');
     const match = makeNonce();
     const gotB: string[] = [];
     const a = await connect('room9'); // altes Gerät (Gast)
     const b = await connect('room9'); // Gegner (Gastgeber)
     b.on('act', (d) => gotB.push('act:' + d.from));
-    await flush();
+    await drain();
     assert.equal(a.peerCount, 1);
     a.send('act', { from: 'A' });
-    await flush();
+    await drain();
     assert.deepEqual(gotB, ['act:A']);
 
     // Gegner übernimmt takeover nur mit gültigem Beweis und wechselt dann den aktiven Peer
@@ -641,22 +638,22 @@ await test('Netz: neues Gerät übernimmt den Sitz, der Gegner wechselt, das alt
     c.onJoin = () => cJoins++;
     const gotC: string[] = [];
     c.on('hello', (d) => gotC.push('hello:' + d.n));
-    await flush();
+    await drain();
     const forged = { match, seat: 'g', nonce: makeNonce(), proof: sha256Sync('x') };
     c.sendAll('takeover', forged);
-    await flush();
+    await drain();
     assert.equal(aSilenced, false);
     assert.equal(bJoins, 0);
 
     c.sendAll('takeover', makeTakeover(key, match, 'g'));
-    await flush();
+    await drain();
     assert.equal(aSilenced, true);
     assert.equal(a.closed, true);
     assert.equal(bJoins, 1);
     assert.equal(cJoins, 1);
     c.send('act', { from: 'C' });
     b.send('hello', { n: 7 });
-    await flush();
+    await drain();
     assert.deepEqual(gotB, ['act:A', 'act:C']);
     assert.deepEqual(gotC, ['hello:7']);
     c.leave();

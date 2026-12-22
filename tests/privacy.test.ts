@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { connect } from '../src/net.ts';
+import { until } from './wait.ts';
 
 const relays = new Set<string>();
 const iceServers = new Set<string>();
@@ -52,7 +53,7 @@ class FakePeer {
 Object.assign(globalThis, { WebSocket: FakeSocket, RTCPeerConnection: FakePeer });
 
 const net = await connect('abc234');
-for (let i = 0; i < 100 && !(relays.size && iceServers.size); i++) await new Promise((r) => setTimeout(r, 10));
+await until(() => relays.size && iceServers.size, 'Relay und STUN-Server angefragt');
 
 assert.deepEqual([...iceServers], ['stun:stun.cloudflare.com:3478']);
 console.log('ok Verbindungsaufbau fragt nur den STUN-Server von Cloudflare');
