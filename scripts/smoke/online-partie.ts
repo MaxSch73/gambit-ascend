@@ -11,6 +11,7 @@ await section('Online-Partie und Zuschauer', async () => {
   const link = await host.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
   const guest = watch(await ctx.newPage(), 'guest');
   await guest.goto(link);
+  await host.getByRole('button', { name: 'Weitere Optionen' }).click();
   await host.getByRole('radio', { name: 'Weiß' }).click(); // Voreinstellung ist Zufall
   const start = host.getByRole('button', { name: 'Partie starten' });
   await start.waitFor();

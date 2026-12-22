@@ -11,6 +11,7 @@ await section('Übergabe-Link', async () => {
   const link = await a.getByRole('textbox', { name: 'Einladungslink', exact: true }).inputValue();
   const b = watch(await ctx.newPage(), 'ho-b');
   await b.goto(link);
+  await a.getByRole('button', { name: 'Weitere Optionen' }).click();
   await a.getByRole('radio', { name: 'Weiß' }).click();
   const start = a.getByRole('button', { name: 'Partie starten' });
   await a.waitForFunction(() => {
