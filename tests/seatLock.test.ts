@@ -2,10 +2,10 @@
 // node --no-warnings tests/seatLock.test.ts
 import assert from 'node:assert/strict';
 import { createSeatLock } from '../src/lib/seatLock.ts';
+import { until } from './wait.ts';
 
 let count = 0;
 const test = async (name: string, fn: () => Promise<void>) => { await fn(); count++; console.log('ok ' + name); };
-const settle = () => new Promise((r) => setTimeout(r, 20));
 let no = 0;
 const seat = () => 'seat-test-' + ++no;
 
@@ -17,7 +17,7 @@ await test('nur ein Tab bekommt den Sitz; schließt er, rückt der zweite nach',
   assert.equal(await b.claim(name), false, 'erneutes Öffnen ändert nichts');
   assert.equal(freed, 0);
   a.release();
-  await settle();
+  await until(() => freed, 'zweiter Tab rückt nach');
   assert.equal(freed, 1);
   assert.equal(await b.claim(name), true);
   b.release();
@@ -39,9 +39,9 @@ await test('wer den Raum verlässt, wartet nicht weiter auf den Sitz', async () 
   await b.claim(name, { free: () => freed++ });
   b.release();
   a.release();
-  await settle();
-  assert.equal(freed, 0);
-  assert.equal(await c.claim(name), true);
+  let next = 0;
+  if (!(await c.claim(name, { free: () => next++ }))) await until(() => next, 'dritter Tab rückt nach'); // a gibt nicht sofort frei
+  assert.equal(freed, 0, 'Sperren kommen der Reihe nach: b wäre vor c dran gewesen');
   c.release();
 });
 
@@ -50,7 +50,7 @@ await test('Übergabe-Link: der neue Tab nimmt den Sitz, der alte erfährt es', 
   let stolen = 0;
   await a.claim(name, { stolen: () => stolen++ });
   assert.equal(await b.claim(name, { steal: true, stolen: () => assert.fail('der neue Tab behält den Sitz') }), true);
-  await settle();
+  await until(() => stolen, 'alter Tab erfährt es');
   assert.equal(stolen, 1);
   assert.equal(await b.claim(name, { steal: true }), true, 'sich selbst nimmt kein Tab den Sitz');
   b.release();

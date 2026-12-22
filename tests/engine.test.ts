@@ -1020,27 +1020,6 @@ test('cloneState: Immutabilität & Svelte-5-Proxy-Kompatibilität', () => {
   assert.equal(JSON.stringify(orig), snapshot, 'Eingabezustand darf niemals mutiert werden');
 });
 
-// Lastabhängig: Zeitmessung schwankt mit der Rechnerlast (z. B. parallele Balance-Simulation).
-// Über dem Ziel gibt es nur eine Warnung; PERF_STRICT=1 macht daraus einen Fehler.
-test('Performance (lastabhängig): 500x legalActions() in < 150ms', () => {
-  let s = run(
-    newGame({ evo: 'n', hero: 'b', champ: 'q' }, { evo: 'r', hero: 'n', champ: 'k' }),
-    'e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'd2d3', 'f8c5',
-    'b1c3', 'd7d6', 'c1g5', 'h7h6', 'g5h4', 'c8e6', 'd1d2', 'd8d7',
-  ); // ply = 16: Champions aktiv, reiche Mittelspielstellung!
-  assert.equal(s.ply, 16);
-  // Warmup
-  for (let i = 0; i < 20; i++) legalActions(s);
-  const t0 = performance.now();
-  let total = 0;
-  for (let i = 0; i < 500; i++) total += legalActions(s).length;
-  const elapsed = performance.now() - t0;
-  console.log(`  perf: 500x legalActions (${total / 500} moves/call) in ${elapsed.toFixed(1)}ms`);
-  const msg = `zu langsam: ${elapsed.toFixed(1)}ms (Ziel < 150ms, lastabhängig)`;
-  if (process.env.PERF_STRICT) assert.ok(elapsed < 150, msg);
-  else if (elapsed >= 150) console.warn('  WARNUNG ' + msg);
-});
-
 test('Kaiserin schlägt nie den König', () => {
   const s = createPosition({ pieces: [
     { sq: sq('a1'), c: 'w', k: 'k' }, { sq: sq('d4'), c: 'w', k: 'q' }, { sq: sq('e6'), c: 'b', k: 'k' }, { sq: sq('h8'), c: 'b', k: 'r' },

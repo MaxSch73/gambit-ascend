@@ -47,7 +47,7 @@ await check('Fehler beim Senden werden verschluckt', async () => {
   for (const mode of ['throw', 'reject'] as const) {
     const r = recorder(mode);
     createCounter({ url: 'https://x', key: 'k', fetch: r.fetch }).send('game_start', 'bot/free');
-    await new Promise((res) => setTimeout(res, 5)); // kein unbehandeltes Reject
+    await new Promise((res) => setImmediate(res)); // kein unbehandeltes Reject
   }
 });
 await check('Fehlertyp ohne URLs, Zahlen, Anführungsstriche, Adressen; gekürzt', () => {
