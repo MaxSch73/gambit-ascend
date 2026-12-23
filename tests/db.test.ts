@@ -6,30 +6,12 @@ import { PGlite } from '@electric-sql/pglite';
 import { needs, satisfied } from '../scripts/schema-check.ts';
 import { TIME_CONTROLS } from '../src/lib/clock.ts';
 import { LEADERBOARD_OPPONENTS, RANKED_OPEN } from '../src/lib/rankedOpen.ts';
-
-// ponytail: Nachbau nur dessen, was schema.sql von Supabase braucht (Rollen, auth, Standardrechte, cron).
-// pg_cron/pg_net gibt es in PGlite nicht: die create-extension-Zeilen fallen weg, cron.schedule ist ein Stub.
-const SUPABASE = `
-create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-create schema auth;
-create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb not null default '{}', raw_app_meta_data jsonb not null default '{}');
-create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-grant usage on schema auth, public to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-create schema cron;
-create function cron.schedule(text, text, text) returns bigint language sql as 'select 1::bigint';
-`;
-const schema = readFileSync('supabase/schema.sql', 'utf8').replace(/^create extension if not exists pg_(cron|net);\r?$/gm, '');
+import { asRole, openRanked, schema, SUPABASE } from './supabasePg.ts';
 
 const db = new PGlite();
 let count = 0;
 const check = async (name: string, fn: () => Promise<void>) => { await fn(); count++; console.log('ok ' + name); };
-const as = async (role: string, uid: string | null, sql: string) => {
-  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ''}', false); set role ${role};`);
-  try { return (await db.query<Record<string, unknown>>(sql)).rows; } finally { await db.exec('reset role;'); }
-};
+const as = asRole(db);
 const denied = async (role: string, uid: string | null, sql: string) =>
   assert.rejects(as(role, uid, sql), /permission denied/, `${role} darf: ${sql}`);
 
@@ -184,12 +166,11 @@ await check('gewertete Partien: Server nimmt neue Suchen nur an, wenn auch die O
   assert.equal((await as('anon', null, 'select public.ranked_open() as x'))[0].x, RANKED_OPEN, 'Schalter in Client und Server');
 });
 
-const openRanked = (open: boolean) => db.exec(`create or replace function public.ranked_open() returns boolean language sql immutable as 'select ${open}'`);
 const join = async (n: number, tc = '5+0') => (await as('authenticated', uid(n), `select public.join_queue('${tc}', 'mirror') as id`))[0].id;
 const waiting = async () => (await db.query<{ user_id: string }>('select user_id from public.queue order by joined_at')).rows.map((r) => r.user_id);
 
 await check('Suche: nur mit angebotener Bedenkzeit, je Konto höchstens eine laufende Partie', async () => {
-  await openRanked(true);
+  await openRanked(db, true);
   await db.exec(`delete from public.queue;
     insert into auth.users (id, email) values ('${uid(901)}', 'q1@example.com'), ('${uid(902)}', 'q2@example.com'), ('${uid(903)}', 'q3@example.com');`);
   for (const { id } of TIME_CONTROLS.filter((c) => c.id !== 'none')) {
@@ -212,7 +193,7 @@ await check('Suche: nur mit angebotener Bedenkzeit, je Konto höchstens eine lau
 
   await db.exec(`delete from public.queue; delete from public.matches where id = '${match}';
     delete from auth.users where id in ('${uid(901)}', '${uid(902)}', '${uid(903)}');`);
-  await openRanked(RANKED_OPEN);
+  await openRanked(db, RANKED_OPEN);
 });
 
 await check('beim Ausführen wartende Suchen verfallen nur in der Pause, laufende Partien bleiben spielbar', async () => {
