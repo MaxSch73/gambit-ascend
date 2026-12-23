@@ -5,14 +5,15 @@ import { buildPuzzleState, type Puzzle } from '../src/lib/puzzles.ts';
 import { POOL } from '../src/lib/rushPuzzles.ts';
 import { flaw } from './solver.ts';
 
-const DEPTH = 4; // eigener Zug, Antwort, eigener Zug, Antwort, danach Schlagfolgen
+// Halbzüge der Suche, danach Schlagfolgen. 5 sieht ein Matt in 3 Zügen, dauert aber rund eine Minute: immer in der CI, lokal mit CI=1.
+const DEPTH = process.env.CI ? 5 : 4;
 const generated = (p: Puzzle) => p.id.startsWith('pos-');
 
 const flaws = POOL.flatMap((p) => {
   const out: string[] = [];
   let s = buildPuzzleState(p.setup);
   p.steps.forEach((step, i) => {
-    const f = flaw(s, step.accept, DEPTH, true);
+    const f = flaw(s, step.accept, DEPTH);
     if (f) out.push(`${p.id} Schritt ${i}: ${f}`);
     s = play(s, step.accept[0])!;
     if (step.reply) s = play(s, step.reply)!;

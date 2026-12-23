@@ -63,19 +63,20 @@ export function rival(s: State, solution: readonly Action[], threshold: number, 
 }
 
 export const MARGIN = 200;
+const PAWN = 100;
 
 /**
- * Prüft die Lösung(en) einer Stellung; null heißt in Ordnung. `fastestMate`: bei einer Mattlösung darf auch
- * kein abgelehnter Zug ebenso schnell mattsetzen.
+ * Prüft die Lösung(en) einer Stellung; null heißt in Ordnung. Kein abgelehnter Zug darf einen Bauern besser sein
+ * oder ebenso schnell mattsetzen.
  */
-export function flaw(s: State, accept: readonly Action[], depth: number, fastestMate = false): string | null {
+export function flaw(s: State, accept: readonly Action[], depth: number): string | null {
   for (const a of accept) {
     const n = searchStep(s, a);
     if (legalActions(n).length && forcesMate(n, 1)) return `Matt in 1 nach ${JSON.stringify(a)}`;
   }
   const best = Math.max(...accept.map((a) => actionValue(s, a, depth)));
   if (best <= -MATED) return 'Lösung führt in ein erzwungenes Matt';
-  const other = rival(s, accept, fastestMate && best >= MATED ? best : best + MARGIN, depth);
+  const other = rival(s, accept, best >= MATED ? best : best + PAWN, depth);
   return other ? `besser oder gleich schnell matt: ${JSON.stringify(other)}` : null;
 }
 

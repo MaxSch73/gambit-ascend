@@ -27,7 +27,7 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - Rote CI beheben, nicht umgehen. Ist nur `schema-check` rot: `docs/EINSPIELEN.md`.
 - Ändert der PR `supabase/` oder eine Datei, die `scripts/sync-functions.ts` kopiert (auch `src/core/chess.ts`), ist er erst fertig, wenn der Agent Schema und Functions live eingespielt hat. Vor dem Merge `docs/EINSPIELEN.md` lesen.
 - Löscht oder überschreibt eine Schemaänderung bestehende Daten von Spielern: vorher den Nutzer fragen.
-- `.claude/` wird nicht committet.
+- `.claude/` wird nicht committet. Im Hauptordner ist es aus einem Worktree nur lesbar: Ergebnis unter demselben Pfad im Worktree ablegen und dem Nutzer den `cp`-Befehl nennen, bevor der Worktree entfernt wird.
 
 ## Prüfbefehle (vor „fertig“)
 `npm run check` führt alle Schritte der CI aus. Einzeln während der Arbeit: `node --no-warnings tests/<name>.test.ts`, `npm run fn:check` (Edge Functions, `tsc` prüft sie nicht), `npm run smoke -- <name>` (Datei in `scripts/smoke/`, braucht `npm run build`).

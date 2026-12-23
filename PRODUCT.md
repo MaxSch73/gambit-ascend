@@ -52,4 +52,4 @@ Echte Balance-Berichte (`docs/balance/`), Live-Version unter https://maxsch73.gi
 
 ## Accessibility & Inclusion
 
-Bedienbar mit Tastatur und Touch, `prefers-reduced-motion` und eine eigene Einstellung ohne Animationen werden respektiert, Mindestgröße der Bedienelemente 44 px.
+Bedienbar mit Tastatur und Touch, `prefers-reduced-motion` und eine eigene Einstellung ohne Animationen werden respektiert, Mindesthöhe der Bedienelemente nach `DESIGN.md` (Abschnitt „Layout“).
