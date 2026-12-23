@@ -21,7 +21,7 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - `main` ist die Live-Version: jeder Merge auf `main` geht sofort live. Nie direkt auf `main` committen oder pushen.
 - Jede Session arbeitet in einem eigenen Worktree auf eigenem Branch von frischem `origin/main`, ein Worktree pro Issue: Start mit `claude -w <nummer>-<kurzname>`; ohne `-w` als Erstes EnterWorktree mit diesem Namen. Der Hauptordner bleibt auf `main`. Bei `/implement-spec` ein Integrations-Branch pro Spec mit Worktree je Ticket, wie der Skill es vorsieht.
 - Mehrere Sessions dürfen parallel laufen. Committet werden nur eigene Änderungen: vor `git add <datei>` deren `git diff` ansehen. Vor dem PR den aktuellen Stand holen, damit die CI ihn prüft: `git fetch`, dann vor dem ersten Push `git rebase origin/main`, danach `git merge origin/main`.
-- Fertig heißt: Prüfbefehle lokal grün, `/code-review` gegen `origin/main` ohne offene Punkte (reine Doku-Änderungen ausgenommen), dann ein PR gegen `main` mit `Closes #<nummer>` für jedes erledigte Issue. Die CI prüft jeden PR mit denselben Schritten wie das Deploy, Smoke-Test inklusive.
+- Fertig heißt: Prüfbefehle lokal grün, `/code-review` gegen `origin/main` ohne offene Punkte (reine Doku-Änderungen ausgenommen; ändern Korrekturen danach Netz-Nachrichten, `supabase/` oder Wertung, prüft ein zweiter Durchgang deren Diff), dann ein PR gegen `main` mit `Closes #<nummer>` für jedes erledigte Issue. Die CI prüft jeden PR mit denselben Schritten wie das Deploy, Smoke-Test inklusive.
 - Mergen darf der Agent selbst, sobald die CI grün ist: `gh pr merge <nr> --squash && git push origin --delete <branch>`, danach den eigenen Worktree samt Branch entfernen (ExitWorktree `remove`). Offen lassen und den Nutzer fragen, wenn der PR eine Entscheidung braucht, die weder im Issue noch in der Spec steht.
 - Zeigt ein PR gar keinen CI-Lauf, hat er Konflikte mit `main` (`gh pr view <nr> --json mergeable`): `origin/main` hineinholen, dann läuft sie an.
 - Rote CI beheben, nicht umgehen. Ist nur `schema-check` rot: `docs/EINSPIELEN.md`.
@@ -30,7 +30,7 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - `.claude/` wird nicht committet.
 
 ## Prüfbefehle (vor „fertig“)
-`npm run check` führt alle Schritte der CI aus. Einzeln während der Arbeit: `node --no-warnings tests/<name>.test.ts`, `npm run smoke -- <name>` (Datei in `scripts/smoke/`, braucht `npm run build`).
+`npm run check` führt alle Schritte der CI aus. Einzeln während der Arbeit: `node --no-warnings tests/<name>.test.ts`, `npm run fn:check` (Edge Functions, `tsc` prüft sie nicht), `npm run smoke -- <name>` (Datei in `scripts/smoke/`, braucht `npm run build`).
 Oberfläche im Browser prüfen: `npx vite preview`, zwei Tabs mit `?net=local` für den Online-Ablauf.
 
 ## Agent skills
