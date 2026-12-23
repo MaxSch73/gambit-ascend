@@ -46,6 +46,12 @@ function sign(o: DrawSendPort, g: Game, send: (payload: object) => void) {
 const sendOffer = (o: DrawSendPort, g: Game) => sign(o, g, o.send.drawOffer);
 const sendAccept = (o: DrawSendPort, g: Game) => sign(o, g, (p) => o.send.drawReply({ ...p, accept: true }));
 
+/** Ablehnen, gewertet mit Signatur: nur damit gilt das Angebot beim Server als erledigt. */
+function refuse(o: DrawSendPort, g: Game) {
+  const at = { match: g.id, ply: g.s.ply, accept: false };
+  void o.log(g).refuseDraw(g.s).then((sig) => o.send.drawReply(sig ? { ...at, sig } : at));
+}
+
 /** Nach dem Wiederverbinden: offenes eigenes Angebot oder unbeantwortete Zusage erneut senden. */
 export function resendDraw(o: DrawSendPort) {
   const g = o.view.game;
@@ -78,9 +84,8 @@ export function createDraw(o: DrawPort) {
       const g = v.game;
       if (!g || g.s.result || v.drawOffer !== 'incoming') return;
       if (g.id && yes) return accept(o, g);
-      if (g.id) o.log(g).refuseDraw(g.s, false);
       v.drawOffer = 'none';
-      if (g.id) o.send.drawReply({ match: g.id, ply: g.s.ply, accept: false });
+      if (g.id) refuse(o, g);
       else if (yes) o.finish(AGREED);
     },
   };
@@ -100,7 +105,9 @@ async function agreed(o: DrawPeerPort, g: Game, sig: unknown): Promise<boolean> 
 /** Nachricht `draw-offer` des verbundenen Gegners (fremde Eingabe). */
 export async function peerDrawOffer(o: DrawPeerPort, d: any) {
   const g = addressed(o, d);
-  if (!g || !(await agreed(o, g, d.sig))) return;
+  if (!g) return;
+  if (o.log(g).drawClosed(g.s.ply)) return refuse(o, g); // schon abgelehnt, die Antwort ging verloren
+  if (!(await agreed(o, g, d.sig))) return;
   const mine = o.view.drawOffer;
   if (mine === 'none') o.view.drawOffer = 'incoming';
   else if (mine === 'accepted' || (mine === 'outgoing' && !o.view.isHost)) accept(o, g);
@@ -111,8 +118,8 @@ export async function peerDrawReply(o: DrawPeerPort, d: any) {
   const g = addressed(o, d);
   if (!g || o.view.drawOffer !== 'outgoing') return;
   if (d.accept === true && !(await agreed(o, g, d.sig))) return;
-  // Gewertet: das signierte Angebot zurücknehmen, sonst löst der Gegner es später doch noch ein
-  if (d.accept !== true) o.log(g).refuseDraw(g.s, true);
+  // Gewertet: ohne gültige Signatur könnte er das Angebot später doch noch einlösen, darum bleibt es offen
+  if (d.accept !== true && !((await o.log(g).foreignRefusal(g.s, d.sig)) && addressed(o, d))) return;
   o.view.drawOffer = 'none';
   if (d.accept !== true) return;
   o.finish(AGREED);

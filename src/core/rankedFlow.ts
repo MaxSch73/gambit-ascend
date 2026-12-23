@@ -58,7 +58,8 @@ export type Settled = { status: string; ply?: number; result?: 'w' | 'b' | 'd'; 
 /** Nonces beider Seiten, sobald beide Meldungen zur Prüfsumme passen; Karten, sobald sie feststehen. */
 export interface Cards { nonce: Record<Color, string>; loadout: Record<Color, Loadout> | null }
 /** Antwort an einen Spieler: Stand des Servers und die Einträge der Gegenseite ab dem Halbzug, den er mitschickt
- *  (`have` unter 0: alle Einträge beider Seiten, zum Beginnen oder Wiederherstellen). */
+ *  (`have` unter 0: alle Einträge beider Seiten, zum Beginnen oder Wiederherstellen); dazu eigene, wo er etwas anderes
+ *  vorgelegt hat, als gilt. */
 export type Reply = Settled & {
   ply: number; records: RankedRecord[];
   /** Beide Prüfsummen liegen vor: jetzt dürfen die Karten gemeldet werden. */
@@ -152,7 +153,7 @@ function judgeGame(m: MatchRow, lo: Record<Color, Loadout>, rows: RecordRow[], n
   });
   const draws = (kind: 'draw' | 'nodraw') => rows.filter((r) => r.kind === kind).map((r) => ({ ply: r.ply, by: r.by, at: Date.parse(r.at) }));
   return judge({
-    lo, acts, draws: draws('draw'), withdrawn: draws('nodraw'), equivocated: m.equivocated, tc: m.tc,
+    lo, acts, draws: draws('draw'), refused: draws('nodraw'), equivocated: m.equivocated, tc: m.tc,
     startedAt: readyAt(m, rows), now,
     seen: { w: ms(m.seen_w), b: ms(m.seen_b) },
   });
@@ -205,7 +206,8 @@ export async function settle(db: RankedDb, m: MatchRow, now: number): Promise<Se
  *  Hat inzwischen eine andere Anfrage gespeichert, beginnt die Prüfung neu. Gibt die gültig signierten Einträge zurück. */
 export async function store(db: RankedDb, m: MatchRow, side: Color, raw: unknown[]): Promise<RankedRecord[]> {
   const keys = { w: parseSeatKeys(m.key_w, m.keys_w), b: parseSeatKeys(m.key_b, m.keys_b) };
-  const parsed = raw.slice(0, 60).flatMap((x) => parseRecord(x) ?? []).sort((a, b) => a.ply - b.ply);
+  // Eine Ablehnung legt vor, wer sie bekommen hat: Seine eigene könnte `side` dem Gegner verschwiegen haben
+  const parsed = raw.slice(0, 60).flatMap((x) => parseRecord(x) ?? []).filter((r) => r.kind !== 'nodraw' || r.by !== side).sort((a, b) => a.ply - b.ply);
   // ponytail: 4 Versuche, danach Fehler; der Client reicht ohnehin erneut ein
   for (let attempt = 0; attempt < 4; attempt++) {
     const known = await db.records(m.id);

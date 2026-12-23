@@ -1947,14 +1947,14 @@ await test('Gewertet: gilt beim Server ein anderer Zug als am Brett, beginnt es 
   A.room.close(); B.room.close();
 });
 
-await test('Gewertet: nach einem abgelehnten Remis nimmt der Anbieter sein Angebot beim Server zurück', async () => {
+await test('Gewertet: ein abgelehntes Remis ist auch beim Server abgelehnt', async () => {
   const { A, B, data } = await serverGame();
   A.draw.offer();
   await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
   B.draw.reply(false);
   await until(() => A.v.drawOffer === 'none', 'Ablehnung beim Gastgeber');
   await run([A, B], 15_000);
-  assert.deepEqual(data.records.map((r) => r.by + r.kind).sort(), ['wdraw', 'wnodraw']);
+  assert.deepEqual(data.records.map((r) => r.by + r.kind).sort(), ['bnodraw', 'wdraw']);
   A.draw.offer();
   B.draw.offer();
   assert.deepEqual([A.v.drawOffer, B.v.drawOffer], ['none', 'none'], 'bei diesem Halbzug nicht noch einmal');

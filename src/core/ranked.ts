@@ -13,8 +13,8 @@ import { getTimeControl, isTimeControlId, timeoutResult } from '../lib/clock.ts'
 import { applyDraftMove, createDraft, draftProgress, isDraftComplete, type DraftMove, type DraftState } from '../lib/modes.ts';
 
 export type RecordKind = 'act' | 'draw' | 'nodraw' | 'draft';
-/** Ein signierter Eintrag: ein Zug (inkl. Aufgabe), die Zustimmung zu Remis bei Halbzug `ply`, ihre Rücknahme (`nodraw`,
- *  der Gegner hat abgelehnt) oder ein Schritt beim Abwechselnd-Wählen (`step`; `ply` zählt dort die Schritte). */
+/** Ein signierter Eintrag: ein Zug (inkl. Aufgabe), die Zustimmung zu Remis bei Halbzug `ply`, die Ablehnung
+ *  (`nodraw`, von dem signiert, der ablehnt) oder ein Schritt beim Abwechselnd-Wählen (`step`; `ply` zählt dort die Schritte). */
 export interface RankedRecord { ply: number; kind: RecordKind; by: Color; action?: Action; step?: DraftMove; sig: string }
 
 /** Feste Textform einer Aktion, unabhängig von der Reihenfolge der Felder im JSON. */
@@ -249,8 +249,8 @@ export interface JudgeInput {
   /** Signaturgeprüfte Züge mit erster Ankunftszeit beim Server (ms) und `gotAt`: seit wann die Gegenseite ihn haben konnte. */
   acts: { ply: number; by: Color; action: Action; at: number; gotAt?: number | null }[];
   draws: { ply: number; by: Color; at: number }[];
-  /** Zurückgenommene Zustimmungen: Danach kommt bei diesem Halbzug kein Remis mehr zustande. */
-  withdrawn?: { ply: number; at: number }[];
+  /** Ablehnungen: Danach kommt bei diesem Halbzug kein Remis mehr zustande. */
+  refused?: { ply: number; at: number }[];
   /** Hat eine Seite zwei verschiedene Züge für denselben Halbzug signiert? */
   equivocated: Color | null;
   tc: string;
@@ -291,19 +291,22 @@ export function judge(x: JudgeInput): Verdict {
     const r = timeoutResult(s, c);
     return { result: res(r.winner), reason: r.reason };
   };
+  /** Hat der Gegner den Zug signiert beantwortet, war er rechtzeitig da: Nur das Einreichen war verspätet (Server nicht erreichbar). */
+  const answered = (a: (typeof acts)[number]) => acts.some((b) => b.ply === a.ply + 1 && b.by !== a.by);
   for (const a of acts) {
     if (a.ply !== s.ply) break; // Lücke: alles danach zählt (noch) nicht
     const mover = a.action.t === 'resign' ? a.action.c : s.turn;
     if (a.by !== mover) continue;
     // Uhr ruht vor dem ersten Zug (wie in src/lib/clock.ts), danach zählt die Zeit seit dem vorigen Zug
     const from = last && a.action.t !== 'resign' ? startOf(a.by, a.at) : null;
-    if (from !== null && leftAfter(a.by, a.at - from) < -GRACE_MS) return flagged(a.by);
+    const late = from !== null && leftAfter(a.by, a.at - from) < -GRACE_MS;
+    if (late && !answered(a)) return flagged(a.by);
     const n = play(s, a.action);
     if (!n) return { result: other(a.by), reason: 'illegal' };
     if (a.action.t !== 'resign') {
       if (from !== null) {
         buffer[a.by] -= from - last!.at;
-        spent[a.by] += Math.max(0, a.at - from);
+        if (!late) spent[a.by] += Math.max(0, a.at - from);
       }
       moves[a.by]++;
       last = { at: a.at, gotAt: a.gotAt ?? null };
@@ -311,10 +314,10 @@ export function judge(x: JudgeInput): Verdict {
     s = n;
     if (s.result) return { result: res(s.result.winner), reason: s.result.reason };
   }
-  // Remis gilt ab der zweiten Zustimmung: nicht nach einer Rücknahme und nicht, wenn die Zeit da schon um war
+  // Remis gilt ab der zweiten Zustimmung: nicht nach einer Ablehnung und nicht, wenn die Zeit da schon um war
   const consent = (c: Color) => x.draws.find((d) => d.by === c && d.ply === s.ply)?.at ?? Infinity;
   const agreedAt = Math.max(consent('w'), consent('b'));
-  if (agreedAt < Infinity && !x.withdrawn?.some((d) => d.ply === s.ply && d.at <= agreedAt)
+  if (agreedAt < Infinity && !x.refused?.some((d) => d.ply === s.ply && d.at <= agreedAt)
     && (!last || leftAfter(s.turn, agreedAt - startOf(s.turn)) >= -GRACE_MS)) return { result: 'd', reason: 'agreement' };
 
   const gone = (c: Color) => x.seen[c] === null || x.now - x.seen[c]! > ABSENT_MS;
@@ -328,7 +331,7 @@ export function judge(x: JudgeInput): Verdict {
   const waited = Math.max(0, x.now - startOf(turn));
   const left = leftAfter(turn, waited);
   const absent = waited > ABSENT_MS && gone(turn);
-  if (absent) return { ...flagged(turn), reason: 'absent' } as Verdict;
+  if (absent) return { result: res(timeoutResult(s, turn).winner), reason: 'absent' };
   if (left < -GRACE_MS) return flagged(turn);
   const rest = (c: Color) => Math.max(0, c === turn ? left : clock(c));
   return { result: null, ply: s.ply, ...(timed ? { left: { w: rest('w'), b: rest('b') } } : {}) };

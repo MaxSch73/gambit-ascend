@@ -43,8 +43,10 @@ export interface RankedLog {
   foreign(s: State, a: Action, sig: unknown): Promise<boolean>;
   /** Remis-Zustimmung des Gegners für Halbzug s.ply. */
   foreignDraw(s: State, sig: unknown): Promise<boolean>;
-  /** Remis bei Halbzug s.ply abgelehnt: hier kommt keines mehr zustande. `withdraw`: das eigene Angebot beim Server zurücknehmen. */
-  refuseDraw(s: State, withdraw: boolean): void;
+  /** Remis bei Halbzug s.ply ablehnen: hier kommt keines mehr zustande. Gibt die Signatur für den Gegner zurück. */
+  refuseDraw(s: State): Promise<string>;
+  /** Ablehnung des Gegners für Halbzug s.ply; ohne gültige Signatur bleibt das Angebot offen. */
+  foreignRefusal(s: State, sig: unknown): Promise<boolean>;
   /** Wurde bei diesem Halbzug schon abgelehnt? */
   drawClosed(ply: number): boolean;
   /** Nachgeholte Züge: wie viele vom Anfang gültig signiert sind (nur die werden gemerkt). */
@@ -93,7 +95,7 @@ export function createRankedLog(o: {
   let committed = false, reported = false, bothCommitted = false, cardsSet = false;
   const tried = (step: () => Promise<void>) => step().then(() => true, () => false);
   let flushing = false;
-  let refusedAt = -1;
+  let refusal: { ply: number; sig: Promise<string> } | null = null;
   let freshAt = -Infinity;
   let serverPly = Infinity; // Stand beim Server: was ab hier liegt, hat er noch nicht angenommen
   let submitAt = -Infinity;
@@ -197,7 +199,7 @@ export function createRankedLog(o: {
 
   const has = (r: Pick<RankedRecord, 'kind' | 'ply' | 'by'>) => st.recs.some((x) => x.kind === r.kind && x.ply === r.ply && x.by === r.by);
 
-  const drawClosed = (ply: number) => ply === refusedAt || st.recs.some((r) => r.kind === 'nodraw' && r.ply === ply);
+  const drawClosed = (ply: number) => ply === refusal?.ply || st.recs.some((r) => r.kind === 'nodraw' && r.ply === ply);
 
   /** Schritte zählen keine Halbzüge: ein Gerätewechsel kann für sie jeden Schlüssel der Seite meinen. */
   const checkDraft = (rec: RankedRecord) => check(rec, drafted(), true);
@@ -217,9 +219,18 @@ export function createRankedLog(o: {
       add([rec]);
       return true;
     },
-    refuseDraw(s, withdraw) {
-      refusedAt = s.ply;
-      if (withdraw) void sign({ ply: s.ply, kind: 'nodraw', by: color }, played());
+    async refuseDraw(s) {
+      if (refusal?.ply !== s.ply) {
+        const known = st.recs.find((r) => r.kind === 'nodraw' && r.ply === s.ply && r.by === color);
+        refusal = { ply: s.ply, sig: known ? Promise.resolve(known.sig) : sign({ ply: s.ply, kind: 'nodraw', by: color }, played()) };
+      }
+      return refusal.sig;
+    },
+    async foreignRefusal(s, sig) {
+      const rec: RankedRecord = { ply: s.ply, kind: 'nodraw', by: other(color), sig: sigOf(sig) };
+      if (!(await check(rec, played()))) return false;
+      if (!has(rec)) add([rec]);
+      return true;
     },
     drawClosed,
     async catchup(s, actions, sigs) {
@@ -270,7 +281,7 @@ export function createRankedLog(o: {
 export const NO_LOG: RankedLog = {
   own: async () => '', ownDraw: async () => '',
   foreign: async () => true, foreignDraw: async () => true,
-  refuseDraw() {}, drawClosed: () => false,
+  refuseDraw: async () => '', foreignRefusal: async () => true, drawClosed: () => false,
   catchup: async (_s, actions) => actions.length,
   sigs: (_f, actions) => actions.map(() => ''),
   trusted: async () => false,

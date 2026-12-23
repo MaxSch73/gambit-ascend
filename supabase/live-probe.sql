@@ -146,12 +146,15 @@ begin
   perform pg_temp.soll('Gerätewechsel: ab dem ersten Halbzug ohne Zug',
     (select jsonb_array_length(keys_w) || ' ' || (keys_w->-1->>'from') from public.matches where id = laufend), ' 1$');
   delete from public.match_records where match_id = laufend;
+  update public.matches set keys_w = (select jsonb_agg(jsonb_build_object('from', 0, 'key', schluessel)) from generate_series(1, 20)) where id = laufend;
+  perform pg_temp.soll('Gerätewechsel: Obergrenze', pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', laufend, schluessel)), 'zu oft gewechselt');
   -- Einträge nur auf dem geprüften Stand
   t := format($q$select 1 where public.add_records(%L, 0, '[{"ply": 0, "kind": "nodraw", "by": "w", "action": null, "sig": "x"}]')$q$, laufend);
   perform pg_temp.soll('Eintrag speichern', pg_temp.als('service_role', null, t), '^ok 1$');
   perform pg_temp.soll('Eintrag auf altem Stand', pg_temp.als('service_role', null, t), '^ok 0$');
   delete from public.match_records where match_id = laufend;
-  -- Karten: ohne beide Prüfsummen keine Meldung
+  -- Karten: ohne beide Prüfsummen keine Meldung; der Aufruf älterer Clients läuft ins Leere
+  perform pg_temp.soll('Alte Meldung', pg_temp.als('authenticated', a, format($q$select public.report_setup(%L, '{}')$q$, laufend)), '^ok 1$');
   perform pg_temp.soll('Prüfsumme hinterlegen', pg_temp.als('authenticated', a, format('select public.commit_setup(%L, %L)', laufend, repeat('1', 64))), '^ok 1$');
   perform pg_temp.soll('Meldung zu früh', pg_temp.als('authenticated', a, format($q$select public.report_loadout(%L, '{}', %L, %L)$q$, laufend, repeat('a', 32), repeat('1', 64))), 'prüfsummen fehlen');
   perform pg_temp.soll('Prüfsumme ersetzen', pg_temp.als('authenticated', a, format('select public.commit_setup(%L, %L)', laufend, repeat('2', 64))), '^ok 1$');

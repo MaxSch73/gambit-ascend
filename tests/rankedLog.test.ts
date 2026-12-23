@@ -314,15 +314,21 @@ await test('gilt beim Server ein anderer Zug, fallen die eigenen Einträge ab do
   assert.equal(f.have.at(-1), -1, 'fragt gleich nach dem ganzen Stand');
 });
 
-await test('Remis: nach einer Ablehnung geht die Rücknahme an den Server, bei diesem Halbzug gilt keine Zusage mehr', async () => {
+await test('Remis: die signierte Ablehnung geht an den Server, bei diesem Halbzug gilt keine Zusage mehr', async () => {
   const f = fakeServer();
   let saved: LogState | undefined;
   const make = () => createRankedLog({ match: MATCH, color: 'w', priv: W.priv, server: f.server, actions: () => LINE, saved, onChange: (st) => (saved = st) });
   let log = make();
   const s1 = after(e2e4);
   await log.ownDraw(s1);
-  log.refuseDraw(s1, true);
-  assert.equal(log.drawClosed(1), true, 'sofort');
+  assert.equal(await log.foreignRefusal(s1, undefined), false, 'ohne Signatur bleibt das Angebot offen');
+  assert.equal(log.drawClosed(1), false);
+  const by = createRankedLog({ match: MATCH, color: 'b', priv: B.priv, server: fakeServer().server, actions: () => LINE });
+  const sig = by.refuseDraw(s1);
+  assert.equal(by.drawClosed(1), true, 'sofort');
+  assert.equal(await by.refuseDraw(s1), await sig, 'beim zweiten Mal dieselbe');
+  assert.equal(await log.foreignRefusal(s1, await sig), true);
+  assert.equal(log.drawClosed(1), true);
   for (let i = 0; i < 20; i++) await settle();
   assert.deepEqual(f.got.map((r) => r.kind), ['draw', 'nodraw']);
   assert.ok(await verifyRecord(f.keys, MATCH, f.got[1], past()));

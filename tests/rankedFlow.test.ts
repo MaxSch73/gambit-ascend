@@ -35,7 +35,7 @@ async function signed(ply: number, uci: string, before: string[] = MATE, key?: {
   const r = { ply, kind: 'act' as const, by, action: mv(uci) };
   return { ...r, sig: await signText((key ?? keys[by]).priv, recordText('m1', r, line(...before))) };
 }
-/** Remis-Zustimmung oder ihre Rücknahme nach der Folge `before`. */
+/** Remis-Zustimmung oder Ablehnung nach der Folge `before`. */
 async function drawRec(ply: number, by: Color, kind: 'draw' | 'nodraw' = 'draw', before: string[] = MATE): Promise<RankedRecord> {
   const r = { ply, kind, by };
   return { ...r, sig: await signText(keys[by].priv, recordText('m1', r, line(...before))) };
@@ -531,17 +531,34 @@ await test('gleichzeitige Einreichung: kommt ein anderer Zug dazwischen, wird ne
 });
 
 // ---------- Remis und Uhr ----------
-await test('Remis: ein zurückgenommenes Angebot löst niemand mehr ein, ein offenes schon', async () => {
-  for (const withdrawn of [true, false]) {
+await test('Remis: ein abgelehntes Angebot löst niemand mehr ein; die Ablehnung legt nur vor, wer sie bekommen hat', async () => {
+  for (const [from, refused] of [['u1', true], ['u2', false]] as const) {
     const { db, data } = blitz();
     data.now = T0;
     await submit(db, 'u1', 'm1', [mate[0], await drawRec(1, 'w')], T0);
     data.now = T0 + 1000;
-    if (withdrawn) await submit(db, 'u1', 'm1', [await drawRec(1, 'w', 'nodraw')], T0 + 1000, 1);
+    await submit(db, from, 'm1', [await drawRec(1, 'b', 'nodraw')], T0 + 1000, 1);
     data.now = T0 + 5000;
     const end = await submit(db, 'u2', 'm1', [await drawRec(1, 'b')], T0 + 5000, 1);
-    assert.deepEqual([end!.status, end!.reason], withdrawn ? ['active', undefined] : ['done', 'agreement']);
+    assert.deepEqual([end!.status, end!.reason], refused ? ['active', undefined] : ['done', 'agreement']);
   }
+});
+
+await test('Remis: wer angeboten hat, kann es nicht allein zurücknehmen', async () => {
+  const { db, data } = blitz();
+  data.now = T0;
+  await submit(db, 'u1', 'm1', [mate[0], await drawRec(1, 'w', 'nodraw'), await drawRec(1, 'w')], T0);
+  const end = await submit(db, 'u2', 'm1', [await drawRec(1, 'w'), await drawRec(1, 'b')], T0, 1);
+  assert.deepEqual([end!.status, end!.reason], ['done', 'agreement']);
+});
+
+await test('Uhr: war der Server weg, zählt ein später eingereichter Zug, den der Gegner schon beantwortet hat', async () => {
+  const { db, data } = blitz();
+  data.now = T0;
+  await submit(db, 'u2', 'm1', mate.slice(0, 1), T0);
+  data.now = T0 + LIMIT + GRACE_MS + 60_000;
+  const back = await submit(db, 'u2', 'm1', mate.slice(1, 3), data.now, 3);
+  assert.deepEqual([back!.status, back!.ply, back!.clock], ['active', 3, { w: LIMIT, b: LIMIT }]);
 });
 
 await test('Remis: nach Ablauf der eigenen Uhr rettet eine Zusage nicht mehr', async () => {
