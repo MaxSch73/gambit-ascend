@@ -153,8 +153,7 @@ begin
   perform pg_temp.soll('Eintrag speichern', pg_temp.als('service_role', null, t), '^ok 1$');
   perform pg_temp.soll('Eintrag auf altem Stand', pg_temp.als('service_role', null, t), '^ok 0$');
   delete from public.match_records where match_id = laufend;
-  -- Karten: ohne beide Prüfsummen keine Meldung; der Aufruf älterer Clients läuft ins Leere
-  perform pg_temp.soll('Alte Meldung', pg_temp.als('authenticated', a, format($q$select public.report_setup(%L, '{}')$q$, laufend)), '^ok 1$');
+  -- Karten: ohne beide Prüfsummen keine Meldung
   perform pg_temp.soll('Prüfsumme hinterlegen', pg_temp.als('authenticated', a, format('select public.commit_setup(%L, %L)', laufend, repeat('1', 64))), '^ok 1$');
   perform pg_temp.soll('Meldung zu früh', pg_temp.als('authenticated', a, format($q$select public.report_loadout(%L, '{}', %L, %L)$q$, laufend, repeat('a', 32), repeat('1', 64))), 'prüfsummen fehlen');
   perform pg_temp.soll('Prüfsumme ersetzen', pg_temp.als('authenticated', a, format('select public.commit_setup(%L, %L)', laufend, repeat('2', 64))), '^ok 1$');

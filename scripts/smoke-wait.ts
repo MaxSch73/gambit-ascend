@@ -69,14 +69,11 @@ export async function smokeRoom(base: string, known: (o: BrowserContextOptions) 
   await ctx.close();
 }
 
-/** Die Warteschlange ist pausiert (src/lib/rankedOpen.ts): eigener Build mit offenem Schalter.
- *  Derselbe Build dient dem Kontopanel, das es nur mit Supabase gibt. */
+/** Warteschlange und Kontopanel gibt es nur mit Supabase: eigener Build. */
 export async function smokeQueue(browser: Browser, watch: (page: Page, name: string) => Page, stepMs: number, at: (what: string) => void) {
   const tr = t('de');
-  let opened = false;
-  at('Build mit offener Warteschlange');
+  at('Build mit Supabase');
   await withOnlineBuild(async (base) => {
-    assert.ok(opened, 'Schalter der Warteschlange nicht gefunden');
     const ctx = await browser.newContext(PHONE);
     try {
       ctx.setDefaultTimeout(stepMs);
@@ -144,12 +141,5 @@ export async function smokeQueue(browser: Browser, watch: (page: Page, name: str
     } finally {
       await ctx.close();
     }
-  }, [{
-    name: 'ranked-open', enforce: 'pre',
-    transform(code, id) {
-      if (!id.endsWith('/src/lib/rankedOpen.ts')) return;
-      opened = true;
-      return code.replace('= false', '= true');
-    },
-  }]);
+  });
 }

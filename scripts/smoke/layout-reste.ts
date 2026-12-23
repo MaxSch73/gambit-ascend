@@ -208,7 +208,7 @@ await section('Startseite mit gesicherter Partie, Bot-Kacheln', async () => {
   await ctx.close();
 });
 
-// Die Rangliste ist pausiert (src/lib/rankedOpen.ts): eigener Build mit offenem Schalter
+// Die Rangliste gibt es nur mit Supabase: eigener Build
 await section('Rangliste am Handy', () => withOnlineBuild(async (online) => {
   const ctx = await browser.newContext({ ...DE, viewport: { width: 360, height: 640 } });
   try {
@@ -234,10 +234,5 @@ await section('Rangliste am Handy', () => withOnlineBuild(async (online) => {
   } finally {
     await ctx.close();
   }
-}, [{
-  name: 'ranked-open', enforce: 'pre',
-  transform(code, id) {
-    if (id.endsWith('/src/lib/rankedOpen.ts')) return code.replace('= false', '= true');
-  },
-}]));
+}));
 ok('Rangliste bei 360 px passt in die Breite');

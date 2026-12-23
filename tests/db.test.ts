@@ -251,12 +251,10 @@ await check('Einträge speichern: nur der Server, nur auf dem Stand, den er gepr
   await db.exec(`delete from public.match_records where match_id = '${id}'`);
 });
 
-await check('report_setup: ältere Clients rufen es noch auf, es bewirkt nichts', async () => {
-  const [{ id }] = (await db.query<{ id: string }>(`select id from public.matches where room = 'raum'`)).rows;
-  const before = (await db.query(`select * from public.matches where id = '${id}'`)).rows;
-  await as('authenticated', A, `select public.report_setup('${id}', '{}')`);
-  assert.deepEqual((await db.query(`select * from public.matches where id = '${id}'`)).rows, before);
-  await denied('anon', null, `select public.report_setup('${id}', '{}')`);
+await check('report_setup: Einspielen entfernt die Hülle für ältere Clients', async () => {
+  await db.exec(`create or replace function public.report_setup(p_match uuid, p_lo jsonb) returns void language sql as $$ select $$`);
+  await db.exec(schema);
+  assert.equal((await db.query(`select 1 from pg_proc where proname = 'report_setup'`)).rows.length, 0);
 });
 
 await check('Karten: erst beide Prüfsummen, dann die Meldungen; ab der ersten Meldung unveränderlich', async () => {
