@@ -11,7 +11,7 @@ Neues Verhalten im Schema bekommt eine Zeile in `live-probe.sql`. Hier steht nur
 
 ## Im Browser auf der veröffentlichten Seite
 
-- [ ] **CSP:** Konto-Fenster öffnen (Turnstile lädt), anmelden, Rangliste öffnen (sobald gewertete Partien offen sind) und online eine Partie starten. In der Konsole steht kein „Content Security Policy“-Fehler. Bei Verstoß connect-src/frame-src in `vite.config.ts` ergänzen.
+- [ ] **CSP:** Konto-Fenster öffnen (Turnstile lädt), anmelden, Rangliste öffnen und online eine Partie starten. In der Konsole steht kein „Content Security Policy“-Fehler. Bei Verstoß connect-src/frame-src in `vite.config.ts` ergänzen.
 - [ ] **Registrieren:** Ein neues Konto lässt sich anlegen (prüft auch den Turnstile-Schlüssel in Supabase).
 - [ ] **Konto löschen:** Nach „Konto löschen“ ist man abgemeldet und kann sich nicht mehr anmelden.
 - [ ] **Datenexport:** „Meine Daten herunterladen“ liefert `gambit-ascend-daten.json` mit `profile`, `email` und `matches` (eigene Züge in `my_moves`, eigene Karten in `my_cards`, die ergänzt die App). Vom Gegner steht nur der Name darin: kein Schlüssel, keine ID, keine Züge.
@@ -24,9 +24,9 @@ Neues Verhalten im Schema bekommt eine Zeile in `live-probe.sql`. Hier steht nur
 - [ ] **Google-Anmeldung:** Ob sie eingeschaltet ist, zeigt Authentication > Sign In / Providers > Google; die GitHub-Actions-Variable `VITE_GOOGLE_LOGIN` muss dazu passen. Nach dem Einschalten (ONLINE.md, Schritt 5) mit einem Google-Konto erstmals anmelden: Das Konto-Fenster fragt nach einem Namen, `profiles.name` ist `Spieler-xxxx`. „Überspringen“ behält ihn, nach dem Neuladen fragt nichts mehr. Eine Registrierung per E-Mail wird nicht gefragt.
 - [ ] **Statistik für Admins:** Admin setzen, einmalig im SQL Editor: `update public.profiles set is_admin = true where id = (select id from auth.users where email = 'deine@mail.example');`. Danach erscheint „Statistik“ im Menü (mobil unter „Mehr“), und `#stats` zeigt die letzten 30 Tage. Andere sehen keinen Eintrag und landen mit `#stats` auf der Startseite.
 
-## Mit zwei Testkonten, sobald gewertete Partien offen sind
+## Mit zwei Testkonten
 
-Solange `ranked_open()` `false` liefert, entfallen diese Punkte.
+Diese Punkte entfallen, solange `ranked_open()` `false` liefert.
 
 - [ ] **Wertung:** Nach einer gewerteten Partie steigt der Gewinner, der Verlierer fällt, beide `rd` sinken, `matches.delta_w/b` passen zur Differenz. Der Ergebnis-Dialog zeigt nach wenigen Sekunden „Deine Online-Wertung: <neu> (+/-<Delta>)“. Ab der 4. Partie derselben Paarung in 24 Stunden bleibt alles gleich, der Dialog zeigt (0).
 - [ ] **Vorläufig:** Solange `rd > 110`, steht ein „?“ an der eigenen Wertung, und die Rangliste zeigt den Spieler nicht.

@@ -4,19 +4,19 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BrowserContext } from 'playwright';
-import { build, preview, type PluginOption } from 'vite';
+import { build, preview } from 'vite';
 
 export const SUPABASE = 'https://smoke.supabase.co';
 export const USER = { id: '00000000-0000-4000-8000-000000000001', email: 'smoke@example.com', aud: 'authenticated', role: 'authenticated' };
 
 /** Captcha und Google bleiben aus, auch wenn die CI sie gesetzt hat. */
-export async function withOnlineBuild(run: (base: string) => Promise<void>, plugins: PluginOption[] = []) {
+export async function withOnlineBuild(run: (base: string) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'ga-online-'));
   const env = { VITE_SUPABASE_URL: SUPABASE, VITE_SUPABASE_ANON_KEY: 'smoke', VITE_TURNSTILE_SITEKEY: '', VITE_GOOGLE_LOGIN: '' };
   const before = Object.keys(env).map((k) => [k, process.env[k]] as const);
   Object.assign(process.env, env);
   try {
-    await build({ logLevel: 'error', build: { outDir: dir, emptyOutDir: true }, plugins });
+    await build({ logLevel: 'error', build: { outDir: dir, emptyOutDir: true } });
     const server = await preview({ build: { outDir: dir }, preview: { host: '127.0.0.1', port: 0, strictPort: true, open: false }, logLevel: 'warn' });
     try {
       await run(`http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}/`);

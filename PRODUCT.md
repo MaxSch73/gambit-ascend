@@ -22,7 +22,7 @@ Kompetitives, faires 1-gegen-1-Schach mit Karten, die beide Seiten sehen und die
 
 ## Operating Context
 
-- Spielformate: Spiegelpartie (Standard), Abwechselnd wählen (mit Sperre), Freie Wahl (verdeckt), Chess960 als Option. Gewertete Partien und Rangliste sind gebaut, aber pausiert (Schalter: `src/lib/rankedOpen.ts`).
+- Spielformate: Spiegelpartie (Standard), Abwechselnd wählen (mit Sperre), Freie Wahl (verdeckt), Chess960 als Option. Dazu gewertete Partien und Rangliste (Schalter: `src/lib/rankedOpen.ts`).
 - Online: Link teilen, der andere öffnet ihn; Zuschauer per `#watch=`-Link. Replay-Link und PGN-Export nach der Partie, Analyse mit Wendepunkten.
 - Lernen: Grundkurs, Kartenkurs, Kampagne, Rätsel (auch Tagesrätsel und Puzzle Rush), Erfolge.
 - Sprachen: Deutsch und Englisch (`src/lib/i18n.ts`).

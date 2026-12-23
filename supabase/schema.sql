@@ -244,7 +244,7 @@ revoke execute on function public.finalize_stale() from public, anon, authentica
 
 -- Schalter für gewertete Partien; dasselbe steht für die Oberfläche in src/lib/rankedOpen.ts (tests/db.test.ts hält beide
 -- zusammen). false: keine neuen Suchen, wartende verfallen; laufende Partien werden zu Ende gespielt und gewertet.
-create or replace function public.ranked_open() returns boolean language sql immutable as $$ select false $$;
+create or replace function public.ranked_open() returns boolean language sql immutable as $$ select true $$;
 delete from public.queue where not public.ranked_open();
 
 -- In die Warteschlange: passt schon jemand (ähnliche Elo, Fenster wächst mit der Wartezeit), entsteht sofort eine Partie.
@@ -363,9 +363,7 @@ grant execute on function public.add_records(uuid, int, jsonb) to service_role;
 -- niemand fremde Karten, bevor er sich festgelegt hat. Bis zur ersten Meldung darf ein neues Gerät seine Prüfsumme ersetzen
 -- (es kennt die Nonce des alten nicht), danach ist sie unveränderlich. Ob Meldung und Prüfsumme passen
 -- und welche Karten gelten, entscheidet die Edge Function „ranked“; sie füllt loadout_w/b (speist card_winrates()).
--- Ältere Clients rufen report_setup noch auf: Die Hülle bewirkt nichts und hält sie nur fehlerfrei.
-create or replace function public.report_setup(p_match uuid, p_lo jsonb) returns void
-language sql set search_path = public as $$ select $$;
+drop function if exists public.report_setup(uuid, jsonb); -- ersetzt durch commit_setup und report_loadout
 create or replace function public.commit_setup(p_match uuid, p_commit text) returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := auth.uid(); mt public.matches;
@@ -491,9 +489,9 @@ end $$;
 
 -- Funktionen sind in Postgres standardmäßig für PUBLIC ausführbar: erst entziehen, dann gezielt erlauben
 revoke execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.register_key(uuid, text), public.switch_key(uuid, text), public.commit_setup(uuid, text), public.report_loadout(uuid, jsonb, text, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data(), public.handle_new_user() from public, anon;
+  public.register_key(uuid, text), public.switch_key(uuid, text), public.commit_setup(uuid, text), public.report_loadout(uuid, jsonb, text, text), public.delete_account(), public.export_my_data(), public.handle_new_user() from public, anon;
 grant execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.register_key(uuid, text), public.switch_key(uuid, text), public.commit_setup(uuid, text), public.report_loadout(uuid, jsonb, text, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data() to authenticated;
+  public.register_key(uuid, text), public.switch_key(uuid, text), public.commit_setup(uuid, text), public.report_loadout(uuid, jsonb, text, text), public.delete_account(), public.export_my_data() to authenticated;
 
 -- Löschfristen (#24): die Frist steht nur hier. Signierte Züge beendeter Partien und abgebrochene/strittige Partien
 -- verfallen nach 30 Tagen; Ergebnis, Wertung und Wertungsänderung abgeschlossener Partien bleiben. Laufende Partien nie.
@@ -717,5 +715,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select '95dc3add0436'::text $$;
+language sql immutable set search_path = '' as $$ select '99844eb4c369'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;
