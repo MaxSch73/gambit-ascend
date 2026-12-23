@@ -4,6 +4,7 @@ import type { ThemeId } from './looks.ts';
 import { RUSH_GOAL, type RewardId } from './rewards.ts';
 import type { Color, GameResult, Kind, Loadout, ResultReason } from '../core/chess.ts';
 import { BULWARK_TURNS, CAMEL_LEAP, EMPRESS_LIMIT_TURNS, MONARCH_RANGE, PETRIFY_TURNS, SHIELD_ALLY_TURNS, SHIELD_SELF_TURNS } from '../core/chess.ts';
+import { ABORT_MS, ABSENT_MS, SETUP_MS, type ServerOnlyReason, type ServerReason } from '../core/ranked.ts';
 import type { BotLevel, KeyMoment } from './bot.ts';
 import type { GameFormat } from './modes.ts';
 import type { TimeControlId } from './clock.ts';
@@ -235,7 +236,8 @@ const RESULT_TEXT: Record<Exclude<ResultReason, 'resign'>, Record<Lang, string>>
 
 /** Warum der Server eine gewertete Partie so beendet hat, für Gründe ohne eigenen Ergebniscode; `done` mit Ergebnis,
  *  `abandoned` ohne Wertung. Jeder Satz passt für beide Seiten. */
-const SERVER_REASON: Record<string, Partial<Record<'done' | 'abandoned', Record<Lang, string>>>> = {
+const SERVER_REASON: Record<ServerOnlyReason, Partial<Record<'done' | 'abandoned', Record<Lang, string>>>> = {
+  'no-commit': { done: { de: 'Eine Seite ist nicht angetreten. Die Partie zählt gegen sie.', en: 'One side never showed up. The game counts against that side.' } },
   'no-report': { done: { de: 'Eine Seite hat ihre Karten nicht rechtzeitig gemeldet. Die Partie zählt gegen sie.', en: 'One side didn’t report its cards in time. The game counts against that side.' } },
   'bad-report': {
     done: { de: 'Die gemeldeten Karten einer Seite passten nicht zu ihrer hinterlegten Prüfsumme. Die Partie zählt gegen sie.', en: 'One side’s reported cards didn’t match its filed checksum. The game counts against that side.' },
@@ -246,12 +248,11 @@ const SERVER_REASON: Record<string, Partial<Record<'done' | 'abandoned', Record<
     done: { de: 'Weiß hat den ersten Zug nicht gemacht. Die Partie zählt für Schwarz.', en: 'White didn’t make the first move. The game counts for Black.' },
     abandoned: { de: 'Es kam kein erster Zug und Schwarz war nicht mehr da.', en: 'There was no first move and Black had left.' },
   },
-  'no-moves': { abandoned: { de: 'Es wurde nicht gezogen.', en: 'No move was made.' } },
   illegal: { done: { de: 'Eine Seite hat einen unzulässigen Zug gemeldet. Die Partie zählt gegen sie.', en: 'One side submitted an illegal move. The game counts against that side.' } },
   equivocation: { done: { de: 'Eine Seite hat zwei verschiedene Züge für dieselbe Stelle gemeldet. Die Partie zählt gegen sie.', en: 'One side submitted two different moves for the same turn. The game counts against that side.' } },
 };
-export const serverReasonText = (status: 'done' | 'abandoned', reason: string | undefined, lang: Lang): string | null =>
-  SERVER_REASON[reason ?? '']?.[status]?.[lang] ?? null;
+export const serverReasonText = (status: 'done' | 'abandoned', reason: ServerReason | undefined, lang: Lang): string | null =>
+  SERVER_REASON[reason as ServerOnlyReason]?.[status]?.[lang] ?? null;
 
 /** Text zum Ergebniscode aus `chess.ts`; bei Aufgabe nennt er, wer aufgegeben hat. */
 export function formatResultReason(r: GameResult, lang: Lang): string {
@@ -561,7 +562,7 @@ const DE = {
   rankedNeedLogin: 'Für gewertete Partien brauchst du ein kostenloses Konto.',
   rankedExplain1: 'Du spielst gegen einen angemeldeten Spieler mit ähnlicher Online-Wertung. Je länger die Suche dauert, desto weiter wird der Bereich.',
   rankedExplain2: 'Das Ergebnis ändert deine Online-Wertung und die Rangliste.',
-  rankedExplain3: 'Die Partie beginnt von selbst, sobald beide Seiten ihre Karten beim Server gemeldet haben; wer das 2 Minuten nach dem Gegner noch nicht getan hat, verliert. Jeder Zug wird signiert. Weiß muss den ersten Zug machen: Wer als Weiß 90 Sekunden weg ist oder 10 Minuten wartet, verliert, solange Schwarz noch da ist, sonst wird nicht gewertet.',
+  rankedExplain3: `Die Partie beginnt von selbst, sobald beide Seiten ihre Karten beim Server gemeldet haben; wer das nach ${SETUP_MS / 60_000} Minuten noch nicht getan hat, obwohl der Gegner bereit ist, verliert. Jeder Zug wird signiert. Weiß muss den ersten Zug machen: Wer als Weiß ${ABSENT_MS / 1000} Sekunden weg ist oder ${ABORT_MS / 60_000} Minuten wartet, verliert, solange Schwarz noch da ist, sonst wird nicht gewertet.`,
   rankedSearch: 'Gegner suchen',
   rankedSearching: 'Suche läuft …',
   rankedRunning: 'Du hast noch eine laufende gewertete Partie. Eine neue Suche geht erst, wenn sie beendet ist.',
@@ -1187,7 +1188,7 @@ const EN: Dict = {
   rankedNeedLogin: 'Rated games need a free account.',
   rankedExplain1: 'You play a signed-in player with a similar online score. The longer the search takes, the wider the range gets.',
   rankedExplain2: 'The result changes your online score and the leaderboard.',
-  rankedExplain3: 'The game starts by itself once both sides have reported their cards to the server; a side that still hasn’t 2 minutes after its opponent loses. Every move is signed. White has to make the first move: if White is away for 90 seconds or waits 10 minutes, White loses as long as Black is still there; otherwise the game isn’t rated.',
+  rankedExplain3: `The game starts by itself once both sides have reported their cards to the server; a side that still hasn’t after ${SETUP_MS / 60_000} minutes while its opponent is ready loses. Every move is signed. White has to make the first move: if White is away for ${ABSENT_MS / 1000} seconds or waits ${ABORT_MS / 60_000} minutes, White loses as long as Black is still there; otherwise the game isn’t rated.`,
   rankedSearch: 'Find opponent',
   rankedSearching: 'Searching…',
   rankedRunning: 'You still have a rated game in progress. You can search again once it is over.',

@@ -297,7 +297,7 @@ export function initPlayEffects() {
   let live: Live | null = null;
   $effect(() => {
     const g = app.game;
-    const mode: GameMode | null = !g || app.screen === 'replay' ? null
+    const mode: GameMode | null = !g || g.unrated || app.screen === 'replay' ? null
       : g.bot ? 'bot'
       : g.start ? (rankedOn(g) ? 'ranked' : 'online')
       : 'local';

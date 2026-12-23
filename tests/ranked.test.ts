@@ -38,12 +38,13 @@ await test('Wertungsänderung aus der verbuchten Partie, je nach Farbe; erst wen
 
 await test('Signatur passt nur zum signierten Text und Schlüssel', async () => {
   const a = await newKeyPair(), b = await newKeyPair();
-  const text = recordText('m1', { ply: 3, kind: 'act', by: 'b', action: mv('e7e5') });
+  const past = ['1', '2', '3'];
+  const text = recordText('m1', { ply: 3, kind: 'act', by: 'b', action: mv('e7e5') }, past);
   const sig = await signText(a.priv, text);
   assert.equal(await verifyText(a.pub, text, sig), true);
   assert.equal(await verifyText(b.pub, text, sig), false, 'fremder Schlüssel');
-  assert.equal(await verifyText(a.pub, recordText('m2', { ply: 3, kind: 'act', by: 'b', action: mv('e7e5') }), sig), false, 'andere Partie');
-  assert.equal(await verifyText(a.pub, recordText('m1', { ply: 3, kind: 'act', by: 'b', action: mv('e7e6') }), sig), false, 'anderer Zug');
+  assert.equal(await verifyText(a.pub, recordText('m2', { ply: 3, kind: 'act', by: 'b', action: mv('e7e5') }, past), sig), false, 'andere Partie');
+  assert.equal(await verifyText(a.pub, recordText('m1', { ply: 3, kind: 'act', by: 'b', action: mv('e7e6') }, past), sig), false, 'anderer Zug');
   assert.equal(await verifyText('kaputt', text, sig), false);
   assert.equal(actionKey({ to: 5, t: 'move', from: 1 } as Action), actionKey({ t: 'move', from: 1, to: 5 }), 'Feldreihenfolge egal');
 });
@@ -55,9 +56,9 @@ await test('Matt, Aufgabe, Remis und illegale Züge entscheiden', () => {
   assert.equal(judge(resign).result, 'w');
   const illegal = input(['e2e5']);
   assert.deepEqual(judge(illegal), { result: 'b', reason: 'illegal' });
-  const draw = input(['e2e4', 'e7e5'], { draws: [{ ply: 2, by: 'w' }, { ply: 2, by: 'b' }] });
+  const draw = input(['e2e4', 'e7e5'], { draws: [{ ply: 2, by: 'w', at: 0 }, { ply: 2, by: 'b', at: 0 }] });
   assert.equal(judge(draw).result, 'd');
-  const oneSided = input(['e2e4', 'e7e5'], { draws: [{ ply: 2, by: 'w' }, { ply: 1, by: 'b' }] });
+  const oneSided = input(['e2e4', 'e7e5'], { draws: [{ ply: 2, by: 'w', at: 0 }, { ply: 1, by: 'b', at: 0 }] });
   assert.equal(judge(oneSided).result, null, 'Zustimmung zu einem anderen Halbzug zählt nicht');
 });
 
@@ -118,28 +119,34 @@ await test('Einträge aus dem Netz werden geprüft', () => {
 await test('Schlüsselwechsel: je Halbzug gilt der Schlüssel, der ab da registriert ist', async () => {
   const a = await newKeyPair(), b = await newKeyPair(), opp = await newKeyPair();
   const mid = 'm1';
+  const past = Array.from({ length: 6 }, (_, i) => 'zug' + i);
   const rec = (ply: number, by: Color) => ({ ply, kind: 'act' as const, by, action: mv('e2e4') });
-  const signed = async (k: typeof a, ply: number, by: Color) => ({ ...rec(ply, by), sig: await signText(k.priv, recordText(mid, rec(ply, by))) });
+  const signed = async (k: typeof a, ply: number, by: Color) => ({ ...rec(ply, by), sig: await signText(k.priv, recordText(mid, rec(ply, by), past)) });
   // Weiß wechselt ab Halbzug 4 von a auf b (Weiß zog zuletzt bei 2, wechselt also vor dem eigenen nächsten Zug)
   const keys: Record<Color, SeatKeys> = { w: { first: a.pub, changes: [{ from: 4, key: b.pub }] }, b: { first: opp.pub, changes: [] } };
   assert.equal(keyForPly(keys.w, 0), a.pub);
   assert.equal(keyForPly(keys.w, 3), a.pub);
   assert.equal(keyForPly(keys.w, 4), b.pub);
   assert.equal(keyForPly(keys.w, 900), b.pub);
-  assert.equal(await verifyRecord(keys, mid, await signed(a, 2, 'w')), true, 'Zug vor dem Wechsel: alter Schlüssel gilt weiter');
-  assert.equal(await verifyRecord(keys, mid, await signed(b, 2, 'w')), false, 'neuer Schlüssel gilt nicht rückwirkend');
-  assert.equal(await verifyRecord(keys, mid, await signed(a, 4, 'w')), false, 'alter Schlüssel ab dem Wechsel abgelehnt');
-  assert.equal(await verifyRecord(keys, mid, await signed(b, 4, 'w')), true, 'neuer Schlüssel ab dem Wechsel');
-  assert.equal(await verifyRecord(keys, mid, await signed(b, 6, 'w')), true);
-  assert.equal(await verifyRecord(keys, mid, await signed(opp, 3, 'b')), true, 'Gegner unberührt');
-  assert.equal(await verifyRecord(keys, mid, await signed(b, 3, 'b')), false, 'Schlüssel gelten nur für die eigene Seite');
+  assert.equal(await verifyRecord(keys, mid, await signed(a, 2, 'w'), past), true, 'Zug vor dem Wechsel: alter Schlüssel gilt weiter');
+  assert.equal(await verifyRecord(keys, mid, await signed(b, 2, 'w'), past), false, 'neuer Schlüssel gilt nicht rückwirkend');
+  assert.equal(await verifyRecord(keys, mid, await signed(a, 4, 'w'), past), false, 'alter Schlüssel ab dem Wechsel abgelehnt');
+  assert.equal(await verifyRecord(keys, mid, await signed(b, 4, 'w'), past), true, 'neuer Schlüssel ab dem Wechsel');
+  assert.equal(await verifyRecord(keys, mid, await signed(b, 6, 'w'), past), true);
+  assert.equal(await verifyRecord(keys, mid, await signed(opp, 3, 'b'), past), true, 'Gegner unberührt');
+  assert.equal(await verifyRecord(keys, mid, await signed(b, 3, 'b'), past), false, 'Schlüssel gelten nur für die eigene Seite');
   // Wechsel nach dem eigenen Zug bei Halbzug 4: Zug 4 bleibt mit dem alten Schlüssel gültig, erst 6 braucht den neuen
   const k2 = { ...keys, w: { first: a.pub, changes: [{ from: 5, key: b.pub }] } };
-  assert.equal(await verifyRecord(k2, mid, await signed(a, 4, 'w')), true);
-  assert.equal(await verifyRecord(k2, mid, await signed(a, 6, 'w')), false);
-  assert.equal(await verifyRecord(k2, mid, await signed(b, 6, 'w')), true);
+  assert.equal(await verifyRecord(k2, mid, await signed(a, 4, 'w'), past), true);
+  assert.equal(await verifyRecord(k2, mid, await signed(a, 6, 'w'), past), false);
+  assert.equal(await verifyRecord(k2, mid, await signed(b, 6, 'w'), past), true);
   // Ohne ersten Schlüssel wird nichts gewertet
-  assert.equal(await verifyRecord({ ...keys, w: { first: null, changes: [] } }, mid, await signed(a, 0, 'w')), false);
+  assert.equal(await verifyRecord({ ...keys, w: { first: null, changes: [] } }, mid, await signed(a, 0, 'w'), past), false);
+  // Was die Gegenseite vorlegt, gilt mit jedem je registrierten Schlüssel, aber nur mit genau dieser Vorgeschichte
+  assert.equal(await verifyRecord(keys, mid, await signed(a, 4, 'w'), past, true), true);
+  assert.equal(await verifyRecord(keys, mid, await signed(opp, 4, 'w'), past, true), false, 'fremder Schlüssel nie');
+  assert.equal(await verifyRecord(keys, mid, await signed(b, 4, 'w'), ['anders', ...past.slice(1)]), false, 'anderer Verlauf');
+  assert.equal(await verifyRecord(keys, mid, await signed(b, 4, 'w'), past.slice(0, 3)), false, 'Lücke davor');
   // Mehrere Wechsel: der zuletzt gültige zählt
   const two: SeatKeys = { first: a.pub, changes: [{ from: 2, key: b.pub }, { from: 6, key: opp.pub }] };
   assert.equal(keyForPly(two, 5), b.pub);
@@ -180,6 +187,9 @@ await test('Abgleich: neue Einträge übernehmen, zwei verschiedene Züge für d
   // Gleichzeitige Anfrage: Nach dem Speichern steht ein anderer Zug in der Datenbank als der eigene neue
   assert.equal(mergeRecords([row(d4)], [e4], null).equivocated, 'w');
   assert.equal(mergeRecords([row(e4)], [e4], null).equivocated, null);
+  // Verschiedene Schlüssel derselben Seite (Gerätewechsel): das Gespeicherte bleibt, niemand verliert
+  assert.deepEqual(mergeRecords([{ ...row(e4), key: 'alt' }], [{ ...d4, key: 'neu' }], null), { fresh: [], equivocated: null });
+  assert.equal(mergeRecords([{ ...row(e4), key: 'alt' }], [{ ...d4, key: 'alt' }], null).equivocated, 'w');
 });
 
 console.log(`${count} Ranked-Tests bestanden`);

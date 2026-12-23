@@ -39,6 +39,7 @@ export function rankedLog(): RankedLog | null {
       id, pub,
       log: createRankedLog({
         match: id, color: r.color, priv: r.key.priv, pub, setup: r.setup, server, saved: r,
+        actions: () => (app.game && app.game.id === app.ranked?.gameId ? app.game.actions : []),
         have: () => (app.game && app.game.id === app.ranked?.gameId ? app.game.s.ply : -1),
         urgent: () => !app.ranked?.gameId || awaitingServer(),
         deliver: (reply) => receive(id, reply),
@@ -68,6 +69,9 @@ export async function watchRatingChange() {
   if (watching === r.id) watching = null;
 }
 
+/** Karten zur Prüfsumme; bei Spiegelpartie und Abwechselnd wählen zählt nur die Nonce. */
+const makeSetup = (format: string) => ({ lo: sanitizeLoadout(format === 'free' ? app.loadout : {}), nonce: makeNonce() });
+
 /** Warteschlange (queue.ts) mit `app`. */
 const queue = createQueue({
   view: app,
@@ -76,8 +80,7 @@ const queue = createQueue({
     // Schlüssel und Prüfsumme gehen mit dem Protokoll an den Server (rankedLog.ts), bei Fehlschlag erneut. Ohne
     // Schlüssel (keine Signaturen im Browser) kann die Partie nicht beginnen.
     const key = await newKeyPair().catch(() => undefined);
-    const lo = sanitizeLoadout(m.format === 'free' ? app.loadout : {});
-    app.ranked = { ...m, key, setup: { lo, nonce: makeNonce() } };
+    app.ranked = { ...m, key, setup: makeSetup(m.format) };
     app.onlineFormat = m.format as GameFormat;
     app.onlineTc = m.tc as TimeControlId;
     app.c960 = false; // gewertet nur mit normaler Aufstellung (Server spielt mit newGame ohne 960 nach)
@@ -110,7 +113,8 @@ export const continueRanked = singleFlight(() => 'continue', async () => {
   const key = await newKeyPair();
   await switchKey(m.id, key.pub);
   app.ongoing = null;
-  app.ranked = { ...m, key, recs: [], sent: 0, resuming: true };
+  // Neue Prüfsumme: Die Nonce des alten Geräts kennt dieses nicht. Stehen die Karten schon fest, bleibt sie wirkungslos.
+  app.ranked = { ...m, key, recs: [], sent: 0, resuming: true, setup: makeSetup(m.format) };
   app.onlineFormat = m.format as GameFormat;
   app.onlineTc = m.tc as TimeControlId;
   app.c960 = false;

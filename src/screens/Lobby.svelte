@@ -52,7 +52,7 @@
 <section class="pick">
   <h1 class="sr">{tr.room} {app.room}</h1>
   <p class="lobbystate">
-    <span class="conn {app.conn}"><i></i>{app.connText}</span>
+    {#if !app.ranked?.outcome}<span class="conn {app.conn}"><i></i>{app.connText}</span>{/if}
     <span class="muted">
       {#if app.conn === 'ready' && !app.ranked}
         {app.isHost ? tr.lobbyReadyHost : app.onlineFormat === 'free' ? tr.lobbyReadyGuestFree : tr.lobbyReadyGuest}

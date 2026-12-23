@@ -32,16 +32,14 @@ export function supabaseDb(db: SupabaseClient): RankedDb {
         if ((page?.length ?? 0) < PAGE) return rows;
       }
     },
-    async addRecords(match, records) {
-      ok('match_records', await db.from('match_records').upsert(
-        records.map((r) => ({ match_id: match, ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? r.step ?? null, sig: r.sig })),
-        { onConflict: 'match_id,ply,kind,by', ignoreDuplicates: true },
-      ));
+    async addRecords(match, known, records) {
+      const rows = records.map((r) => ({ ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? r.step ?? null, sig: r.sig }));
+      return ok('add_records', await db.rpc('add_records', { p_match: match, p_known: known, p_records: rows })) === true;
     },
     async markReceived(match, by, plies, at) {
       for (let i = 0; i < plies.length; i += PAGE) {
         ok('match_records', await db.from('match_records').update({ got_at: at }).eq('match_id', match).eq('kind', 'act').eq('by', by)
-          .in('ply', plies.slice(i, i + PAGE)).is('got_at', null));
+          .in('ply', plies.slice(i, i + PAGE)));
       }
     },
     async setReason(match, result, reason) {

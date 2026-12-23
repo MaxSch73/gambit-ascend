@@ -169,7 +169,7 @@ grant select on public.matches to anon, authenticated;
 create table if not exists public.match_records (
   match_id uuid not null references public.matches on delete cascade,
   ply int not null check (ply between 0 and 2000),
-  kind text not null check (kind in ('act', 'draw', 'draft')),
+  kind text not null check (kind in ('act', 'draw', 'nodraw', 'draft')),
   by text not null check (by in ('w', 'b')),
   action jsonb,
   sig text not null,
@@ -180,7 +180,7 @@ create table if not exists public.match_records (
 alter table public.match_records add column if not exists got_at timestamptz;
 -- Für Bestand: Schritte beim Abwechselnd-Wählen sind eine eigene Art
 alter table public.match_records drop constraint if exists match_records_kind_check;
-alter table public.match_records add constraint match_records_kind_check check (kind in ('act', 'draw', 'draft'));
+alter table public.match_records add constraint match_records_kind_check check (kind in ('act', 'draw', 'nodraw', 'draft'));
 alter table public.match_records enable row level security;
 drop policy if exists "eigene zuege" on public.match_records;
 create policy "eigene zuege" on public.match_records for select
@@ -316,8 +316,9 @@ begin
 end $$;
 
 -- Gerätewechsel (#34): Neuer Schlüssel für die eigene Seite der eigenen laufenden Partie. Er gilt ab dem ersten
--- Halbzug ohne gespeicherten Zug in der lückenlosen Folge ab 0 (keys_w/keys_b: Liste {from, key}); Einträge davor prüft der Server weiter
--- mit dem alten Schlüssel, ab dann nur mit dem neuen (src/core/ranked.ts, keyForPly). Gibt den Halbzug zurück.
+-- Halbzug ohne gespeicherten Zug in der lückenlosen Folge ab 0 (keys_w/keys_b: Liste {from, key}, bei gleichem from zählt der
+-- letzte). Frühere bleiben stehen: Was die Gegenseite damit signiert bekommen hat, gilt weiter (src/core/ranked.ts,
+-- signerKey). Ohne ersten Schlüssel wird er der erste. Gibt den Halbzug zurück.
 alter table public.matches add column if not exists keys_w jsonb not null default '[]';
 alter table public.matches add column if not exists keys_b jsonb not null default '[]';
 create or replace function public.switch_key(p_match uuid, p_key text) returns int
@@ -330,20 +331,41 @@ begin
   if not found or mt.status <> 'active' then raise exception 'keine laufende partie'; end if;
   p := (select min(n) from generate_series(0, 2001) n where not exists (select 1 from public.match_records
     where match_id = p_match and kind = 'act' and ply = n and action->>'t' is distinct from 'resign'));
-  if me = mt.white and mt.key_w is not null then
-    update public.matches set keys_w = coalesce((select jsonb_agg(e) from jsonb_array_elements(keys_w) e where (e->>'from')::int < p), '[]'::jsonb)
-      || jsonb_build_array(jsonb_build_object('from', p, 'key', p_key)) where id = p_match;
-  elsif me = mt.black and mt.key_b is not null then
-    update public.matches set keys_b = coalesce((select jsonb_agg(e) from jsonb_array_elements(keys_b) e where (e->>'from')::int < p), '[]'::jsonb)
-      || jsonb_build_array(jsonb_build_object('from', p, 'key', p_key)) where id = p_match;
-  else raise exception 'nicht beteiligt'; end if;
+  if me is distinct from mt.white and me is distinct from mt.black then raise exception 'nicht beteiligt'; end if;
+  -- Der Server prüft Signaturen gegen jeden Schlüssel der Seite: die Liste bleibt kurz
+  if jsonb_array_length(case when me = mt.white then mt.keys_w else mt.keys_b end) >= 20 then raise exception 'zu oft gewechselt'; end if;
+  if me = mt.white then
+    update public.matches set key_w = coalesce(key_w, p_key),
+      keys_w = case when key_w is null then keys_w else keys_w || jsonb_build_object('from', p, 'key', p_key) end where id = p_match;
+  else
+    update public.matches set key_b = coalesce(key_b, p_key),
+      keys_b = case when key_b is null then keys_b else keys_b || jsonb_build_object('from', p, 'key', p_key) end where id = p_match;
+  end if;
   return p;
 end $$;
 
--- Karten: Erst hinterlegt jede Seite eine Prüfsumme (einmal je Partie, unveränderlich), erst wenn beide liegen, meldet sie
--- ihre Karten samt Nonce. So sieht niemand fremde Karten, bevor er sich festgelegt hat. Ob Meldung und Prüfsumme passen
+-- Einträge, die die Edge Function „ranked“ geprüft hat, unter Sperre speichern. p_known: so viele standen beim Prüfen da;
+-- sind es inzwischen andere, wird nichts gespeichert (false) und sie prüft neu. Einträge werden nie geändert.
+create or replace function public.add_records(p_match uuid, p_known int, p_records jsonb) returns boolean
+language plpgsql set search_path = public as $$
+begin
+  perform 1 from public.matches where id = p_match for update;
+  if (select count(*) from public.match_records where match_id = p_match) <> p_known then return false; end if;
+  insert into public.match_records (match_id, ply, kind, by, action, sig)
+    select p_match, r.ply, r.kind, r.by, nullif(r.action, 'null'::jsonb), r.sig
+    from jsonb_to_recordset(p_records) as r(ply int, kind text, by text, action jsonb, sig text);
+  return true;
+end $$;
+revoke execute on function public.add_records(uuid, int, jsonb) from public, anon, authenticated;
+grant execute on function public.add_records(uuid, int, jsonb) to service_role;
+
+-- Karten: Erst hinterlegt jede Seite eine Prüfsumme, erst wenn beide liegen, meldet sie ihre Karten samt Nonce. So sieht
+-- niemand fremde Karten, bevor er sich festgelegt hat. Bis zur ersten Meldung darf ein neues Gerät seine Prüfsumme ersetzen
+-- (es kennt die Nonce des alten nicht), danach ist sie unveränderlich. Ob Meldung und Prüfsumme passen
 -- und welche Karten gelten, entscheidet die Edge Function „ranked“; sie füllt loadout_w/b (speist card_winrates()).
-drop function if exists public.report_setup(uuid, jsonb);
+-- Ältere Clients rufen report_setup noch auf: Die Hülle bewirkt nichts und hält sie nur fehlerfrei.
+create or replace function public.report_setup(p_match uuid, p_lo jsonb) returns void
+language sql set search_path = public as $$ select $$;
 create or replace function public.commit_setup(p_match uuid, p_commit text) returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := auth.uid(); mt public.matches;
@@ -351,12 +373,15 @@ begin
   if p_commit is null or p_commit !~ '^[0-9a-f]{64}$' then raise exception 'ungültig'; end if;
   select * into mt from public.matches where id = p_match for update;
   if not found or mt.status <> 'active' then raise exception 'keine laufende partie'; end if;
-  if me = mt.white then update public.matches set commit_w = coalesce(commit_w, p_commit) where id = p_match;
-  elsif me = mt.black then update public.matches set commit_b = coalesce(commit_b, p_commit) where id = p_match;
-  else raise exception 'nicht beteiligt'; end if;
+  if me is distinct from mt.white and me is distinct from mt.black then raise exception 'nicht beteiligt'; end if;
+  if p_commit = (case when me = mt.white then mt.commit_w else mt.commit_b end) then return; end if;
+  if mt.setup_w is not null or mt.setup_b is not null then raise exception 'karten schon gemeldet'; end if;
+  if me = mt.white then update public.matches set commit_w = p_commit where id = p_match;
+  else update public.matches set commit_b = p_commit where id = p_match; end if;
 end $$;
 
-create or replace function public.report_loadout(p_match uuid, p_lo jsonb, p_nonce text) returns void
+-- p_commit: die Prüfsumme zu dieser Meldung; hat inzwischen ein neues Gerät eine andere hinterlegt, zählt nur dessen Meldung.
+create or replace function public.report_loadout(p_match uuid, p_lo jsonb, p_nonce text, p_commit text) returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := auth.uid(); mt public.matches; v jsonb;
 begin
@@ -372,6 +397,7 @@ begin
   if not found or mt.status <> 'active' then raise exception 'keine laufende partie'; end if;
   if me is distinct from mt.white and me is distinct from mt.black then raise exception 'nicht beteiligt'; end if;
   if mt.commit_w is null or mt.commit_b is null then raise exception 'prüfsummen fehlen'; end if;
+  if p_commit is distinct from (case when me = mt.white then mt.commit_w else mt.commit_b end) then raise exception 'andere prüfsumme hinterlegt'; end if;
   v := p_lo || jsonb_build_object('nonce', p_nonce);
   if me = mt.white then update public.matches set setup_w = coalesce(setup_w, v), setup_at_w = coalesce(setup_at_w, now()) where id = p_match;
   else update public.matches set setup_b = coalesce(setup_b, v), setup_at_b = coalesce(setup_at_b, now()) where id = p_match; end if;
@@ -465,9 +491,9 @@ end $$;
 
 -- Funktionen sind in Postgres standardmäßig für PUBLIC ausführbar: erst entziehen, dann gezielt erlauben
 revoke execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.register_key(uuid, text), public.switch_key(uuid, text), public.commit_setup(uuid, text), public.report_loadout(uuid, jsonb, text), public.delete_account(), public.export_my_data(), public.handle_new_user() from public, anon;
+  public.register_key(uuid, text), public.switch_key(uuid, text), public.commit_setup(uuid, text), public.report_loadout(uuid, jsonb, text, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data(), public.handle_new_user() from public, anon;
 grant execute on function public.join_queue(text, text), public.poll_queue(), public.leave_queue(),
-  public.register_key(uuid, text), public.switch_key(uuid, text), public.commit_setup(uuid, text), public.report_loadout(uuid, jsonb, text), public.delete_account(), public.export_my_data() to authenticated;
+  public.register_key(uuid, text), public.switch_key(uuid, text), public.commit_setup(uuid, text), public.report_loadout(uuid, jsonb, text, text), public.report_setup(uuid, jsonb), public.delete_account(), public.export_my_data() to authenticated;
 
 -- Löschfristen (#24): die Frist steht nur hier. Signierte Züge beendeter Partien und abgebrochene/strittige Partien
 -- verfallen nach 30 Tagen; Ergebnis, Wertung und Wertungsänderung abgeschlossener Partien bleiben. Laufende Partien nie.
@@ -691,5 +717,5 @@ grant execute on function public.schema_info() to anon, authenticated;
 -- Stand dieser Datei (scripts/schema-check.ts vergleicht ihn live). Steht am Ende, damit er erst gilt, wenn alles davor gelaufen ist.
 -- Nach jeder Änderung nennt tests/schema.test.ts den neuen Wert.
 create or replace function public.schema_version() returns text
-language sql immutable set search_path = '' as $$ select 'e9544fcdd5e8'::text $$;
+language sql immutable set search_path = '' as $$ select '95dc3add0436'::text $$;
 grant execute on function public.schema_version() to anon, authenticated;

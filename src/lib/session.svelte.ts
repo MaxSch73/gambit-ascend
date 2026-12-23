@@ -5,7 +5,7 @@
 import type { AccountErrorKey } from './accountError';
 import type { AccMode } from './accountForm';
 import type { Profile, RankedMatch } from './account.svelte';
-import type { RankedRecord, SeatKeys } from '../core/ranked';
+import type { RankedRecord, SeatKeys, ServerReason } from '../core/ranked';
 import { prefs } from './prefs.svelte';
 import { connReadyText, netErrorText, t, type NetErrorKey } from './i18n';
 import { sanitizeLoadout, type Action, type Color, type Loadout, type State } from '../core/chess';
@@ -37,7 +37,9 @@ export type GameSession = {
   /** Bot-Partie: Stärkegruppe und Bot mit Charakter (src/lib/bots.ts; fehlt bei älteren gespeicherten Partien). */
   bot?: { level: BotLevel; id?: BotId; delta?: number };
   /** Gewertet: Der Server hat entschieden, mit diesem Grund (leer: keiner genannt). */
-  decided?: string;
+  decided?: ServerReason | '';
+  /** Der Server hat die Partie ohne Wertung beendet: `s.result` sperrt nur das Brett, sie zählt nirgends mit. */
+  unrated?: boolean;
   /** Kapitel der Kampagne (Index in CHAPTERS). */
   campaign?: number;
   /** Nach einem Kampagnen-Sieg: Kapitelstand vor der Partie (gesetzt = Sieg schon verbucht). */
@@ -85,7 +87,7 @@ export type RankedState = RankedMatch & {
   /** Karten zur hinterlegten Prüfsumme; überstehen Neuladen. */
   setup?: { lo: Loadout; nonce: string };
   /** So hat der Server die Partie beendet. */
-  outcome?: { status: 'done' | 'abandoned'; result?: 'w' | 'b' | 'd'; reason?: string };
+  outcome?: { status: 'done' | 'abandoned'; result?: 'w' | 'b' | 'd'; reason?: ServerReason };
   recs?: RankedRecord[]; sent?: number; done?: boolean; viaServer?: boolean;
 };
 

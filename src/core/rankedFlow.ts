@@ -4,7 +4,7 @@
 
 import { other, sanitizeLoadout, type Color, type Loadout } from './chess.ts';
 import { rateGame, type Glicko } from './glicko.ts';
-import { ABSENT_MS, NO_CLOCK_MOVE_MS, SETUP_MS, acceptRecords, judge, mergeRecords, parseRecord, parseSeatKeys, replayDraft, storedAction, verifyRecord, type RankedRecord, type StoredRecord, type Verdict } from './ranked.ts';
+import { ABSENT_MS, NO_CLOCK_MOVE_MS, SETUP_MS, acceptRecords, bodyKey, clashes, historyOf, judge, mergeRecords, parseRecord, parseSeatKeys, replayDraft, signerKey, storedAction, type RankedRecord, type ServerReason, type StoredRecord, type Verdict } from './ranked.ts';
 import { commitLoadout, isToken } from '../lib/protocol.ts';
 import { combineMirrorSeed, draftLoadouts, draftProgress, isDraftComplete, rollMirrorLoadout } from '../lib/modes.ts';
 
@@ -16,7 +16,7 @@ export interface MatchRow {
   /** Vorab hinterlegte Prüfsummen und die Meldungen dazu ({evo, hero, champ, nonce}) samt Zeitpunkt. */
   commit_w?: string | null; commit_b?: string | null; setup_w?: unknown; setup_b?: unknown;
   setup_at_w?: string | null; setup_at_b?: string | null;
-  result?: 'w' | 'b' | 'd' | null; reason?: string | null;
+  result?: 'w' | 'b' | 'd' | null; reason?: ServerReason | null;
 }
 /** Gespeicherter Eintrag mit erster Ankunftszeit beim Server; `got_at`: seit wann die Gegenseite ihn haben konnte. */
 export interface RecordRow extends StoredRecord { kind: RankedRecord['kind']; ply: number; by: Color; sig: string; at: string; got_at: string | null }
@@ -34,26 +34,27 @@ export interface RankedDb {
   activeMatches(after: MatchCursor | null): Promise<MatchRow[]>;
   /** Alle Einträge der Partie. */
   records(match: string): Promise<RecordRow[]>;
-  /** Schon Gespeichertes (Partie, Halbzug, Art, Seite) bleibt unverändert. */
-  addRecords(match: string, records: RankedRecord[]): Promise<void>;
-  /** `got_at` der Züge von `by` bei diesen Halbzügen setzen, wo noch keiner steht. */
+  /** Unter Sperre hinzufügen, solange die Partie noch genau `known` Einträge hat; false: es sind inzwischen andere da,
+   *  neu lesen und prüfen. */
+  addRecords(match: string, known: number, records: RankedRecord[]): Promise<boolean>;
+  /** `got_at` der Züge von `by` bei diesen Halbzügen setzen. */
   markReceived(match: string, by: Color, plies: number[], at: string): Promise<void>;
   /** Grund zum verbuchten Ergebnis festhalten; ein vorhandener bleibt. */
-  setReason(match: string, result: 'w' | 'b' | 'd', reason: string): Promise<void>;
+  setReason(match: string, result: 'w' | 'b' | 'd', reason: ServerReason): Promise<void>;
   profiles(ids: string[]): Promise<ProfileRow[]>;
   setSeen(match: string, side: Color, at: string): Promise<void>;
   setEquivocated(match: string, by: Color): Promise<void>;
   /** Feststehende Karten beider Seiten festhalten. */
   setLoadouts(match: string, w: Loadout, b: Loadout): Promise<void>;
   /** Nur eine laufende Partie ohne Wertung beenden. */
-  abandon(match: string, at: string, reason?: string): Promise<void>;
+  abandon(match: string, at: string, reason?: ServerReason): Promise<void>;
   /** false: die Partienzahl hat sich seit dem Lesen geändert, neu lesen und rechnen. */
   applyResult(r: ApplyResult): Promise<boolean>;
 }
 
 /** Stelle im Durchlauf der laufenden Partien; offset ginge nicht, beendete fallen unterwegs heraus. */
 export type MatchCursor = Pick<MatchRow, 'created_at' | 'id'>;
-export type Settled = { status: string; ply?: number; result?: 'w' | 'b' | 'd'; reason?: string };
+export type Settled = { status: string; ply?: number; result?: 'w' | 'b' | 'd'; reason?: ServerReason };
 /** Nonces beider Seiten, sobald beide Meldungen zur Prüfsumme passen; Karten, sobald sie feststehen. */
 export interface Cards { nonce: Record<Color, string>; loadout: Record<Color, Loadout> | null }
 /** Antwort an einen Spieler: Stand des Servers und die Einträge der Gegenseite ab dem Halbzug, den er mitschickt
@@ -119,7 +120,9 @@ async function judgeSetup(m: MatchRow, rows: RecordRow[], now: number): Promise<
   if (!r.w || !r.b) {
     const one: Color | null = r.w ? 'w' : r.b ? 'b' : null;
     if (one) return now - (ms(m[`setup_at_${one}`] ?? null) ?? now) > SETUP_MS ? { result: one, reason: 'no-report' } : open;
-    return now - Date.parse(m.created_at) > SETUP_MS ? { result: 'abort', reason: 'no-setup' } : open;
+    if (now - Date.parse(m.created_at) <= SETUP_MS) return open;
+    // Wer nicht einmal seine Prüfsumme hinterlegt, meidet den Gegner nicht kostenlos
+    return !m.commit_w === !m.commit_b ? { result: 'abort', reason: 'no-setup' } : { result: m.commit_w ? 'w' : 'b', reason: 'no-commit' };
   }
   // Abwechselnd wählen: je Schritt gelten die Fristen eines Zugs ohne Uhr
   const d = replayDraft(rows);
@@ -147,9 +150,9 @@ function judgeGame(m: MatchRow, lo: Record<Color, Loadout>, rows: RecordRow[], n
     const action = storedAction(r);
     return action ? [{ ply: r.ply, by: r.by, action, at: Date.parse(r.at), gotAt: ms(r.got_at) }] : [];
   });
-  const draws = rows.filter((r) => r.kind === 'draw').map((r) => ({ ply: r.ply, by: r.by }));
+  const draws = (kind: 'draw' | 'nodraw') => rows.filter((r) => r.kind === kind).map((r) => ({ ply: r.ply, by: r.by, at: Date.parse(r.at) }));
   return judge({
-    lo, acts, draws, equivocated: m.equivocated, tc: m.tc,
+    lo, acts, draws: draws('draw'), withdrawn: draws('nodraw'), equivocated: m.equivocated, tc: m.tc,
     startedAt: readyAt(m, rows), now,
     seen: { w: ms(m.seen_w), b: ms(m.seen_b) },
   });
@@ -197,28 +200,35 @@ export async function settle(db: RankedDb, m: MatchRow, now: number): Promise<Se
   return done ? finished(done) : { status: 'done' };
 }
 
-/** Signaturen prüfen, speichern, was zum Stand passt (acceptRecords), Doppel-Signaturen erkennen (mergeRecords, beide in
- *  core/ranked.ts). Gibt die Einträge mit gültiger Signatur zurück. */
-export async function store(db: RankedDb, m: MatchRow, raw: unknown[]): Promise<RankedRecord[]> {
+/** Einträge von `side` prüfen: Signatur samt Vorgeschichte (signerKey), Doppel-Signaturen (mergeRecords), dann speichern,
+ *  was zum Stand passt (acceptRecords). Was der Gegner signiert hat, gilt mit jedem seiner Schlüssel: `side` hat es von ihm.
+ *  Hat inzwischen eine andere Anfrage gespeichert, beginnt die Prüfung neu. Gibt die gültig signierten Einträge zurück. */
+export async function store(db: RankedDb, m: MatchRow, side: Color, raw: unknown[]): Promise<RankedRecord[]> {
   const keys = { w: parseSeatKeys(m.key_w, m.keys_w), b: parseSeatKeys(m.key_b, m.keys_b) };
-  const valid: RankedRecord[] = [];
-  for (const x of raw.slice(0, 60)) {
-    const r = parseRecord(x);
-    if (r && (await verifyRecord(keys, m.id, r))) valid.push(r); // Schlüssel je Halbzug, siehe keyForPly
+  const parsed = raw.slice(0, 60).flatMap((x) => parseRecord(x) ?? []).sort((a, b) => a.ply - b.ply);
+  // ponytail: 4 Versuche, danach Fehler; der Client reicht ohnehin erneut ein
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const known = await db.records(m.id);
+    const before = { act: historyOf(known, 'act'), draft: historyOf(known, 'draft') };
+    const line = (r: { kind: RankedRecord['kind'] }) => (r.kind === 'draft' ? before.draft : before.act);
+    const valid: (RankedRecord & { key: string })[] = [];
+    for (const r of parsed) {
+      const key = await signerKey(keys, m.id, r, line(r), r.by !== side);
+      if (!key) continue;
+      valid.push({ ...r, key });
+      // Der nächste Eintrag derselben Einreichung baut darauf auf
+      if (r.ply === line(r).length && (r.step || (r.action && r.action.t !== 'resign'))) line(r).push(bodyKey(r));
+    }
+    const signers = await Promise.all(known.map(async (k) =>
+      (valid.some((r) => clashes(k, r)) ? { ...k, key: await signerKey(keys, m.id, parseRecord(k)!, line(k), true) } : k)));
+    const { fresh, equivocated } = mergeRecords(signers, valid, m.equivocated);
+    await markEquivocated(db, m, equivocated);
+    // Vor den Karten nur Schritte beim Wählen (und erst, wenn beide Meldungen passen), danach nur Züge und Remis
+    const reports = loadouts(m) || m.format !== 'draft' ? null : await checkReports(m);
+    const records = reports?.w?.ok && reports.b?.ok ? replayDraft(known, fresh).records : acceptRecords(known, fresh, loadouts(m)).records;
+    if (!records.length || (await db.addRecords(m.id, known.length, records))) return valid.map(({ key: _, ...r }) => r);
   }
-  const known = await db.records(m.id);
-  const { fresh, equivocated } = mergeRecords(known, valid, m.equivocated);
-  await markEquivocated(db, m, equivocated);
-  // Vor den Karten nur Schritte beim Wählen (und erst, wenn beide Meldungen passen), danach nur Züge und Remis
-  const reports = loadouts(m) || m.format !== 'draft' ? null : await checkReports(m);
-  const records = reports?.w?.ok && reports.b?.ok ? replayDraft(known, fresh).records : acceptRecords(known, fresh, loadouts(m)).records;
-  if (!records.length) return valid;
-  await db.addRecords(m.id, records);
-  // Gleichzeitige Einreichung desselben Halbzugs: Hat eine andere Anfrage vorher einen anderen Zug gespeichert,
-  // ist das ebenfalls eine Doppel-Signatur.
-  const after = (await db.records(m.id)).filter((r) => r.kind !== 'draw');
-  await markEquivocated(db, m, mergeRecords(after, records, m.equivocated).equivocated);
-  return valid;
+  throw new Error(`Einträge nicht gespeichert, die Partie ändert sich laufend: ${m.id}`);
 }
 
 async function markEquivocated(db: RankedDb, m: MatchRow, by: Color | null) {
@@ -240,15 +250,20 @@ export async function submit(db: RankedDb, uid: string, match: string, records: 
     await db.setSeen(m.id, side, at);
     m[`seen_${side}`] = at;
     await prepare(db, m, await db.records(m.id)); // ohne Karten nimmt store keine Züge an
-    if (Array.isArray(records)) sent = await store(db, m, records);
+    if (Array.isArray(records)) sent = await store(db, m, side, records);
   }
   const rows = await db.records(m.id);
-  const missing = rows.filter((r) => have < 0 || (r.by !== side && r.ply >= have)).sort((x, y) => x.ply - y.ply);
+  // Fehlendes, dazu alles, wo der Aufrufer etwas anderes vorlegt, als gilt: danach gleicht sein Gerät sich ab
+  const missing = rows.filter((r) => have < 0 || (r.by !== side && r.ply >= have) || sent.some((s) => clashes(r, s))).sort((x, y) => x.ply - y.ply);
   if (active) {
     // Empfangen ist, was der Aufrufer selbst vorlegt oder mit dieser Antwort bekommt
     const theirs = (r: { by: Color; kind: string }) => r.by !== side && r.kind === 'act';
     const got = new Set([...sent.filter(theirs), ...missing.filter(theirs)].map((r) => r.ply));
-    const plies = rows.filter((r) => theirs(r) && !r.got_at && got.has(r.ply)).map((r) => r.ply);
+    // Fehlt ihm der letzte, noch unbeantwortete Zug weiter, kam die vorige Antwort nicht an: der Empfang zählt ab jetzt.
+    // Wer das nur behauptet, gewinnt höchstens den Rest seines Zustellpuffers.
+    const last = historyOf(rows, 'act').length - 1;
+    const lost = (r: RecordRow) => r.ply === last && have <= last && !sent.some((s) => s.kind === 'act' && s.ply === last);
+    const plies = rows.filter((r) => theirs(r) && got.has(r.ply) && (!r.got_at || lost(r))).map((r) => r.ply);
     if (plies.length) await db.markReceived(m.id, other(side), plies, at);
   }
   const settled = await settle(db, m, now);
@@ -280,11 +295,13 @@ export async function sweep(db: RankedDb, now: number, after: MatchCursor | null
   for (let seen = 0; ; ) {
     const page = await db.activeMatches(after);
     if (!page.length) return run;
-    for (const m of page) {
+    for (const { id } of page) {
       try {
-        if ((await settle(db, m, now)).status !== 'active') run.settled++;
+        // Neu lesen: Bis diese Partie an der Reihe ist, kann jemand gemeldet oder der Server etwas vermerkt haben
+        const m = await db.match(id);
+        if (m && (await settle(db, m, now)).status !== 'active') run.settled++;
       } catch (error) {
-        run.failed.push({ id: m.id, error });
+        run.failed.push({ id, error });
       }
     }
     const last = page[page.length - 1];

@@ -21,6 +21,8 @@ export interface MatchView {
   handedOver: boolean;
   /** Ein Remis-Angebot ist offen (eigenes oder fremdes) */
   drawPending: boolean;
+  /** Gewertet: Bei diesem Halbzug wurde Remis schon abgelehnt, erst nach dem nächsten Zug ist es wieder möglich */
+  drawClosed?: boolean;
 }
 
 /**
@@ -38,7 +40,7 @@ export function mayHandover(m: MatchView): boolean {
 
 /** Remis anbieten: nicht gegen den Bot, nicht bei offenem Angebot; online nur mit Verbindung zum Gegner. */
 export function mayOfferDraw(m: MatchView): boolean {
-  return !m.over && !m.bot && !m.drawPending && (!m.online || (m.canSend && !m.peerGone));
+  return !m.over && !m.bot && !m.drawPending && !m.drawClosed && (!m.online || (m.canSend && !m.peerGone));
 }
 
 /** Farbe des Gastgebers beim Start einer Online-Partie; „Zufall“ würfelt der Gastgeber (rnd in [0, 1)), der Gast bekommt die andere. */

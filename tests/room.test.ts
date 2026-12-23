@@ -8,7 +8,7 @@ import { createDraw } from '../src/lib/draw.ts';
 import { onlineDraftStep } from '../src/lib/onlineDraft.ts';
 import { commitLoadout, makeNonce, parseMatchRecord, seatProof, type MatchRecord } from '../src/lib/protocol.ts';
 import { createRankedLog, NO_LOG, type RankedLog } from '../src/lib/rankedLog.ts';
-import { newKeyPair, parseSeatKeys } from '../src/core/ranked.ts';
+import { newKeyPair, parseSeatKeys, recordText, signText } from '../src/core/ranked.ts';
 import { submit } from '../src/core/rankedFlow.ts';
 import { memoryDb } from './rankedMemory.ts';
 import type { RankedDb } from '../src/core/rankedFlow.ts';
@@ -603,6 +603,8 @@ await test('Gerätewechsel gewertet: rtake mit falscher Signatur bekommt keinen 
 
 // ---------- Gewertet mit Server: Ablauf der Edge Function auf dem Speicher-Adapter, echtes Zugprotokoll ----------
 const signKeys = { w: await newKeyPair(), b: await newKeyPair() };
+/** Solange gesetzt, erreicht niemand den Server. */
+let offline = false;
 
 /** Ein Gerät an der Partie: echter Raum, echtes Zugprotokoll, als Server der Ablauf der Edge Function auf dem
  *  Speicher-Adapter (Prüfsumme und Meldung wie die RPCs in schema.sql). */
@@ -619,20 +621,26 @@ async function serverSeat(db: RankedDb, data: ReturnType<typeof memoryDb>['data'
     match: MATCH, color, priv: signKeys[color].priv, pub: signKeys[color].pub, setup: v.ranked!.setup, saved: v.ranked!,
     server: {
       submit: async (m, recs, have) => {
+        if (offline) throw new Error('offline');
         data.now = Date.now();
         return (await submit(db, color, m, JSON.parse(JSON.stringify(recs)), Date.now(), have))!;
       },
-      keys: async () => ({ w: parseSeatKeys(signKeys.w.pub, []), b: parseSeatKeys(signKeys.b.pub, []) }),
+      keys: async () => ({ w: parseSeatKeys(row().key_w, row().keys_w), b: parseSeatKeys(row().key_b, row().keys_b) }),
       register: async () => {},
-      commit: async (_m, commit) => { row()['commit_' + color] ??= commit; },
-      report: async (_m, lo, nonce) => {
+      commit: async (_m, commit) => {
+        if (row().setup_w || row().setup_b) throw new Error('karten schon gemeldet');
+        row()['commit_' + color] = commit;
+      },
+      report: async (_m, lo, nonce, commit) => {
         if (!row().commit_w || !row().commit_b) throw new Error('prüfsummen fehlen');
+        if (commit !== row()['commit_' + color]) throw new Error('andere prüfsumme hinterlegt');
         row()['setup_' + color] ??= { ...lo, nonce };
         row()['setup_at_' + color] ??= new Date().toISOString();
       },
       acts: async () => [], sleep: async () => {}, now: () => Date.now(),
     },
     onChange: (st) => { v.ranked = { ...v.ranked!, ...st }; },
+    actions: () => (v.game && v.game.id === v.ranked!.gameId ? v.game.actions : []),
     have: () => (v.game && v.game.id === v.ranked!.gameId ? v.game.s.ply : -1),
     urgent: () => !v.ranked!.gameId || !v.peerConnected,
     deliver: (reply) => s.room.deliver(MATCH, reply),
@@ -1887,6 +1895,73 @@ await test('Gewertet ohne Wertung beendet: das Brett ist gesperrt, der Grund ste
   await A.room.deliver(MATCH, { status: 'abandoned', reason: 'no-first-move', ply: 0, records: [] });
   assert.deepEqual(A.v.ranked!.outcome, { status: 'abandoned', result: undefined, reason: 'no-first-move' });
   assert.ok(A.v.game!.s.result, 'kein Zug mehr möglich');
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet ohne Wertung beendet: auch nach dem Neuladen kein Remis, sondern nicht gewertet', async () => {
+  const f = await found('free');
+  const A = await f.seat('w'), B = await f.seat('b');
+  await run([A, B], 30_000, () => playing(A) && playing(B));
+  await A.room.deliver(MATCH, { status: 'abandoned', reason: 'no-first-move', ply: 0, records: [] });
+  assert.equal(A.v.game!.unrated, true);
+  A.room.close(); B.room.close();
+  writeJson(recKey(f.code, true), JSON.parse(JSON.stringify({ ...currentRecord(A.v), id: makeNonce() })));
+  const again = await side(f.code, true, 'Anna', L1);
+  assert.ok(again.v.game!.s.result);
+  assert.equal(again.v.game!.unrated, true);
+  again.room.close();
+});
+
+await test('Gewertet: ein neues Gerät hinterlegt vor der Kartenmeldung neu und spielt die Partie', async () => {
+  const f = await found('free');
+  const B = await f.seat('b');
+  await run([B], 5000, () => f.data.matches[0].commit_b);
+  B.room.close();
+  const N = await f.seat('b', { setup: { lo: L3, nonce: makeNonce() } }), A = await f.seat('w');
+  await run([A, N], 30_000, () => playing(A) && playing(N));
+  assert.deepEqual(A.v.game?.s.loadout, { w: L1, b: L3 });
+  A.room.close(); N.room.close();
+});
+
+await test('Gewertet: gilt beim Server ein anderer Zug als am Brett, beginnt es neu aus seinem Stand', async () => {
+  const { data, seat } = await found('free');
+  const A = await seat('w'), B = await seat('b');
+  await run([A, B], 30_000, () => playing(A) && playing(B) && A.v.peerConnected && B.v.peerConnected);
+  offline = true;
+  move(A, mv('e2e4'));
+  await until(() => moves(B) === 1, 'Zug beim Gast');
+  move(B, mv('e7e5'));
+  await run([A, B], 2000);
+  // Anna hat das Gerät gewechselt, bevor der Zug beim Server war, und dort anders gezogen
+  const later = await newKeyPair();
+  data.matches[0].keys_w = [{ from: 0, key: later.pub }];
+  const other = { ply: 0, kind: 'act' as const, by: 'w' as const, action: mv('d2d4') };
+  data.records.push({ match: MATCH, ...other, sig: await signText(later.priv, recordText(MATCH, other, [])), at: new Date().toISOString(), got_at: null });
+  offline = false;
+  await run([B], 20_000, () => B.v.game?.actions[0] && moves(B) === 1);
+  assert.deepEqual(B.v.game!.actions, [mv('d2d4')]);
+  assert.equal(data.matches[0].equivocated, null);
+  move(B, mv('g8f6'));
+  await run([B], 20_000, () => data.records.length === 2);
+  assert.equal(data.records.length, 2, 'die neue Antwort zählt');
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet: nach einem abgelehnten Remis nimmt der Anbieter sein Angebot beim Server zurück', async () => {
+  const { A, B, data } = await serverGame();
+  A.draw.offer();
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  B.draw.reply(false);
+  await until(() => A.v.drawOffer === 'none', 'Ablehnung beim Gastgeber');
+  await run([A, B], 15_000);
+  assert.deepEqual(data.records.map((r) => r.by + r.kind).sort(), ['wdraw', 'wnodraw']);
+  A.draw.offer();
+  B.draw.offer();
+  assert.deepEqual([A.v.drawOffer, B.v.drawOffer], ['none', 'none'], 'bei diesem Halbzug nicht noch einmal');
+  move(A, mv('e2e4'));
+  await until(() => moves(B) === 1, 'Zug beim Gast');
+  B.draw.offer();
+  await until(() => A.v.drawOffer === 'incoming', 'neuer Halbzug, neues Angebot');
   A.room.close(); B.room.close();
 });
 

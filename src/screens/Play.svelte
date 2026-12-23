@@ -178,9 +178,9 @@
     {@attach takeFocus('#result-h', app.game.s.result.reason === 'mate' ? 800 : 50)}
     {@attach returnFocus(['.board .sq[tabindex="0"]'])}>
     <button type="button" class="result-x" aria-label={tr.close} title={tr.close} onclick={() => (app.hideResult = true)}>×</button>
-    <h2 id="result-h" tabindex="-1">{server?.status === 'abandoned' ? tr.rankedNotRated : resultTitle(app.game.s.result.winner, app.game.me, app.gameNames, prefs.lang)}</h2>
+    <h2 id="result-h" tabindex="-1">{app.game.unrated ? tr.rankedNotRated : resultTitle(app.game.s.result.winner, app.game.me, app.gameNames, prefs.lang)}</h2>
     <p>{(server && serverReasonText(server.status, server.reason, prefs.lang))
-      ?? (serverOnlyReason(app.game.decided) ? tr.rankedDecided : formatResultReason(app.game.s.result, prefs.lang))}</p>
+      ?? (app.game.unrated || serverOnlyReason(app.game.decided) ? tr.rankedDecided : formatResultReason(app.game.s.result, prefs.lang))}</p>
     {#if app.game.bot?.delta !== undefined}
       <p class="elo-line tnum">{tr.botElo} <b>{botRatingText(app.botRating, tr.ratingProvisionalWord)}</b>{#if !isProvisional(app.botRating)} <span class:up={app.game.bot.delta > 0} class:down={app.game.bot.delta < 0}>({signedDelta(app.game.bot.delta)})</span>{/if}</p>
     {/if}

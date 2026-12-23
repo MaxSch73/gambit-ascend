@@ -271,8 +271,8 @@ export async function commitSetup(match: string, commit: string): Promise<void> 
   if (error) throw error;
 }
 
-export async function reportLoadout(match: string, lo: Loadout, nonce: string): Promise<void> {
-  const { error } = await (await sb()).rpc('report_loadout', { p_match: match, p_lo: lo, p_nonce: nonce });
+export async function reportLoadout(match: string, lo: Loadout, nonce: string, commit: string): Promise<void> {
+  const { error } = await (await sb()).rpc('report_loadout', { p_match: match, p_lo: lo, p_nonce: nonce, p_commit: commit });
   if (error) throw error;
 }
 

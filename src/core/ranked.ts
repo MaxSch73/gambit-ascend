@@ -8,13 +8,13 @@
 // wer dem Server einen anderen Zug meldet als dem Gegner, hat zwei Signaturen für denselben Halbzug
 // erzeugt und verliert ebenfalls. So kann ein Verlierer die Wertung nicht mehr verhindern.
 
-import { newGame, play, other, parseAction, type Action, type Color, type Loadout } from './chess.ts';
+import { newGame, play, other, parseAction, type Action, type Color, type Loadout, type ResultReason } from './chess.ts';
 import { getTimeControl, isTimeControlId, timeoutResult } from '../lib/clock.ts';
 import { applyDraftMove, createDraft, draftProgress, isDraftComplete, type DraftMove, type DraftState } from '../lib/modes.ts';
 
-export type RecordKind = 'act' | 'draw' | 'draft';
-/** Ein signierter Eintrag: ein Zug (inkl. Aufgabe), die Zustimmung zu Remis bei Halbzug `ply` oder ein Schritt beim
- *  Abwechselnd-Wählen (`step`; `ply` zählt dort die Schritte). */
+export type RecordKind = 'act' | 'draw' | 'nodraw' | 'draft';
+/** Ein signierter Eintrag: ein Zug (inkl. Aufgabe), die Zustimmung zu Remis bei Halbzug `ply`, ihre Rücknahme (`nodraw`,
+ *  der Gegner hat abgelehnt) oder ein Schritt beim Abwechselnd-Wählen (`step`; `ply` zählt dort die Schritte). */
 export interface RankedRecord { ply: number; kind: RecordKind; by: Color; action?: Action; step?: DraftMove; sig: string }
 
 /** Feste Textform einer Aktion, unabhängig von der Reihenfolge der Felder im JSON. */
@@ -27,9 +27,11 @@ export function actionKey(a: Action): string {
   }
 }
 
-/** Was signiert wird. Partie-ID und Halbzug verhindern, dass eine Signatur anderswo wiederverwendet wird. */
-export function recordText(match: string, r: Pick<RankedRecord, 'ply' | 'kind' | 'by' | 'action' | 'step'>): string {
-  return `ga1|${match}|${r.ply}|${r.kind}|${r.by}|${bodyKey(r)}`;
+/** Was signiert wird. Partie-ID und Halbzug verhindern, dass eine Signatur anderswo wiederverwendet wird; `before` (die
+ *  Inhalte aller Züge bzw. Wahlschritte davor) bindet sie an ihre Vorgeschichte: Eine Antwort auf einen Zug, der nicht
+ *  gilt, ist damit weder ein illegaler Zug noch eine Doppel-Signatur. */
+export function recordText(match: string, r: Pick<RankedRecord, 'ply' | 'kind' | 'by' | 'action' | 'step'>, before: string[]): string {
+  return `ga2|${match}|${r.ply}|${r.kind}|${r.by}|${bodyKey(r)}|${before.slice(0, r.ply).join(',')}`;
 }
 
 /** Inhalt eines Eintrags: zwei verschiedene für denselben Platz sind eine Doppel-Signatur. */
@@ -55,7 +57,7 @@ export function parseRecord(raw: unknown): RankedRecord | null {
   if (!Number.isInteger(r.ply) || (r.ply as number) < 0 || (r.ply as number) > 2000) return null;
   if (!colorOk(r.by) || typeof r.sig !== 'string' || r.sig.length > 200) return null;
   const ply = r.ply as number;
-  if (r.kind === 'draw') return { ply, kind: 'draw', by: r.by, sig: r.sig };
+  if (r.kind === 'draw' || r.kind === 'nodraw') return { ply, kind: r.kind, by: r.by, sig: r.sig };
   if (r.kind === 'draft') {
     // In der Datenbank steht der Schritt in der Spalte `action`
     const step = parseStep(r.step ?? r.action);
@@ -67,34 +69,47 @@ export function parseRecord(raw: unknown): RankedRecord | null {
 }
 
 /** Eintrag, wie ihn der Server speichert (ohne Signatur). */
-export interface StoredRecord { ply: number; kind: string; by: string; action: unknown }
+export interface StoredRecord { ply: number; kind: string; by: string; action?: unknown }
 
 /** Zug einer gespeicherten Zeile, wieder über `parseRecord` geprüft; null bei Remis oder Kaputtem. */
 export function storedAction(row: StoredRecord): Action | null {
   return (row.kind === 'act' && parseRecord({ ...row, sig: '' })?.action) || null;
 }
 
-const storedKey = (row: StoredRecord) => {
+/** Inhalt einer gespeicherten Zeile, wie `bodyKey`. */
+export const storedKey = (row: StoredRecord): string => {
   const r = parseRecord({ ...row, sig: '' });
   return r ? bodyKey(r) : '';
 };
 
+/** Lückenlose Vorgeschichte ab 0 zum Signieren und Prüfen (`before` in `recordText`): Wahlschritte oder Züge. */
+export function historyOf(rows: StoredRecord[], kind: RecordKind): string[] {
+  const at = new Map(rows.flatMap((r) => (kind === 'draft' ? r.kind === 'draft' : storedAction(r) && storedAction(r)!.t !== 'resign') ? [[r.ply, storedKey(r)] as const] : []));
+  const keys: string[] = [];
+  while (at.has(keys.length)) keys.push(at.get(keys.length)!);
+  return keys;
+}
+
+/** Zwei Einträge für denselben Platz (Halbzug, Art, Seite) mit verschiedenem Inhalt? */
+export const clashes = (a: StoredRecord, b: RankedRecord): boolean =>
+  a.ply === b.ply && a.kind === b.kind && a.by === b.by && storedKey(a) !== bodyKey(b);
+
 /** Geprüfte neue Einträge gegen bekannte abgleichen: `fresh` sind die zu speichernden (je Halbzug, Art und Seite einer),
  *  `equivocated` die Seite, die zwei verschiedene Züge für denselben Halbzug signiert hat (die erste gefundene; schon
- *  gesetzt bleibt). Der Server ruft es zweimal: vor dem Speichern und danach gegen den gespeicherten Stand, weil eine
- *  gleichzeitige Anfrage dazwischen einen anderen Zug gespeichert haben kann. */
-export function mergeRecords(known: StoredRecord[], incoming: RankedRecord[], equivocated: Color | null): { fresh: RankedRecord[]; equivocated: Color | null } {
+ *  gesetzt bleibt). Doppelt signiert ist nur, was derselbe Schlüssel (`key`) unterschrieben hat: Bei einem Gerätewechsel
+ *  zwischen Senden und Speichern kennt das neue Gerät den letzten Zug des alten nicht, dann gilt das Gespeicherte. */
+export function mergeRecords(known: (StoredRecord & { key?: string | null })[], incoming: (RankedRecord & { key?: string | null })[], equivocated: Color | null): { fresh: RankedRecord[]; equivocated: Color | null } {
   const id = (r: { ply: number; kind: string; by: string }) => `${r.ply}|${r.kind}|${r.by}`;
-  const seen = new Map(known.map((r) => [id(r), storedKey(r)]));
+  const seen = new Map(known.map((r) => [id(r), { body: storedKey(r), key: r.key }]));
   const fresh: RankedRecord[] = [];
-  for (const r of incoming) {
-    const k = id(r);
-    if (seen.has(k)) {
-      const prev = seen.get(k);
-      if (!equivocated && prev && bodyKey(r) && prev !== bodyKey(r)) equivocated = r.by;
+  for (const { key, ...r } of incoming) {
+    const k = id(r), body = bodyKey(r);
+    const prev = seen.get(k);
+    if (prev) {
+      if (!equivocated && prev.body && body && prev.body !== body && prev.key === key) equivocated = r.by;
       continue;
     }
-    seen.set(k, bodyKey(r));
+    seen.set(k, { body, key });
     fresh.push(r);
   }
   return { fresh, equivocated };
@@ -144,7 +159,7 @@ export function acceptRecords(known: StoredRecord[], fresh: RankedRecord[], lo: 
     if (a && a.t !== 'resign') take(r.ply, r.by, a);
   }
   const records = byPly(fresh).filter((r) => r.action && r.action.t !== 'resign' && take(r.ply, r.by, r.action));
-  for (const r of fresh) if ((r.kind === 'draw' || (r.action?.t === 'resign' && r.action.c === r.by)) && r.ply <= ply) records.push(r);
+  for (const r of fresh) if ((r.kind === 'draw' || r.kind === 'nodraw' || (r.action?.t === 'resign' && r.action.c === r.by)) && r.ply <= ply) records.push(r);
   return { records, ply };
 }
 
@@ -197,11 +212,20 @@ export function parseSeatKeys(first: unknown, changes: unknown): SeatKeys {
   return { first: typeof first === 'string' ? first : null, changes: ok.sort((a, b) => a.from - b.from) };
 }
 
-/** Stimmt die Signatur mit dem Schlüssel, der für diese Seite bei diesem Halbzug gilt? */
-export async function verifyRecord(keys: Record<Color, SeatKeys>, match: string, r: RankedRecord): Promise<boolean> {
-  const key = keyForPly(keys[r.by], r.ply);
-  return !!key && verifyText(key, recordText(match, r), r.sig);
+/** Schlüssel, der den Eintrag nach der Vorgeschichte `before` gültig signiert hat, sonst null. Es zählt der Schlüssel, der
+ *  bei diesem Halbzug gilt; mit `ever` jeder, den die Seite je registriert hat. Das ist für Einträge, die jemand der
+ *  Gegenseite gezeigt hat: Ein Schlüsselwechsel danach zieht sie nicht zurück. */
+export async function signerKey(keys: Record<Color, SeatKeys>, match: string, r: RankedRecord, before: string[], ever = false): Promise<string | null> {
+  if (before.length < r.ply) return null;
+  const seat = keys[r.by];
+  const text = recordText(match, r, before);
+  for (const key of new Set(ever ? [seat.first, ...seat.changes.map((c) => c.key)] : [keyForPly(seat, r.ply)])) {
+    if (key && (await verifyText(key, text, r.sig))) return key;
+  }
+  return null;
 }
+
+export const verifyRecord = async (...args: Parameters<typeof signerKey>): Promise<boolean> => (await signerKey(...args)) !== null;
 
 // ---------- Urteil ----------
 
@@ -224,7 +248,9 @@ export interface JudgeInput {
   lo: Record<Color, Loadout>;
   /** Signaturgeprüfte Züge mit erster Ankunftszeit beim Server (ms) und `gotAt`: seit wann die Gegenseite ihn haben konnte. */
   acts: { ply: number; by: Color; action: Action; at: number; gotAt?: number | null }[];
-  draws: { ply: number; by: Color }[];
+  draws: { ply: number; by: Color; at: number }[];
+  /** Zurückgenommene Zustimmungen: Danach kommt bei diesem Halbzug kein Remis mehr zustande. */
+  withdrawn?: { ply: number; at: number }[];
   /** Hat eine Seite zwei verschiedene Züge für denselben Halbzug signiert? */
   equivocated: Color | null;
   tc: string;
@@ -235,9 +261,13 @@ export interface JudgeInput {
   seen: Record<Color, number | null>;
 }
 
+/** Gründe des Servers, die kein Ergebniscode aus chess.ts beschreibt (Texte: SERVER_REASON in src/lib/i18n.ts). */
+export type ServerOnlyReason = 'no-commit' | 'no-report' | 'bad-report' | 'no-setup' | 'no-first-move' | 'illegal' | 'equivocation';
+export type ServerReason = ResultReason | ServerOnlyReason | 'absent';
+
 export type Verdict =
-  | { result: 'w' | 'b' | 'd'; reason: string }
-  | { result: 'abort'; reason: string }
+  | { result: 'w' | 'b' | 'd'; reason: ServerReason }
+  | { result: 'abort'; reason: ServerReason }
   | { result: null; ply: number; left?: Record<Color, number> };
 
 const res = (w: Color | null): 'w' | 'b' | 'd' => w ?? 'd';
@@ -253,17 +283,26 @@ export function judge(x: JudgeInput): Verdict {
   const startOf = (c: Color, moved = Infinity) => Math.max(last!.at, Math.min(last!.gotAt ?? Infinity, last!.at + buffer[c], moved));
   const spent: Record<Color, number> = { w: 0, b: 0 };
   const moves: Record<Color, number> = { w: 0, b: 0 };
+  const timed = isTimeControlId(x.tc) && x.tc !== 'none' ? getTimeControl(x.tc) : null;
+  const clock = (c: Color) => (timed ? timed.initialMs + timed.incrementMs * moves[c] - spent[c] : 0);
+  /** Rest der Seite `c` am Zug nach `waited` ms Bedenkzeit. */
+  const leftAfter = (c: Color, waited: number) => (timed ? clock(c) : NO_CLOCK_MOVE_MS) - Math.max(0, waited);
+  const flagged = (c: Color): Verdict => {
+    const r = timeoutResult(s, c);
+    return { result: res(r.winner), reason: r.reason };
+  };
   for (const a of acts) {
     if (a.ply !== s.ply) break; // Lücke: alles danach zählt (noch) nicht
     const mover = a.action.t === 'resign' ? a.action.c : s.turn;
     if (a.by !== mover) continue;
+    // Uhr ruht vor dem ersten Zug (wie in src/lib/clock.ts), danach zählt die Zeit seit dem vorigen Zug
+    const from = last && a.action.t !== 'resign' ? startOf(a.by, a.at) : null;
+    if (from !== null && leftAfter(a.by, a.at - from) < -GRACE_MS) return flagged(a.by);
     const n = play(s, a.action);
     if (!n) return { result: other(a.by), reason: 'illegal' };
     if (a.action.t !== 'resign') {
-      // Uhr ruht vor dem ersten Zug (wie in src/lib/clock.ts), danach zählt die Zeit seit dem vorigen Zug
-      if (last) {
-        const from = startOf(a.by, a.at);
-        buffer[a.by] -= from - last.at;
+      if (from !== null) {
+        buffer[a.by] -= from - last!.at;
         spent[a.by] += Math.max(0, a.at - from);
       }
       moves[a.by]++;
@@ -272,12 +311,13 @@ export function judge(x: JudgeInput): Verdict {
     s = n;
     if (s.result) return { result: res(s.result.winner), reason: s.result.reason };
   }
-  const agreed = (c: Color) => x.draws.some((d) => d.by === c && d.ply === s.ply);
-  if (agreed('w') && agreed('b')) return { result: 'd', reason: 'agreement' };
+  // Remis gilt ab der zweiten Zustimmung: nicht nach einer Rücknahme und nicht, wenn die Zeit da schon um war
+  const consent = (c: Color) => x.draws.find((d) => d.by === c && d.ply === s.ply)?.at ?? Infinity;
+  const agreedAt = Math.max(consent('w'), consent('b'));
+  if (agreedAt < Infinity && !x.withdrawn?.some((d) => d.ply === s.ply && d.at <= agreedAt)
+    && (!last || leftAfter(s.turn, agreedAt - startOf(s.turn)) >= -GRACE_MS)) return { result: 'd', reason: 'agreement' };
 
   const gone = (c: Color) => x.seen[c] === null || x.now - x.seen[c]! > ABSENT_MS;
-  const timed = isTimeControlId(x.tc) && x.tc !== 'none' ? getTimeControl(x.tc) : null;
-  const clock = (c: Color) => (timed ? timed.initialMs + timed.incrementMs * moves[c] - spent[c] : 0);
   if (!last) {
     // Weiß muss eröffnen: Wer weg ist oder zu lange wartet, verliert, solange Schwarz noch da ist
     const waited = x.now - x.startedAt;
@@ -286,12 +326,10 @@ export function judge(x: JudgeInput): Verdict {
   }
   const turn = s.turn;
   const waited = Math.max(0, x.now - startOf(turn));
-  const left = (timed ? clock(turn) : NO_CLOCK_MOVE_MS) - waited;
+  const left = leftAfter(turn, waited);
   const absent = waited > ABSENT_MS && gone(turn);
-  if (left < -GRACE_MS || absent) {
-    const r = timeoutResult(s, turn);
-    return { result: res(r.winner), reason: absent ? 'absent' : r.reason };
-  }
+  if (absent) return { ...flagged(turn), reason: 'absent' } as Verdict;
+  if (left < -GRACE_MS) return flagged(turn);
   const rest = (c: Color) => Math.max(0, c === turn ? left : clock(c));
   return { result: null, ply: s.ply, ...(timed ? { left: { w: rest('w'), b: rest('b') } } : {}) };
 }

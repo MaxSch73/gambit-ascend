@@ -16,6 +16,7 @@ import { cleanName, endedByMove, mergeResults, serverResult, withoutUnmoved, typ
 import { dayNumber } from './puzzles.ts';
 import { encodeReplay, readReplay, rulesProblem, type ReplayData, type ReplayProblem } from './replay.ts';
 import type { App } from './session.svelte.ts';
+import type { ServerReason } from '../core/ranked.ts';
 import type * as Ranked from './ranked.svelte.ts';
 
 /** Was die Partie-Sitzung von der Oberfläche liest und schreibt. */
@@ -140,7 +141,7 @@ export function createMatch(o: MatchOpts) {
     return {
       over: !!g.s.result, online: !!g.start, bot: !!g.bot, ranked: o.ranked.rankedOn(g), myTurn: g.s.turn === g.me,
       peerGone: v.peerGone, disconnectedAt: v.disconnectedAt, canSend: o.canSend(), handedOver: v.handedOver,
-      drawPending: v.drawOffer !== 'none',
+      drawPending: v.drawOffer !== 'none', drawClosed: o.ranked.log(g).drawClosed(g.s.ply),
     };
   }
 
@@ -188,7 +189,7 @@ export function createMatch(o: MatchOpts) {
   function settleEnded(now = Date.now()) {
     const g = v.game;
     const p = o.persist;
-    if (!g || !g.s.result || !p || v.screen !== 'game') return;
+    if (!g || !g.s.result || g.unrated || !p || v.screen !== 'game') return;
     const res = g.s.result;
 
     // 1. Kampagne zuerst, damit ein Sieg im letzten Kapitel den Erfolg `campaign` noch in derselben Partie auslöst
@@ -231,11 +232,11 @@ export function createMatch(o: MatchOpts) {
   }
 
   /** Online-Partie beginnen oder fortsetzen (Stand schon über play() geprüft). */
-  function start(start: MatchStart, state: State, actions: Action[], id: string, key: string, format: GameFormat = 'free', tc: TimeControlId = 'none', now = Date.now()) {
+  function start(start: MatchStart, state: State, actions: Action[], id: string, key: string, format: GameFormat = 'free', tc: TimeControlId = 'none', now = Date.now(), unrated = false) {
     const me = seatColor(start.hostColor, v.isHost);
     // Gleiche Namen (z. B. beide „Spieler“ / „Player“) wären mehrdeutig: dann Farben zeigen.
     const names = start.w.name === start.b.name ? null : { w: start.w.name, b: start.b.name };
-    beginGame({ s: state, names, me, start, actions, id, key, format, tc }, tc, { flipped: me === 'b', countStart: true, persistNow: false }, now);
+    beginGame({ s: state, names, me, start, actions, id, key, format, tc, ...(unrated ? { unrated } : {}) }, tc, { flipped: me === 'b', countStart: true, persistNow: false }, now);
     if (state.result) settleEnded(now);
   }
 
@@ -383,7 +384,7 @@ export function createMatch(o: MatchOpts) {
   }
 
   /** Ergebnis, das der Server verbucht hat: gilt auch gegen ein abweichendes eigenes. */
-  function verdict(result: 'w' | 'b' | 'd', reason?: string, now = Date.now()) {
+  function verdict(result: 'w' | 'b' | 'd', reason?: ServerReason, now = Date.now()) {
     const g = v.game;
     if (!g) return;
     const r = serverResult(result, reason);
@@ -399,7 +400,7 @@ export function createMatch(o: MatchOpts) {
     if (v.clock) v.clock = clockStop(v.clock, now);
     v.drawOffer = 'none';
     v.disconnectedAt = null;
-    v.game = { ...g, ach: [], s: { ...g.s, result: { winner: null, reason: 'agreement' } } };
+    v.game = { ...g, unrated: true, s: { ...g.s, result: { winner: null, reason: 'agreement' } } };
   }
 
   /** Flagge vom Gegner: nur, wenn die Uhr auch hier innerhalb der P2P-Toleranz abgelaufen ist. */

@@ -78,6 +78,7 @@ export function createDraw(o: DrawPort) {
       const g = v.game;
       if (!g || g.s.result || v.drawOffer !== 'incoming') return;
       if (g.id && yes) return accept(o, g);
+      if (g.id) o.log(g).refuseDraw(g.s, false);
       v.drawOffer = 'none';
       if (g.id) o.send.drawReply({ match: g.id, ply: g.s.ply, accept: false });
       else if (yes) o.finish(AGREED);
@@ -110,6 +111,8 @@ export async function peerDrawReply(o: DrawPeerPort, d: any) {
   const g = addressed(o, d);
   if (!g || o.view.drawOffer !== 'outgoing') return;
   if (d.accept === true && !(await agreed(o, g, d.sig))) return;
+  // Gewertet: das signierte Angebot zurücknehmen, sonst löst der Gegner es später doch noch ein
+  if (d.accept !== true) o.log(g).refuseDraw(g.s, true);
   o.view.drawOffer = 'none';
   if (d.accept !== true) return;
   o.finish(AGREED);

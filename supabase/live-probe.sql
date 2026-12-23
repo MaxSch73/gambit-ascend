@@ -61,12 +61,12 @@ begin
     perform pg_temp.soll(r || ' liest Namen', pg_temp.als(r, a, format('select name from public.profiles where id = %L', b)), '^ok 1$');
     foreach t in array array['select is_admin from public.profiles', 'select name_pending from public.profiles', 'select * from public.daily_counts', 'select * from public.queue', 'select public.cleanup_old_data()',
         'select public.finalize_stale()', 'select * from public.turn_state', 'select * from public.turn_credentials', 'select * from public.turn_clients',
-        $q$select public.turn_reserve('x')$q$, $q$select public.turn_store('x', now())$q$, 'select public.turn_report(0)', $q$select public.turn_revoked('x')$q$, 'select public.turn_limit_bytes()', $q$select public.apply_result(gen_random_uuid(), 'w', 1, 1, 1, 0, 1, 1, 1, 0)$q$] loop
+        $q$select public.turn_reserve('x')$q$, $q$select public.turn_store('x', now())$q$, 'select public.turn_report(0)', $q$select public.turn_revoked('x')$q$, 'select public.turn_limit_bytes()', $q$select public.apply_result(gen_random_uuid(), 'w', 1, 1, 1, 0, 1, 1, 1, 0)$q$, $q$select public.add_records(gen_random_uuid(), 0, '[]')$q$] loop
       perform pg_temp.soll(r || ': ' || t, pg_temp.als(r, a, t), 'permission denied');
     end loop;
   end loop;
   foreach t in array array['select public.delete_account()', 'select public.export_my_data()', 'select public.name_pending()', $q$select public.switch_key(gen_random_uuid(), 'x')$q$,
-    $q$select public.commit_setup(gen_random_uuid(), 'x')$q$, $q$select public.report_loadout(gen_random_uuid(), '{}', 'x')$q$] loop
+    $q$select public.commit_setup(gen_random_uuid(), 'x')$q$, $q$select public.report_loadout(gen_random_uuid(), '{}', 'x', 'x')$q$] loop
     perform pg_temp.soll('anon: ' || t, pg_temp.als('anon', null, t), 'permission denied');
   end loop;
   perform pg_temp.soll('Statistik ohne Admin', pg_temp.als('authenticated', a, 'select * from public.admin_stats()'), 'nur für Admins');
@@ -136,19 +136,29 @@ begin
   for i in 1..2 loop
     perform pg_temp.soll('Gerätewechsel', pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', laufend, schluessel)), '^ok 1$');
   end loop;
-  perform pg_temp.soll('Gerätewechsel ersetzt den Eintrag, nur eigene Seite',
-    (select jsonb_array_length(keys_w) || ' ' || (keys_w->0->>'from') || ' ' || jsonb_array_length(keys_b) from public.matches where id = laufend), '^1 0 0$');
+  perform pg_temp.soll('Gerätewechsel hängt an, nur eigene Seite',
+    (select jsonb_array_length(keys_w) || ' ' || (keys_w->0->>'from') || ' ' || jsonb_array_length(keys_b) from public.matches where id = laufend), '^2 0 0$');
   insert into public.match_records (match_id, ply, kind, by, sig) values (laufend, 1999, 'act', 'b', 'x');
   perform pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', laufend, schluessel));
-  perform pg_temp.soll('Gerätewechsel: nur lückenlose Halbzüge zählen', (select keys_w->0->>'from' from public.matches where id = laufend), '^0$');
+  perform pg_temp.soll('Gerätewechsel: nur lückenlose Halbzüge zählen', (select keys_w->-1->>'from' from public.matches where id = laufend), '^0$');
   insert into public.match_records (match_id, ply, kind, by, sig) values (laufend, 0, 'act', 'w', 'x');
   perform pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', laufend, schluessel));
   perform pg_temp.soll('Gerätewechsel: ab dem ersten Halbzug ohne Zug',
     (select jsonb_array_length(keys_w) || ' ' || (keys_w->-1->>'from') from public.matches where id = laufend), ' 1$');
   delete from public.match_records where match_id = laufend;
+  -- Einträge nur auf dem geprüften Stand
+  t := format($q$select 1 where public.add_records(%L, 0, '[{"ply": 0, "kind": "nodraw", "by": "w", "action": null, "sig": "x"}]')$q$, laufend);
+  perform pg_temp.soll('Eintrag speichern', pg_temp.als('service_role', null, t), '^ok 1$');
+  perform pg_temp.soll('Eintrag auf altem Stand', pg_temp.als('service_role', null, t), '^ok 0$');
+  delete from public.match_records where match_id = laufend;
   -- Karten: ohne beide Prüfsummen keine Meldung
   perform pg_temp.soll('Prüfsumme hinterlegen', pg_temp.als('authenticated', a, format('select public.commit_setup(%L, %L)', laufend, repeat('1', 64))), '^ok 1$');
-  perform pg_temp.soll('Meldung zu früh', pg_temp.als('authenticated', a, format($q$select public.report_loadout(%L, '{}', %L)$q$, laufend, repeat('a', 32))), 'prüfsummen fehlen');
+  perform pg_temp.soll('Meldung zu früh', pg_temp.als('authenticated', a, format($q$select public.report_loadout(%L, '{}', %L, %L)$q$, laufend, repeat('a', 32), repeat('1', 64))), 'prüfsummen fehlen');
+  perform pg_temp.soll('Prüfsumme ersetzen', pg_temp.als('authenticated', a, format('select public.commit_setup(%L, %L)', laufend, repeat('2', 64))), '^ok 1$');
+  perform pg_temp.als('authenticated', b, format('select public.commit_setup(%L, %L)', laufend, repeat('3', 64)));
+  perform pg_temp.soll('Meldung zur ersetzten Prüfsumme', pg_temp.als('authenticated', a, format($q$select public.report_loadout(%L, '{}', %L, %L)$q$, laufend, repeat('a', 32), repeat('1', 64))), 'andere prüfsumme');
+  perform pg_temp.soll('Meldung', pg_temp.als('authenticated', a, format($q$select public.report_loadout(%L, '{}', %L, %L)$q$, laufend, repeat('a', 32), repeat('2', 64))), '^ok 1$');
+  perform pg_temp.soll('Prüfsumme nach der Meldung', pg_temp.als('authenticated', b, format('select public.commit_setup(%L, %L)', laufend, repeat('4', 64))), 'schon gemeldet');
   perform pg_temp.soll('Gerätewechsel: fremde Partie', pg_temp.als('authenticated', c, format('select public.switch_key(%L, %L)', laufend, schluessel)), 'nicht beteiligt');
   perform pg_temp.soll('Gerätewechsel: beendete Partie', pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', fertig, schluessel)), 'keine laufende partie');
 

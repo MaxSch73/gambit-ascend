@@ -295,6 +295,8 @@ export interface MatchRecord {
   at: number;
   /** Ende ohne Zug (Zeit, Remis-Einigung, Abbruch): steht nicht in `actions`, darum extra. */
   end?: State['result'];
+  /** Vom Server ohne Wertung beendet; `end` ist dann nur die Sperre. */
+  unrated?: boolean;
   format?: GameFormat;
   tc?: TimeControlId;
   /** Eigenes offenes Remis-Angebot: Zugzahl, bei der es gemacht wurde; nach einem Zug verfällt es. */
@@ -398,6 +400,7 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
   return {
     id: raw.id, key: raw.key, start, actions: synced.actions, at, state,
     ...(state.result ? { end: state.result } : {}),
+    ...(state.result && raw.unrated === true ? { unrated: true } : {}),
     ...(format ? { format } : {}),
     ...(tc ? { tc } : {}),
     ...(clock ? { clock } : {}),

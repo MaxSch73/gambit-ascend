@@ -240,14 +240,53 @@ await check('Gerätewechsel: der neue Schlüssel gilt ab dem ersten Halbzug ohne
   await db.exec(`delete from public.match_records where match_id = '${id}'`);
 });
 
-await check('Karten: erst beide Prüfsummen, dann die Meldungen; beides unveränderlich', async () => {
+await check('Gerätewechsel: frühere Schlüssel bleiben registriert, begrenzt oft; ohne ersten Schlüssel ist er der erste', async () => {
+  const [{ id, white }] = (await db.query<{ id: string; white: string }>(`select id, white from public.matches where room = 'raum'`)).rows;
+  const side = white === A ? 'w' : 'b';
+  const key = (n: number) => String(n).padStart(80, 'K');
+  const sw = (n: number) => as('authenticated', A, `select public.switch_key('${id}', '${key(n)}')`);
+  const row = async () => (await db.query<Record<string, any>>(`select key_${side} as first, keys_${side} as list from public.matches where id = '${id}'`)).rows[0];
+  await db.exec(`update public.matches set key_${side} = null, keys_${side} = '[]' where id = '${id}'`);
+  await sw(0);
+  assert.deepEqual(await row(), { first: key(0), list: [] });
+  for (let n = 1; n <= 20; n++) await sw(n);
+  assert.deepEqual((await row()).list.map((e: any) => e.key), Array.from({ length: 20 }, (_, i) => key(i + 1)), 'auch bei gleichem Halbzug');
+  await assert.rejects(sw(21), /zu oft/);
+  await db.exec(`update public.matches set key_${side} = '${KEY}', keys_${side} = '[]' where id = '${id}'`);
+});
+
+await check('Einträge speichern: nur der Server, nur auf dem Stand, den er geprüft hat', async () => {
+  const [{ id }] = (await db.query<{ id: string }>(`select id from public.matches where room = 'raum'`)).rows;
+  const sql = (known: number, ...recs: object[]) => `select public.add_records('${id}', ${known}, '${JSON.stringify(recs)}') as ok`;
+  const e4 = { ply: 0, kind: 'act', by: 'w', action: { t: 'move', from: 12, to: 28 }, sig: 'x' };
+  await denied('anon', null, sql(0, e4));
+  await denied('authenticated', A, sql(0, e4));
+  const add = async (...a: Parameters<typeof sql>) => (await as('service_role', null, sql(...a)))[0].ok;
+  assert.equal(await add(0, e4, { ply: 1, kind: 'draw', by: 'w', action: null, sig: 'y' }), true);
+  assert.equal(await add(0, { ...e4, ply: 1, by: 'b' }), false, 'inzwischen steht mehr da');
+  assert.equal(await add(2, { ply: 1, kind: 'nodraw', by: 'w', action: null, sig: 'z' }), true);
+  const rows = (await db.query(`select ply, kind, by, action, sig from public.match_records where match_id = '${id}' order by ply, kind`)).rows;
+  assert.deepEqual(rows, [e4, { ply: 1, kind: 'draw', by: 'w', action: null, sig: 'y' }, { ply: 1, kind: 'nodraw', by: 'w', action: null, sig: 'z' }]);
+  await db.exec(`delete from public.match_records where match_id = '${id}'`);
+});
+
+await check('report_setup: ältere Clients rufen es noch auf, es bewirkt nichts', async () => {
+  const [{ id }] = (await db.query<{ id: string }>(`select id from public.matches where room = 'raum'`)).rows;
+  const before = (await db.query(`select * from public.matches where id = '${id}'`)).rows;
+  await as('authenticated', A, `select public.report_setup('${id}', '{}')`);
+  assert.deepEqual((await db.query(`select * from public.matches where id = '${id}'`)).rows, before);
+  await denied('anon', null, `select public.report_setup('${id}', '{}')`);
+});
+
+await check('Karten: erst beide Prüfsummen, dann die Meldungen; ab der ersten Meldung unveränderlich', async () => {
   const C = '00000000-0000-0000-0000-00000000000c';
   const [{ id, white }] = (await db.query<{ id: string; white: string }>(`select id, white from public.matches where room = 'raum'`)).rows;
   await db.exec(`update public.matches set setup_w = null, setup_b = null, commit_w = null, commit_b = null, status = 'active' where id = '${id}'`);
   const [w, b] = white === A ? [A, B] : [B, A];
   const hash = (c: string) => c.repeat(64);
   const commit = (who: string, h: string) => as('authenticated', who, `select public.commit_setup('${id}', '${h}')`);
-  const report = (who: string, lo: object, nonce = 'a'.repeat(32)) => as('authenticated', who, `select public.report_loadout('${id}', '${JSON.stringify(lo)}', '${nonce}')`);
+  const report = (who: string, lo: object, nonce = 'a'.repeat(32), sum = hash(who === w ? '2' : '3')) =>
+    as('authenticated', who, `select public.report_loadout('${id}', '${JSON.stringify(lo)}', '${nonce}', '${sum}')`);
   const lo = { evo: 'n', hero: 'b', champ: 'k' };
   const row = async () => (await db.query<Record<string, any>>(`select * from public.matches where id = '${id}'`)).rows[0];
 
@@ -255,15 +294,19 @@ await check('Karten: erst beide Prüfsummen, dann die Meldungen; beides unverän
   await assert.rejects(report(w, lo), /prüfsummen fehlen/);
   assert.equal((await row()).setup_w, null, 'vor beiden Prüfsummen steht nichts darin');
   await commit(w, hash('2'));
-  assert.equal((await row()).commit_w, hash('1'), 'unveränderlich');
+  assert.equal((await row()).commit_w, hash('2'), 'ein neues Gerät ersetzt sie, solange niemand gemeldet hat');
   await assert.rejects(commit(C, hash('3')), /nicht beteiligt/);
   await assert.rejects(commit(b, 'kurz'), /ungültig/);
   await commit(b, hash('3'));
   await assert.rejects(report(w, { ...lo, evo: 'x' }), /ungültig/);
   await assert.rejects(report(w, lo, 'kurz'), /ungültig/);
   await assert.rejects(report(C, lo), /nicht beteiligt/);
+  await assert.rejects(report(w, lo, undefined, hash('1')), /prüfsumme/, 'das abgelöste Gerät meldet nicht mehr');
   await report(w, lo);
   await report(w, { ...lo, evo: 'p' }, 'b'.repeat(32));
+  await commit(b, hash('3')); // Wiederholung
+  await assert.rejects(commit(b, hash('4')), /schon gemeldet/);
+  assert.equal((await row()).commit_b, hash('3'));
   const after = await row();
   assert.deepEqual(after.setup_w, { ...lo, nonce: 'a'.repeat(32) }, 'unveränderlich');
   assert.ok(after.setup_at_w);

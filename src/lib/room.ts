@@ -7,7 +7,8 @@
 // ergeben über `matchStart` (protocol.ts) Partiebeginn und Partieschlüssel. Nach dem Wiederverbinden beweisen beide mit
 // `resume` ihren Sitz und holen fehlende Züge per `catchup` nach; danach schickt `end` das eigene Ergebnis. Gewertet liefert
 // zusätzlich der Server fehlende Züge und sein Ergebnis (`deliver`). Wer in einer laufenden Partie seinen Sitz nicht beweist,
-// wird abgewiesen (`busy`) und übersprungen.
+// wird abgewiesen (`busy`) und übersprungen; gewertet vor dem ersten Zug nicht, da beginnt der Gegner die Partie vielleicht
+// gerade erst vom Server.
 import type { NetErrorKey } from './i18n.ts';
 import { newGame, play, sanitizeLoadout, other, type Color, type Loadout } from '../core/chess.ts';
 import { checkTakeover, makeReplayGuard, makeTakeover } from './handover.ts';
@@ -22,6 +23,7 @@ import type { App, DraftSession } from './session.svelte.ts';
 import type * as Play from './play.svelte.ts';
 import type { Match } from './match.ts';
 import type * as Ranked from './ranked.svelte.ts';
+import { actionKey } from '../core/ranked.ts';
 import { startsViaServer, type RankedLog } from './rankedLog.ts';
 import type { Reply } from '../core/rankedFlow.ts';
 
@@ -82,6 +84,7 @@ export function currentRecord(v: Pick<RoomView, 'game' | 'clock' | 'room' | 'dra
   const c = v.clock;
   return {
     id: g.id, key: g.key, start: g.start, actions: g.actions, at: g.awayAt ?? Date.now(), end: g.s.result, format: g.format, tc: g.tc,
+    ...(g.unrated ? { unrated: true } : {}),
     ...savedDraw(v, g.actions.length),
     ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running, ...(c.lead ? { lead: c.lead } : {}) } } : {}),
   };
@@ -131,6 +134,7 @@ export function createRoom(o: RoomOpts) {
   let replied = false;
   let seatShown = false; // Gegner weiß, dass wir in der aktuellen Partie sitzen
   let peerN: number | null = null; // Aktionsanzahl des Gegners laut `resume`
+  let proven = false; // Brett neu vom Server geholt, die Sitze sind auf dieser Verbindung schon bewiesen
   let awayMs = 0; // so lange fehlte die Verbindung vor dem letzten `resume`
   let admitTimer: ReturnType<typeof setTimeout> | undefined;
   // Nacheinander abarbeiten: Signaturprüfung ist asynchron, ein Zug darf den nächsten nicht überholen
@@ -176,6 +180,7 @@ export function createRoom(o: RoomOpts) {
     peerChal = '';
     replied = false;
     seatShown = false;
+    proven = false;
     peerN = null;
     clearPeer(v);
   }
@@ -364,6 +369,15 @@ export function createRoom(o: RoomOpts) {
     } else if (!v.ranked.gameId || v.game?.id !== v.ranked.gameId) await startFromServer(reply, log);
     const g = v.game;
     if (closed || !g?.id || g.id !== v.ranked?.gameId || !g.me) return;
+    // Beim Server gilt ein anderer Zug als auf diesem Brett (Gerätewechsel zwischen Senden und Speichern): Brett verwerfen,
+    // der nächste Abruf beginnt die Partie neu aus seinen Daten
+    if (reply.status === 'active' && reply.records.some((r) => r.action && r.ply < g.actions.length && actionKey(r.action) !== actionKey(g.actions[r.ply]))) {
+      proven = v.peerConnected && seatShown;
+      v.game = null;
+      v.ranked = { ...v.ranked, gameId: undefined };
+      writeJson(recKey(code, host), null);
+      return;
+    }
     // Weitere Arten von Einträgen bekommen hier ihren eigenen Zweig
     const acts = reply.records.filter((r) => r.kind === 'act' && r.by !== g.me && r.ply >= g.s.ply);
     if (acts.length) await takeOver(g, log, acts.map((r) => r.action), acts.map((r) => r.sig));
@@ -392,8 +406,8 @@ export function createRoom(o: RoomOpts) {
     // Die Seite am Brett ist Weiß = Gastgeber; beide bilden daraus denselben Beginn und Sitzschlüssel
     const { start, key } = matchStart({
       matchId, hostColor: 'w', mirror: false, c960: false,
-      host: { name: white, loadout: cards.loadout.w, nonce: cards.nonce.w },
-      guest: { name: black, loadout: cards.loadout.b, nonce: cards.nonce.b },
+      host: { name: white, loadout: sanitizeLoadout(cards.loadout.w), nonce: cards.nonce.w },
+      guest: { name: black, loadout: sanitizeLoadout(cards.loadout.b), nonce: cards.nonce.b },
     });
     const acts = reply.records.flatMap((x) => (x.kind === 'act' && x.action ? [{ ply: x.ply, action: x.action, sig: x.sig }] : []))
       .sort((x, y) => x.ply - y.ply);
@@ -406,6 +420,7 @@ export function createRoom(o: RoomOpts) {
     v.ranked = { ...v.ranked, gameId: matchId, resuming: false };
     game.start(start, state, actions, matchId, key, v.onlineFormat, v.onlineTc);
     if (v.clock && reply.clock) v.clock = { ...v.clock, ms: reply.clock, active: state.turn, running: actions.length > 0 && !state.result, lastTick: Date.now() };
+    if (proven) return void (proven = false);
     // Der Gegner kennt unseren Sitz noch nicht: verbunden gilt erst wieder nach dem Sitznachweis
     v.peerConnected = false;
     v.peerGone = !peerChal;
@@ -444,7 +459,7 @@ export function createRoom(o: RoomOpts) {
   // Eigene gespeicherte Partie in diesem Raum fortsetzen (komplett über play() geprüft).
   const rec = readJson(recKey(code, host), null, parseMatchRecord);
   if (rec) {
-    game.start(rec.start, rec.state, rec.actions, rec.id, rec.key, rec.format, rec.tc);
+    game.start(rec.start, rec.state, rec.actions, rec.id, rec.key, rec.format, rec.tc, undefined, rec.unrated);
     if (v.clock && rec.clock) {
       v.clock = { ...v.clock, ...rec.clock, running: rec.state.result ? false : rec.clock.running, flagged: null, stopped: !!rec.state.result };
     }

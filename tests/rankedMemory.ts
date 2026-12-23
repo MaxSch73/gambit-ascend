@@ -20,14 +20,15 @@ export function memoryDb(seed: { matches: MatchRow[]; profiles?: ProfileRow[]; p
         .slice(0, seed.pageSize ?? 200));
     },
     async records(match) { return structuredClone(data.records.filter((r) => r.match === match).map(({ match: _, ...r }) => r)); },
-    async addRecords(match, records) {
+    async addRecords(match, known, records) {
+      if (data.records.filter((r) => r.match === match).length !== known) return false;
       for (const r of records) {
-        if (data.records.some((x) => x.match === match && x.ply === r.ply && x.kind === r.kind && x.by === r.by)) continue;
         data.records.push({ match, ply: r.ply, kind: r.kind, by: r.by, action: r.action ?? r.step ?? null, sig: r.sig, at: new Date(data.now).toISOString(), got_at: null });
       }
+      return true;
     },
     async markReceived(match, by, plies, at) {
-      for (const r of data.records) if (r.match === match && r.kind === 'act' && r.by === by && plies.includes(r.ply)) r.got_at ??= at;
+      for (const r of data.records) if (r.match === match && r.kind === 'act' && r.by === by && plies.includes(r.ply)) r.got_at = at;
     },
     async setReason(match, result, reason) {
       const m = find(match)!;
