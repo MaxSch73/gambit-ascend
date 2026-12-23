@@ -1,4 +1,4 @@
-// Zugprotokoll der gewerteten Partie: signierte Züge und Remis-Zustimmungen beider Seiten, die beim Server eingereicht
+// Zugprotokoll der gewerteten Partie: signierte Züge, Remis-Zustimmungen und -Ablehnungen beider Seiten, die beim Server eingereicht
 // werden (src/core/ranked.ts, Edge Function „ranked“). Jeder eigene Zug wird signiert und mit Signatur an den Gegner
 // geschickt; Züge des Gegners gelten nur mit gültiger Signatur. Beide reichen alles ein, der Server spielt nach und wertet;
 // was diesem Gerät fehlt, kommt mit seiner Antwort zurück.
@@ -149,6 +149,7 @@ export function createRankedLog(o: {
     const keep = (x: RankedRecord) => !stale.some((r) => (r.kind === 'draft') === (x.kind === 'draft') && x.ply >= r.ply);
     st.sent = st.recs.slice(0, st.sent).filter(keep).length;
     st.recs = st.recs.filter(keep);
+    refusal = null; // was noch gilt, steht in st.recs
   }
 
   async function flush(): Promise<void> {
@@ -185,6 +186,8 @@ export function createRankedLog(o: {
       const news = reply.records.filter((r) => (r.kind === 'act' || r.kind === 'draft') && !has(r));
       // Ohne Brett (Beginn oder Wiederherstellen) ist alles neu, das sagt nichts über die Direktverbindung
       if (news.length && have >= 0) st.viaServer = true;
+      // Schon Abgelehntes kennt ein neues Gerät nur von hier
+      st.recs.push(...reply.records.filter((r) => r.kind === 'nodraw' && !has(r)));
       for (const r of news) if (r.kind === 'draft' && (await checkDraft(r))) st.recs.push(r);
       if (news.length || done || (have < 0 && reply.cards)) await o.deliver?.(reply);
       st.done = done;

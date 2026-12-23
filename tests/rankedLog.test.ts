@@ -337,4 +337,27 @@ await test('Remis: die signierte Ablehnung geht an den Server, bei diesem Halbzu
   assert.deepEqual([log.drawClosed(1), log.drawClosed(2)], [true, false], 'auch nach dem Neuladen');
 });
 
+await test('Remis: ein neues Gerät erfährt vom Server, was bei diesem Halbzug schon abgelehnt ist', async () => {
+  for (const by of ['w', 'b'] as const) {
+    const f = fakeServer();
+    const log = createRankedLog({ match: MATCH, color: 'b', priv: B.priv, server: f.server, actions: () => LINE, have: () => -1 });
+    f.deliver = [{ ply: 1, kind: 'nodraw', by, sig: 'vom Server' }];
+    await log.flush();
+    assert.deepEqual([log.drawClosed(1), log.drawClosed(2)], [true, false], by);
+    if (by === 'b') assert.equal(await log.refuseDraw(after(e2e4)), 'vom Server', 'wiederholt die gespeicherte Ablehnung');
+  }
+});
+
+await test('Remis: gilt beim Server ein anderer Zug, zählt die Ablehnung nach dem verworfenen nicht mehr', async () => {
+  const f = fakeServer();
+  const log = createRankedLog({ match: MATCH, color: 'b', priv: B.priv, server: f.server, actions: () => LINE });
+  await log.catchup(newGame(LO, LO), [e2e4], [await signAs(W, 0, 'w', 'act', e2e4)]);
+  await log.refuseDraw(after(e2e4));
+  for (let i = 0; i < 20; i++) await settle();
+  assert.equal(log.drawClosed(1), true);
+  f.deliver = [{ ply: 0, kind: 'act', by: 'w', action: mv('d2d4'), sig: 'x' }];
+  await log.flush();
+  assert.equal(log.drawClosed(1), false);
+});
+
 console.log(`\n${count} Zugprotokoll-Tests bestanden`);

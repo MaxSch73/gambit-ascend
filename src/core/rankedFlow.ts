@@ -151,9 +151,9 @@ function judgeGame(m: MatchRow, lo: Record<Color, Loadout>, rows: RecordRow[], n
     const action = storedAction(r);
     return action ? [{ ply: r.ply, by: r.by, action, at: Date.parse(r.at), gotAt: ms(r.got_at) }] : [];
   });
-  const draws = (kind: 'draw' | 'nodraw') => rows.filter((r) => r.kind === kind).map((r) => ({ ply: r.ply, by: r.by, at: Date.parse(r.at) }));
+  const answers = (kind: 'draw' | 'nodraw') => rows.filter((r) => r.kind === kind).map((r) => ({ ply: r.ply, by: r.by, at: Date.parse(r.at) }));
   return judge({
-    lo, acts, draws: draws('draw'), refused: draws('nodraw'), equivocated: m.equivocated, tc: m.tc,
+    lo, acts, draws: answers('draw'), refused: answers('nodraw'), equivocated: m.equivocated, tc: m.tc,
     startedAt: readyAt(m, rows), now,
     seen: { w: ms(m.seen_w), b: ms(m.seen_b) },
   });

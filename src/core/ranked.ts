@@ -291,7 +291,8 @@ export function judge(x: JudgeInput): Verdict {
     const r = timeoutResult(s, c);
     return { result: res(r.winner), reason: r.reason };
   };
-  /** Hat der Gegner den Zug signiert beantwortet, war er rechtzeitig da: Nur das Einreichen war verspätet (Server nicht erreichbar). */
+  /** Der Gegner hat den Zug signiert beantwortet und damit gelten lassen. Wie lange er wirklich gedauert hat, weiß der Server
+   *  nicht (er war nicht erreichbar) und rechnet im Zweifel für den Zieher nichts an. */
   const answered = (a: (typeof acts)[number]) => acts.some((b) => b.ply === a.ply + 1 && b.by !== a.by);
   for (const a of acts) {
     if (a.ply !== s.ply) break; // Lücke: alles danach zählt (noch) nicht
