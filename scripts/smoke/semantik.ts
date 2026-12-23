@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Page } from 'playwright';
 import { base, at, ok, section, known, watch, square, move, settled, shot } from '../smoke-lib.ts';
+import { THEMES } from '../../src/lib/looks.ts';
 
 // Hilfstechnik in der Partie: Überschrift, Sprunglink, Ansagen ohne Figurensymbole, abschaltbare Taste „F“, und axe ohne Befund.
 // axe-core ist nur eine devDependency und wird erst hier in die Seite gegeben, nie ins ausgelieferte Bundle.
@@ -198,7 +199,7 @@ for (const [theme, width, height] of [['walnut', 390, 844], ['slate', 414, 896],
 }
 
 // „Volle Regel“ steht auch auf den Einrichtungsseiten, dort in der gedämpften Farbe
-for (const theme of ['walnut', 'slate', 'tournament', 'sea']) {
+for (const theme of THEMES) {
   await axeSection('Kontrast: Bot-Einrichtung, ' + theme, theme, 1280, 800, async (page) => {
     await page.goto(base + '#bot');
     await page.locator('summary').first().waitFor();

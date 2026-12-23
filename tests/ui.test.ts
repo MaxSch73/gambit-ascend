@@ -10,6 +10,7 @@ import {
   isEvoMove, abilityPreview, abilityHint, materialSummary, lastActionKind,
   squareLabel, squareAt, drawColor, toggleDrawing, previewDrawings, sameLoadout, moveAnnouncement, speakable, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, puzzleTitle, opponentAbility, otherGist, type Drawing,
 } from '../src/lib/ui.ts';
+import { PIECE_SETS } from '../src/lib/looks.ts';
 
 const NONE: Loadout = { evo: null, hero: null, champ: null };
 const sq = (n: string) => (n.charCodeAt(0) - 97) + (Number(n[1]) - 1) * 8;
@@ -500,8 +501,8 @@ test('previewDrawings zeigt Pfeile live beim Ziehen, aber Kreise erst beim Losla
 });
 
 test('jedes Figuren-Set hat alle 12 Figuren und eine Lizenz', () => {
-  // ponytail: Liste gespiegelt aus PIECE_SETS (prefs.svelte.ts nutzt Runes, in node nicht ladbar)
-  for (const set of ['merida', 'chessnut', 'cburnett', 'fantasy', 'rhosgfx']) {
+  assert.deepEqual(readdirSync(new URL('../src/assets/pieces/', import.meta.url)).sort(), PIECE_SETS.map((p) => p.id).sort(), 'Ordner und PIECE_SETS passen nicht zusammen');
+  for (const { id: set } of PIECE_SETS) {
     const dir = new URL(`../src/assets/pieces/${set}/`, import.meta.url);
     const files = readdirSync(dir);
     for (const c of 'wb') for (const k of 'KQRBNP') assert.ok(files.includes(`${c}${k}.svg`), `${set}/${c}${k}.svg`);

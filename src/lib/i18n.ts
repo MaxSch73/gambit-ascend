@@ -1,5 +1,6 @@
 // Vollständige, reine Lokalisierung (DE / EN) ohne DOM-Abhängigkeiten.
 import type { AchId } from './achievements';
+import type { ThemeId } from './looks.ts';
 import { RUSH_GOAL, type RewardId } from './rewards.ts';
 import type { Color, GameResult, Kind, Loadout, ResultReason } from '../core/chess.ts';
 import { BULWARK_TURNS, CAMEL_LEAP, EMPRESS_LIMIT_TURNS, MONARCH_RANGE, PETRIFY_TURNS, SHIELD_ALLY_TURNS, SHIELD_SELF_TURNS } from '../core/chess.ts';
@@ -8,7 +9,6 @@ import type { GameFormat } from './modes.ts';
 import type { TimeControlId } from './clock.ts';
 
 export type Lang = 'de' | 'en';
-export type ThemeId = 'walnut' | 'slate' | 'tournament' | 'sea';
 export type PresetId = 'balanced' | 'attack' | 'fortress' | 'classical';
 export type NetErrorKey =
   | 'connProblem'

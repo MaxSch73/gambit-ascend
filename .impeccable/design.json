@@ -72,7 +72,7 @@
     "overview": "Ein warmer, dunkler Tisch, auf dem Brett und Karten liegen. Farbe gehört den drei Kartenarten, das Brett ist der hellste Gegenstand. Greifbar und verspielt, mit kurzen weichen Übergängen.",
     "keyCharacteristics": ["Dunkler, warmer Tisch; Farbe gehört den Kartenarten", "Serife für Überschriften, Grotesk für Bedienung, Mono für Zahlen", "Greifbare Knöpfe, gefächerte Karten"],
     "rules": [
-      { "name": "Die Mechanik-Regel", "body": "Gold, Blau und Rot stehen für Evolution, Held und Champion.", "section": "colors" },
+      { "name": "Die Mechanik-Regel", "body": "Gold, Blau und Rot stehen für Evolution, Held und Champion. Gold steht zusätzlich für Hauptaktion, Fokus, Auswahl, aktuelle Seite, Erfolg und Fortschritt, das Logo und Links auf den Rechtsseiten.", "section": "colors" },
       { "name": "Die Hellton-Regel", "body": "Icons und Rahmen der Mechaniken auf Panels nutzen --hero-hi und --champ-hi (mindestens 3:1); kräftige Töne nur als Fläche mit weißer Schrift.", "section": "colors" },
       { "name": "Die Token-Regel", "body": "Farben, Dauern und Radien nur über Tokens aus src/app.css; Deckkraft über rgb(var(--x-rgb) / a).", "section": "colors" },
       { "name": "Die Knopf-Regel", "body": "Nur der Hauptknopf trägt den harten Schatten.", "section": "elevation" }

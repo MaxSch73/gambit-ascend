@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "node --no-warnings scripts/check.ts",
+    "ci-wait": "node --no-warnings scripts/ci-wait.ts",
     "test": "node --no-warnings tests/run.ts",
     "sim": "node --no-warnings --env-file-if-exists=.env scripts/balance-sim.ts",
     "bench": "node --no-warnings scripts/bench-search.ts",
