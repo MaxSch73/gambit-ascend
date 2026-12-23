@@ -3,16 +3,17 @@ import assert from 'node:assert/strict';
 import { play } from '../src/core/chess.ts';
 import { buildPuzzleState, type Puzzle } from '../src/lib/puzzles.ts';
 import { POOL } from '../src/lib/rushPuzzles.ts';
-import { flaw } from './solver.ts';
+import { FULL_DEPTH, flaw } from './solver.ts';
 
-const DEPTH = 4; // eigener Zug, Antwort, eigener Zug, Antwort, danach Schlagfolgen
+// Die volle Tiefe ist langsam: nur in der CI und bei `npm run check`, einzeln mit CI=1.
+const DEPTH = process.env.CI ? FULL_DEPTH : 4;
 const generated = (p: Puzzle) => p.id.startsWith('pos-');
 
 const flaws = POOL.flatMap((p) => {
   const out: string[] = [];
   let s = buildPuzzleState(p.setup);
   p.steps.forEach((step, i) => {
-    const f = flaw(s, step.accept, DEPTH, true);
+    const f = flaw(s, step.accept, DEPTH);
     if (f) out.push(`${p.id} Schritt ${i}: ${f}`);
     s = play(s, step.accept[0])!;
     if (step.reply) s = play(s, step.reply)!;

@@ -34,6 +34,8 @@ Work is closed by merging a PR into `main` whose body contains `Closes #<n>` for
 
 Create a GitHub issue.
 
+When a ticket comes from a finding (audit, review, bug report), every sub-point of the finding becomes its own acceptance criterion. Name each sub-point the ticket leaves out to the user before publishing.
+
 ## When a skill says "fetch the relevant ticket"
 
 Read it as in **Read an issue** above.
