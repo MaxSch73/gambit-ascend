@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 import { leaderboardOwnText, leaderboardRuleText, t } from '../../src/lib/i18n.ts';
 import { SUPABASE, returning, withOnlineBuild } from '../smoke-online.ts';
-import { LEADERBOARD_OPPONENTS } from '../../src/lib/rankedOpen.ts';
+import { LEADERBOARD_OPPONENTS, RANKED_OPEN } from '../../src/lib/rankedOpen.ts';
 import { STEP_MS, base, browser, at, ok, section, known, watch, square, settled, shot } from '../smoke-lib.ts';
 
 const tr = t('de');
@@ -208,8 +208,8 @@ await section('Startseite mit gesicherter Partie, Bot-Kacheln', async () => {
   await ctx.close();
 });
 
-// Die Rangliste gibt es nur mit Supabase: eigener Build
-await section('Rangliste am Handy', () => withOnlineBuild(async (online) => {
+// Die Rangliste gibt es nur mit Supabase (eigener Build) und bei offenem Schalter
+if (RANKED_OPEN) await section('Rangliste am Handy', () => withOnlineBuild(async (online) => {
   const ctx = await browser.newContext({ ...DE, viewport: { width: 360, height: 640 } });
   try {
     ctx.setDefaultTimeout(STEP_MS);
@@ -235,4 +235,4 @@ await section('Rangliste am Handy', () => withOnlineBuild(async (online) => {
     await ctx.close();
   }
 }));
-ok('Rangliste bei 360 px passt in die Breite');
+if (RANKED_OPEN) ok('Rangliste bei 360 px passt in die Breite');
