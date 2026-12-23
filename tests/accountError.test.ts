@@ -20,12 +20,13 @@ assert.equal(k({ status: 429 }), 'accErrRate');
 assert.equal(k({ name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 }), 'accErrOffline');
 assert.equal(k(new TypeError('Failed to fetch')), 'accErrOffline');
 assert.equal(k({ code: 'captcha_failed' }), 'accErrCaptcha');
+assert.equal(k({ code: 'P0001', message: 'partie läuft bereits' }), 'rankedRunning');
 // unbekannt: nie die Rohmeldung
 assert.equal(k({ message: 'Some weird internal thing' }), 'accErrGeneric');
 assert.equal(k('boom'), 'accErrGeneric');
 assert.equal(k(null), 'accErrGeneric');
 // Texte da, in beiden Sprachen, ohne Rohmeldung durchzureichen
-for (const key of ['accErrLogin', 'accErrExists', 'accErrUnconfirmed', 'accErrRate', 'accErrOffline', 'accErrCaptcha', 'accErrGeneric'] as const) {
+for (const key of ['accErrLogin', 'accErrExists', 'accErrUnconfirmed', 'accErrRate', 'accErrOffline', 'accErrCaptcha', 'accErrGeneric', 'rankedRunning'] as const) {
   assert.ok(t('de')[key] && t('en')[key] && t('de')[key] !== t('en')[key], key);
 }
 console.log('ok Konto-Fehlertexte');

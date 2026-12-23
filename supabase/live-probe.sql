@@ -28,7 +28,7 @@ declare
   name_a text := 'P' || substr(md5(a::text), 1, 12);
   c uuid := gen_random_uuid(); laufend uuid := gen_random_uuid(); vierte uuid := gen_random_uuid(); schluessel text := repeat('A', 80);
   offen uuid := gen_random_uuid(); fertig uuid := gen_random_uuid(); abgebrochen uuid := gen_random_uuid();
-  t text; r text; n int;
+  t text; r text; n int; c2 uuid;
 begin
   -- Registrierung und Namensregel
   insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
@@ -61,11 +61,12 @@ begin
     perform pg_temp.soll(r || ' liest Namen', pg_temp.als(r, a, format('select name from public.profiles where id = %L', b)), '^ok 1$');
     foreach t in array array['select is_admin from public.profiles', 'select name_pending from public.profiles', 'select * from public.daily_counts', 'select * from public.queue', 'select public.cleanup_old_data()',
         'select public.finalize_stale()', 'select * from public.turn_state', 'select * from public.turn_credentials', 'select * from public.turn_clients',
-        $q$select public.turn_reserve('x')$q$, $q$select public.turn_store('x', now())$q$, 'select public.turn_report(0)', $q$select public.turn_revoked('x')$q$, 'select public.turn_limit_bytes()', $q$select public.apply_result(gen_random_uuid(), 'w', 1, 1, 1, 0, 1, 1, 1, 0)$q$] loop
+        $q$select public.turn_reserve('x')$q$, $q$select public.turn_store('x', now())$q$, 'select public.turn_report(0)', $q$select public.turn_revoked('x')$q$, 'select public.turn_limit_bytes()', $q$select public.apply_result(gen_random_uuid(), 'w', 1, 1, 1, 0, 1, 1, 1, 0)$q$, $q$select public.add_records(gen_random_uuid(), 0, '[]')$q$] loop
       perform pg_temp.soll(r || ': ' || t, pg_temp.als(r, a, t), 'permission denied');
     end loop;
   end loop;
-  foreach t in array array['select public.delete_account()', 'select public.export_my_data()', 'select public.name_pending()', $q$select public.switch_key(gen_random_uuid(), 'x')$q$] loop
+  foreach t in array array['select public.delete_account()', 'select public.export_my_data()', 'select public.name_pending()', $q$select public.switch_key(gen_random_uuid(), 'x')$q$,
+    $q$select public.commit_setup(gen_random_uuid(), 'x')$q$, $q$select public.report_loadout(gen_random_uuid(), '{}', 'x', 'x')$q$] loop
     perform pg_temp.soll('anon: ' || t, pg_temp.als('anon', null, t), 'permission denied');
   end loop;
   perform pg_temp.soll('Statistik ohne Admin', pg_temp.als('authenticated', a, 'select * from public.admin_stats()'), 'nur für Admins');
@@ -73,6 +74,19 @@ begin
   if not public.ranked_open() then
     perform pg_temp.soll('Suche in der Pause', pg_temp.als('authenticated', a, $q$select public.join_queue('5+0', 'mirror')$q$), 'pausieren');
   end if;
+
+  -- Warteschlange: nur bekannte Bedenkzeiten, je Konto eine laufende Partie. Der Schalter gilt nur in dieser Probe.
+  create or replace function public.ranked_open() returns boolean language sql immutable as 'select true';
+  delete from public.queue;
+  perform pg_temp.soll('Unbekannte Bedenkzeit', pg_temp.als('authenticated', a, $q$select public.join_queue('1+0', 'mirror')$q$), 'ungültig');
+  insert into public.matches (id, white, black, room, tc, format) values (laufend, a, c, 'probe', '5+0', 'mirror');
+  perform pg_temp.soll('Suche bei laufender Partie', pg_temp.als('authenticated', a, $q$select public.join_queue('5+0', 'mirror')$q$), 'partie läuft bereits');
+  insert into public.queue (user_id, tc, format, rating) select id, '5+0', 'mirror', rating from public.profiles where id = c;
+  perform pg_temp.soll('Suche', pg_temp.als('authenticated', b, $q$select public.join_queue('5+0', 'mirror')$q$), '^ok 1$');
+  perform pg_temp.soll('Wartende mit laufender Partie werden übergangen',
+    (select count(*)::text from public.matches where status = 'active' and b in (white, black)), '^0$');
+  delete from public.queue;
+  delete from public.matches where id = laufend;
 
   -- Tageszähler
   perform pg_temp.soll('Unbekanntes Ereignis', pg_temp.als('anon', null, $q$select public.count_event('hack', '')$q$), 'unbekanntes Ereignis');
@@ -122,8 +136,32 @@ begin
   for i in 1..2 loop
     perform pg_temp.soll('Gerätewechsel', pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', laufend, schluessel)), '^ok 1$');
   end loop;
-  perform pg_temp.soll('Gerätewechsel ersetzt den Eintrag, nur eigene Seite',
-    (select jsonb_array_length(keys_w) || ' ' || (keys_w->0->>'from') || ' ' || jsonb_array_length(keys_b) from public.matches where id = laufend), '^1 0 0$');
+  perform pg_temp.soll('Gerätewechsel hängt an, nur eigene Seite',
+    (select jsonb_array_length(keys_w) || ' ' || (keys_w->0->>'from') || ' ' || jsonb_array_length(keys_b) from public.matches where id = laufend), '^2 0 0$');
+  insert into public.match_records (match_id, ply, kind, by, sig) values (laufend, 1999, 'act', 'b', 'x');
+  perform pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', laufend, schluessel));
+  perform pg_temp.soll('Gerätewechsel: nur lückenlose Halbzüge zählen', (select keys_w->-1->>'from' from public.matches where id = laufend), '^0$');
+  insert into public.match_records (match_id, ply, kind, by, sig) values (laufend, 0, 'act', 'w', 'x');
+  perform pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', laufend, schluessel));
+  perform pg_temp.soll('Gerätewechsel: ab dem ersten Halbzug ohne Zug',
+    (select jsonb_array_length(keys_w) || ' ' || (keys_w->-1->>'from') from public.matches where id = laufend), ' 1$');
+  delete from public.match_records where match_id = laufend;
+  update public.matches set keys_w = (select jsonb_agg(jsonb_build_object('from', 0, 'key', schluessel)) from generate_series(1, 20)) where id = laufend;
+  perform pg_temp.soll('Gerätewechsel: Obergrenze', pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', laufend, schluessel)), 'zu oft gewechselt');
+  -- Einträge nur auf dem geprüften Stand
+  t := format($q$select 1 where public.add_records(%L, 0, '[{"ply": 0, "kind": "nodraw", "by": "w", "action": null, "sig": "x"}]')$q$, laufend);
+  perform pg_temp.soll('Eintrag speichern', pg_temp.als('service_role', null, t), '^ok 1$');
+  perform pg_temp.soll('Eintrag auf altem Stand', pg_temp.als('service_role', null, t), '^ok 0$');
+  delete from public.match_records where match_id = laufend;
+  -- Karten: ohne beide Prüfsummen keine Meldung; der Aufruf älterer Clients läuft ins Leere
+  perform pg_temp.soll('Alte Meldung', pg_temp.als('authenticated', a, format($q$select public.report_setup(%L, '{}')$q$, laufend)), '^ok 1$');
+  perform pg_temp.soll('Prüfsumme hinterlegen', pg_temp.als('authenticated', a, format('select public.commit_setup(%L, %L)', laufend, repeat('1', 64))), '^ok 1$');
+  perform pg_temp.soll('Meldung zu früh', pg_temp.als('authenticated', a, format($q$select public.report_loadout(%L, '{}', %L, %L)$q$, laufend, repeat('a', 32), repeat('1', 64))), 'prüfsummen fehlen');
+  perform pg_temp.soll('Prüfsumme ersetzen', pg_temp.als('authenticated', a, format('select public.commit_setup(%L, %L)', laufend, repeat('2', 64))), '^ok 1$');
+  perform pg_temp.als('authenticated', b, format('select public.commit_setup(%L, %L)', laufend, repeat('3', 64)));
+  perform pg_temp.soll('Meldung zur ersetzten Prüfsumme', pg_temp.als('authenticated', a, format($q$select public.report_loadout(%L, '{}', %L, %L)$q$, laufend, repeat('a', 32), repeat('1', 64))), 'andere prüfsumme');
+  perform pg_temp.soll('Meldung', pg_temp.als('authenticated', a, format($q$select public.report_loadout(%L, '{}', %L, %L)$q$, laufend, repeat('a', 32), repeat('2', 64))), '^ok 1$');
+  perform pg_temp.soll('Prüfsumme nach der Meldung', pg_temp.als('authenticated', b, format('select public.commit_setup(%L, %L)', laufend, repeat('4', 64))), 'schon gemeldet');
   perform pg_temp.soll('Gerätewechsel: fremde Partie', pg_temp.als('authenticated', c, format('select public.switch_key(%L, %L)', laufend, schluessel)), 'nicht beteiligt');
   perform pg_temp.soll('Gerätewechsel: beendete Partie', pg_temp.als('authenticated', a, format('select public.switch_key(%L, %L)', fertig, schluessel)), 'keine laufende partie');
 
@@ -133,11 +171,29 @@ begin
   alter table public.profiles enable trigger profiles_name_check;
   perform pg_temp.soll('Wertung bei älterem Namen', pg_temp.als('service_role', null, format($q$select public.apply_result(%L, 'w', 1210, 300, 0.06, 0, 1190, 300, 0.06, 0)$q$, offen)), '^ok 1$');
   perform pg_temp.soll('Wertung verbucht', (select games || ' ' || rating from public.profiles where id = b), '^1 1190$');
-  insert into public.matches (id, white, black, room, tc, format, status, delta_w, delta_b, finished_at) values
-    (gen_random_uuid(), a, b, 'probe', '5+0', 'mirror', 'done', 5, -5, now()), (gen_random_uuid(), b, a, 'probe', '5+0', 'mirror', 'done', 5, -5, now()),
-    (vierte, a, b, 'probe', '5+0', 'mirror', 'active', null, null, null);
+  -- Auch eine verbuchte Partie, die keine Zahl geändert hat, zählt zur Grenze
+  insert into public.matches (id, white, black, room, tc, format, status, rating_w, rating_b, delta_w, delta_b, finished_at) values
+    (gen_random_uuid(), a, b, 'probe', '5+0', 'mirror', 'done', 1200, 1200, 0, 0, now()), (gen_random_uuid(), b, a, 'probe', '5+0', 'mirror', 'done', 1200, 1200, 5, -5, now()),
+    (vierte, a, b, 'probe', '5+0', 'mirror', 'active', null, null, null, null, null);
   perform pg_temp.soll('4. Partie der Paarung', pg_temp.als('service_role', null, format($q$select public.apply_result(%L, 'w', 1300, 200, 0.06, 1, 1100, 200, 0.06, 1)$q$, vierte)), '^ok 1$');
   perform pg_temp.soll('4. Partie zählt nicht', (select p.games || ' ' || p.rating || ' ' || p.rd || ' ' || m.delta_w || ' ' || m.status from public.profiles p, public.matches m where p.id = b and m.id = vierte), '^1 1190 300 0 done$');
+  perform pg_temp.soll('Ohne Wertung verbucht', (select (rating_w is null)::text from public.matches where id = vierte), '^true$');
+  -- Rangliste erst ab 10 verschiedenen Gegnern (bisher zählt nur b); gelöschte zählen zusammen als einer
+  update public.profiles set rating = 9999, rd = 100 where id = a;
+  for i in 1..9 loop
+    c2 := gen_random_uuid();
+    insert into auth.users (id, email) values (c2, c2 || '@example.com');
+    if i = 9 then
+      perform pg_temp.soll('Rangliste mit 9 Gegnern', pg_temp.als('anon', null, format('select 1 from public.leaderboard(100) where id = %L', a)), '^ok 0$');
+    end if;
+    insert into public.matches (white, black, room, tc, format, status, rating_w, rating_b) values (a, c2, 'probe', '5+0', 'mirror', 'done', 1200, 1200);
+  end loop;
+  perform pg_temp.soll('Eigener Stand', public.opponent_count(a)::text, '^10$');
+  perform pg_temp.soll('Eigener Stand lesbar', pg_temp.als('authenticated', a, 'select public.my_opponent_count()'), '^ok 1$');
+  foreach r in array array['anon', 'authenticated'] loop
+    perform pg_temp.soll(r || ': fremder Stand', pg_temp.als(r, c, format('select public.opponent_count(%L)', a)), 'permission denied');
+  end loop;
+  perform pg_temp.soll('anon: eigener Stand', pg_temp.als('anon', null, 'select public.my_opponent_count()'), 'permission denied');
   update public.profiles set rating = 9999, rd = 111 where id = a;
   perform pg_temp.soll('Rangliste ohne Vorläufige', pg_temp.als('anon', null, format('select 1 from public.leaderboard(100) where id = %L', a)), '^ok 0$');
   update public.profiles set rd = 110 where id = a;
@@ -146,6 +202,7 @@ begin
   -- Konto löschen
   perform pg_temp.soll('Konto löschen', pg_temp.als('authenticated', b, 'select public.delete_account()'), '^ok 1$');
   perform pg_temp.soll('Laufende Partie endet mit dem Konto', (select status from public.matches where id = laufend), '^abandoned$');
+  perform pg_temp.soll('Gelöschter Gegner zählt weiter', public.opponent_count(a)::text, '^10$');
   perform pg_temp.soll('Gelöschtes Konto', (select count(*)::text from public.profiles where id = b), '^0$');
   perform pg_temp.soll('Partie bleibt anonym', (select (white = a) || ' ' || (black is null) || ' ' || result from public.matches where id = offen), '^true true w$');
 

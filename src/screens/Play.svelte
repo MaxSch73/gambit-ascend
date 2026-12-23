@@ -5,7 +5,7 @@
   import Game, { type ClockView, type DrawControl, type EmoteControl } from '../Game.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import FeedbackLink from '../lib/FeedbackLink.svelte';
-  import { achCopy, botLevelName, botStrength, champCopy, evoCopy, formatName, formatResultReason, gameHeading, heroCopy, resultTitle, t, timeControlName } from '../lib/i18n';
+  import { achCopy, botLevelName, botStrength, champCopy, evoCopy, formatName, formatResultReason, serverReasonText, gameHeading, heroCopy, resultTitle, t, timeControlName } from '../lib/i18n';
   import { abandonRemaining, clockRemaining } from '../lib/clock';
   import { botById } from '../lib/bots';
   import { newGame, other, replayStates } from '../core/chess';
@@ -17,7 +17,8 @@
   import { readGamesStarted } from '../lib/progress';
   import { loadoutCards } from '../lib/cards';
   import { forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
-  import { watchRatingChange } from '../lib/ranked.svelte';
+  import { rankedOn, watchRatingChange } from '../lib/ranked.svelte';
+  import { serverOnlyReason } from '../lib/protocol';
   import { createHandoverLink } from '../lib/online.svelte';
   import SaveProgress from '../lib/SaveProgress.svelte';
   import RewardNote from '../lib/RewardNote.svelte';
@@ -86,6 +87,11 @@
       if (!app.game || !forfeitPending(matchView(app.game))) return null;
       return Math.ceil(abandonRemaining(app.disconnectedAt, app.clockNow) / 1000);
     });
+    /** Gewertet und eine Uhr auf 0: Das Ergebnis kommt erst vom Server. */
+    const timeCheck = $derived.by(() => {
+      const c = app.clock;
+      return !!app.game && rankedOn(app.game) && !!c?.running && clockRemaining(c, c.active, app.clockNow) === 0;
+    });
     const drawControl = $derived.by<DrawControl | null>(() => {
       const g = app.game;
       if (!g || g.bot || app.screen === 'replay') return null;
@@ -133,6 +139,8 @@
   emotes={emoteControl}
   reactions={app.reactions}
   {forfeitSecs}
+  peerNote={rankedOn(app.game) ? tr.rankedPeerAway : null}
+  serverHint={timeCheck ? tr.rankedTimeCheck : null}
   bots={gameBots}
   analyze={(states) => botClient.analyzeGame(states, 3)}
   onhandover={app.screen === 'game' && app.room && mayHandover(matchView(app.game)) ? () => (app.handoverLink = createHandoverLink()) : undefined}
@@ -164,13 +172,15 @@
 {/if}
 {#if app.screen === 'game' && app.game.s.result && !app.hideResult}
   {@const canRestart = !app.game.start || app.isHost}
+  {@const server = app.ranked && app.ranked.gameId === app.game.id ? app.ranked.outcome : undefined}
   {@const busy = !!app.game.start && (app.peerGone || app.starting)}
   <div class="result" class:after-mate={app.game.s.result.reason === 'mate'} role="dialog" aria-label={tr.resultAria} aria-describedby="result-h"
     {@attach takeFocus('#result-h', app.game.s.result.reason === 'mate' ? 800 : 50)}
     {@attach returnFocus(['.board .sq[tabindex="0"]'])}>
     <button type="button" class="result-x" aria-label={tr.close} title={tr.close} onclick={() => (app.hideResult = true)}>×</button>
-    <h2 id="result-h" tabindex="-1">{resultTitle(app.game.s.result.winner, app.game.me, app.gameNames, prefs.lang)}</h2>
-    <p>{formatResultReason(app.game.s.result, prefs.lang)}</p>
+    <h2 id="result-h" tabindex="-1">{app.game.unrated ? tr.rankedNotRated : resultTitle(app.game.s.result.winner, app.game.me, app.gameNames, prefs.lang)}</h2>
+    <p>{(server && serverReasonText(server.status, server.reason, prefs.lang))
+      ?? (app.game.unrated || serverOnlyReason(app.game.decided) ? tr.rankedDecided : formatResultReason(app.game.s.result, prefs.lang))}</p>
     {#if app.game.bot?.delta !== undefined}
       <p class="elo-line tnum">{tr.botElo} <b>{botRatingText(app.botRating, tr.ratingProvisionalWord)}</b>{#if !isProvisional(app.botRating)} <span class:up={app.game.bot.delta > 0} class:down={app.game.bot.delta < 0}>({signedDelta(app.game.bot.delta)})</span>{/if}</p>
     {/if}

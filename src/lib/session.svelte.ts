@@ -5,7 +5,7 @@
 import type { AccountErrorKey } from './accountError';
 import type { AccMode } from './accountForm';
 import type { Profile, RankedMatch } from './account.svelte';
-import type { RankedRecord, SeatKeys } from '../core/ranked';
+import type { RankedRecord, SeatKeys, ServerReason } from '../core/ranked';
 import { prefs } from './prefs.svelte';
 import { connReadyText, netErrorText, t, type NetErrorKey } from './i18n';
 import { sanitizeLoadout, type Action, type Color, type Loadout, type State } from '../core/chess';
@@ -36,6 +36,10 @@ export type GameSession = {
   tc: TimeControlId;
   /** Bot-Partie: Stärkegruppe und Bot mit Charakter (src/lib/bots.ts; fehlt bei älteren gespeicherten Partien). */
   bot?: { level: BotLevel; id?: BotId; delta?: number };
+  /** Gewertet: Der Server hat entschieden, mit diesem Grund (leer: keiner genannt). */
+  decided?: ServerReason | '';
+  /** Der Server hat die Partie ohne Wertung beendet: `s.result` sperrt nur das Brett, sie zählt nirgends mit. */
+  unrated?: boolean;
   /** Kapitel der Kampagne (Index in CHAPTERS). */
   campaign?: number;
   /** Nach einem Kampagnen-Sieg: Kapitelstand vor der Partie (gesetzt = Sieg schon verbucht). */
@@ -80,7 +84,11 @@ export const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
  *  die Partie fort und wartet auf den Spielstand. */
 export type RankedState = RankedMatch & {
   key?: { pub: string; priv: JsonWebKey }; keys?: Record<Color, SeatKeys>; resuming?: boolean; gameId?: string;
-  recs?: RankedRecord[]; sent?: number; done?: boolean;
+  /** Karten zur hinterlegten Prüfsumme; überstehen Neuladen. */
+  setup?: { lo: Loadout; nonce: string };
+  /** So hat der Server die Partie beendet. */
+  outcome?: { status: 'done' | 'abandoned'; result?: 'w' | 'b' | 'd'; reason?: ServerReason };
+  recs?: RankedRecord[]; sent?: number; done?: boolean; viaServer?: boolean;
 };
 
 /** Gewertete Partie übersteht Neuladen des Tabs (sessionStorage, nur für denselben Raum). */
@@ -193,7 +201,7 @@ export class App {
   netError = $derived(this.netErrorKey ? netErrorText(this.netErrorKey, prefs.lang) : null);
   copyFeedback = $derived(this.copyState === 'copied' ? this.tr.copied : this.copyState === 'selected' ? this.tr.linkSelected : '');
   gameNames = $derived(this.game?.names ?? { w: this.tr.white, b: this.tr.black });
-  rankedLive = $derived(!!this.ranked?.key && !this.ranked.done && !!this.ranked.gameId);
+  rankedLive = $derived(!!this.ranked?.key && !this.ranked.done);
   link = $derived(location.origin + location.pathname + location.search + '#room=' + this.room);
   /** Die Verbindung kommt gar nicht zustande (Kopfzeile und Lobby). */
   noConnection = $derived(this.netErrorKey === 'directFailed' || this.netErrorKey === 'connProblem');

@@ -2,7 +2,9 @@
   import Picker from '../Picker.svelte';
   import Icon from '../lib/Icon.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { formatDesc, formatName, t, timeControlName } from '../lib/i18n';
+  import { formatDesc, formatName, serverReasonText, t, timeControlName } from '../lib/i18n';
+  import { watchRatingChange } from '../lib/ranked.svelte';
+  import { signedDelta } from '../lib/ratingText';
   import { watchLink } from '../lib/watch.svelte';
   import { TIME_CONTROLS } from '../lib/clock';
   import { app } from '../lib/session.svelte';
@@ -15,6 +17,8 @@
   import { readReturning } from '../lib/onboarding.svelte';
 
   const tr = $derived(t(prefs.lang));
+  // Vor Partiebeginn entschieden: auch hier die verbuchte Änderung holen
+  $effect(() => { if (app.ranked?.outcome?.status === 'done') void watchRatingChange(); });
   // Eingeladene Neulinge; in Spiegelpartie und Abwechselnd wählen stehen die Karten erst später fest (Play.svelte)
   const newcomer = !readReturning();
   // Gast ohne Gegner: Nach dieser Frist erklärt die Lobby das Warten und bietet den Bot an
@@ -48,9 +52,9 @@
 <section class="pick">
   <h1 class="sr">{tr.room} {app.room}</h1>
   <p class="lobbystate">
-    <span class="conn {app.conn}"><i></i>{app.connText}</span>
+    {#if !app.ranked?.outcome}<span class="conn {app.conn}"><i></i>{app.connText}</span>{/if}
     <span class="muted">
-      {#if app.conn === 'ready'}
+      {#if app.conn === 'ready' && !app.ranked}
         {app.isHost ? tr.lobbyReadyHost : app.onlineFormat === 'free' ? tr.lobbyReadyGuestFree : tr.lobbyReadyGuest}
       {:else if app.conn === 'waiting' && !app.ranked}
         {app.isHost ? tr.lobbyWaitHint : ''}{app.isHost && app.netKind === 'p2p' && app.netErrorKey !== 'relayTrying' ? ' ' + tr.lobbyWaitP2p : ''}
@@ -67,6 +71,18 @@
     </div>
     <span class="muted">{app.ranked.color === 'w' ? tr.rankedYouWhite : tr.rankedYouBlack}</span>
   </div>
+  {#if app.ranked.outcome}
+    {@const o = app.ranked.outcome}
+    <div role="status">
+      <h2>{o.status === 'abandoned' ? tr.rankedNotRated : o.result === 'd' ? tr.rankedDrawn : o.result === app.ranked.color ? tr.rankedWon : tr.rankedLost}</h2>
+      <p>{serverReasonText(o.status, o.reason, prefs.lang) ?? tr.rankedDecided}</p>
+      {#if app.ratingChange?.match === app.ranked.id}
+        <p class="tnum">{tr.rankedChange} <b>{app.ratingChange.rating}</b> ({signedDelta(app.ratingChange.delta)})</p>
+      {/if}
+    </div>
+  {:else if !app.ranked.gameId}
+    <p class="netwait" role="status">{tr.rankedPreparing}</p>
+  {/if}
   {:else if app.isHost}
   <details class="invite" open={!app.peerConnected}>
     <summary><span class="code">{app.room}</span> · {tr.invite}</summary>
@@ -117,7 +133,7 @@
   <div class="lobby-cfg">
     <div class="cfg-row">
       <span class="cfg-lbl">{tr.formatLabel}</span>
-      {#if app.isHost}
+      {#if app.isHost && !app.ranked}
         <div class="pills" role="radiogroup" aria-label={tr.formatLabel}>
           {#each FORMATS as f}
             <button
@@ -138,7 +154,7 @@
     </div>
     <div class="cfg-row">
       <span class="cfg-lbl">{tr.timeControlLabel}</span>
-      {#if app.isHost}
+      {#if app.isHost && !app.ranked}
         <div class="pills" role="radiogroup" aria-label={tr.timeControlLabel}>
           {#each times as tc (tc.id)}
             <button
@@ -157,7 +173,7 @@
         <span class="cfg-val tnum">{timeControlName(app.onlineTc, prefs.lang)}</span>
       {/if}
     </div>
-    {#if app.isHost && (more || app.hostColorPref !== 'random')}
+    {#if app.isHost && !app.ranked && (more || app.hostColorPref !== 'random')}
       <div class="cfg-row">
         <span class="cfg-lbl">{tr.botColorLabel}</span>
         <div class="pills" role="radiogroup" aria-label={tr.botColorLabel}>
@@ -168,8 +184,8 @@
       </div>
     {/if}
     {#if !app.ranked && (!app.isHost || more || app.c960)}<StartPos readonly={!app.isHost} />{/if}
-    {#if app.isHost}
-      {#if more && !app.ranked}
+    {#if app.isHost && !app.ranked}
+      {#if more}
         <label class="watchl"><span class="muted">{tr.watchLinkLabel}</span>
           <span class="wrow">
             <input class="linkin" readonly value={watchLink(app.room)} onfocus={(e) => e.currentTarget.select()} />
@@ -181,7 +197,12 @@
     {/if}
   </div>
 
-  {#if app.onlineFormat === 'free'}
+  {#if app.ranked}
+    {#if app.onlineFormat === 'free' && app.ranked.setup && !app.ranked.outcome}
+      <h2 class="loadout-h">{tr.yourLoadout}</h2>
+      <CardGists cards={loadoutCards(app.ranked.setup.lo, prefs.lang)} />
+    {/if}
+  {:else if app.onlineFormat === 'free'}
     <h2 class="loadout-h">{tr.yourLoadout}</h2>
     <p class="muted">{tr.sealedHint}</p>
     <Picker bind:loadout={app.loadout} />
@@ -193,7 +214,7 @@
 
   <div class="page-actions lobby-actions">
     <button type="button" class="btn-ghost" onclick={leave}>{tr.leave}</button>
-    {#if app.isHost}
+    {#if app.isHost && !app.ranked}
       <button
         type="button"
         class="btn-primary"

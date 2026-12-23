@@ -1,7 +1,7 @@
 // Zuschauer: Stand senden und fremden Stand vollständig über play() prüfen (src/lib/watch.ts).
 import assert from 'node:assert/strict';
 import { newGame, play, type Action, type Loadout } from '../src/core/chess.ts';
-import { makeWatchPayload, readWatchPayload } from '../src/lib/watch.ts';
+import { liveView, makeWatchPayload, mergeView, readWatchPayload, STALE_MS } from '../src/lib/watch.ts';
 
 let count = 0;
 const test = (name: string, fn: () => void) => { fn(); count++; console.log('ok', name); };
@@ -38,6 +38,36 @@ test('Fremde Stände: ein ungültiger Zug verwirft alles, Zusatzfelder fallen we
   const bad = readWatchPayload({ ...p, lo: { w: { evo: 'k', hero: 'k', champ: 'p' }, b: lo } })!;
   assert.deepEqual(bad.state.loadout.w, { evo: null, hero: null, champ: null }, 'ungültige Karten werden bereinigt');
   assert.equal(readWatchPayload({ ...p, names: { w: '<b>x</b>'.repeat(20), b: 5 } })!.names.b, '');
+});
+
+test('Ohne Lebenszeichen gilt die Ansicht als unterbrochen und die Uhr steht', () => {
+  const clock = { ms: { w: 60_000, b: 50_000 }, active: 'w' as const, running: true };
+  const v = readWatchPayload(makeWatchPayload(game([mv('e2e4'), mv('e7e5')]), clock))!;
+  const at = 1_000_000;
+  assert.deepEqual(liveView(v, at, at + 4000), { stale: false, clock: { ...clock, ms: { w: 56_000, b: 50_000 } } });
+  const lost = liveView(v, at, at + STALE_MS + 60_000);
+  assert.deepEqual(lost, { stale: true, clock: { ms: { w: 60_000 - STALE_MS, b: 50_000 }, active: 'w', running: false } });
+  // Der Gastgeber meldet sich wieder: neuer Stand, die Uhr läuft weiter
+  assert.equal(liveView(v, at + 70_000, at + 71_000).clock!.running, true);
+});
+
+test('Nach der Partie fehlt nichts, wenn der Gastgeber geht', () => {
+  const g = game([mv('f2f3'), mv('e7e5'), mv('g2g4'), mv('d8h4')]);
+  const v = readWatchPayload(makeWatchPayload(g, null))!;
+  assert.ok(v.state.result);
+  assert.deepEqual(liveView(v, 0, STALE_MS * 10), { stale: false, clock: null });
+});
+
+test('Wiederholter Stand ändert nur die Uhr', () => {
+  const g = game([mv('e2e4')]);
+  const read = (ms: number, acts = g) => readWatchPayload(makeWatchPayload(acts, { ms: { w: ms, b: ms }, active: 'b', running: true }))!;
+  const first = read(1000), again = read(900);
+  const kept = mergeView(first, again);
+  assert.equal(kept.state, first.state);
+  assert.equal(kept.actions, first.actions);
+  assert.equal(kept.clock!.ms.w, 900);
+  const next = read(800, game([mv('e2e4'), mv('e7e5')]));
+  assert.equal(mergeView(first, next), next);
 });
 
 console.log(`\n${count} Tests ok`);

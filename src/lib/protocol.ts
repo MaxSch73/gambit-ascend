@@ -170,7 +170,7 @@ export function isToken(x: unknown, len: number): x is string {
  * Version des Nachrichtenformats. Zusammen mit dem Hash der Spiellogik ergibt sie das
  * Kompatibilitätskennzeichen in `hello`: nur gleiche Kennzeichen spielen miteinander.
  */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 export const compatTag = (rulesHash: string): string => `p${PROTOCOL_VERSION}:${rulesHash}`;
 
 /** Sitz in einer Partie: Gastgeber oder Gast. */
@@ -295,6 +295,8 @@ export interface MatchRecord {
   at: number;
   /** Ende ohne Zug (Zeit, Remis-Einigung, Abbruch): steht nicht in `actions`, darum extra. */
   end?: State['result'];
+  /** Vom Server ohne Wertung beendet; `end` ist dann nur die Sperre. */
+  unrated?: boolean;
   format?: GameFormat;
   tc?: TimeControlId;
   /** Eigenes offenes Remis-Angebot: Zugzahl, bei der es gemacht wurde; nach einem Zug verfällt es. */
@@ -310,6 +312,8 @@ export interface SavedClock {
   active: Color;
   lastTick: number;
   running: boolean;
+  /** Abweichung der Restzeit von der eigenen Zählung (`ClockState.lead`). */
+  lead?: Record<Color, number>;
 }
 
 function parseSavedClock(x: unknown): SavedClock | undefined {
@@ -317,7 +321,9 @@ function parseSavedClock(x: unknown): SavedClock | undefined {
   const okMs = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
   if (!okMs(x.ms.w) || !okMs(x.ms.b) || (x.active !== 'w' && x.active !== 'b')) return undefined;
   if (typeof x.lastTick !== 'number' || !Number.isFinite(x.lastTick) || typeof x.running !== 'boolean') return undefined;
-  return { ms: { w: x.ms.w as number, b: x.ms.b as number }, active: x.active, lastTick: x.lastTick, running: x.running };
+  const l = x.lead;
+  const lead = isRecord(l) && Number.isFinite(l.w) && Number.isFinite(l.b) ? { w: l.w as number, b: l.b as number } : undefined;
+  return { ms: { w: x.ms.w as number, b: x.ms.b as number }, active: x.active, lastTick: x.lastTick, running: x.running, ...(lead ? { lead } : {}) };
 }
 
 // Gespeicherte Partien vor Protokoll 4 tragen deutsche Texte statt Codes.
@@ -342,6 +348,15 @@ export function parseResult(x: unknown): GameResult | null {
   const reason = parseResultReason(x.reason);
   return reason ? { winner: x.winner, reason } : null;
 }
+
+/** Verbuchtes Ergebnis des Servers als Spielergebnis; für Gründe ohne eigenen Code siehe `serverOnlyReason`. */
+export function serverResult(result: 'w' | 'b' | 'd', reason?: string): GameResult {
+  const code = reason === 'absent' ? 'disconnect' : parseResultReason(reason) ?? (result === 'd' ? 'agreement' : 'disconnect');
+  return { winner: result === 'd' ? null : result, reason: code };
+}
+/** Grund, den kein Ergebniscode beschreibt: Die Anzeige nennt dann nur, dass der Server entschieden hat. */
+export const serverOnlyReason = (reason: string | undefined): boolean =>
+  reason !== undefined && reason !== 'absent' && parseResultReason(reason) === null;
 
 // Ergebnisse ohne Zug stehen nicht in der Zugliste. Alle anderen entstehen durch eine Aktion und gehen diesen vor.
 const RANK_WITHOUT_MOVE: Partial<Record<ResultReason, number>> = { disconnect: 0, timeout: 1, 'timeout-material': 1, agreement: 2 };
@@ -385,6 +400,7 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
   return {
     id: raw.id, key: raw.key, start, actions: synced.actions, at, state,
     ...(state.result ? { end: state.result } : {}),
+    ...(state.result && raw.unrated === true ? { unrated: true } : {}),
     ...(format ? { format } : {}),
     ...(tc ? { tc } : {}),
     ...(clock ? { clock } : {}),

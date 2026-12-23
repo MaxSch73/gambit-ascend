@@ -67,6 +67,8 @@
     emotes = null,
     reactions = {},
     forfeitSecs = null,
+    peerNote = null,
+    serverHint = null,
     analyze,
     bots = {},
     pulse = false,
@@ -106,6 +108,10 @@
     reactions?: Partial<Record<Color, Reaction>>;
     /** Sekunden bis zum Sieg durch Verbindungsabbruch des Gegners. */
     forfeitSecs?: number | null;
+    /** Statt „Gegner nicht verbunden“, wenn die Partie ohne ihn weitergeht. */
+    peerNote?: string | null;
+    /** Kurzer Hinweis, worauf gerade gewartet wird. */
+    serverHint?: string | null;
     /** Partieanalyse asynchron (Web Worker, src/lib/review.ts). */
     analyze?: (states: State[]) => Promise<GameReview | null>;
     /** Bot-Persönlichkeit je Seite (Porträt und Elo in der Spielerleiste). */
@@ -555,8 +561,9 @@
       {#if replayNote}<p class="ab-hint" role="note">{replayNote}</p>{/if}
       {#if draw?.outgoing && !s.result}<p class="ab-hint">{tr.drawOffered}</p>{/if}
       {#if draw?.accepted && !s.result}<p class="ab-hint" role="status">{tr.drawAccepted}</p>{/if}
+      {#if serverHint && !s.result}<p class="ab-hint" role="status">{serverHint}</p>{/if}
       {#if peerGone && !s.result}
-        <p class="warn">{forfeitSecs !== null ? forfeitCountdownText(forfeitSecs, prefs.lang) : tr.peerDisconnected}</p>
+        <p class="warn">{forfeitSecs !== null ? forfeitCountdownText(forfeitSecs, prefs.lang) : peerNote ?? tr.peerDisconnected}</p>
       {/if}
       {#if notice}<p class="warn" role="alert">{notice}</p>{/if}
     </div>

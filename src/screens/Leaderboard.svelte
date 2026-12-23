@@ -1,15 +1,28 @@
 <script lang="ts">
-  import { account } from '../lib/account.svelte';
+  import { PROVISIONAL_RD } from '../core/glicko';
+  import { account, myOpponentCount } from '../lib/account.svelte';
   import { prefs } from '../lib/prefs.svelte';
-  import { t } from '../lib/i18n';
+  import { leaderboardOwnText, leaderboardRuleText, t } from '../lib/i18n';
   import { openLeaderboard } from '../lib/ranked.svelte';
+  import { LEADERBOARD_OPPONENTS } from '../lib/rankedOpen';
   import { app } from '../lib/session.svelte';
 
   const tr = $derived(t(prefs.lang));
+
+  let opponents = $state<number | null>(null);
+  $effect(() => {
+    opponents = null;
+    if (account.userId) void myOpponentCount().then((n) => (opponents = n), () => {});
+  });
+  const provisional = $derived((account.profile?.rd ?? 0) > PROVISIONAL_RD);
 </script>
 
 <section class="page">
   <h1>{tr.leaderboardTitle}</h1>
+  <p class="muted">{leaderboardRuleText(LEADERBOARD_OPPONENTS, prefs.lang)}</p>
+  {#if account.userId && opponents !== null}
+    <p class="own">{leaderboardOwnText(opponents, LEADERBOARD_OPPONENTS, provisional, prefs.lang)}</p>
+  {/if}
   {#if app.boardError}
     <p class="muted" role="alert">{tr.leaderboardError}</p>
     <div><button type="button" class="btn-ghost" onclick={() => void openLeaderboard()}>{tr.retry}</button></div>
@@ -46,6 +59,7 @@
   .lb th { color: var(--muted); font-weight: 600; font-size: var(--fs-13); }
   .lb tr.me { background: var(--panel-2); }
   .muted { color: var(--muted); }
+  .own { font-weight: 600; }
   @media (max-width: 640px) {
     .lb { font-size: var(--fs-14); }
     .lb th, .lb td { padding: 7px 6px; }

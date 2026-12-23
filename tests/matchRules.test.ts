@@ -10,8 +10,8 @@ const test = (name: string, fn: () => void) => { fn(); count++; console.log('ok 
 test('Abbruchsieg: Frist läuft nur online, ungewertet oder gewertet mit Gegner am Zug', () => {
   const gone = { peerGone: true, disconnectedAt: 1000 };
   assert.equal(forfeitPending(m(gone)), true);
-  assert.equal(forfeitPending(m({ ...gone, ranked: true, myTurn: false })), true, 'gewertet, Gegner am Zug');
-  assert.equal(forfeitPending(m({ ...gone, ranked: true, myTurn: true })), false, 'gewertet, selbst am Zug: weiterziehen');
+  assert.equal(forfeitPending(m({ ...gone, ranked: true, myTurn: false })), false, 'gewertet: über Abwesenheit entscheidet der Server');
+  assert.equal(forfeitPending(m({ ...gone, ranked: true, myTurn: true })), false);
   assert.equal(forfeitPending(m({ ...gone, myTurn: true })), true, 'ungewertet zählt der Zug nicht');
   assert.equal(forfeitPending(m({ ...gone, over: true })), false);
   assert.equal(forfeitPending(m({ ...gone, online: false })), false);

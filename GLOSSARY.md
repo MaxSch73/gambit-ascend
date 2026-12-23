@@ -61,7 +61,7 @@ Partie zwischen zwei angemeldeten Spielern, die die Online-Wertung ändert.
 _Avoid_: Ranked, Ranglistenpartie
 
 **Zugprotokoll**:
-Die signierten Züge und Remis-Zustimmungen einer gewerteten Partie, die beide Seiten beim Server einreichen. Im Code `rankedLog`.
+Die signierten Züge, Remis-Zustimmungen und -Ablehnungen und Schritte beim Abwechselnd-Wählen einer gewerteten Partie, die beide Seiten beim Server einreichen. Im Code `rankedLog`.
 _Avoid_: Records
 
 **Partie-Sitzung**:

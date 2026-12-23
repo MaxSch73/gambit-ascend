@@ -7,7 +7,11 @@ import { draftOptions, draftProgress, type DraftSlot } from '../src/lib/modes.ts
 import { createDraw } from '../src/lib/draw.ts';
 import { onlineDraftStep } from '../src/lib/onlineDraft.ts';
 import { commitLoadout, makeNonce, parseMatchRecord, seatProof, type MatchRecord } from '../src/lib/protocol.ts';
-import { NO_LOG, type RankedLog } from '../src/lib/rankedLog.ts';
+import { createRankedLog, NO_LOG, type RankedLog } from '../src/lib/rankedLog.ts';
+import { newKeyPair, parseSeatKeys, recordText, signText } from '../src/core/ranked.ts';
+import { submit } from '../src/core/rankedFlow.ts';
+import { memoryDb } from './rankedMemory.ts';
+import type { RankedDb } from '../src/core/rankedFlow.ts';
 import { decodeHandover, encodeHandover, makeTakeover } from '../src/lib/handover.ts';
 import { recKey, writeJson } from '../src/lib/storage.ts';
 import { clockRemaining, createClock, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
@@ -56,6 +60,10 @@ mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
 let hashing = 0; // Commitments rechnen echt asynchron, solange bleibt die Uhr stehen
 const digest = crypto.subtle.digest.bind(crypto.subtle);
 crypto.subtle.digest = async (...a) => { hashing++; try { return await digest(...a); } finally { hashing--; } };
+for (const name of ['sign', 'verify', 'importKey'] as const) {
+  const real = (crypto.subtle[name] as (...a: unknown[]) => Promise<unknown>).bind(crypto.subtle);
+  (crypto.subtle as any)[name] = async (...a: unknown[]) => { hashing++; try { return await real(...a); } finally { hashing--; } };
+}
 /** Ein Schritt: offene Promises durchlassen, dann die Uhr um `ms` vorstellen, wenn nichts mehr rechnet. */
 async function step(ms = 1) {
   await new Promise((r) => setImmediate(r));
@@ -96,7 +104,7 @@ const unranked = { log: () => NO_LOG, rankedLog: () => null, rankedOn: () => fal
 function wire(v: ReturnType<typeof makeView>, ranked: RankedPort, opts: Omit<RoomOpts, 'view' | 'game' | 'ranked'>) {
   let room: Room;
   const match = createMatch({
-    view: v, ranked, cancelBot() {}, canSend: () => room.canSend(),
+    view: v, ranked, cancelBot() {}, canSend: () => room.canSend(), latency: () => room.latency(),
     send: { act: (id, p) => room.send.act(id, p), flag: (id, c) => room.send.flag(id, c) },
   });
   const reactions: [Color, string][] = [];
@@ -592,6 +600,210 @@ await test('Gerätewechsel gewertet: rtake mit falscher Signatur bekommt keinen 
   X.leave(); N.room.close(); A.room.close(); B.room.close();
 });
 
+
+// ---------- Gewertet mit Server: Ablauf der Edge Function auf dem Speicher-Adapter, echtes Zugprotokoll ----------
+const signKeys = { w: await newKeyPair(), b: await newKeyPair() };
+/** Solange gesetzt, erreicht niemand den Server. */
+let offline = false;
+
+/** Ein Gerät an der Partie: echter Raum, echtes Zugprotokoll, als Server der Ablauf der Edge Function auf dem
+ *  Speicher-Adapter (Prüfsumme und Meldung wie die RPCs in schema.sql). */
+async function serverSeat(db: RankedDb, data: ReturnType<typeof memoryDb>['data'], code: string, color: Color, ranked: Partial<NonNullable<RoomView['ranked']>> = {}, extra: Partial<RoomView> = {}) {
+  const host = color === 'w';
+  const v = Object.assign(makeView(host ? 'Anna' : 'Ben', host ? L1 : L2), extra);
+  v.ranked = {
+    id: MATCH, color, key: { pub: signKeys[color].pub, priv: signKeys[color].priv }, format: 'free', tc: 'none',
+    opponent: { name: host ? 'Ben' : 'Anna', rating: 1200 }, ...ranked,
+  } as unknown as RoomView['ranked'];
+  const row = () => data.matches[0] as unknown as Record<string, unknown>;
+  let s: ReturnType<typeof wire>;
+  const log: RankedLog = createRankedLog({
+    match: MATCH, color, priv: signKeys[color].priv, pub: signKeys[color].pub, setup: v.ranked!.setup, saved: v.ranked!,
+    server: {
+      submit: async (m, recs, have) => {
+        if (offline) throw new Error('offline');
+        data.now = Date.now();
+        return (await submit(db, color, m, JSON.parse(JSON.stringify(recs)), Date.now(), have))!;
+      },
+      keys: async () => ({ w: parseSeatKeys(row().key_w, row().keys_w), b: parseSeatKeys(row().key_b, row().keys_b) }),
+      register: async () => {},
+      commit: async (_m, commit) => {
+        if (row().setup_w || row().setup_b) throw new Error('karten schon gemeldet');
+        row()['commit_' + color] = commit;
+      },
+      report: async (_m, lo, nonce, commit) => {
+        if (!row().commit_w || !row().commit_b) throw new Error('prüfsummen fehlen');
+        if (commit !== row()['commit_' + color]) throw new Error('andere prüfsumme hinterlegt');
+        row()['setup_' + color] ??= { ...lo, nonce };
+        row()['setup_at_' + color] ??= new Date().toISOString();
+      },
+      acts: async () => [], sleep: async () => {}, now: () => Date.now(),
+    },
+    onChange: (st) => { v.ranked = { ...v.ranked!, ...st }; },
+    actions: () => (v.game && v.game.id === v.ranked!.gameId ? v.game.actions : []),
+    have: () => (v.game && v.game.id === v.ranked!.gameId ? v.game.s.ply : -1),
+    urgent: () => !v.ranked!.gameId || !v.peerConnected,
+    deliver: (reply) => s.room.deliver(MATCH, reply),
+  });
+  const on = () => !v.ranked!.done && !!v.game?.id && v.game.id === v.ranked!.gameId;
+  const port = {
+    log: () => (on() ? log : NO_LOG), rankedLog: () => log, rankedOn: on,
+    makeRTake: async () => null, checkRTake: async () => null,
+  } as unknown as RankedPort;
+  s = wire(v, port, { code, host, compat: 'test', setHash() {}, reopen() {}, admitMs: 400, startMs: 400 });
+  await s.room.ready;
+  const draftStep = (phase: 'ban' | 'pick', slot: DraftSlot, kind: Kind | null) =>
+    onlineDraftStep({ view: v, send: s.room.send, finish: s.room.finishDraft, signed: log.draft }, phase, slot, kind);
+  return Object.assign(s, { log, draftStep });
+}
+
+/** Laufende gewertete Partie ohne Züge: Anna (Weiß, Gastgeberin) und Ben, beide am selben Server. */
+async function serverGame(tc: RoomView['onlineTc'] = 'none') {
+  const { code, A, B } = await started('free', tc);
+  const lo = A.v.game!.s.loadout;
+  writeJson(recKey(code, true), currentRecord(A.v));
+  writeJson(recKey(code, false), currentRecord(B.v));
+  A.room.close(); B.room.close();
+  const { db, data } = memoryDb({
+    matches: [{
+      id: MATCH, white: 'w', black: 'b', status: 'active', tc, format: 'free', created_at: new Date().toISOString(),
+      key_w: signKeys.w.pub, key_b: signKeys.b.pub, keys_w: null, keys_b: null, loadout_w: lo.w, loadout_b: lo.b,
+      seen_w: null, seen_b: null, equivocated: null,
+    }],
+    profiles: ['w', 'b'].map((id) => ({ id, rating: 1200, rd: 100, vol: 0.06, games: 20 })),
+  });
+  const join = async (color: Color) => {
+    const s = await serverSeat(db, data, code, color);
+    s.v.ranked = { ...s.v.ranked!, gameId: s.v.game!.id };
+    return s;
+  };
+  const RA = await join('w');
+  const RB = await join('b');
+  await until(() => RA.v.peerConnected && RB.v.peerConnected, 'gewertete Partie verbunden');
+  return { code, A: RA, B: RB, data };
+}
+type Ranked = Awaited<ReturnType<typeof serverGame>>['A'];
+
+/** Zeit vergehen lassen wie in der App: Takt der Partie und des Zugprotokolls auf beiden Seiten. */
+async function run(sides: Ranked[], ms: number, until_?: () => unknown) {
+  for (const end = Date.now() + ms; Date.now() < end && !until_?.(); ) {
+    for (const s of sides) { s.match.tick(Date.now()); s.log.beat(); }
+    await pause(250);
+  }
+}
+const moves = (p: Ranked) => p.v.game!.actions.length;
+
+await test('Gewertet, P2P fällt in einer Richtung aus: die Züge kommen über den Server, doppelt Angekommenes wirkt einmal', async () => {
+  const { A, B } = await serverGame();
+  const held: any[] = [];
+  let senderChannel = '';
+  tap = (m) => {
+    if (m.type !== 'act' || m.data.ply % 2) return;
+    held.push(m);
+    senderChannel = m.from;
+    return [];
+  };
+  move(A, mv('e2e4'));
+  await run([A, B], 25_000, () => moves(B) === 1);
+  assert.equal(moves(B), 1, 'über den Server nachgeliefert');
+  move(B, mv('e7e5'));
+  await until(() => moves(A) === 2, 'Rückrichtung geht direkt');
+  const start = Date.now();
+  move(A, mv('g1f3'));
+  await run([A, B], 25_000, () => moves(B) === 3);
+  assert.ok(Date.now() - start <= 5000, 'fragt jetzt öfter');
+  assert.ok(senderChannel && held.length === 2);
+  tap = null;
+  for (const ch of channels.values()) for (const p of ch) p.onmessage?.({ data: held[1] }); // der verspätete Zug kommt doch noch
+  await pause(200);
+  assert.equal(moves(B), 3);
+  await A.room.deliver(MATCH, { status: 'active', ply: 4, records: [{ ply: 3, kind: 'act', by: 'b', action: mv('b8c6'), sig: 'gefälscht' }] });
+  await pause(200);
+  assert.equal(moves(A), 3, 'Nachgeliefertes ohne gültige Signatur zählt nicht');
+  assert.deepEqual(A.v.game!.s, B.v.game!.s);
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet: scheitert ein Schritt in der Reihe der Züge, laufen die folgenden trotzdem', async () => {
+  const { A, B } = await serverGame();
+  const bad = { get records(): never { throw new Error('kaputt'); }, status: 'active', ply: 0 };
+  const errors = console.error;
+  console.error = () => {}; // der Raum meldet den Fehler, hier ist er gewollt
+  await assert.rejects(A.room.deliver(MATCH, bad));
+  console.error = errors;
+  move(A, mv('e2e4'));
+  await until(() => moves(B) === 1, 'Zug beim Gast');
+  move(B, mv('e7e5'));
+  await until(() => moves(A) === 2, 'Antwort kommt an');
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet, P2P fällt ganz aus: beide spielen über den Server weiter, kein Abbruch; dann kommt P2P zurück', async () => {
+  const { code, A, B } = await serverGame();
+  const ids: string[] = []; // Kennungen im lokalen Netz: Weiß, Schwarz
+  for (const p of [A, B]) {
+    let id = '';
+    tap = (m) => { id ||= m.from; };
+    p.room.send.emote(p.v.game!.id!, 'gg');
+    await until(() => id, 'Kennung');
+    ids.push(id);
+  }
+  const [idA, idB] = ids;
+  const probe = new MockBC('schach-2027:' + code);
+  const say = (from: string, type: string) => probe.postMessage({ from, type });
+  tap = null;
+  say(idA, '_leave');
+  say(idB, '_leave');
+  await until(() => A.v.peerGone && B.v.peerGone, 'beide ohne Gegner');
+  move(A, mv('e2e4'));
+  await run([A, B], 10_000, () => moves(B) === 1);
+  assert.equal(moves(B), 1);
+  move(B, mv('e7e5'));
+  await run([A, B], 10_000, () => moves(A) === 2);
+  move(A, mv('g1f3'));
+  await run([A, B], 10_000, () => moves(B) === 3);
+  await run([A, B], 3 * 60_000);
+  assert.equal(A.v.game!.s.result, null, 'kein lokales Ende durch Abbruch');
+  assert.equal(B.v.game!.s.result, null);
+  assert.deepEqual(A.v.game!.s, B.v.game!.s);
+  tap = null;
+  say(idB, '_join');
+  await run([A, B], 20_000, () => A.v.peerConnected && B.v.peerConnected);
+  assert.ok(A.v.peerConnected && B.v.peerConnected, 'wieder direkt verbunden');
+  move(B, mv('b8c6'));
+  await until(() => moves(A) === 4, 'direkt angekommen');
+  assert.deepEqual(A.v.game!.s, B.v.game!.s);
+  probe.close();
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet: eine abgelaufene Uhr beendet die Partie erst mit dem Urteil des Servers', async () => {
+  const { A, B, data } = await serverGame('3+0');
+  move(A, mv('e2e4'));
+  await until(() => moves(B) === 1, 'Zug beim Gast');
+  await run([A, B], 3 * 60_000 + 5000);
+  assert.equal(A.v.game!.s.result, null);
+  assert.equal(B.v.game!.s.result, null);
+  assert.equal(clockRemaining(B.v.clock!, 'b', Date.now()), 0);
+  await run([A, B], 30_000, () => A.v.game!.s.result && B.v.game!.s.result);
+  assert.equal(data.matches[0].result, 'w');
+  for (const p of [A, B]) assert.deepEqual(p.v.game!.s.result, { winner: 'w', reason: 'timeout' });
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet: Zug nach der lokalen Null zählt, solange der Server die Partie als laufend führt', async () => {
+  const { A, B, data } = await serverGame('3+0');
+  move(A, mv('e2e4'));
+  await until(() => moves(B) === 1, 'Zug beim Gast');
+  await run([A, B], 3 * 60_000 + 5000);
+  move(B, mv('e7e5'));
+  await until(() => moves(A) === 2, 'Zug kommt an');
+  await run([A, B], 10_000);
+  assert.equal(data.matches[0].status, 'active');
+  assert.equal(A.v.game!.s.result, null);
+  A.room.close(); B.room.close();
+});
+
 await test('Abwechselnd wählen online: Sperre mit fremdem Slot vom Gegner bleibt wirkungslos (Regression)', async () => {
   const { A, B } = await lobby();
   A.v.onlineFormat = 'draft';
@@ -699,6 +911,25 @@ await test('Ergebnis: Sieg durch Abbruch, der Gegner lädt neu und sieht dasselb
   move(B2, mv('d2d4'));
   await until(() => A.v.game!.actions.length === 1, 'Zug in der Revanche');
   A.room.close(); B2.room.close();
+});
+
+await test('Uhr: nach dem Neuladen gilt für die Restzeit des Gegners weiter dieselbe Obergrenze', async () => {
+  // Der Gast legt mit jedem seiner Züge weitere 4 s auf die gemeldete Restzeit (Halbzug 1: 4 s, Halbzug 3: 8 s)
+  const generous = (m: any) => (m.type === 'act' && m.data.ply % 2
+    ? [{ ...m, data: { ...m.data, ms: m.data.ms + P2P_CLOCK_TOLERANCE_MS * (m.data.ply + 1) / 2 } }] : undefined);
+  const r = await started('free', '5+0');
+  tap = generous;
+  const turn = async (p: Side, q: Side, u: string, n: number) => {
+    move(p, mv(u));
+    await until(() => q.v.game!.actions.length === n, 'Zug ' + u);
+  };
+  await turn(r.A, r.B, 'e2e4', 1);
+  await turn(r.B, r.A, 'e7e5', 2);
+  const { A, B } = await reopen(r.code, r.A, r.B, snapshot(r.A), snapshot(r.B));
+  await turn(A, B, 'g1f3', 3);
+  await turn(B, A, 'b8c6', 4);
+  assert.ok(A.v.clock!.ms.b <= 300_000 + P2P_CLOCK_TOLERANCE_MS, String(A.v.clock!.ms.b));
+  A.room.close(); B.room.close();
 });
 
 await test('Ergebnis: beide getrennt und beide haben den Abbruch festgestellt -> bei beiden Remis', async () => {
@@ -1575,6 +1806,162 @@ await test('Nachrichten mit fremder Partie-ID oder falschem Anschluss ändern ni
   send('flag', { match: other, c: 'w' });
   await pause(60);
   assert.equal(B.v.game!.s.result, null);
+  A.room.close(); B.room.close();
+});
+
+// ---------- Gewertet: Beginn über den Server ----------
+/** Frisch gefundene Partie: noch ohne Prüfsummen und Karten. */
+async function found(format: 'free' | 'draft', tc: RoomView['onlineTc'] = 'none') {
+  const code = newCode();
+  const { db, data } = memoryDb({
+    matches: [{
+      id: MATCH, white: 'w', black: 'b', status: 'active', tc, format, created_at: new Date().toISOString(),
+      key_w: signKeys.w.pub, key_b: signKeys.b.pub, keys_w: null, keys_b: null, loadout_w: null, loadout_b: null,
+      seen_w: null, seen_b: null, equivocated: null,
+    }],
+    profiles: ['w', 'b'].map((id) => ({ id, rating: 1200, rd: 100, vol: 0.06, games: 20 })),
+  });
+  const seat = (color: Color, ranked: Partial<NonNullable<RoomView['ranked']>> = {}) => serverSeat(db, data, code, color, {
+    format, tc, setup: { lo: format === 'draft' ? { evo: null, hero: null, champ: null } : color === 'w' ? L1 : L2, nonce: makeNonce() }, ...ranked,
+  }, { onlineFormat: format, onlineTc: tc });
+  return { code, data, seat };
+}
+const playing = (s: Ranked) => !!s.v.game?.id;
+
+await test('Gewertet: die Partie beginnt von selbst über den Server, und die Direktverbindung findet sie', async () => {
+  const f = await found('free', '3+0');
+  const A = await f.seat('w'), B = await f.seat('b');
+  await run([A, B], 30_000, () => playing(A) && playing(B) && A.v.peerConnected && B.v.peerConnected);
+  assert.ok(playing(A) && playing(B), 'beide haben ein Brett');
+  assert.ok(A.v.peerConnected && B.v.peerConnected, 'direkt verbunden');
+  assert.equal(A.v.game!.id, B.v.game!.id);
+  assert.deepEqual(A.v.game!.s, B.v.game!.s);
+  assert.deepEqual(A.v.game!.s.loadout, { w: L1, b: L2 });
+  assert.equal(A.v.clock!.running, false, 'keine Uhr vor dem ersten Zug');
+  move(A, mv('e2e4'));
+  await until(() => moves(B) === 1, 'Zug kommt direkt an');
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet ganz ohne Direktverbindung: Beginn, Züge und Wiederherstellen nur über den Server', async () => {
+  tap = () => [];
+  const f = await found('free', '3+0');
+  const A = await f.seat('w'), B = await f.seat('b');
+  await run([A, B], 30_000, () => playing(A) && playing(B));
+  assert.ok(playing(A) && playing(B));
+  move(A, mv('e2e4'));
+  await run([A, B], 20_000, () => moves(B) === 1);
+  move(B, mv('e7e5'));
+  await run([A, B], 20_000, () => moves(A) === 2);
+  assert.deepEqual(A.v.game!.s, B.v.game!.s);
+  // Ben öffnet die Partie auf einem leeren Gerät: Karten, Züge beider Seiten und Restzeiten kommen vom Server
+  B.room.close();
+  localStorage.removeItem(recKey(f.code, false));
+  const N = await f.seat('b');
+  await run([A, N], 30_000, () => playing(N));
+  assert.deepEqual(N.v.game!.s, A.v.game!.s);
+  assert.equal(N.v.game!.actions.length, 2);
+  assert.ok(N.v.clock!.ms.b < 180_000 && N.v.clock!.running, 'Uhr mit Stand des Servers');
+  A.room.close(); N.room.close();
+});
+
+await test('Gewertet abwechselnd wählen: signierte Schritte, danach beginnt die Partie mit den gewählten Karten', async () => {
+  const f = await found('draft');
+  const A = await f.seat('w'), B = await f.seat('b');
+  await run([A, B], 30_000, () => A.v.draftSession && B.v.draftSession);
+  assert.ok(A.v.draftSession && B.v.draftSession, 'beide wählen');
+  for (let i = 0; i < 30 && !(playing(A) && playing(B)); i++) {
+    const ds = A.v.draftSession ?? B.v.draftSession;
+    if (ds?.mode !== 'online') break;
+    const { actor } = draftProgress(ds.state);
+    if (!actor) break;
+    const p = actor === 'w' ? A : B;
+    const m = draftOptions(ds.state)[0];
+    const before = ds.state.step;
+    p.draftStep(m.phase, m.slot, m.kind);
+    await run([A, B], 20_000, () => [A, B].every((x) => !x.v.draftSession || (x.v.draftSession.mode === 'online' && x.v.draftSession.state.step > before)));
+  }
+  await run([A, B], 30_000, () => playing(A) && playing(B));
+  assert.ok(playing(A) && playing(B), 'Partie begonnen');
+  assert.deepEqual(A.v.game!.s, B.v.game!.s);
+  assert.deepEqual(A.v.game!.s.loadout.w, f.data.matches[0].loadout_w);
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet ohne Wertung beendet: das Brett ist gesperrt, der Grund steht bereit', async () => {
+  const f = await found('free');
+  const A = await f.seat('w'), B = await f.seat('b');
+  await run([A, B], 30_000, () => playing(A) && playing(B));
+  await A.room.deliver(MATCH, { status: 'abandoned', reason: 'no-first-move', ply: 0, records: [] });
+  assert.deepEqual(A.v.ranked!.outcome, { status: 'abandoned', result: undefined, reason: 'no-first-move' });
+  assert.ok(A.v.game!.s.result, 'kein Zug mehr möglich');
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet ohne Wertung beendet: auch nach dem Neuladen kein Remis, sondern nicht gewertet', async () => {
+  const f = await found('free');
+  const A = await f.seat('w'), B = await f.seat('b');
+  await run([A, B], 30_000, () => playing(A) && playing(B));
+  await A.room.deliver(MATCH, { status: 'abandoned', reason: 'no-first-move', ply: 0, records: [] });
+  assert.equal(A.v.game!.unrated, true);
+  A.room.close(); B.room.close();
+  writeJson(recKey(f.code, true), JSON.parse(JSON.stringify({ ...currentRecord(A.v), id: makeNonce() })));
+  const again = await side(f.code, true, 'Anna', L1);
+  assert.ok(again.v.game!.s.result);
+  assert.equal(again.v.game!.unrated, true);
+  again.room.close();
+});
+
+await test('Gewertet: ein neues Gerät hinterlegt vor der Kartenmeldung neu und spielt die Partie', async () => {
+  const f = await found('free');
+  const B = await f.seat('b');
+  await run([B], 5000, () => f.data.matches[0].commit_b);
+  B.room.close();
+  const N = await f.seat('b', { setup: { lo: L3, nonce: makeNonce() } }), A = await f.seat('w');
+  await run([A, N], 30_000, () => playing(A) && playing(N));
+  assert.deepEqual(A.v.game?.s.loadout, { w: L1, b: L3 });
+  A.room.close(); N.room.close();
+});
+
+await test('Gewertet: gilt beim Server ein anderer Zug als am Brett, beginnt es neu aus seinem Stand', async () => {
+  const { data, seat } = await found('free');
+  const A = await seat('w'), B = await seat('b');
+  await run([A, B], 30_000, () => playing(A) && playing(B) && A.v.peerConnected && B.v.peerConnected);
+  offline = true;
+  move(A, mv('e2e4'));
+  await until(() => moves(B) === 1, 'Zug beim Gast');
+  move(B, mv('e7e5'));
+  await run([A, B], 2000);
+  // Anna hat das Gerät gewechselt, bevor der Zug beim Server war, und dort anders gezogen
+  const later = await newKeyPair();
+  data.matches[0].keys_w = [{ from: 0, key: later.pub }];
+  const other = { ply: 0, kind: 'act' as const, by: 'w' as const, action: mv('d2d4') };
+  data.records.push({ match: MATCH, ...other, sig: await signText(later.priv, recordText(MATCH, other, [])), at: new Date().toISOString(), got_at: null });
+  offline = false;
+  await run([B], 20_000, () => B.v.game?.actions[0] && moves(B) === 1);
+  assert.deepEqual(B.v.game!.actions, [mv('d2d4')]);
+  assert.equal(data.matches[0].equivocated, null);
+  move(B, mv('g8f6'));
+  await run([B], 20_000, () => data.records.length === 2);
+  assert.equal(data.records.length, 2, 'die neue Antwort zählt');
+  A.room.close(); B.room.close();
+});
+
+await test('Gewertet: ein abgelehntes Remis ist auch beim Server abgelehnt', async () => {
+  const { A, B, data } = await serverGame();
+  A.draw.offer();
+  await until(() => B.v.drawOffer === 'incoming', 'Angebot beim Gast');
+  B.draw.reply(false);
+  await until(() => A.v.drawOffer === 'none', 'Ablehnung beim Gastgeber');
+  await run([A, B], 15_000);
+  assert.deepEqual(data.records.map((r) => r.by + r.kind).sort(), ['bnodraw', 'wdraw']);
+  A.draw.offer();
+  B.draw.offer();
+  assert.deepEqual([A.v.drawOffer, B.v.drawOffer], ['none', 'none'], 'bei diesem Halbzug nicht noch einmal');
+  move(A, mv('e2e4'));
+  await until(() => moves(B) === 1, 'Zug beim Gast');
+  B.draw.offer();
+  await until(() => A.v.drawOffer === 'incoming', 'neuer Halbzug, neues Angebot');
   A.room.close(); B.room.close();
 });
 

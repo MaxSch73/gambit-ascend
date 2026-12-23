@@ -5,6 +5,7 @@ import { PROVISIONAL_RD } from '../core/glicko.ts';
 import { formatRating } from './ratingText.ts';
 import type { Action, Color, Loadout } from '../core/chess.ts';
 import { parseRecord, parseSeatKeys, type RankedRecord, type SeatKeys } from '../core/ranked.ts';
+import type { Reply } from '../core/rankedFlow.ts';
 import { accountErrorKey, type AccountErrorKey } from './accountError.ts';
 import { needsAccountCheck } from './route.ts';
 import { withMyCards, type CardRow } from './dataExport.ts';
@@ -265,23 +266,39 @@ export async function matchActs(match: string): Promise<{ ply: number; action: A
   return (data ?? []).flatMap((r) => { const p = parseRecord({ ply: r.ply, kind: 'act', by: 'w', sig: '', action: r.action }); return p?.action ? [{ ply: p.ply, action: p.action }] : []; });
 }
 
-export async function reportSetup(match: string, lo: Record<Color, Loadout>): Promise<void> {
-  await (await sb()).rpc('report_setup', { p_match: match, p_lo: lo });
+export async function commitSetup(match: string, commit: string): Promise<void> {
+  const { error } = await (await sb()).rpc('commit_setup', { p_match: match, p_commit: commit });
+  if (error) throw error;
 }
 
-/** Signierte Einträge an die Edge Function „ranked“; liefert den Status der Partie beim Server. */
-export async function submitRanked(match: string, records: RankedRecord[]): Promise<string> {
-  const { data, error } = await (await sb()).functions.invoke('ranked', { body: { match, records } });
+export async function reportLoadout(match: string, lo: Loadout, nonce: string, commit: string): Promise<void> {
+  const { error } = await (await sb()).rpc('report_loadout', { p_match: match, p_lo: lo, p_nonce: nonce, p_commit: commit });
   if (error) throw error;
-  const status = (data as { status?: string } | null)?.status ?? 'active';
-  if (status !== 'active') void refreshProfile();
-  return status;
+}
+
+/** Signierte Einträge an die Edge Function „ranked“; liefert den Stand beim Server samt den Einträgen des Gegners ab `have`. */
+export async function submitRanked(match: string, records: RankedRecord[], have: number): Promise<Reply> {
+  const { data, error } = await (await sb()).functions.invoke('ranked', { body: { match, records, have } });
+  if (error) throw error;
+  const d = (data ?? {}) as Partial<Reply>;
+  const reply: Reply = {
+    ...d, status: d.status ?? 'active', ply: d.ply ?? Number.MAX_SAFE_INTEGER,
+    records: (Array.isArray(d.records) ? d.records : []).flatMap((r) => parseRecord(r) ?? []),
+  };
+  if (reply.status !== 'active') void refreshProfile();
+  return reply;
 }
 
 export async function leaderboard(): Promise<Profile[]> {
   const { data, error } = await (await sb()).rpc('leaderboard', { p_limit: 100 });
   if (error) throw error;
   return (data as Profile[] | null) ?? [];
+}
+
+/** Eigener Stand zur Bedingung der Rangliste: verschiedene Gegner in verbuchten Partien; null, wenn nicht abrufbar. */
+export async function myOpponentCount(): Promise<number | null> {
+  const { data, error } = await (await sb()).rpc('my_opponent_count');
+  return error ? null : (data as number);
 }
 
 // ---------- Statistik (nur Admins, RPC admin_stats) ----------

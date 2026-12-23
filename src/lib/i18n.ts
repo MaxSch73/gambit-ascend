@@ -4,6 +4,7 @@ import type { ThemeId } from './looks.ts';
 import { RUSH_GOAL, type RewardId } from './rewards.ts';
 import type { Color, GameResult, Kind, Loadout, ResultReason } from '../core/chess.ts';
 import { BULWARK_TURNS, CAMEL_LEAP, EMPRESS_LIMIT_TURNS, MONARCH_RANGE, PETRIFY_TURNS, SHIELD_ALLY_TURNS, SHIELD_SELF_TURNS } from '../core/chess.ts';
+import { ABORT_MS, ABSENT_MS, SETUP_MS, type ServerOnlyReason, type ServerReason } from '../core/ranked.ts';
 import type { BotLevel, KeyMoment } from './bot.ts';
 import type { GameFormat } from './modes.ts';
 import type { TimeControlId } from './clock.ts';
@@ -144,6 +145,11 @@ const ACH_COPY: Record<Lang, Record<AchId, { name: string; desc: string }>> = {
 };
 export const campaignUnlockText = (n: number, lang: Lang) => t(lang).campaignUnlock.replace('{n}', String(n));
 export const campaignMoreText = (n: number, lang: Lang) => t(lang).campaignMore.replace('{n}', String(n));
+export const leaderboardRuleText = (min: number, lang: Lang) => t(lang).leaderboardRule.replace('{min}', String(min));
+/** Eigener Stand zur Bedingung der Rangliste: `n` verschiedene Gegner von `min`. */
+export const leaderboardOwnText = (n: number, min: number, provisional: boolean, lang: Lang) =>
+  n < min ? t(lang).leaderboardOwnCount.replace('{n}', String(n)).replace('{min}', String(min))
+    : t(lang)[provisional ? 'leaderboardOwnProvisional' : 'leaderboardOwnOk'];
 export const watchersText = (n: number, lang: Lang) => (n === 1 ? t(lang).watchersOne : `${n} ${t(lang).watchersMany}`);
 export const achCopy = (id: AchId, lang: Lang) => ACH_COPY[lang][id];
 const REWARD_NAMES: Record<Lang, Record<RewardId, string>> = {
@@ -228,6 +234,26 @@ const RESULT_TEXT: Record<Exclude<ResultReason, 'resign'>, Record<Lang, string>>
   disconnect: { de: 'Gegner getrennt', en: 'Opponent disconnected' },
 };
 
+/** Warum der Server eine gewertete Partie so beendet hat, für Gründe ohne eigenen Ergebniscode; `done` mit Ergebnis,
+ *  `abandoned` ohne Wertung. Jeder Satz passt für beide Seiten. */
+const SERVER_REASON: Record<ServerOnlyReason, Partial<Record<'done' | 'abandoned', Record<Lang, string>>>> = {
+  'no-commit': { done: { de: 'Eine Seite ist nicht angetreten. Die Partie zählt gegen sie.', en: 'One side never showed up. The game counts against that side.' } },
+  'no-report': { done: { de: 'Eine Seite hat ihre Karten nicht rechtzeitig gemeldet. Die Partie zählt gegen sie.', en: 'One side didn’t report its cards in time. The game counts against that side.' } },
+  'bad-report': {
+    done: { de: 'Die gemeldeten Karten einer Seite passten nicht zu ihrer hinterlegten Prüfsumme. Die Partie zählt gegen sie.', en: 'One side’s reported cards didn’t match its filed checksum. The game counts against that side.' },
+    abandoned: { de: 'Die gemeldeten Karten beider Seiten passten nicht zu den hinterlegten Prüfsummen.', en: 'Neither side’s reported cards matched the filed checksums.' },
+  },
+  'no-setup': { abandoned: { de: 'Die Karten standen nicht rechtzeitig fest, die Partie hat nicht begonnen.', en: 'The cards weren’t settled in time, so the game never started.' } },
+  'no-first-move': {
+    done: { de: 'Weiß hat den ersten Zug nicht gemacht. Die Partie zählt für Schwarz.', en: 'White didn’t make the first move. The game counts for Black.' },
+    abandoned: { de: 'Es kam kein erster Zug und Schwarz war nicht mehr da.', en: 'There was no first move and Black had left.' },
+  },
+  illegal: { done: { de: 'Eine Seite hat einen unzulässigen Zug gemeldet. Die Partie zählt gegen sie.', en: 'One side submitted an illegal move. The game counts against that side.' } },
+  equivocation: { done: { de: 'Eine Seite hat zwei verschiedene Züge für dieselbe Stelle gemeldet. Die Partie zählt gegen sie.', en: 'One side submitted two different moves for the same turn. The game counts against that side.' } },
+};
+export const serverReasonText = (status: 'done' | 'abandoned', reason: ServerReason | undefined, lang: Lang): string | null =>
+  SERVER_REASON[reason as ServerOnlyReason]?.[status]?.[lang] ?? null;
+
 /** Text zum Ergebniscode aus `chess.ts`; bei Aufgabe nennt er, wer aufgegeben hat. */
 export function formatResultReason(r: GameResult, lang: Lang): string {
   if (r.reason === 'resign') {
@@ -284,6 +310,7 @@ const DE = {
   watchTag: 'Zuschauer',
   watchLeave: 'Zuschauen beenden',
   watchWaiting: 'Warte auf die Partie. Sie erscheint, sobald sie läuft und der Gastgeber die Seite offen hat.',
+  watchLost: 'Übertragung unterbrochen',
   watchLinkLabel: 'Link zum Zuschauen',
   watchCopy: 'Zuschauer-Link kopieren',
   watchersOne: '1 schaut zu',
@@ -507,6 +534,14 @@ const DE = {
   ratingProvisional: 'vorläufig, nach wenigen Partien',
   ratingProvisionalWord: 'vorläufig',
   rankedChange: 'Deine Online-Wertung:',
+  rankedPeerAway: 'Dein Gegner ist nicht direkt verbunden. Die Züge laufen über den Server.',
+  rankedTimeCheck: 'Die Uhr ist abgelaufen. Der Server prüft das Ergebnis.',
+  rankedDecided: 'Vom Server entschieden',
+  rankedPreparing: 'Gegner gefunden. Beide Seiten hinterlegen ihre Karten beim Server, dann beginnt die Partie von selbst.',
+  rankedNotRated: 'Nicht gewertet',
+  rankedWon: 'Du hast gewonnen',
+  rankedLost: 'Du hast verloren',
+  rankedDrawn: 'Remis',
   cardUnused: 'nicht genutzt',
   cardMove: 'Zug',
   modeCampaignTitle: 'Kampagne',
@@ -527,13 +562,18 @@ const DE = {
   rankedNeedLogin: 'Für gewertete Partien brauchst du ein kostenloses Konto.',
   rankedExplain1: 'Du spielst gegen einen angemeldeten Spieler mit ähnlicher Online-Wertung. Je länger die Suche dauert, desto weiter wird der Bereich.',
   rankedExplain2: 'Das Ergebnis ändert deine Online-Wertung und die Rangliste.',
-  rankedExplain3: 'Jeder Zug wird signiert, damit beide Seiten das Ergebnis prüfen können. Macht niemand den ersten Zug, bricht die Partie nach 10 Minuten ohne Wertung ab.',
+  rankedExplain3: `Die Partie beginnt von selbst, sobald beide Seiten ihre Karten beim Server gemeldet haben; wer das nach ${SETUP_MS / 60_000} Minuten noch nicht getan hat, obwohl der Gegner bereit ist, verliert. Jeder Zug wird signiert. Weiß muss den ersten Zug machen: Wer als Weiß ${ABSENT_MS / 1000} Sekunden weg ist oder ${ABORT_MS / 60_000} Minuten wartet, verliert, solange Schwarz noch da ist, sonst wird nicht gewertet.`,
   rankedSearch: 'Gegner suchen',
   rankedSearching: 'Suche läuft …',
+  rankedRunning: 'Du hast noch eine laufende gewertete Partie. Eine neue Suche geht erst, wenn sie beendet ist.',
   leaderboardTitle: 'Rangliste',
   onlineScore: 'Online-Wertung',
   metaDescription: 'Gambit Ascend: Schach mit Evolutionen, Helden und Champions. Lokal oder online gegeneinander.',
-  leaderboardEmpty: 'Noch keine gewerteten Partien.',
+  leaderboardEmpty: 'Noch erfüllt niemand die Bedingung.',
+  leaderboardRule: 'In der Rangliste steht, wer gewertet gegen mindestens {min} verschiedene Gegner gespielt hat und keine vorläufige Wertung mehr hat. Gelöschte Konten zählen zusammen als ein Gegner.',
+  leaderboardOwnCount: 'Dein Stand: {n} von {min} verschiedenen Gegnern.',
+  leaderboardOwnProvisional: 'Du hast genug verschiedene Gegner, deine Wertung ist noch vorläufig.',
+  leaderboardOwnOk: 'Du erfüllst die Bedingung.',
   leaderboardError: 'Die Rangliste konnte nicht geladen werden. Prüfe deine Verbindung.',
   rankedPaused: 'Gewertete Partien und Rangliste werden gerade überarbeitet und kommen zurück.',
   statsTitle: 'Statistik',
@@ -610,8 +650,8 @@ const DE = {
   accForgotNeedMail: 'Trag oben deine E-Mail-Adresse ein, dann schicken wir dir einen Link zum Zurücksetzen.',
   accWelcome: 'Willkommen, {name}!',
   rankedOpponent: 'Dein Gegner',
-  rankedYouWhite: 'Du spielst Weiß. Die Partie startet automatisch, sobald dein Gegner da ist.',
-  rankedYouBlack: 'Du spielst Schwarz. Weiß startet die Partie automatisch.',
+  rankedYouWhite: 'Du spielst Weiß.',
+  rankedYouBlack: 'Du spielst Schwarz.',
   puzzleCompleted: 'Gelöst',
   puzzleAllSolved: 'Alle Rätsel gelöst.',
   puzzleListAria: 'Rätsel',
@@ -896,6 +936,7 @@ const EN: Dict = {
   watchTag: 'Spectator',
   watchLeave: 'Stop watching',
   watchWaiting: 'Waiting for the game. It appears once it has started and the host has the page open.',
+  watchLost: 'Broadcast interrupted',
   watchLinkLabel: 'Link for spectators',
   watchCopy: 'Copy spectator link',
   watchersOne: '1 watching',
@@ -1119,6 +1160,14 @@ const EN: Dict = {
   ratingProvisional: 'provisional, after few games',
   ratingProvisionalWord: 'provisional',
   rankedChange: 'Your online score:',
+  rankedPeerAway: 'Your opponent isn’t directly connected. Moves go through the server.',
+  rankedTimeCheck: 'The clock has run out. The server is checking the result.',
+  rankedDecided: 'Decided by the server',
+  rankedPreparing: 'Opponent found. Both sides are filing their cards with the server, then the game starts by itself.',
+  rankedNotRated: 'Not rated',
+  rankedWon: 'You won',
+  rankedLost: 'You lost',
+  rankedDrawn: 'Draw',
   cardUnused: 'unused',
   cardMove: 'move',
   modeCampaignTitle: 'Campaign',
@@ -1139,13 +1188,18 @@ const EN: Dict = {
   rankedNeedLogin: 'Rated games need a free account.',
   rankedExplain1: 'You play a signed-in player with a similar online score. The longer the search takes, the wider the range gets.',
   rankedExplain2: 'The result changes your online score and the leaderboard.',
-  rankedExplain3: 'Every move is signed so both sides can verify the result. If nobody makes a first move, the game is cancelled after 10 minutes without affecting anyone’s score.',
+  rankedExplain3: `The game starts by itself once both sides have reported their cards to the server; a side that still hasn’t after ${SETUP_MS / 60_000} minutes while its opponent is ready loses. Every move is signed. White has to make the first move: if White is away for ${ABSENT_MS / 1000} seconds or waits ${ABORT_MS / 60_000} minutes, White loses as long as Black is still there; otherwise the game isn’t rated.`,
   rankedSearch: 'Find opponent',
   rankedSearching: 'Searching…',
+  rankedRunning: 'You still have a rated game in progress. You can search again once it is over.',
   leaderboardTitle: 'Leaderboard',
   onlineScore: 'Online score',
   metaDescription: 'Gambit Ascend: chess with evolutions, heroes and champions. Play locally or online.',
-  leaderboardEmpty: 'No rated games yet.',
+  leaderboardEmpty: 'Nobody meets this yet.',
+  leaderboardRule: 'The leaderboard lists players who have played rated games against at least {min} different opponents and whose online score is no longer provisional. Deleted accounts count together as one opponent.',
+  leaderboardOwnCount: 'Your count: {n} of {min} different opponents.',
+  leaderboardOwnProvisional: 'You have enough different opponents, your online score is still provisional.',
+  leaderboardOwnOk: 'You meet this.',
   leaderboardError: 'The leaderboard could not be loaded. Check your connection.',
   rankedPaused: 'Rated games and the leaderboard are being reworked and will be back.',
   statsTitle: 'Statistics',
@@ -1222,8 +1276,8 @@ const EN: Dict = {
   accForgotNeedMail: 'Enter your email address above and we will send you a reset link.',
   accWelcome: 'Welcome, {name}!',
   rankedOpponent: 'Your opponent',
-  rankedYouWhite: 'You play White; the game starts automatically once they join.',
-  rankedYouBlack: 'You play Black; White starts the game automatically.',
+  rankedYouWhite: 'You play White.',
+  rankedYouBlack: 'You play Black.',
   puzzleCompleted: 'Solved',
   puzzleAllSolved: 'All puzzles solved.',
   puzzleListAria: 'Puzzles',
