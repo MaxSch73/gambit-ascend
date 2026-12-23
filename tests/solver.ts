@@ -64,6 +64,8 @@ export function rival(s: State, solution: readonly Action[], threshold: number, 
 
 export const MARGIN = 200;
 const PAWN = 100;
+/** Halbzüge, mit denen `flaw` ein Matt in 3 Zügen sieht: für den Generator und die Rätselprüfung in der CI. */
+export const FULL_DEPTH = 5;
 
 /**
  * Prüft die Lösung(en) einer Stellung; null heißt in Ordnung. Kein abgelehnter Zug darf einen Bauern besser sein

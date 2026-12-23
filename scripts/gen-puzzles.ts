@@ -6,13 +6,14 @@
 //
 // Danach mit `--merge a.jsonl b.jsonl …` zu src/lib/rushPuzzles.data.ts zusammenführen. Die Datei selbst darf Eingabe sein,
 // dann bleiben ihre Rätsel erhalten, soweit sie `sound` noch bestehen und `PER_COLOR` reicht.
+// Das Tagesrätsel hängt an der Position: Ersatz an die Stelle des alten Rätsels setzen, sonst verschieben sich die folgenden.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { newGame, play, legalActions, type Action, type Kind, type Loadout, type State } from '../src/core/chess.ts';
 import { evaluate, pickBotMove } from '../src/lib/bot.ts';
 import { isEvoMove } from '../src/lib/ui.ts';
 import { buildPuzzleState, type PuzzleSetup } from '../src/lib/puzzles.ts';
-import { MATED, actionValue, flaw } from '../tests/solver.ts';
+import { FULL_DEPTH, MATED, actionValue, flaw } from '../tests/solver.ts';
 
 const arg = (k: string, d: number) => Number(process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?? d);
 
@@ -20,8 +21,7 @@ const GAP = 200; // bester Zug mindestens 2 Bauern besser als der zweitbeste
 const MIN_WIN = 150; // und danach klar vorn
 const PER_COLOR = 55; // Obergrenze im Pool je Farbe, hält Bundle und Testlauf klein
 const DEPTH = 3;
-const CHECK_DEPTH = 5; // Gegenprobe, wie in der CI (tests/rushPuzzles.test.ts)
-const CHECK_GAP = 100; // Abstand zum zweitbesten Zug bei dieser Tiefe
+const CHECK_GAP = 100; // Abstand zum zweitbesten Zug bei der Gegenprobe
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -48,11 +48,11 @@ function value(s: State, a: Action, depth = DEPTH): number {
 /** Hält die Lösung der tieferen Suche stand, und ist jeder andere Zug klar schlechter? */
 function sound({ setup, accept }: { setup: PuzzleSetup; accept: Action[] }): boolean {
   const s = buildPuzzleState(setup); // geprüft wird die Stellung, die später gespielt wird (ohne Vorgeschichte)
-  if (flaw(s, accept, CHECK_DEPTH)) return false;
-  if (accept.some((a) => actionValue(s, a, CHECK_DEPTH) >= MATED)) return true; // schnellstes Matt, das prüft schon `flaw`
+  if (flaw(s, accept, FULL_DEPTH)) return false;
+  if (accept.some((a) => actionValue(s, a, FULL_DEPTH) >= MATED)) return true; // schnellstes Matt, das prüft schon `flaw`
   const own = new Set(accept.map((a) => JSON.stringify(a)));
-  const best = Math.min(...accept.map((a) => value(s, a, CHECK_DEPTH)));
-  return legalActions(s).every((a) => a.t === 'resign' || own.has(JSON.stringify(a)) || best - value(s, a, CHECK_DEPTH) >= CHECK_GAP);
+  const best = Math.min(...accept.map((a) => value(s, a, FULL_DEPTH)));
+  return legalActions(s).every((a) => a.t === 'resign' || own.has(JSON.stringify(a)) || best - value(s, a, FULL_DEPTH) >= CHECK_GAP);
 }
 
 /** Karte, um die es im Rätsel geht, oder null, wenn der Zug keine Karte nutzt. */
@@ -136,8 +136,8 @@ function merge(files: string[]) {
       const p = JSON.parse(line.trim().replace(/,$/, ''));
       const key = JSON.stringify([p.setup.pieces, p.setup.turn]);
       if (seen.has(key)) continue;
-      seen.add(key);
       if (!sound(p)) continue;
+      seen.add(key);
       out.push({ id: id(key), ...p });
     }
   }

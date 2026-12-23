@@ -20,7 +20,7 @@ for (const step of STEPS) {
   }
   console.log('läuft   ' + step);
   const started = Date.now();
-  const r = spawnSync(step, { shell: true, encoding: 'utf8', maxBuffer: 2 ** 28 });
+  const r = spawnSync(step, { shell: true, encoding: 'utf8', maxBuffer: 2 ** 28, env: { ...process.env, CI: '1' } });
   const seconds = Math.round((Date.now() - started) / 1000);
   const out = (r.stdout ?? '') + (r.stderr ?? '');
   if (r.status !== 0) {

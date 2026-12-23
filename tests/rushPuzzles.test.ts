@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { play } from '../src/core/chess.ts';
 import { buildPuzzleState, type Puzzle } from '../src/lib/puzzles.ts';
 import { POOL } from '../src/lib/rushPuzzles.ts';
-import { flaw } from './solver.ts';
+import { FULL_DEPTH, flaw } from './solver.ts';
 
-// Halbzüge der Suche, danach Schlagfolgen. 5 sieht ein Matt in 3 Zügen, dauert aber rund eine Minute: immer in der CI, lokal mit CI=1.
-const DEPTH = process.env.CI ? 5 : 4;
+// Die volle Tiefe ist langsam: nur in der CI und bei `npm run check`, einzeln mit CI=1.
+const DEPTH = process.env.CI ? FULL_DEPTH : 4;
 const generated = (p: Puzzle) => p.id.startsWith('pos-');
 
 const flaws = POOL.flatMap((p) => {
