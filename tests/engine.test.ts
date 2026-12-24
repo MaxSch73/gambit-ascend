@@ -912,6 +912,25 @@ test('Remis: Ungenügendes Material (K vs K, K+L vs K, K+S vs K ohne Wilden Spru
   assert.deepEqual(k.result, { winner: null, reason: 'material' });
 });
 
+test('Remis: König und Läufer gegen König und Läufer auf gleicher Feldfarbe, außer mit Farbwechsler', () => {
+  const ending = (black: string, w: 'b' | null = null, b: 'b' | null = null, charge = 0) => createPosition({
+    pieces: [
+      { sq: sq('a1'), c: 'w', k: 'k' },
+      { sq: sq('c1'), c: 'w', k: 'b', charge },
+      { sq: sq('h8'), c: 'b', k: 'k' },
+      { sq: sq(black), c: 'b', k: 'b', charge },
+    ],
+    loadout: { w: { evo: w, hero: null, champ: null }, b: { evo: b, hero: null, champ: null } },
+  });
+  const dead = { winner: null, reason: 'material' };
+  assert.deepEqual(run(ending('f8'), 'c1d2').result, dead, 'beide Läufer auf dunklen Feldern');
+  assert.equal(run(ending('c8'), 'c1d2').result, null, 'ungleichfarbige Läufer');
+  for (const charge of [0, EVOS.b!.need]) {
+    assert.equal(run(ending('f8', 'b', null, charge), 'c1d2').result, null, 'Farbwechsler bei Weiß');
+    assert.equal(run(ending('f8', null, 'b', charge), 'c1d2').result, null, 'Farbwechsler bei Schwarz');
+  }
+});
+
 test('Remis: Dreifache Stellungswiederholung (Klassisch, Kampfladung-Evo, Champion ab Ply 16, en passant)', () => {
   // Klassisch
   let s = run(newGame(NONE, NONE), 'g1f3', 'g8f6', 'f3g1', 'f6g8', 'g1f3', 'g8f6', 'f3g1', 'f6g8');

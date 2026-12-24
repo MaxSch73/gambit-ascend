@@ -367,4 +367,8 @@
     main.tabs:not(.play) { padding-bottom: calc(60px + env(safe-area-inset-bottom) + 24px); }
     main.tabs.play { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   }
+  /* Rätsel im niedrigen Querformat: ohne Tab-Leiste (TabBar.svelte) auch kein Platz dafür */
+  @media (min-width: 640px) and (max-width: 720px) and (orientation: landscape) and (max-height: 519px) {
+    main.tabs:has(:global(.pz-page)) { padding-bottom: 24px; }
+  }
 </style>
