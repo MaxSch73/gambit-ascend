@@ -363,16 +363,26 @@ export function positionKey(s: State, epLegal: boolean): string {
 /** Kann diese Figur, allein mit ihrem König, gegen einen König nie mattsetzen? Der Wilde Sprung macht den Springer mattfähig. */
 export const cannotMate = (s: State, p: Piece) => p.k === 'b' || (p.k === 'n' && s.loadout[p.c].evo !== 'n');
 
-/** Totes Material: König gegen König mit höchstens einer weiteren Figur, die nicht mattsetzen kann. */
+/**
+ * Totes Material: König gegen König mit höchstens einer weiteren Figur, die nicht mattsetzen kann, oder König und Läufer
+ * gegen König und Läufer auf gleicher Feldfarbe, solange kein Läufer die Farbe wechseln kann (Farbwechsler, geladen oder nicht).
+ */
 export function insufficientMaterial(s: State): boolean {
-  let lone: Piece | null = null;
+  let first = -1, second = -1;
   for (let i = 0; i < 64; i++) {
     const p = s.board[i];
     if (!p || p.k === 'k') continue;
-    if (lone) return false;
-    lone = p;
+    if (first < 0) first = i;
+    else if (second < 0) second = i;
+    else return false;
   }
-  return !lone || cannotMate(s, lone);
+  if (first < 0) return true;
+  const a = s.board[first]!;
+  if (second < 0) return cannotMate(s, a);
+  const b = s.board[second]!;
+  const boundBishop = (p: Piece) => p.k === 'b' && s.loadout[p.c].evo !== 'b';
+  const shade = (i: number) => (fileOf(i) + rankOf(i)) & 1;
+  return a.c !== b.c && boundBishop(a) && boundBishop(b) && shade(first) === shade(second);
 }
 
 /** Hat diese Figur ihre Evolution freigeschaltet? */
