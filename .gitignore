@@ -13,3 +13,10 @@ design/research/shots/
 *.report.html
 # Einmalige Ansichten für Screenshots (scripts/smoke.ts)
 scripts/smoke/tmp-*
+# Rohdaten der Balance-Simulation (die Berichte daneben sind eingecheckt)
+docs/balance/**/*.json
+# Lokale Werkzeuge
+.github/agents/
+.github/hooks/
+.github/skills/
+.mcp.json
