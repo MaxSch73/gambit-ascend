@@ -1193,7 +1193,7 @@ export function findKeyMoments(
       (capBefore <= -100 && capAfter >= 100);
     // Eine Marke heißt, der Zug hat Gewinnchance gekostet: der Sprung geht immer gegen den Ziehenden.
     const kind: KeyMoment['kind'] =
-      moves.marks[i - 1] === 'blunder' || effectiveSwing >= 320 ? 'blunder' : signFlipped ? 'turning' : 'mistake';
+      moves.marks[i - 1] === 'blunder' ? 'blunder' : signFlipped ? 'turning' : 'mistake';
 
     // `winChance` läuft von -1 bis 1, daher Faktor 500.
     const wpSwing = Math.abs(winChance(scoreAfter) - winChance(scoreBefore));
