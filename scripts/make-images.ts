@@ -34,7 +34,7 @@ await shop.evaluate(async () => {
   el.style.cssText = 'position:fixed;z-index:10;left:60px;top:0;bottom:0;width:470px;display:grid;align-content:center;color:var(--art-plum)';
   el.innerHTML = `<b style="font:400 88px/1 'Dela Gothic One';letter-spacing:-.02em">Gambit<br>Ascend</b>
     <span style="margin-top:26px;font:600 31px/1.3 var(--ui)">Chess, but a card can get you out of checkmate.</span>
-    <span style="margin-top:30px;display:flex;gap:10px;font:700 20px/1 var(--ui);color:var(--on-mech)">
+    <span style="margin-top:30px;display:flex;gap:10px;font:700 20px/1 var(--ui);color:var(--on-ink)">
       ${[['evo', 'Evolution'], ['hero', 'Hero'], ['champ', 'Champion']].map(([k, n]) => `<i style="font-style:normal;padding:11px 15px;border:3px solid var(--art-cream);border-radius:10px;background:var(--card-${k});box-shadow:0 0 0 2px var(--art-ink),3px 4px 0 2px var(--art-ink)">${n}</i>`).join('')}
     </span>`;
   document.body.append(el);
