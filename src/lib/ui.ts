@@ -216,6 +216,13 @@ export function abilityPreview(s: State, sq: number, kind: 'hero' | 'champ', leg
   return acts.flatMap((a) => (a.t === 'champ' ? [a.to] : []));
 }
 
+/** Warum der Seher kein Ziel hat: Ein Gegner auf einer Diagonale, der kein Ziel ist, steht hinter einer anderen Figur. */
+function seerMiss(s: State, sq: number): DictKey {
+  const foes = s.board.filter((q, i) => q && q.c !== s.turn && Math.abs(fileOf(i) - fileOf(sq)) === Math.abs(rankOf(i) - rankOf(sq)));
+  if (foes.some((q) => q!.k !== 'k')) return 'hintSeerBlocked';
+  return foes.length ? 'hintSeerKing' : 'hintSeerNoTarget';
+}
+
 /** Kurzer Hinweis, wenn eine gewählte eigene Figur gerade keine Fähigkeit einsetzen kann. */
 export function abilityHint(s: State, sq: number, legal: Action[], lang: Lang = 'de'): string | null {
   if (s.result) return null;
@@ -233,7 +240,7 @@ export function abilityHint(s: State, sq: number, legal: Action[], lang: Lang = 
   if (lo.hero === p.k) {
     if (s.heroUsed[p.c]) return tr.hintHeroUsed;
     if (checked) return tr.hintInCheck;
-    if (p.k === 'b') return heroTargets(s, sq).length ? tr.hintNoTarget : tr.hintSeerNoTarget;
+    if (p.k === 'b') return heroTargets(s, sq).length ? tr.hintNoTarget : tr[seerMiss(s, sq)];
     if (p.k === 'n') return heroTargets(s, sq).length ? tr.hintNoTarget : tr.hintScoutNoTarget;
     return tr.hintNoTarget;
   }
