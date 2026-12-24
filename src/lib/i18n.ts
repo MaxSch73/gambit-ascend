@@ -499,7 +499,7 @@ const DE = {
   keyMoments: 'Wichtige Momente',
   analyzing: 'Partie wird ausgewertet …',
   momentBlunder: 'Grober Fehler',
-  momentMistake: 'Ungenauigkeit',
+  momentMistake: 'Fehler',
   momentTurning: 'Wendepunkt',
 
   // Taktik-Puzzles

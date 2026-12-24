@@ -431,4 +431,11 @@ test('Regeltext nennt totes Material und was die 50-Züge-Zählung neu beginnt',
   assert.match(DICT.en.rulesIntro, /restarts after a pawn move, a capture or a Hero.*Champion ability without a capture/);
 });
 
+test('Schlüsselmoment und Marke nennen dieselbe Fehlerstufe gleich', () => {
+  for (const lang of ['de', 'en'] as const) {
+    assert.equal(keyMomentLabel('mistake', lang), DICT[lang].anaMistake);
+    assert.equal(keyMomentLabel('blunder', lang), DICT[lang].anaBlunder);
+  }
+});
+
 console.log(count + ' i18n-Tests bestanden');
