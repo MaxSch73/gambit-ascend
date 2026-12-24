@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { legalActions, sameAction, sqName } from '../../src/core/chess.ts';
 import { TUTORIAL_PUZZLES, buildPuzzleState } from '../../src/lib/puzzles.ts';
-import { base, at, ok, section, known, watch, settled, move } from '../smoke-lib.ts';
+import { base, at, ok, section, known, watch, settled, move, shot } from '../smoke-lib.ts';
 
 // Rätsel, Kurse und Rush am Handy: Rückmeldung, Start, Uhr und Brett stehen ohne Scrollen im Bild (hoch und quer)
 await section('Rätsel am Handy', async () => {
@@ -72,5 +72,27 @@ await section('Rätsel am Handy', async () => {
     assert.deepEqual(bad, [], `844×390 #puzzles/${route}`);
   }
   ok('Querformat 844×390: Brett mindestens 260 px, nichts überlappt');
+
+  at('Kleines Querformat');
+  for (const [width, height] of [[667, 375], [640, 360]]) {
+    await page.setViewportSize({ width, height });
+    for (const route of ['tutorial', 'basics', 'daily', '', 'rush']) {
+      const where = `bei ${width}×${height} #puzzles/${route}`;
+      await page.goto(base + '#puzzles' + (route && '/' + route));
+      await page.reload();
+      await inView('.board', `Brett ${where}`);
+      if (route === 'rush') {
+        await inView('.mode-box .next-btn', `Rush-Start ${where}`);
+        await page.getByRole('button', { name: 'Start' }).click();
+        await page.locator('.board.can').waitFor();
+        for (const sel of ['.board', '.rush-time', '.rush-lives']) await inView(sel, `${sel} im laufenden Rush ${where}`);
+      }
+      await inView('.pz-page .back-btn', `Zurück ${where}`);
+      const board = (await page.locator('.pz-page .board').boundingBox())!.width;
+      assert.ok(board >= 260, `Brett ${board} px ${where}`);
+      await shot(page, `raetsel-${width}x${height}-${route || 'alle'}`);
+    }
+  }
+  ok('Querformat 667×375 und 640×360: ganzes Brett und Zurück ohne Scrollen, auch im laufenden Rush');
   await ctx.close();
 });

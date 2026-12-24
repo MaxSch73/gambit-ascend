@@ -18,7 +18,7 @@
   const moreCur = $derived(scr === 'settings' || scr === 'leaderboard' || scr === 'stats');
 </script>
 
-<nav class="tabs" aria-label={tr.navMainMobile}>
+<nav class="tabs" class:puzzle={scr === 'puzzles'} aria-label={tr.navMainMobile}>
   {#each tabs as tab}
     <a href={tab.href} aria-current={tab.cur ? 'page' : undefined}><span class="ico"><Icon name={tab.icon} /></span>{tab.label}</a>
   {/each}
@@ -62,5 +62,7 @@
     .m:hover, .m:focus-visible { background: var(--panel-2); }
     .m:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
   }
+  /* Rätsel im niedrigen Querformat: die Leiste weicht, nicht das Brett (Zurück steht im Seitenkopf) */
+  @media (min-width: 640px) and (orientation: landscape) and (max-height: 519px) { .tabs.puzzle { display: none; } }
   @media (pointer: coarse) { .m { min-height: 44px; align-content: center; } }
 </style>
