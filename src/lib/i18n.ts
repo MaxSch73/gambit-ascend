@@ -557,7 +557,6 @@ const DE = {
   botElo: 'Deine Bot-Wertung:',
   ratingProvisional: 'vorläufig, nach wenigen Partien',
   ratingProvisionalWord: 'vorläufig',
-  accountAria: 'Konto: {name}, Wertung {value}',
   rankedChange: 'Deine Online-Wertung:',
   rankedPeerAway: 'Dein Gegner ist nicht direkt verbunden. Die Züge laufen über den Server.',
   rankedTimeCheck: 'Die Uhr ist abgelaufen. Der Server prüft das Ergebnis.',
@@ -1208,7 +1207,6 @@ const EN: Dict = {
   botElo: 'Your bot score:',
   ratingProvisional: 'provisional, after few games',
   ratingProvisionalWord: 'provisional',
-  accountAria: 'Account: {name}, score {value}',
   rankedChange: 'Your online score:',
   rankedPeerAway: 'Your opponent isn’t directly connected. Moves go through the server.',
   rankedTimeCheck: 'The clock has run out. The server is checking the result.',
@@ -1645,6 +1643,10 @@ export function keyMomentLabel(kind: KeyMoment['kind'], lang: Lang): string {
     case 'turning': return d.momentTurning;
   }
 }
+
+/** Beschriftung des Konto-Knopfs für Screenreader. */
+export const accountAriaText = (name: string, rating: number, lang: Lang) =>
+  lang === 'de' ? `Konto: ${name}, Wertung ${rating}` : `Account: ${name}, score ${rating}`;
 
 export const connReadyText = (name: string, lang: Lang) =>
   lang === 'de' ? `${name} ist verbunden` : `${name} connected`;

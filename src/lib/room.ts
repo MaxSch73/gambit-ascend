@@ -83,9 +83,9 @@ export function currentRecord(v: Pick<RoomView, 'game' | 'clock' | 'room' | 'dra
   if (!g?.id || !g.key || !g.start || !v.room) return null;
   const c = v.clock;
   return {
-    id: g.id, key: g.key, start: g.start, actions: g.actions, at: g.awayAt ?? Date.now(), seen: Date.now(), end: g.s.result, format: g.format, tc: g.tc,
+    id: g.id, key: g.key, start: g.start, actions: g.actions, at: g.awayAt ?? Date.now(), seenAt: Date.now(), end: g.s.result, format: g.format, tc: g.tc,
     ...(g.unrated ? { unrated: true } : {}),
-    ...(g.returned !== undefined && !g.s.result ? { returned: g.returned } : {}),
+    ...(g.returnedAt !== undefined && !g.s.result ? { returnedAt: g.returnedAt } : {}),
     ...savedDraw(v, g.actions.length),
     ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running, ...(c.lead ? { lead: c.lead } : {}) } } : {}),
   };
@@ -137,7 +137,9 @@ export function createRoom(o: RoomOpts) {
   let peerN: number | null = null; // Aktionsanzahl des Gegners laut `resume`
   let proven = false; // Brett neu vom Server geholt, die Sitze sind auf dieser Verbindung schon bewiesen
   let awayMs = 0; // so lange fehlte die Verbindung vor dem letzten `resume`
-  let cameBack = false; // beim letzten `resume` waren wir selbst gerade lange weg gewesen
+  // Beim letzten `resume` waren wir selbst gerade lange weg gewesen: gilt nur für die nächste Ergebnis-Meldung in dieser
+  // Partie und nur bis zum ersten neuen Zug (`ply`: so weit reicht das Nachholen)
+  let cameBack: { id: string; ply: number } | null = null;
   let admitTimer: ReturnType<typeof setTimeout> | undefined;
   // Nacheinander abarbeiten: Signaturprüfung ist asynchron, ein Zug darf den nächsten nicht überholen
   let actQueue = Promise.resolve();
@@ -471,8 +473,8 @@ export function createRoom(o: RoomOpts) {
     v.peerGone = true;
     if (!rec.state.result) v.disconnectedAt = Date.now();
     // Selbst lange weg war, wessen Tab so lange nicht lief (ältere Stände kennen das nicht)
-    const gone = !rec.state.result && (rec.returned !== undefined || (rec.seen !== undefined && Date.now() - rec.seen >= ABANDON_TIMEOUT_MS));
-    v.game = { ...v.game!, awayAt: rec.at || Date.now(), ...(gone ? { returned: Date.now() } : {}) };
+    const gone = !rec.state.result && (rec.returnedAt !== undefined || (rec.seenAt !== undefined && Date.now() - rec.seenAt >= ABANDON_TIMEOUT_MS));
+    v.game = { ...v.game!, awayAt: rec.at || Date.now(), ...(gone ? { returnedAt: Date.now() } : {}) };
   }
 
   const ready = connect(code).then((connNet) => {
@@ -620,8 +622,8 @@ export function createRoom(o: RoomOpts) {
       v.disconnectedAt = null;
       v.netErrorKey = null;
       peerN = Number.isInteger(d.n) && d.n >= 0 ? d.n : g.actions.length;
-      const { awayAt, returned, ...rest } = g;
-      cameBack = returned !== undefined;
+      const { awayAt, returnedAt, ...rest } = g;
+      cameBack = returnedAt !== undefined ? { id: g.id, ply: Math.max(g.actions.length, peerN) } : null;
       awayMs = awayAt === undefined ? 0 : Date.now() - awayAt;
       // Übergabe-Link: Wie lange er unterwegs war, weiß nur der Gegner sicher (die Geräteuhren können verschieden gehen).
       // Seine Restzeit zählt bei gleichem Stand, begrenzt auf den Abstand zwischen Link-Zeitstempel und eigener Uhr.
@@ -643,8 +645,11 @@ export function createRoom(o: RoomOpts) {
       const g = v.game;
       if (closed || !v.peerConnected || !g?.id || d?.match !== g.id) return;
       const result = parseResult(d.end);
+      if (!result) return;
+      const back = cameBack?.id === g.id && g.actions.length <= cameBack.ply;
+      cameBack = null;
       // Aus seinem Sieg wurde hier Remis: Er muss es erfahren
-      if (result && game.peerEnd(result, awayMs, cameBack)) sendEnd(connNet);
+      if (game.peerEnd(result, awayMs, back)) sendEnd(connNet);
     }
 
     // Gewertete Partie, Gerätewechsel: Wer mit dem beim Server gültigen Schlüssel unseres Gegners (oder unseres Sitzes) signiert,

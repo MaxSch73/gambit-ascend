@@ -17,10 +17,12 @@ export interface MatchView {
   peerGone: boolean;
   /** Seit wann (ms) der Gegner fehlt, sonst null */
   disconnectedAt: number | null;
-  /** Rückkehr aus eigener langer Abwesenheit (`App['game'].returned`). */
-  returned?: number;
+  /** Rückkehr aus eigener langer Abwesenheit (`App['game'].returnedAt`). */
+  returnedAt?: number;
   /** Raum darf gerade senden */
   canSend: boolean;
+  /** Diesem Gerät fehlt die eigene Verbindung */
+  offline: boolean;
   /** Partie wurde schon auf ein anderes Gerät übergeben */
   handedOver: boolean;
   /** Ein Remis-Angebot ist offen (eigenes oder fremdes) */
@@ -32,15 +34,16 @@ export interface MatchView {
 /** Läuft die Frist gegen uns selbst? Wer lange weg war und danach niemanden mehr antrifft, verliert durch Abbruch. Nur
  *  eine Trennung kurz nach der Rückkehr zählt: Hielt die Verbindung, geht der Gegner erst später selbst. */
 export function forfeitAgainstMe(m: MatchView): boolean {
-  return m.returned !== undefined && m.disconnectedAt !== null && m.disconnectedAt <= m.returned + ABANDON_TIMEOUT_MS;
+  return m.returnedAt !== undefined && m.disconnectedAt !== null && m.disconnectedAt <= m.returnedAt + ABANDON_TIMEOUT_MS;
 }
 
 /**
  * Läuft die Frist, nach der die Partie durch den Abgang des Gegners gewonnen ist (gegen uns selbst: `forfeitAgainstMe`)?
- * Gewertet: nie; über Abwesenheit entscheidet allein der Server.
+ * Gewertet: nie; über Abwesenheit entscheidet allein der Server. Ohne eigene Verbindung: nie; dann lässt sich nicht
+ * feststellen, wer weg ist.
  */
 export function forfeitPending(m: MatchView): boolean {
-  return m.online && !m.over && m.peerGone && m.disconnectedAt !== null && !m.ranked;
+  return m.online && !m.over && m.peerGone && m.disconnectedAt !== null && !m.ranked && !m.offline;
 }
 
 /** Übergabe-Link nur ohne Konto (nicht gewertet), einmal, und solange die Partie läuft. */

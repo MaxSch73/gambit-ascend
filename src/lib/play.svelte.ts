@@ -53,7 +53,7 @@ export const match = createMatch({
     writeAch: (next) => { writeJson(ACH_KEY, next); },
     progressInput: (now) => progressInput(app.campaignDone, now),
     onBotEnd: (botId, botColor, won) => {
-      if (showFirstGameEnd({ gamesStarted: readGamesStarted(), bot: true, campaign: app.game?.campaign })) rememberFirst(firstResult(botId, won));
+      if (showFirstGameEnd({ gamesStarted: readGamesStarted(), bot: true, campaign: app.game?.campaign })) rememberFirst(firstResult(botId, won === false)); // `won`: Sieg des Bots (null = Remis)
       botSays(botId, botColor, { kind: 'end', won });
     },
   },
@@ -179,7 +179,7 @@ function startFreeBotGame(humanColor: Color) {
 
 /** Einführung: „Erste Partie“ gegen den festen Bot, Weiß, ohne Uhr, mit den festen Karten (onboarding.ts); der Bot nie mit denselben, damit die Hinweise erscheinen. */
 export function startFirstGame() {
-  rememberFirst(firstResult(FIRST_GAME.bot, null)); // auch eine nie beendete erste Partie führt zu diesem Bot
+  rememberFirst(firstResult(FIRST_GAME.bot, false)); // auch eine nie beendete erste Partie führt zu diesem Bot
   startBotGame(FIRST_GAME.loadout, sanitizeLoadout(rollLoadoutUnlike(makeNonce(), FIRST_GAME.loadout)), 'w', FIRST_GAME.bot, 'free', 'none', null);
 }
 
