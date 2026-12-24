@@ -24,6 +24,7 @@
   import BotSetup from './screens/BotSetup.svelte';
   // Alles außer Start, Kopfzeile und Einrichtung lädt erst bei Bedarf (kleineres Hauptpaket).
   // Nach dem ersten Bild holt der Browser die Teile im Leerlauf vor, damit der Wechsel sofort geht.
+  const loadAscent = () => import('./screens/Ascent.svelte');
   const loadWatch = () => import('./screens/Watch.svelte');
   const loadLearn = () => import('./screens/Learn.svelte');
   const loadPick = () => import('./screens/Pick.svelte');
@@ -290,6 +291,8 @@
   {/if}
   {#if app.screen === 'home'}
     <Home />
+  {:else if app.screen === 'ascent'}
+    {#await loadAscent()}<Pending />{:then { default: Ascent }}<Ascent />{:catch}{@render failed()}{/await}
   {:else if app.screen === 'localSetup'}
     <LocalSetup />
   {:else if app.screen === 'botSetup'}
@@ -347,6 +350,8 @@
 <style>
   main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 40px; }
   main.play { max-width: none; padding: 0; }
+  /* Der Aufstieg füllt die Fläche unter der Kopfzeile */
+  main:has(:global(.ascent)) { max-width: none; padding: 0; }
   main:focus { outline: none; }
   .skip {
     position: absolute; left: 8px; top: 8px; z-index: 40; padding: 12px 18px; border-radius: var(--r-pill);
@@ -358,6 +363,7 @@
   @media (max-width: 720px) {
     main { padding: 16px 14px 32px; }
     /* Platz für die Tab-Leiste (60 px) samt Safe-Area */
+    main:has(:global(.ascent)) { padding: 0; }
     main.tabs:not(.play) { padding-bottom: calc(60px + env(safe-area-inset-bottom) + 24px); }
     main.tabs.play { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   }

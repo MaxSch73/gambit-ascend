@@ -66,6 +66,6 @@ Der eigene Code steht unter der GNU Affero General Public License, Version 3 ode
   - „chessnut“ von [Alexis Luengas](https://github.com/LexLuengas/chessnut-pieces), Apache 2.0, SVGs aus [lichess](https://github.com/lichess-org/lila/tree/master/public/piece/chessnut).
   - „fantasy“ von [Maurizio Monge](https://github.com/maurimo/chess-art), MIT, SVGs aus [lichess](https://github.com/lichess-org/lila/tree/master/public/piece/fantasy).
   - „rhosgfx“ von [RhosGFX](https://rhosgfx.itch.io/vector-chess-pieces), CC0 1.0, SVGs aus [lichess](https://github.com/lichess-org/lila/tree/master/public/piece/rhosgfx).
-- Schriften (lokal aus `src/assets/fonts/`, alle SIL Open Font License): [Young Serif](https://github.com/noirblancrouge/YoungSerif), [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) und [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono).
+- Schriften (lokal aus `src/assets/fonts/`, alle SIL Open Font License): [Young Serif](https://github.com/noirblancrouge/YoungSerif), [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) und [Dela Gothic One](https://github.com/syakuzen/DelaGothic).
 - Eröffnungsnamen aus [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), CC0.
 - Alle Urheber und Lizenztexte, auch die der Bibliotheken: `lizenzen.txt` im Build (`scripts/licenses.ts`), verlinkt im Impressum.

@@ -12,6 +12,7 @@
   import { hostStart, leave, copy, share } from '../lib/online.svelte';
   import { resolveHostColor } from '../lib/matchRules';
   import StartPos from './StartPos.svelte';
+  import Stairs from '../lib/Stairs.svelte';
   import CardGists from '../lib/CardGists.svelte';
   import { loadoutCards } from '../lib/cards';
   import { readReturning } from '../lib/onboarding.svelte';
@@ -129,6 +130,8 @@
       <button type="button" class="btn-ghost btn-sm" onclick={() => (app.showRules = true)}>{tr.rules}</button>
     </div>
   {/if}
+
+  {#if app.conn === 'waiting' && !app.ranked && !app.netErrorKey}<Stairs />{/if}
 
   <div class="lobby-cfg">
     <div class="cfg-row">

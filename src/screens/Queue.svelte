@@ -1,5 +1,6 @@
 <script lang="ts">
   import Picker from '../Picker.svelte';
+  import Stairs from '../lib/Stairs.svelte';
   import { account } from '../lib/account.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { formatDesc, formatName, t, timeControlName } from '../lib/i18n';
@@ -58,6 +59,7 @@
         <Picker bind:loadout={app.loadout} color="w" />
       </div>
     {/if}
+    {#if app.queueSince !== null}<Stairs />{/if}
     <!-- Fehler und Status stehen in der klebenden Leiste, sonst liegen sie am Handy unter ihr -->
     <div class="page-actions">
       {#if app.queueErr}<p class="neterr" role="alert">{tr[app.queueErr]}</p>{/if}
