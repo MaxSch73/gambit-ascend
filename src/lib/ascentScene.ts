@@ -8,7 +8,7 @@ interface Theme { sky: string; ray: string; left: string; right: string; light: 
 export const THEMES: readonly Theme[] = [
   { sky: ART.sky, ray: '#b9e5df', left: ART.wall, right: ART.wine, light: '#ffe6d3', dark: '#ff9b7d', rim: '#ffc93c', rimSide: '#c77c00', window: ART.plum, lit: '#5d0a20', hero: { c: '#d11f45', d: '#820c2b', l: '#ff7f93' } },
   { sky: '#ffd257', ray: '#ffdd7c', left: '#2f62e0', right: '#173a9c', light: '#e4ebff', dark: '#8fb0ff', rim: '#7fe3c4', rimSide: '#2f8f78', window: '#0b1f5c', lit: '#0a2064', hero: { c: '#1f55dd', d: '#0d2f91', l: '#83a7ff' } },
-  { sky: '#cdbcf7', ray: '#d9ccff', left: '#f08a12', right: '#a84a00', light: '#fff1d2', dark: '#ffc566', rim: ART.cream, rimSide: '#d9b9a4', window: '#5c2300', lit: '#6e3000', hero: { c: '#c65a00', d: '#8a3d00', l: '#ffab4a' } },
+  { sky: '#cdbcf7', ray: '#d9ccff', left: '#f08a12', right: '#a84a00', light: '#fff1d2', dark: '#ffc566', rim: ART.cream, rimSide: '#d9b9a4', window: '#5c2300', lit: '#6e3000', hero: { c: '#b55200', d: '#7d3800', l: '#ffab4a' } },
 ];
 const WHITE: Tone = { c: '#fff9ec', d: '#cfae9f', l: '#ffffff' }, BLACK: Tone = { c: '#4a2438', d: '#24101b', l: '#87607a' };
 const FLOOR = 2.05, SLAB = .42, LEFT: Pt = [HALF, HALF * TILT_SIN], RIGHT: Pt = [HALF, -HALF * TILT_SIN];

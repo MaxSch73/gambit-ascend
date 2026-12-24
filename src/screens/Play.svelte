@@ -249,8 +249,8 @@
   .neterr.small { font-size: var(--fs-13); padding: 7px 10px; }
   .result {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
-    background: var(--panel); border: 1px solid var(--muted); border-radius: var(--r-m); padding: 16px 22px;
-    box-shadow: 0 16px 40px rgb(var(--black-rgb) / .55); text-align: center; z-index: 5;
+    background: var(--panel); border: 2px solid var(--ink); border-radius: var(--r-m); padding: 16px 22px;
+    box-shadow: var(--drop), 0 16px 40px rgb(var(--black-rgb) / .35); text-align: center; z-index: 5;
     width: max-content; max-width: calc(100vw - 32px);
     max-height: calc(100dvh - var(--bar) - 32px); overflow: auto; box-sizing: border-box; /* bleibt unter der Kopfzeile, sonst scrollt er */
     animation: result-in var(--dur-m) var(--ease) backwards;
@@ -278,7 +278,7 @@
   .card-stats th, .card-stats td { padding: 3px 8px; border-bottom: 1px solid var(--line); }
   .card-stats thead th { color: var(--muted); font-weight: 600; }
   .card-stats tbody th { color: var(--muted); font-weight: 500; }
-  .result-main { display: grid; gap: 2px; width: 100%; margin-top: 14px; padding: 10px 16px; }
+  .result-main { display: grid; gap: 2px; width: calc(100% - 6px); margin-top: 14px; padding: 10px 16px; }
   .result-main b { font-size: var(--fs-18); }
   .result-main small { font-size: var(--fs-13); font-weight: 500; opacity: .75; }
   .result-x {
@@ -292,7 +292,7 @@
   .result-second { width: 100%; margin-top: 8px; }
   .first-alt { font-size: var(--fs-14); }
   .ach-new { margin: 10px 0 0; font-size: var(--fs-14); color: var(--ink-2); }
-  .ach-new span { font: 700 var(--fs-12) var(--ui); color: var(--evo-hi); margin-right: 4px; }
+  .ach-new span { font: 700 var(--fs-12) var(--ui); color: var(--evo-ink); margin-right: 4px; }
   .ach-new a { color: var(--muted); margin-left: 6px; }
   @media (pointer: coarse) {
     .result-x { width: 44px; height: 44px; }

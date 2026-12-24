@@ -283,7 +283,7 @@
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); color: var(--ink); white-space: nowrap; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
   .conn.ready i { background: var(--ok); }
-  .conn.waiting i, .conn.connecting i { background: var(--evo); }
+  .conn.waiting i, .conn.connecting i { background: var(--card-evo); }
   .conn.lost i { background: var(--danger); }
   .wayout { display: grid; gap: 10px; justify-items: start; margin: 10px 0; }
   .wayout p { margin: 0; font-size: var(--fs-15); line-height: 1.45; }

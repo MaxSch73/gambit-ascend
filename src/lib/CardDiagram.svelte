@@ -253,12 +253,12 @@
   .dot-champ-soft { fill: var(--champ); fill-opacity: 0.55; }
 
   .halo-dark { fill: none; stroke: var(--ink-dark); stroke-opacity: 0.72; stroke-linecap: round; stroke-linejoin: round; }
-  .halo-light { fill: none; stroke: var(--ink); stroke-opacity: 0.78; stroke-linecap: round; stroke-linejoin: round; }
+  .halo-light { fill: none; stroke: var(--side-w); stroke-opacity: 0.78; stroke-linecap: round; stroke-linejoin: round; }
   .stroke-evo { fill: none; stroke: var(--evo-hi); stroke-linecap: round; stroke-linejoin: round; }
   .stroke-hero { fill: none; stroke: var(--hero); stroke-linecap: round; stroke-linejoin: round; }
   .stroke-frost { fill: none; stroke: var(--hero-hi); stroke-linecap: round; stroke-linejoin: round; }
   .stroke-champ { fill: none; stroke: var(--champ); stroke-linecap: round; stroke-linejoin: round; }
 
-  .fill-hero { fill: var(--hero); stroke: var(--ink); stroke-width: 1.3; stroke-linejoin: round; paint-order: stroke; }
-  .dia-champ { fill: var(--champ); stroke: var(--ink); stroke-width: 1.3; stroke-linejoin: round; paint-order: stroke; }
+  .fill-hero { fill: var(--hero); stroke: var(--side-w); stroke-width: 1.3; stroke-linejoin: round; paint-order: stroke; }
+  .dia-champ { fill: var(--champ); stroke: var(--side-w); stroke-width: 1.3; stroke-linejoin: round; paint-order: stroke; }
 </style>

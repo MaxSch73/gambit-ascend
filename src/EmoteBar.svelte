@@ -180,8 +180,8 @@
   .pop {
     position: fixed; z-index: 35; /* Lage: place(); über der Kopfzeile, weil es im flachen Querformat bis dorthin reicht */
     width: min(296px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); overflow: auto; box-sizing: border-box;
-    padding: 8px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--panel); box-shadow: 0 10px 28px rgb(var(--black-rgb) / .48);
+    padding: 8px; border-radius: var(--r-s); border: 2px solid var(--ink);
+    background: var(--panel); box-shadow: var(--drop);
     display: grid; gap: 8px;
   }
 
@@ -197,7 +197,7 @@
   .item:disabled { opacity: .45; cursor: default; }
   .ic {
     width: 18px; flex: none; text-align: center;
-    font-weight: 600; font-size: var(--fs-12); color: var(--evo-hi);
+    font-weight: 600; font-size: var(--fs-12); color: var(--evo-ink);
   }
   .tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -213,7 +213,7 @@
   }
   .sw:hover { background: var(--panel-2); }
   .sw[aria-checked='true'] {
-    background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600;
+    background: var(--pick); border-color: var(--ink); font-weight: 600;
   }
   @media (pointer: coarse) {
     .btn { height: auto; min-height: 44px; }

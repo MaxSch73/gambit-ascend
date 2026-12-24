@@ -48,7 +48,7 @@
 
   {#if !busy}
     <nav class="grps" aria-label={tr.navMain}>
-      <NavMenu label={tr.navPlay} cur={curPlay} color="var(--evo)">
+      <NavMenu label={tr.navPlay} cur={curPlay}>
         <a href="#bot" aria-current={scr === 'botSetup' ? 'page' : undefined}><b>{tr.modeBotTitle}</b><small>{tr.modeBotDesc}</small></a>
         <a href="#local" aria-current={scr === 'localSetup' ? 'page' : undefined}><b>{tr.modeLocalTitle}</b><small>{tr.modeLocalDesc}</small></a>
         <a href="#online" aria-current={scr === 'online' ? 'page' : undefined}><b>{tr.modeOnlineTitle}</b><small>{tr.modeOnlineDesc}</small></a>
@@ -56,14 +56,14 @@
           <a href="#ranked" aria-current={scr === 'queue' ? 'page' : undefined}><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>
         {/if}
       </NavMenu>
-      <NavMenu label={tr.navLearn} cur={curLearn} color="var(--champ-hi)">
+      <NavMenu label={tr.navLearn} cur={curLearn}>
         <LearnLinks />
       </NavMenu>
       {#if rankedShown}
-        <a class="lk" class:cur={scr === 'leaderboard'} style="--g: var(--ok)" href="#leaderboard" aria-current={scr === 'leaderboard' ? 'page' : undefined}>{tr.leaderboardTitle}</a>
+        <a class="lk" class:cur={scr === 'leaderboard'} href="#leaderboard" aria-current={scr === 'leaderboard' ? 'page' : undefined}>{tr.leaderboardTitle}</a>
       {/if}
       {#if account.isAdmin}
-        <a class="lk" class:cur={scr === 'stats'} style="--g: var(--ok)" href="#stats" aria-current={scr === 'stats' ? 'page' : undefined}>{tr.statsTitle}</a>
+        <a class="lk" class:cur={scr === 'stats'} href="#stats" aria-current={scr === 'stats' ? 'page' : undefined}>{tr.statsTitle}</a>
       {/if}
     </nav>
   {/if}
@@ -114,27 +114,27 @@
 </header>
 
 <style>
-  .top { position: relative; z-index: 30; min-height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+  .top { position: relative; z-index: 30; min-height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 20px; border-bottom: 2px solid var(--ink); }
   .logo { all: unset; cursor: pointer; display: inline-block; padding: 11px 0; font: 400 var(--fs-22)/1 var(--display); white-space: nowrap; margin-right: 14px; }
   .logo.static { cursor: default; }
-  .logo:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 3px; border-radius: var(--r-xs); }
-  .logo em { font-style: normal; color: var(--evo-hi); }
+  .logo:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: var(--r-xs); }
+  .logo em { font-style: normal; color: var(--go); }
   .grps { display: flex; gap: 2px; align-items: center; }
   .lk {
-    position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--r-pill);
+    position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--r-s);
     text-decoration: none; font-size: var(--fs-15); color: var(--muted); transition: background-color var(--dur-s) var(--ease), color var(--dur-s) var(--ease);
   }
   .lk:hover { color: var(--ink); background: var(--panel); }
   .lk.cur { color: var(--ink); }
-  .lk.cur::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; border-radius: var(--r-xs); background: var(--g); }
+  .lk.cur::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 3px; border-radius: var(--r-xs); background: var(--ink); }
   .sp { flex: 1; }
   .tools { display: flex; align-items: center; gap: 2px; }
   .tool {
-    all: unset; cursor: pointer; box-sizing: border-box; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: var(--r-pill); color: var(--muted); font-size: var(--fs-14);
+    all: unset; cursor: pointer; box-sizing: border-box; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: var(--r-s); color: var(--muted); font-size: var(--fs-14);
     display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background-color var(--dur-s) var(--ease), color var(--dur-s) var(--ease);
   }
   .tool:hover { color: var(--ink); background: var(--panel); }
-  .tool:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
+  .tool:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .acct { border: 2px solid var(--line); color: var(--ink); }
   .acct b { margin-left: 2px; }
   .ico { display: inline-block; width: 18px; height: 18px; flex: none; }
@@ -143,16 +143,16 @@
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
   /* Punktfarbe trägt den Zustand, der Text daneben (bzw. title/aria auf dem Handy) sagt ihn in Worten */
   .conn.ready i { background: var(--ok); }
-  .conn.waiting i, .conn.connecting i { background: var(--evo); }
+  .conn.waiting i, .conn.connecting i { background: var(--card-evo); }
   .conn.lost i { background: var(--danger); }
   /* Menüeinträge (Inhalt der Aufklappmenüs, daher :global) */
   :global(.menu a) { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 10px 12px; border-radius: var(--r-m); text-decoration: none; align-items: center; color: var(--ink); }
   :global(.menu a:hover), :global(.menu a:focus-visible) { background: var(--panel-2); outline: none; }
-  :global(.menu a:focus-visible) { box-shadow: inset 0 0 0 2px var(--evo-hi); }
-  :global(.menu a[aria-current='page']) { background: color-mix(in srgb, var(--evo) 14%, transparent); color: var(--ink); }
+  :global(.menu a:focus-visible) { box-shadow: inset 0 0 0 2px var(--focus); }
+  :global(.menu a[aria-current='page']) { background: var(--pick); color: var(--ink); }
   :global(.menu a b) { font-weight: 600; font-size: var(--fs-15); }
   :global(.menu a small) { grid-column: 1; color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
-  :global(.menu a i) { grid-row: 1 / 3; grid-column: 2; font-size: var(--fs-12); font-style: normal; color: var(--evo-hi); }
+  :global(.menu a i) { grid-row: 1 / 3; grid-column: 2; font-size: var(--fs-12); font-style: normal; color: var(--evo-ink); }
   @media (max-width: 720px) {
     .top { padding: 0 10px 0 14px; gap: 2px; }
     .grps { display: none; }

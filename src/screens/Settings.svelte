@@ -74,7 +74,7 @@
 <style>
   .set { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .set.inmenu { max-width: none; gap: 14px; padding: 8px; }
-  h1 { font: 400 1.75rem/1.2 var(--display); margin: 8px 0 0; }
+  h1 { font: 400 clamp(1.75rem, 1.3rem + 1.8vw, 2.8rem)/1.1 var(--display); margin: 8px 0 0; }
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .fields label { display: grid; gap: 4px; font-size: var(--fs-13); color: var(--muted); }
   select {
@@ -89,13 +89,13 @@
   .pick button:disabled :is(img, .sw) { opacity: .45; }
   .lock { display: flex; gap: 8px; align-items: baseline; margin: -10px 0 0; font-size: var(--fs-13); color: var(--muted); }
   .lock .ic { width: 12px; height: 12px; flex: none; }
-  .pick button.on { border-color: var(--evo-hi); background: var(--panel); }
-  .pick button:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
+  .pick button.on { border-color: var(--ink); background: var(--pick); }
+  .pick button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .pick .sw { width: 40px; height: 40px; border-radius: var(--r-s); background: conic-gradient(var(--sq-light) 0 25%, var(--sq-dark) 0 50%, var(--sq-light) 0 75%, var(--sq-dark) 0); }
   .pick img { width: 40px; height: 40px; }
   .switches { list-style: none; margin: 0; padding: 0; display: grid; }
   .switches label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: var(--fs-15); cursor: pointer; }
-  input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--evo); flex: none; margin: 0; }
+  input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--go); flex: none; margin: 0; }
   @media (max-width: 420px) { .fields { grid-template-columns: 1fr; } }
   @media (max-width: 18em) { h1 { font-size: 1.3rem; } }
   select { min-width: 0; width: 100%; }

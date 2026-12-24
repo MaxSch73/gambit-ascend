@@ -354,12 +354,12 @@
   main:has(:global(.ascent)) { max-width: none; padding: 0; }
   main:focus { outline: none; }
   .skip {
-    position: absolute; left: 8px; top: 8px; z-index: 40; padding: 12px 18px; border-radius: var(--r-pill);
-    background: var(--evo); color: var(--on-evo); font-weight: 700; text-decoration: none;
+    position: absolute; left: 8px; top: 8px; z-index: 40; padding: 12px 18px; border-radius: 0;
+    background: var(--go); color: var(--on-go); font-weight: 700; text-decoration: none;
   }
   .skip:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; white-space: nowrap; }
   .lazy-err { text-align: center; color: var(--muted); }
-  .lazy-err button { margin-left: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  .lazy-err button { margin-left: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-s); border: 2px solid var(--ink); background: var(--panel); color: var(--ink); cursor: pointer; }
   @media (max-width: 720px) {
     main { padding: 16px 14px 32px; }
     /* Platz für die Tab-Leiste (60 px) samt Safe-Area */

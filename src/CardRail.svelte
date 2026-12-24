@@ -179,14 +179,14 @@
 <style>
   .rail { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 5px; min-width: 0; min-height: 0; }
   .card.hinted { border-width: 2px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--hc) 35%, transparent); }
-  .card.evo { --hc: var(--evo-hi); } .card.hero { --hc: var(--hero-hi); } .card.champ { --hc: var(--champ-hi); }
+  .card.evo { --hc: var(--evo-ink); } .card.hero { --hc: var(--hero-ink); } .card.champ { --hc: var(--champ-ink); }
   .card.hinted { border-color: var(--hc); }
   .hl { margin: 0; font: 600 var(--fs-12)/1.2 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--hc); }
   .steps { margin: 0; padding-left: 1.3em; display: grid; gap: 2px; font-size: var(--fs-13); line-height: 1.35; color: var(--ink-2); }
   .rh { display: flex; align-items: center; gap: 7px; font-size: var(--fs-13); color: var(--muted); min-width: 0; }
   .who { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
-  .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(var(--paper-rgb) / .45); }
-  .dot.w { background: var(--ink); } .dot.b { background: var(--table); }
+  .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(var(--shade-rgb) / .45); }
+  .dot.w { background: var(--side-w); } .dot.b { background: var(--side-b); }
   .tg {
     margin-left: auto; flex: none; width: 28px; height: 28px; padding: 5px; border: 0; border-radius: var(--r-xs);
     background: transparent; color: var(--muted); cursor: pointer;
@@ -207,10 +207,9 @@
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .card:hover, .card:focus-within { background: var(--panel-2); border-right-color: var(--muted); border-top-color: var(--muted); border-bottom-color: var(--muted); }
-  .card.evo { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); } .card.evo .ic { color: var(--evo-hi); }
-  .card.hero { border-color: color-mix(in srgb, var(--hero-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); } .card.hero .ic { color: var(--hero-hi); }
-  .card.champ { border-color: color-mix(in srgb, var(--champ-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); } .card.champ .ic { color: var(--ink-dark); --icon-rim: var(--champ-hi); }
-  .card.champ.on .ic { color: var(--champ-hi); }
+  .card.evo { border-color: var(--card-evo); background-image: linear-gradient(color-mix(in srgb, var(--card-evo) 12%, transparent), color-mix(in srgb, var(--card-evo) 12%, transparent)); } .card.evo .ic { color: var(--evo-ink); }
+  .card.hero { border-color: var(--card-hero); background-image: linear-gradient(color-mix(in srgb, var(--card-hero) 12%, transparent), color-mix(in srgb, var(--card-hero) 12%, transparent)); } .card.hero .ic { color: var(--hero-ink); }
+  .card.champ { border-color: var(--card-champ); background-image: linear-gradient(color-mix(in srgb, var(--card-champ) 12%, transparent), color-mix(in srgb, var(--card-champ) 12%, transparent)); } .card.champ .ic { color: var(--champ-ink); }
   .card.off { opacity: .6; } .card.off .nm { text-decoration: line-through; }
 
   .top { display: flex; align-items: center; gap: 7px; min-width: 0; }
@@ -224,9 +223,9 @@
   .meta { margin-left: auto; font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
   .tx, .st { margin: 0; font-size: var(--fs-14); line-height: 1.38; }
   .tx { color: var(--ink-2); }
-  .cost { color: var(--champ-hi); }
+  .cost { color: var(--champ-ink); }
   .st { font-size: var(--fs-13); line-height: 1.3; color: var(--muted); }
-  .card.evo.on .st { color: var(--evo-hi); }
+  .card.evo.on .st { color: var(--evo-ink); }
   .why {
     position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 2px; padding: 4px; vertical-align: middle;
     border: 0; border-radius: var(--r-xs); background: transparent; color: var(--muted); cursor: pointer;
@@ -234,16 +233,16 @@
   .why::after { content: ''; position: absolute; inset: -11px; } /* Tippfläche 44 px */
   .why:hover, .why[aria-expanded='true'] { color: var(--ink); background: var(--panel-2); }
   .whytx { margin: 0; font-size: var(--fs-13); line-height: 1.38; color: var(--ink-2); }
-  .card.hero.on .st { color: var(--hero-hi); }
-  .card.champ.on .st { color: var(--champ-hi); }
+  .card.hero.on .st { color: var(--hero-ink); }
+  .card.champ.on .st { color: var(--champ-ink); }
 
   /* Chips: Farbe je Slot, Zustand als Text plus ●/○, Ladung als Segmente */
   .chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   .chip {
-    --c: var(--evo); --f: var(--on-evo); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; justify-items: start; text-align: left;
+    --c: var(--card-evo); --f: var(--on-ink); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; justify-items: start; text-align: left;
     min-height: 44px; padding: 4px 10px; border-radius: var(--r-m); border: 2px solid var(--c); background: transparent; color: var(--ink); cursor: pointer; min-width: 0;
   }
-  .chip.hero { --c: var(--hero); --f: var(--on-mech); } .chip.champ { --c: var(--champ); --f: var(--on-mech); }
+  .chip.hero { --c: var(--card-hero); --f: var(--on-ink); } .chip.champ { --c: var(--card-champ); --f: var(--on-ink); }
   .chip.on { background: var(--c); color: var(--f); }
   .chip:hover { filter: brightness(1.1); }
   .cn { display: inline-flex; align-items: center; gap: 4px; font: 600 var(--fs-13)/1.2 var(--ui); hyphens: auto; overflow-wrap: break-word; max-width: 100%; }
@@ -256,7 +255,7 @@
   /* Nur für den Namen des Chips. Links oben und gestaucht, damit der unsichtbare Text nicht über den Chip hinausreicht */
   .chip .sr { left: 0; top: 0; scale: .02; transform-origin: 0 0; }
   .use { justify-self: start; min-height: 44px; padding: 0 16px; border-radius: var(--r-m); border: 2px solid var(--c, var(--line)); background: transparent; color: var(--ink); font: 600 var(--fs-14)/1 var(--ui); cursor: pointer; }
-  .card.hero .use { --c: var(--hero); } .card.champ .use { --c: var(--champ); }
+  .card.hero .use { --c: var(--card-hero); } .card.champ .use { --c: var(--card-champ); }
   .use:hover { background: var(--panel-2); }
   .gauge, .use.big { display: none; } /* Desktop-Kartenspalte: Game.svelte blendet sie ein */
   .pt.pulse { display: inline-block; animation: pt-pulse var(--dur-loop) ease-in-out infinite; }
@@ -271,8 +270,8 @@
     }
     .ir { display: inline-flex; align-items: center; gap: 4px; }
     .ir :global(svg) { width: 12px; height: 12px; flex: none; }
-    .ir.evo :global(svg) { color: var(--evo-hi); } .ir.hero :global(svg) { color: var(--hero-hi); } .ir.champ :global(svg) { color: var(--champ-hi); }
-    .ir.on.evo { color: var(--evo-hi); } .ir.on.hero { color: var(--hero-hi); } .ir.on.champ { color: var(--champ-hi); }
+    .ir.evo :global(svg) { color: var(--evo-ink); } .ir.hero :global(svg) { color: var(--hero-ink); } .ir.champ :global(svg) { color: var(--champ-ink); }
+    .ir.on.evo { color: var(--evo-ink); } .ir.on.hero { color: var(--hero-ink); } .ir.on.champ { color: var(--champ-ink); }
     .chips { display: flex; flex-wrap: nowrap; }
     .chip { flex: 1 1 auto; display: flex; align-items: center; gap: 4px; padding: 0 6px; white-space: nowrap; }
     .cn { flex: 1 1 auto; min-width: 0; overflow: hidden; }

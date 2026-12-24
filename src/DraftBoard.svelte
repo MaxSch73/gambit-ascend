@@ -207,6 +207,8 @@
                 class:banned
                 class:conflict
                 class:picked={pickedByActor}
+                class:full-card={pickedByActor}
+                class:evo={sl.id === 'evo'} class:hero={sl.id === 'hero'} class:champ={sl.id === 'champ'}
                 class:ban-mode={enabled && progress.phase === 'ban'}
                 disabled={!enabled}
                 title={conflict ? tr.evoHeroConflict : undefined}
@@ -267,8 +269,8 @@
   .phase-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .phase-badge {
     font-size: var(--fs-12); font-weight: 600; letter-spacing: .02em; text-transform: uppercase;
-    padding: 2px 8px; border-radius: var(--r-xs); border: 1px solid var(--evo);
-    background: rgb(var(--evo-rgb) / .14); color: var(--evo-hi);
+    padding: 2px 8px; border-radius: var(--r-xs); border: 1px solid var(--card-evo);
+    background: color-mix(in srgb, var(--card-evo) 14%, transparent); color: var(--evo-ink);
   }
   .phase-badge.ban {
     border-color: var(--danger); background: rgb(var(--danger-rgb) / .14); color: var(--danger-ink);
@@ -288,7 +290,7 @@
   .disc {
     width: 11px; height: 11px; border-radius: 50%; flex: none; display: inline-block;
   }
-  .disc.w { background: var(--ink); box-shadow: inset 0 0 0 1px rgb(var(--black-rgb) / .35); }
+  .disc.w { background: var(--side-w); box-shadow: inset 0 0 0 1px rgb(var(--black-rgb) / .35); }
   .disc.b { background: rgb(var(--shade-rgb)); box-shadow: inset 0 0 0 1.5px rgb(var(--stone-rgb)); }
 
 
@@ -298,7 +300,7 @@
     border: 1px solid var(--line); background: var(--panel);
     transition: border-color var(--dur-s) var(--ease);
   }
-  .side-card.acting { border-color: var(--evo); background: rgb(var(--evo-rgb) / .06); }
+  .side-card.acting { border-color: var(--ink); background: var(--pick); }
   .side-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
   .side-name { font-weight: 600; font-size: var(--fs-14); min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
   .side-col { margin-left: auto; font-size: var(--fs-12); color: var(--muted); flex: none; }
@@ -313,9 +315,9 @@
   .slot-pill .sv { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .slot-pill.filled { color: var(--ink); }
   .slot-pill:not(.filled):not(.skipped) .ic { opacity: .45; }
-  .slot-pill.filled.evo { border-color: rgb(var(--evo-rgb) / .55); }
-  .slot-pill.filled.hero { border-color: rgb(var(--hero-rgb) / .6); }
-  .slot-pill.filled.champ { border-color: rgb(var(--champ-rgb) / .65); }
+  .slot-pill.filled.evo { border-color: color-mix(in srgb, var(--card-evo) 55%, transparent); }
+  .slot-pill.filled.hero { border-color: color-mix(in srgb, var(--card-hero) 60%, transparent); }
+  .slot-pill.filled.champ { border-color: color-mix(in srgb, var(--card-champ) 65%, transparent); }
   .slot-pill.skipped .sv { font-style: italic; }
 
   .tabs { display: none; }
@@ -327,9 +329,9 @@
     padding: 1px 6px; border-radius: var(--r-xs); border: 1px solid var(--line);
   }
   .col-head .ic, .tab .ic { width: 13px; height: 13px; flex: none; }
-  .evo .ic { color: var(--evo-hi); }
-  .hero .ic { color: var(--hero-hi); }
-  .champ .ic { color: var(--champ-hi); }
+  .evo .ic { color: var(--evo-ink); }
+  .hero .ic { color: var(--hero-ink); }
+  .champ .ic { color: var(--champ-ink); }
   .rule { margin: 4px 0 10px; color: var(--muted); font-size: var(--fs-13); line-height: 1.4; min-height: 2.8em; }
   .opts { display: grid; gap: 7px; }
 
@@ -347,9 +349,6 @@
   .opt.banned .diag-wrap { filter: grayscale(.85); opacity: .75; }
   .opt.conflict { opacity: .52; }
   .opt.picked { opacity: 1; }
-  .evo .opt.picked { border-color: var(--evo); background: rgb(var(--evo-rgb) / .11); }
-  .hero .opt.picked { border-color: var(--hero-hi); background: rgb(var(--hero-rgb) / .12); }
-  .champ .opt.picked { border-color: var(--champ-hi); background: rgb(var(--champ-rgb) / .14); }
 
   .diag-wrap { flex: none; display: block; }
   .body { display: grid; gap: 2px; min-width: 0; flex: 1; }
@@ -357,7 +356,7 @@
   .name { font-weight: 600; font-size: var(--fs-15); line-height: 1.25; }
   .meta { color: var(--muted); font-size: var(--fs-12); }
   .text { font-size: var(--fs-13); line-height: 1.38; color: var(--ink-2); }
-  .cost { font-size: var(--fs-12); line-height: 1.38; color: var(--champ-hi); }
+  .cost { font-size: var(--fs-12); line-height: 1.38; color: var(--champ-ink); }
   .cost b { font-weight: 600; margin-right: 2px; }
 
   .tag {
@@ -369,12 +368,12 @@
 
   .owners { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
   .pip { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-  .pip.w { background: var(--ink); box-shadow: 0 0 0 1px rgb(var(--black-rgb) / .45); }
+  .pip.w { background: var(--side-w); box-shadow: 0 0 0 1px rgb(var(--black-rgb) / .45); }
   .pip.b { background: rgb(var(--shade-rgb)); box-shadow: 0 0 0 1.5px rgb(var(--stone-rgb)); }
 
   .opt.empty { padding: 9px 12px; color: var(--muted); }
   .opt.empty b { font-weight: 500; font-size: var(--fs-14); }
-  .opt.empty.picked { border-color: var(--muted); background: var(--panel-2); color: var(--ink); }
+  .opt.empty.picked { border-color: var(--ink); background: var(--pick); color: var(--ink); }
 
   @container (max-width: 720px) {
     .summary { grid-template-columns: 1fr; gap: 7px; }
@@ -386,10 +385,9 @@
     }
     .tab .tt { font-weight: 600; font-size: var(--fs-14); }
     .tab .cv { grid-column: 1 / -1; font-size: var(--fs-12); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tab.on.evo { border-bottom-color: var(--evo); }
-    .tab.on.hero { border-bottom-color: var(--hero-hi); }
-    .tab.on.champ { border-bottom-color: var(--champ-hi); }
-    .tab:not(.on) { opacity: .75; }
+    .tab.on.evo { border-bottom-color: var(--card-evo); }
+    .tab.on.hero { border-bottom-color: var(--hero-ink); }
+    .tab.on.champ { border-bottom-color: var(--champ-ink); }
     .cols { grid-template-columns: 1fr; }
     .col { display: none; }
     .col.show { display: block; }

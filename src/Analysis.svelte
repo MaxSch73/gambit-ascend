@@ -163,18 +163,18 @@
   .ana { display: grid; gap: 6px; --m-blunder: var(--danger); --m-mistake: var(--mark-mistake); --m-inaccuracy: var(--mark-inaccuracy); }
   .note { margin: 0; font-size: var(--fs-13); color: var(--muted); }
 
-  .bar { position: relative; height: 18px; border-radius: var(--r-xs); background: var(--ink-dark); border: 1px solid var(--line); overflow: hidden; }
-  .fill { position: absolute; inset: 0 auto 0 0; background: var(--ink); transition: width var(--dur-m) var(--ease); }
-  .val { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: var(--fs-12); font-weight: 600; color: var(--ink-dark); }
-  .val.dark { color: var(--ink); }
+  .bar { position: relative; height: 18px; border-radius: var(--r-xs); background: var(--side-b); border: 1px solid var(--line); overflow: hidden; }
+  .fill { position: absolute; inset: 0 auto 0 0; background: var(--side-w); transition: width var(--dur-m) var(--ease); }
+  .val { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: var(--fs-12); font-weight: 600; color: var(--side-b); }
+  .val.dark { left: auto; right: 6px; color: var(--side-w); }
 
-  .plot { position: relative; height: 72px; border-radius: var(--r-xs); background: var(--ink-dark); border: 1px solid var(--line); cursor: pointer; touch-action: pan-y; }
+  .plot { position: relative; height: 72px; border-radius: var(--r-xs); background: var(--side-b); border: 1px solid var(--line); cursor: pointer; touch-action: pan-y; }
   svg { display: block; width: 100%; height: 100%; }
-  .area { fill: var(--ink); opacity: .82; }
-  .line { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
-  .zero { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: .7; }
-  .now { stroke: var(--evo-hi); stroke-width: 2; vector-effect: non-scaling-stroke; }
-  .hov { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .area { fill: var(--side-w); opacity: .82; }
+  .line { fill: none; stroke: var(--side-w); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .zero { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: .7; }
+  .now { stroke: var(--pick); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .hov { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 
   .dot {
     position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; padding: 0; border-radius: 50%;
@@ -199,7 +199,7 @@
   .alt, .ok { color: var(--muted); }
   .alt b { color: var(--ink); font-weight: 600; }
 
-  .side { position: absolute; left: 6px; font-size: var(--fs-12); font-weight: 600; pointer-events: none; color: var(--muted); }
+  .side { position: absolute; left: 6px; font-size: var(--fs-12); font-weight: 600; pointer-events: none; padding: 0 3px; background: var(--side-b); color: var(--side-w); }
   .side.top { top: 3px; } .side.bot { bottom: 3px; }
 
   .plays { position: relative; height: 22px; }
@@ -209,8 +209,8 @@
     font-size: var(--fs-12); line-height: 1; color: var(--c);
   }
   .play :global(.icon) { width: 100%; height: 100%; fill: currentColor; }
-  .play.hero { --c: var(--hero-hi); } .play.champ { --c: var(--champ-hi); } .play.evo { --c: var(--evo-hi); }
-  .play.b { background: var(--ink-dark); }
+  .play.hero { --c: var(--hero-ink); } .play.champ { --c: var(--champ-ink); } .play.evo { --c: var(--evo-ink); }
+  .play.b { background: var(--side-b); }
   .turns { display: flex; gap: 6px; }
   .mchip:disabled { opacity: .45; cursor: default; }
 
@@ -221,7 +221,7 @@
   }
   .mchip:hover, .mchip.on { background: var(--panel-2); }
   .mchip.blunder { border-color: color-mix(in srgb, var(--danger) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--danger) 10%, transparent), color-mix(in srgb, var(--danger) 10%, transparent)); }
-  .mchip.mistake { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
+  .mchip.mistake { border-color: var(--card-evo); background-image: linear-gradient(color-mix(in srgb, var(--card-evo) 12%, transparent), color-mix(in srgb, var(--card-evo) 12%, transparent)); }
   .mchip.turning { border-color: color-mix(in srgb, var(--muted) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--muted) 10%, transparent), color-mix(in srgb, var(--muted) 10%, transparent)); }
 
   @media (pointer: coarse) {

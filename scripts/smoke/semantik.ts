@@ -205,4 +205,15 @@ for (const theme of THEMES) {
     await page.locator('summary').first().waitFor();
     assert.ok(await contrast(page, 'Bot-Einrichtung ' + theme), 'keine „Volle Regel“ auf der Einrichtungsseite');
   });
+  await axeSection('axe: Menüseiten, ' + theme, theme, 1280, 800, async (page) => {
+    for (const hash of ['', '#local', '#online', '#learn', '#campaign', '#puzzles', '#settings']) {
+      await page.goto(base + hash);
+      await page.locator('main h1').waitFor();
+      await axe(page, theme + ' ' + (hash || 'Startseite'));
+    }
+    await page.goto(base);
+    await page.locator('.slot.evo').click();
+    await page.getByRole('dialog').waitFor();
+    await axe(page, theme + ' Kartenwahl');
+  });
 }

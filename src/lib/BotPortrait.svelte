@@ -1,29 +1,31 @@
-<script lang="ts">
-  // Abstraktes Bot-Porträt: Farbverlauf, Ringe je Stärkegruppe, Leitfigur. Keine echten Personen.
-  import type { BotPersona } from './bots';
-
-  let { bot, size = 44 }: { bot: BotPersona; size?: number } = $props();
-  const gid = $derived(`bp-${bot.id}`);
+<script lang="ts" module>
+  import { SPRITE, drawSprite, engrave, eyes, headOf, sprite } from './iso';
+  // Jede Figur wird nur einmal gezeichnet
+  const drawn = new Map<string, HTMLCanvasElement>();
 </script>
 
-<svg class="bot-portrait" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-  <defs>
-    <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color={bot.colors[0]} />
-      <stop offset="1" stop-color={bot.colors[1]} />
-    </linearGradient>
-  </defs>
-  <circle cx="24" cy="24" r="23" fill="url(#{gid})" />
-  {#each { length: bot.level } as _, i}
-    <circle cx="24" cy="24" r={20 - i * 3} fill="none" stroke-width="1" style="stroke: rgb(var(--paper-rgb) / .22)" />
-  {/each}
-  <text x="24" y="26" text-anchor="middle" dominant-baseline="middle" font-size="28" style="fill: var(--on-mech)">{bot.glyph}</text>
-</svg>
+<script lang="ts">
+  // Bot als Schachfigur: im Ruhezustand Kupferstich (quiet), sonst farbig mit Augen. Keine echten Personen.
+  import type { BotPersona } from './bots';
+
+  let { bot, size = 44, quiet = false }: { bot: BotPersona; size?: number; quiet?: boolean } = $props();
+  let canvas: HTMLCanvasElement;
+
+  $effect(() => {
+    const key = bot.id + quiet;
+    let image = drawn.get(key);
+    if (!image) drawn.set(key, (image = quiet ? engrave(bot.kind, false) : sprite(bot.kind, bot.tone)));
+    const px = (canvas.width = canvas.height = Math.round(size * Math.min(3, devicePixelRatio || 1)));
+    const g = canvas.getContext('2d')!, unit = Math.min(px / .82, px / (headOf(bot.kind) * .82 + .62)); // jede Figur füllt ihr Feld
+    g.translate(px / 2, px - .28 * unit);
+    g.imageSmoothingQuality = 'high';
+    drawSprite(g, image, unit);
+    if (!quiet) eyes(g, bot.kind, unit, [SPRITE, -SPRITE / 4]);
+  });
+</script>
+
+<canvas class="bot-portrait" bind:this={canvas} style:--s={size + 'px'} aria-hidden="true"></canvas>
 
 <style>
-  .bot-portrait {
-    flex: none;
-    border-radius: 50%;
-    box-shadow: 0 1px 3px rgb(var(--black-rgb) / .35);
-  }
+  .bot-portrait { flex: none; width: var(--s); height: var(--s); }
 </style>

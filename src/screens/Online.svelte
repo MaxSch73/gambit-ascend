@@ -49,9 +49,9 @@
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; }
   .card { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: var(--r-l); background: var(--panel); border: 1px solid var(--line); }
   .card label { display: grid; gap: 4px; font-size: var(--fs-13); color: var(--muted); }
-  input { min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); border: 2px solid var(--muted); background: var(--table); color: var(--ink); font-size: var(--fs-16); width: 100%; }
-  input[aria-invalid='true'] { border-color: var(--champ-hi); }
-  .err { min-height: 1.5em; font-size: var(--fs-14); color: var(--champ-hi); }
+  input { min-height: 44px; padding: 0 14px; border-radius: var(--r-s); border: 2px solid var(--ink); background: var(--table); color: var(--ink); font-size: var(--fs-16); width: 100%; }
+  input[aria-invalid='true'] { border-color: var(--champ-ink); }
+  .err { min-height: 1.5em; font-size: var(--fs-14); color: var(--champ-ink); }
   /* Beide Karten: Knopf unten bündig, nur „Raum erstellen“ ist die Hauptaktion der Seite */
   .card > :is(.btn-primary, .btn-ghost) { align-self: flex-start; }
   .card > :is(.btn-primary, .btn-ghost):last-child { margin-top: auto; }

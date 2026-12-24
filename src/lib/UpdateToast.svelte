@@ -57,11 +57,11 @@
     gap: 12px;
     padding: 8px 8px 8px 16px;
     background: var(--panel-2);
-    border: 1px solid var(--line);
+    border: 2px solid var(--ink);
     border-radius: var(--r-m);
     color: var(--ink);
     font-size: var(--fs-14);
-    box-shadow: 0 6px 24px rgb(var(--black-rgb) / 0.35);
+    box-shadow: var(--drop);
     white-space: nowrap;
   }
   button {
@@ -69,7 +69,7 @@
     border: 0;
     border-radius: var(--r-s);
     background: var(--ink);
-    color: var(--ink-dark);
+    color: var(--on-ink);
     font: inherit;
     font-weight: 600;
     cursor: pointer;

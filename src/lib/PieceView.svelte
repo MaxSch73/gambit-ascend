@@ -82,9 +82,9 @@
     position: absolute; top: 4.5%; right: 4.5%;
     display: flex; flex-direction: column; align-items: center; gap: max(1.5px, 3.5cqw);
   }
-  .b.hero { color: var(--hero); --icon-rim: var(--ink); }
+  .b.hero { color: var(--hero); --icon-rim: var(--side-w); }
   .b.champ { color: var(--ink-dark); --icon-rim: var(--champ-hi); }
-  .b.champ.ready { color: var(--champ); --icon-rim: var(--ink); }
+  .b.champ.ready { color: var(--champ); --icon-rim: var(--side-w); }
   .b .n {
     position: absolute; left: 100%; top: 50%; transform: translate(2px, -50%);
     font: 600 clamp(11px, 16cqw, 12.5px)/1.05 var(--ui); font-style: normal;
@@ -94,7 +94,7 @@
   /* Restzüge links neben den Zustandssymbolen oben rechts */
   .b .n.l { left: auto; right: 100%; transform: translate(-2px, -50%); }
   .b.frost { color: var(--hero-hi); --nb: var(--hero-lo); }
-  .b.guard { color: var(--hero); --icon-rim: var(--ink); --nb: var(--hero); }
+  .b.guard { color: var(--hero); --icon-rim: var(--side-w); --nb: var(--hero); }
   .b.limit { color: var(--champ-hi); --nb: var(--champ-lo); }
 
   @media (prefers-reduced-motion: reduce) { .pv *, .pv img { animation: none !important; } }

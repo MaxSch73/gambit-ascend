@@ -11,9 +11,19 @@
 @font-face { font-family: 'JetBrains Mono Fallback'; src: local('Courier New'), local('Courier'); size-adjust: 100%; ascent-override: 102%; descent-override: 30%; line-gap-override: 0%; }
 
 :root {
-  /* Tisch (Stil B: Dunkelviolett mit Gold) */
-  --table: #170f1c; --panel: #241829; --panel-2: #2f2036; --line: #46314f;
-  --ink: #f6ecdc; --ink-2: #e2d8c7; --danger-ink: #f7c3ba; --evo-edge: #8f6a14; --muted: #bdacc0; --ink-dark: #170f1c; --on-evo: #231606; --on-mech: #fff; --ok: #8fd19e;
+  /* Papier und Tinte: der ruhige Kupferstich. Farbe tragen nur Karten, Auswahl und Hauptknopf (DESIGN.md) */
+  --table: #dde6e4; --panel: #f4f8f6; --panel-2: #c9d8d6; --line: #7d8ea5;
+  --ink: #14264a; --ink-2: #2a3c60; --muted: #435370; --on-ink: #fff6e3; --focus: #14264a; --danger-ink: #8f1d10; --ok: #165a39;
+  --pick: #ffc93c; /* gewählt */
+  --go: #8e2344; --go-edge: #4a1029; --on-go: #fff6e3; /* Hauptknopf als Steinblock */
+  --block: -1px 1px 0 var(--go-edge), -2px 2px 0 var(--go-edge), -3px 3px 0 var(--go-edge), -4px 4px 0 var(--go-edge), -5px 5px 0 var(--go-edge), -6px 6px 0 var(--go-edge);
+  --drop: 3px 4px 0 var(--ink); /* harter Schatten unter Karten und Gewähltem */
+  /* Vollfarbige Karten (.full-card) und ihre Farben als Schrift und Rahmen auf Papier */
+  --card-evo: #b55200; --card-hero: #1f55dd; --card-champ: #c41d40;
+  --evo-ink: #8a3d00; --hero-ink: #1a47bd; --champ-ink: #a8173a;
+  /* Seiten der Partie: Punkte, Bewertungsbalken */
+  --side-w: #fffaf0; --side-b: #1c0d15;
+  --ink-dark: #170f1c; --on-mech: #fff; /* auf dem Brett */
   /* Aufstieg und Wartetreppe (heller Kupferstich gegen Farbe), dieselben Werte wie ART in src/lib/iso.ts */
   --art-ink: #14264a; --art-paper: #dde6e4; --art-cream: #fff6e3; --art-plum: #4a1029; --art-wine: #8e2344; --art-wall: #e9573f; --art-sky: #a9dcd6;
   --tile: #e2d5bb; /* helle Kachel hinter Figurensymbolen in Chips und Spielerleiste */
@@ -23,13 +33,12 @@
   --hero: #2f6bd8; --hero-hi: #9dbdf6; --hero-lo: #14284d;
   --champ: #b22a40; --champ-hi: #ee7183; --champ-lo: #4a0f1a;
   --danger: #d8432f;
-  --evo-flash: #fff1c4; --on-ok: #10261a;
+  --evo-flash: #fff1c4; --on-ok: #fff;
 
   /* Farbanteile (R G B) für Flächen mit Deckkraft: rgb(var(--hero-rgb) / .12). Müssen zu den Hex-Tönen oben passen (tests/tokens.test.ts) */
   --black-rgb: 0 0 0; --shade-rgb: 27 23 20; --paper-rgb: 241 233 218; --stone-rgb: 163 150 138; --scrim-rgb: 10 6 14;
   --evo-rgb: 217 162 58; --evo-hi-rgb: 244 200 96; --hero-rgb: 47 107 216; --hero-hi-rgb: 157 189 246; --champ-rgb: 178 42 64;
   --danger-rgb: 216 67 47; --premove-rgb: 200 60 60;
-  --glow: #4a2a4f; /* Schein am oberen Rand der Seite */
 
   /* Zeichenfarben auf dem Brett (Pfeile und Felder per Rechtsklick) und Marken der Analyse */
   --draw-green: #3d9b3a; --draw-red: #e5581e; --draw-blue: #14a3b8; --draw-violet: #9a55d4;
@@ -53,7 +62,7 @@
   --r-xs: 3px; --r-s: 6px; --r-m: 12px; --r-l: 16px; --r-pill: 99px;
   /* Schrift-Skala in rem (Name = px bei 16 px Basis), folgt der Browser-Schriftgröße; Stufen und Ausnahmen in DESIGN.md › Typography */
   --fs-12: .75rem; --fs-13: .8125rem; --fs-14: .875rem; --fs-15: .9375rem; --fs-16: 1rem; --fs-18: 1.125rem; --fs-22: 1.375rem; --fs-26: 1.625rem;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 /* Reduzierte Bewegung zentral (System-Einstellung oder „ohne Animationen“ in den Einstellungen): jede Animation und jeder Übergang
@@ -69,10 +78,10 @@ html.no-motion *, html.no-motion ::before, html.no-motion ::after { animation-du
 [data-board='tournament'] { --sq-light: #efede4; --sq-dark: #56745e; --coord-light: #2e4635; --coord-dark: #f7f6f0; }
 [data-board='sea'] { --sq-light: #dfe8ea; --sq-dark: #2f7486; --coord-light: #1d4a57; --coord-dark: #f5f9fa; }
 
-/* Tischfarben pro Theme (an <html data-board>); Nussbaum = Vorgabe aus :root */
-html[data-board='slate'] { --table: #141e25; --panel: #1c2a33; --panel-2: #24353f; --line: #34495a; --muted: #9aa9b3; --ink-dark: #141e25; }
-html[data-board='tournament'] { --table: #13201a; --panel: #1a2b22; --panel-2: #22372b; --line: #33503e; --muted: #9db0a1; --ink-dark: #13201a; }
-html[data-board='sea'] { --table: #0d1f25; --panel: #142c34; --panel-2: #1b3942; --line: #2a5360; --muted: #95b1b8; --ink-dark: #0d1f25; }
+/* Papierton pro Theme (an <html data-board>); Nussbaum = Vorgabe aus :root */
+html[data-board='slate'] { --table: #e1e5e9; --panel: #f6f8f9; --panel-2: #ced7de; }
+html[data-board='tournament'] { --table: #dfe8dc; --panel: #f5f9f3; --panel-2: #cbdac7; }
+html[data-board='sea'] { --table: #d9e8ec; --panel: #f3f9fb; --panel-2: #c4dae1; }
 
 * { box-sizing: border-box; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -88,7 +97,7 @@ html[data-board='sea'] { --table: #0d1f25; --panel: #142c34; --panel-2: #1b3942;
   /* Aufklappzeilen: Innenabstand statt display, damit das Dreieck bleibt */
   summary { min-height: 44px; box-sizing: border-box; padding-block: max(0px, calc((44px - 1lh) / 2)); }
 }
-html, body { margin: 0; background: var(--table) radial-gradient(ellipse 60% 50% at 50% 0%, color-mix(in srgb, var(--glow) 40%, transparent), transparent 70%) no-repeat; color: var(--ink); font: 100%/1.5 var(--ui); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+html, body { margin: 0; background: var(--table); color: var(--ink); font: 100%/1.5 var(--ui); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 h1, h2, h3 { font-family: var(--display); font-weight: 400; text-wrap: balance; overflow-wrap: break-word; }
 /* Große Schrift (em folgt der Browser-Schrift): lange Überschriften an der Silbe trennen */
 @media (max-width: 18em) { h1, h2, h3 { hyphens: auto; } }
@@ -96,7 +105,7 @@ p { text-wrap: pretty; }
 ::placeholder { color: var(--muted); opacity: 1; }
 body { margin: 0; background: var(--table); color: var(--ink); -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; }
-button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 /* Überschrift bekommt nach Seitenwechsel den Fokus (App.svelte): Ansage ja, Ring nein */
 h1[tabindex="-1"]:focus { outline: none; }
 /* Grundübergang für alles Anklickbare, damit kein Hover springt. :where hält die Spezifität bei 0, eigene transition-Regeln gewinnen.
@@ -111,25 +120,25 @@ h1[tabindex="-1"]:focus { outline: none; }
 /* minmax(0, 1fr): bei großer Schrift darf ein langes Wort die Spalte nicht über das Fenster drücken */
 .page { max-width: 780px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .page.wide { max-width: 980px; }
-.page > h1 { font: 400 clamp(1.75rem, 3vw, 2.5rem)/1.1 var(--display); margin: 8px 0 0; }
+.page > h1 { font: 400 clamp(2rem, 1.3rem + 2.6vw, 3.4rem)/1.05 var(--display); letter-spacing: -.02em; margin: 8px 0 0; }
 @media (max-width: 18em) { .page > h1 { font-size: 1.3rem; } }
 .page > h1 + p.muted { margin: -4px 0 0; }
 /* Aktionsleiste unten: klebt beim Scrollen über langen Einstellungen */
 .page-actions {
   position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-  margin-top: 20px; padding: 12px 0; background: var(--table); border-top: 1px solid var(--line);
+  margin: 20px -6px 0; padding: 12px 6px; background: var(--table); border-top: 2px solid var(--ink); /* -6px: deckt die Schatten der Karten dahinter */
 }
-/* Hauptknopf: die eine Hauptaktion einer Seite, Kartengold mit hartem Schatten (Knopf-Regel) */
+/* Hauptknopf: die eine Hauptaktion einer Seite, ein Steinblock wie der Turm im Aufstieg (Knopf-Regel) */
 .btn-primary {
-  min-height: 48px; padding: 0 28px; border: 0; border-radius: var(--r-pill); cursor: pointer;
-  background: var(--evo); color: var(--on-evo); font-weight: 700; font-size: var(--fs-16); box-shadow: 0 4px 0 var(--evo-edge);
-  transition: transform var(--dur-m) var(--ease), box-shadow var(--dur-m) var(--ease), opacity var(--dur-s) var(--ease);
+  min-height: 48px; margin: 0 0 6px 6px; padding: 0 28px; border: 0; border-radius: 0; cursor: pointer;
+  background: var(--go); color: var(--on-go); font-weight: 700; font-size: var(--fs-16); box-shadow: var(--block);
+  transition: transform var(--dur-s) var(--ease), opacity var(--dur-s) var(--ease);
 }
-.btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 0 var(--evo-edge); }
-.btn-primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--evo-edge); }
+.btn-primary:hover:not(:disabled) { transform: translate(1px, -1px); }
+.btn-primary:active:not(:disabled) { transform: translate(-3px, 3px); }
 /* Sekundärknopf: alle übrigen Aktionen */
 .btn-ghost {
-  min-height: 48px; padding: 0 20px; border: 1px solid var(--line); border-radius: var(--r-pill); cursor: pointer;
+  min-height: 48px; padding: 0 20px; border: 2px solid var(--ink); border-radius: var(--r-s); cursor: pointer;
   background: var(--panel); color: var(--ink); font-weight: 600; font-size: var(--fs-16);
 }
 .btn-ghost:hover:not(:disabled) { background: var(--panel-2); }
@@ -142,10 +151,10 @@ a.btn-link { display: inline-flex; align-items: center; text-decoration: none; }
 .btn-ghost.btn-sm { min-height: 36px; padding: 0 14px; font-size: var(--fs-14); }
 @media (max-width: 720px) { main:not(.play) .btn-ghost.btn-sm { min-height: 44px; } }
 @media (pointer: coarse) { .btn-ghost.btn-sm { min-height: 44px; } }
-@media (max-width: 640px) { .page-actions { padding: 8px 0; gap: 8px; } }
+@media (max-width: 640px) { .page-actions { padding: 8px 6px; gap: 8px; } }
 /* Einstellungsfelder der Einrichtungsseiten (Bot, Zu zweit, Lobby, Ranked, Startstellung): Panel, Zeile mit Label,
    Formatkarten (.seg-card) und Pillen (.pills > .pill; die Rätselleiste hat eigene .pill). Tastatur der Radiogruppen: src/lib/roving.ts */
-.cfg-panel { display: grid; gap: 14px; padding: 16px; border-radius: var(--r-s); background: var(--panel); border: 1px solid var(--line); }
+.cfg-panel { display: grid; gap: 14px; padding: 16px; border-radius: var(--r-s); background: var(--panel); border: 2px solid var(--ink); }
 .cfg-row { display: grid; gap: 7px; }
 .cfg-lbl { font-size: var(--fs-12); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .seg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -155,7 +164,7 @@ a.btn-link { display: inline-flex; align-items: center; text-decoration: none; }
   transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
 }
 .seg-card:hover { background: var(--panel-2); border-color: var(--muted); }
-.seg-card.on { background: var(--panel-2); border-color: var(--ink); }
+.seg-card.on { background: var(--pick); border-color: var(--ink); box-shadow: var(--drop); }
 .seg-card b { font-size: var(--fs-15); font-weight: 600; }
 .seg-card small { font-size: var(--fs-13); color: var(--muted); line-height: 1.35; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -165,7 +174,7 @@ a.btn-link { display: inline-flex; align-items: center; text-decoration: none; }
   transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
 }
 .pills > .pill:hover { background: var(--panel-2); border-color: var(--muted); }
-.pills > .pill.on { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
+.pills > .pill.on { background: var(--pick); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
 :is(.seg-card, .pills > .pill):disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 760px) { .seg-grid { grid-template-columns: 1fr; } }
 @media (pointer: coarse) { .pills > .pill { height: 44px; padding: 0 14px; } }
@@ -177,3 +186,14 @@ a.btn-link { display: inline-flex; align-items: center; text-decoration: none; }
 /* Fokus-Modus (prefs.focus, nur in der Partie): ohne Kopfzeile, die Partie bekommt die volle Höhe */
 html.focus header.top { display: none; }
 html.focus { --bar: 0px; }
+
+/* Vollfarbige Karte (Klasse .full-card plus evo/hero/champ): Papierfarben werden innen zu Creme, der Inhalt braucht keine eigenen Regeln.
+   html davor: gewinnt gegen die Grundfarben der Komponente */
+html .full-card:is(.evo, .hero, .champ) {
+  --ink: var(--on-ink); --ink-2: var(--on-ink); --muted: var(--on-ink); --evo-ink: var(--on-ink); --hero-ink: var(--on-ink); --champ-ink: var(--on-ink);
+  color: var(--on-ink); border: 2px solid var(--on-ink); box-shadow: 0 0 0 2px var(--art-ink), 3px 4px 0 2px var(--art-ink);
+}
+html .full-card.evo { background: var(--card-evo); }
+html .full-card.hero { background: var(--card-hero); }
+html .full-card.champ { background: var(--card-champ); }
+html .full-card .ct .rule { opacity: 1; }

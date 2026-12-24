@@ -149,18 +149,18 @@
   .bar > .tile { flex: 1 1 0; }
   .bar > .more { flex: none; }
   .tile {
-    --c: var(--evo); --hi: var(--evo-hi); --f: var(--on-evo);
+    --c: var(--card-evo); --hi: var(--evo-ink); --f: var(--on-ink);
     position: relative; display: grid; align-content: center; gap: 2px; min-width: 0; min-height: 56px; padding: 7px 12px; box-sizing: border-box;
     border-radius: var(--r-m); border: 2px solid color-mix(in srgb, var(--c) 55%, var(--line)); background: var(--panel); color: var(--ink);
     text-align: left; font: inherit; transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease), transform var(--dur-s) var(--ease);
   }
-  .tile.hero { --c: var(--hero); --hi: var(--hero-hi); --f: var(--on-mech); }
-  .tile.champ { --c: var(--champ); --hi: var(--champ-hi); --f: var(--on-mech); }
+  .tile.hero { --c: var(--card-hero); --hi: var(--hero-ink); --f: var(--on-ink); }
+  .tile.champ { --c: var(--card-champ); --hi: var(--champ-ink); --f: var(--on-ink); }
   .hd { display: flex; align-items: center; gap: 6px; min-width: 0; }
   /* Namen und Status werden nie gekürzt: sie brechen um, die Kachel wächst mit */
   .hd b { font: 700 var(--fs-15)/1.2 var(--ui); min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
   .ic { width: 14px; height: 14px; flex: none; color: var(--hi); }
-  .tile.champ .ic { --icon-rim: var(--champ-hi); }
+  .tile.champ .ic { --icon-rim: var(--champ-ink); }
   .sb { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; font-size: var(--fs-13); line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
   .seg { display: inline-flex; gap: 3px; flex: none; }
   .seg i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--hi); box-sizing: border-box; }
@@ -174,7 +174,7 @@
   button.tile.ready .sb { color: var(--ink-2); }
   button.tile.ready:hover { background: color-mix(in srgb, var(--c) 26%, var(--panel)); transform: translateY(-1px); }
   /* Die gewählte Figur kann es jetzt: gefüllt, wie die Hauptaktion */
-  button.tile.here { border-color: var(--c); background: var(--c); color: var(--f); box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 60%, black); }
+  button.tile.here { border-color: var(--c); background: var(--c); color: var(--f); box-shadow: var(--drop); }
   button.tile.here .ic, button.tile.here .sb { color: inherit; }
   button.tile.here:hover { filter: brightness(1.08); }
   button.tile.armed { border-color: var(--hi); background: color-mix(in srgb, var(--c) 22%, var(--panel)); box-shadow: inset 0 0 0 1px var(--hi); }
@@ -193,9 +193,9 @@
   }
   .more:hover { color: var(--ink); background: var(--panel-2); }
   .aim { margin: 6px 0 0; padding: 7px 10px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.35; border: 1px solid; }
-  .aim.hero { border-color: var(--hero-hi); background: rgb(var(--hero-rgb) / .12); }
-  .aim.champ { border-color: var(--champ-hi); background: rgb(var(--champ-rgb) / .14); }
-  .aim.evo { border-color: var(--evo-hi); background: rgb(var(--evo-rgb) / .1); }
+  .aim.hero { border-color: var(--hero-ink); background: color-mix(in srgb, var(--card-hero) 12%, transparent); }
+  .aim.champ { border-color: var(--champ-ink); background: color-mix(in srgb, var(--card-champ) 14%, transparent); }
+  .aim.evo { border-color: var(--evo-ink); background: color-mix(in srgb, var(--card-evo) 10%, transparent); }
   .hd .why { margin-left: auto; width: 12px; height: 12px; flex: none; color: var(--muted); }
   .texts { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
   .texts li { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
@@ -204,9 +204,9 @@
   .texts small { color: var(--muted); font-weight: 400; font-size: var(--fs-13); }
   .texts p { margin: 0; font-size: var(--fs-14); line-height: 1.4; color: var(--ink-2); }
   .texts .st { color: var(--muted); font-size: var(--fs-13); }
-  .texts .cost { color: var(--champ-hi); }
+  .texts .cost { color: var(--champ-ink); }
   .texts .ic { color: inherit; }
-  .texts .evo .ic { color: var(--evo-hi); } .texts .hero .ic { color: var(--hero-hi); } .texts .champ .ic { color: var(--champ-hi); }
+  .texts .evo .ic { color: var(--evo-ink); } .texts .hero .ic { color: var(--hero-ink); } .texts .champ .ic { color: var(--champ-ink); }
   /* Handy: kompakter, damit das Brett groß bleibt */
   @media (max-width: 639px), (orientation: portrait), (max-height: 519px) {
     .bar { gap: 5px; }

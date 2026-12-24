@@ -11,7 +11,7 @@
 
 <style>
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-14); line-height: 1.4; text-align: left; }
-  .evo b { color: var(--evo-hi); }
-  .hero b { color: var(--hero-hi); }
-  .champ b { color: var(--champ-hi); }
+  .evo b { color: var(--evo-ink); }
+  .hero b { color: var(--hero-ink); }
+  .champ b { color: var(--champ-ink); }
 </style>

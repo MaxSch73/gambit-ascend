@@ -2,25 +2,27 @@
 name: Gambit Ascend
 description: Schach mit Evolutionen, Helden und Champions
 colors:
-  table: "#170f1c"
-  panel: "#241829"
-  panel-2: "#2f2036"
-  line: "#46314f"
-  ink: "#f6ecdc"
-  ink-2: "#e2d8c7"
-  muted: "#bdacc0"
-  evo: "#e8b84a"
-  evo-hi: "#f4c860"
-  evo-edge: "#8f6a14"
-  on-evo: "#231606"
-  hero: "#2f6bd8"
-  hero-hi: "#9dbdf6"
-  champ: "#b22a40"
-  champ-hi: "#ee7183"
-  on-mech: "#ffffff"
+  table: "#dde6e4"
+  panel: "#f4f8f6"
+  panel-2: "#c9d8d6"
+  line: "#7d8ea5"
+  ink: "#14264a"
+  ink-2: "#2a3c60"
+  muted: "#435370"
+  on-ink: "#fff6e3"
+  pick: "#ffc93c"
+  go: "#8e2344"
+  go-edge: "#4a1029"
+  on-go: "#fff6e3"
+  card-evo: "#b55200"
+  card-hero: "#1f55dd"
+  card-champ: "#c41d40"
+  evo-ink: "#8a3d00"
+  hero-ink: "#1a47bd"
+  champ-ink: "#a8173a"
   danger: "#d8432f"
-  danger-ink: "#f7c3ba"
-  ok: "#8fd19e"
+  danger-ink: "#8f1d10"
+  ok: "#165a39"
   tile: "#e2d5bb"
 typography:
   display:
@@ -72,27 +74,27 @@ rounded:
   pill: "99px"
 components:
   button-primary:
-    backgroundColor: "{colors.evo}"
-    textColor: "{colors.on-evo}"
-    rounded: "{rounded.pill}"
-    padding: "15px 40px"
+    backgroundColor: "{colors.go}"
+    textColor: "{colors.on-go}"
+    rounded: "0"
+    padding: "0 28px"
   button-ghost:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
     rounded: "{rounded.s}"
-    padding: "10px 16px"
-  chip-evo:
-    backgroundColor: "{colors.evo}"
-    textColor: "{colors.on-evo}"
-    rounded: "{rounded.pill}"
-  chip-hero:
-    backgroundColor: "{colors.hero}"
-    textColor: "{colors.on-mech}"
-    rounded: "{rounded.pill}"
-  chip-champ:
-    backgroundColor: "{colors.champ}"
-    textColor: "{colors.on-mech}"
-    rounded: "{rounded.pill}"
+    padding: "0 20px"
+  card-evo:
+    backgroundColor: "{colors.card-evo}"
+    textColor: "{colors.on-ink}"
+    rounded: "{rounded.m}"
+  card-hero:
+    backgroundColor: "{colors.card-hero}"
+    textColor: "{colors.on-ink}"
+    rounded: "{rounded.m}"
+  card-champ:
+    backgroundColor: "{colors.card-champ}"
+    textColor: "{colors.on-ink}"
+    rounded: "{rounded.m}"
   card-panel:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
@@ -105,45 +107,43 @@ Quelle der Werte ist `src/app.css` (`:root`). Weicht diese Datei davon ab, gilt 
 
 ## Overview
 
-**Creative North Star: „Der Spieltisch am Abend“**
+**Creative North Star: „Stich und Farbe“**
 
-Ein warmer, dunkler Tisch, auf dem Brett und Karten liegen. Die Fläche ist ruhig und dunkelviolett, Text ist warmes Elfenbein, und Farbe kommt fast nur von den Karten: Gold für Evolutionen, Blau für Helden, Rot für Champions. Das Brett bleibt der hellste und wichtigste Gegenstand im Raum.
+Schach ist der Kupferstich, die Karten bringen die Farbe. Grund ist helles Papier, Schrift und Linien sind Tinte. Farbig wird nur, was gewählt, bereit oder gespielt ist: **Der Stich ist die Ruhe, Farbe ist die Entscheidung.** Der Stich spricht Schachspieler an, die farbigen Karten und Figuren Kartenspieler.
 
-Die Haptik ist greifbar und verspielt: Der Hauptknopf sitzt mit hartem Schatten wie ein echter Knopf auf dem Tisch und gibt beim Drücken nach, Karten liegen gefächert und heben sich beim Hover. Bewegung ist kurz und weich, nie verspielt um ihrer selbst willen.
+Die Haptik ist greifbar: Der Hauptknopf ist ein Steinblock aus dem Turm des Aufstiegs und gibt beim Drücken nach, gewählte Karten liegen mit hartem Schatten auf dem Papier. Bewegung ist kurz und weich, nie verspielt um ihrer selbst willen.
 
-Gambit Ascend sieht nie aus wie ein Casino oder Gacha-Spiel (kein Neon, keine Lootbox-Effekte, keine Belohnungs-Explosionen), nie wie ein steriles Schach-Portal in Grau und Weiß und nie wie ein Kinderspiel (keine Comic-Optik, keine Bonbonfarben). Die eine gewollte Ausnahme sind Aufstieg und Wartetreppe, siehe dort.
+Gambit Ascend sieht nie aus wie ein Casino oder Gacha-Spiel (kein Neon, keine Lootbox-Effekte, keine Belohnungs-Explosionen) und nie wie ein steriles Schach-Portal in Grau und Weiß.
 
 **Key Characteristics:**
-- Dunkler, warmer Tisch; Farbe gehört den drei Kartenarten.
+- Papier und Tinte als Grund; Farbe für Auswahl, Hauptaktion und die drei Kartenarten.
 - Serifenschrift für Überschriften und Kartennamen, Grotesk für alles Bedienbare, Mono nur für Zahlen und Notation.
-- Greifbare Knöpfe, gefächerte Karten, kurze weiche Übergänge.
+- Steinblock-Knöpfe, vollfarbige Karten, kurze weiche Übergänge.
 
 ## Colors
 
-Dunkelviolette Flächen in drei Stufen, Elfenbein als Schrift, drei Mechanik-Farben mit je heller und dunkler Variante.
+### Entscheidung
+- **Gewählt** (`--pick`): die gewählte Option, der empfohlene nächste Schritt, das offene Menü. Immer mit Rand in `--ink`, Schrift bleibt Tinte.
+- **Hauptaktion** (`--go`, Kante `--go-edge`, Schrift `--on-go`): der eine Hauptknopf. In kleiner Fläche auch das Logo, die aktuelle Seite in der Tab-Leiste, der aktuelle Schritt in Kursen, Häkchen und Leben im Rush.
 
-### Primary
-- **Kartengold** (`--evo` #e8b84a): Evolutionen, Hauptknopf, Fokusring (`--evo-hi`) und die übrigen Fälle der Mechanik-Regel. Schrift darauf `--on-evo`.
+### Karten
+- **Evolution** (`--card-evo`), **Held** (`--card-hero`), **Champion** (`--card-champ`): volle Fläche mit Schrift `--on-ink`, dazu Rahmen und 12 % Tönung ruhender Kartenkästen.
+- **`--evo-ink`, `--hero-ink`, `--champ-ink`:** dieselben Farben als Schrift und Icon auf Papier.
+- **`--evo`, `--hero`, `--champ`** (samt `-hi`/`-lo`): nur auf dem Brett und in den Kartendiagrammen.
 
-### Secondary
-- **Heldenblau** (`--hero` #2f6bd8): alles, was Helden betrifft. Helle Variante `--hero-hi` für Text auf dunklem Grund.
-
-### Tertiary
-- **Championsrot** (`--champ` #b22a40): Champions und ihre Nachteile. Helle Variante `--champ-hi` für Text.
-
-### Neutral
-- **Abendtisch** (`--table` #170f1c): Seitengrund.
-- **Filz** (`--panel` #241829) und **Filz hell** (`--panel-2` #2f2036): Panels, Hover und gewählte Zustände.
-- **Kante** (`--line` #46314f): Rahmen und Trennlinien.
-- **Elfenbein** (`--ink` #f6ecdc), **Elfenbein gedämpft** (`--ink-2`), **Asche** (`--muted` #bdacc0): Text in drei Stufen.
-- **Kachel** (`--tile` #e2d5bb): heller Grund hinter Figurensymbolen in Chips und Spielerleiste.
+### Papier und Tinte
+- **Papier** (`--table`): Seitengrund. **Blatt** (`--panel`) und **Schatten** (`--panel-2`): Panels, Hover. Jedes Brett-Theme tönt diese drei und `--line` leicht um.
+- **Linie** (`--line`): ruhige Rahmen und Trennlinien.
+- **Tinte** (`--ink`), `--ink-2`, `--muted`: Text in drei Stufen. Schrift auf Tinte: `--on-ink`.
+- **Seiten** (`--side-w`, `--side-b`): Weiß und Schwarz als Punkte und in der Bewertung, unabhängig von der Schriftfarbe.
+- **Kachel** (`--tile`): Grund hinter Figurensymbolen.
 
 ### Named Rules
-**Die Mechanik-Regel.** Gold, Blau und Rot stehen für Evolution, Held und Champion und für nichts anderes. Gold steht zusätzlich für Hauptaktion, Fokus, Auswahl, aktuelle Seite, Erfolg und Fortschritt (Erreichtes, „Gelöst“), das Logo und Links auf den Rechtsseiten. Neue Farben bekommen ein Token in `src/app.css`, keine Hex-Werte in Komponenten.
+**Die Mechanik-Regel.** Orange, Blau und Rot stehen für Evolution, Held und Champion. Orange als Schrift (`--evo-ink`) steht zusätzlich für Erreichtes und für Links auf den Rechtsseiten. Neue Farben bekommen ein Token in `src/app.css`, keine Hex-Werte in Komponenten.
 
-**Die Hellton-Regel.** Icons und Rahmen der Mechaniken auf `--panel`/`--panel-2` nutzen `--hero-hi` und `--champ-hi` (mindestens 3:1 in allen Brett-Themes); die kräftigen Töne `--hero`/`--champ` nur als Fläche hinter weißer Schrift und auf dem Brett. `tests/tokens.test.ts` rechnet den Kontrast nach.
+**Die Kontrast-Regel.** Jede Schriftfarbe erreicht mindestens 4,5:1 auf `--table`, `--panel` und `--panel-2` in allen Brett-Themes, ebenso die Schrift auf Karten, Auswahl und Hauptknopf. `tests/tokens.test.ts` rechnet nach.
 
-**Die Token-Regel.** Farben, Dauern und Radien stehen als Token in `src/app.css`; Komponenten schreiben keine Hex-/rgb()-Werte, keine festen Millisekunden und keine festen Radien. Flächen mit Deckkraft nutzen die Farbanteile: `rgb(var(--hero-rgb) / .12)` (`--black-rgb`, `--shade-rgb`, `--paper-rgb`, `--stone-rgb`, `--scrim-rgb`, `--evo-rgb`, `--hero-rgb`, `--champ-rgb`, `--danger-rgb` und weitere in `:root`). Zeichenfarben auf dem Brett: `--draw-green`, `--draw-red`, `--draw-blue`, `--draw-violet`; Marken der Analyse: `--mark-mistake`, `--mark-inaccuracy`. Ausnahmen: die Palette der Bot-Porträts (`src/lib/bots.ts`, Daten je Bot) und die Zeichnung von Aufstieg und Wartetreppe (siehe dort).
+**Die Token-Regel.** Farben, Dauern und Radien stehen als Token in `src/app.css`; Komponenten schreiben keine Hex-/rgb()-Werte, keine festen Millisekunden und keine festen Radien. Flächen mit Deckkraft nutzen die Farbanteile: `rgb(var(--hero-rgb) / .12)` (alle `*-rgb` in `:root`). Zeichenfarben auf dem Brett: `--draw-*`; Marken der Analyse: `--mark-*`. Ausnahmen: die Töne der Bots (`src/lib/bots.ts`, Daten je Bot) und die Zeichnung von Aufstieg und Wartetreppe (siehe dort). `public/404.html` lädt keine Stile und wiederholt die Farben.
 
 **Die Warn-Regel.** Fehler, Zeitnot und Aufgeben nutzen `--danger` für Rahmen und Flächen und `--danger-ink` für Text.
 
@@ -166,7 +166,7 @@ Dunkelviolette Flächen in drei Stufen, Elfenbein als Schrift, drei Mechanik-Far
 ### Skala
 Schriftgrößen kommen aus den Tokens `--fs-12`, `--fs-13`, `--fs-14`, `--fs-15`, `--fs-16`, `--fs-18`, `--fs-22`, `--fs-26` in `src/app.css` (`:root`). Sie sind in rem angegeben, der Name nennt die Größe in px bei 16 px Basis. Die Wurzel-Schriftgröße steht auf 100 %, so übernimmt die App die Schriftgröße des Browsers. Neue Angaben nehmen die nächste Stufe statt eines px-Werts, nichts liegt unter `--fs-12`. Halbe Pixel runden auf, damit nichts kleiner wird. Größer als die Skala sind nur Display-Angaben, direkt in rem: Seitentitel (meist mit `clamp`), Raumcode der Lobby und die Ergebniszahl im Rush (`3rem`).
 
-**Ausnahmen:** Brettkoordinaten und das Fähigkeits-Badge auf dem Brett skalieren mit der Feldgröße (`cqw`), nicht mit der Schrift-Skala, und sind mindestens 11px groß (`.coord` in `src/Board.svelte`, `.b .n` in `src/lib/PieceView.svelte`). `tests/fontScale.test.ts` prüft die Skala und führt alle Ausnahmen mit Grund (dazu die Glyphe im Bot-Porträt, ein SVG, das mit seiner viewBox skaliert).
+**Ausnahmen:** Brettkoordinaten und das Fähigkeits-Badge auf dem Brett skalieren mit der Feldgröße (`cqw`), nicht mit der Schrift-Skala, und sind mindestens 11px groß (`.coord` in `src/Board.svelte`, `.b .n` in `src/lib/PieceView.svelte`). `tests/fontScale.test.ts` prüft die Skala und führt alle Ausnahmen mit Grund.
 
 ## Layout
 
@@ -182,46 +182,44 @@ Mit Finger-Bedienung (`pointer: coarse`) sind Bedienelemente in jeder Breite min
 
 ## Elevation & Depth
 
-Tiefe entsteht durch Tonstufen (`--table` → `--panel` → `--panel-2`), nicht durch weiche Schatten. Die Ausnahme ist der Hauptknopf mit hartem Schatten ohne Unschärfe nach unten (`box-shadow: 0 4px 0 var(--evo-edge)`), der ihn als drückbaren Gegenstand zeigt; dazu ein weicher Schlagschatten unter Aufklappmenüs.
+Tiefe ist gezeichnet, nicht weich: harte Schatten in Tinte ohne Unschärfe (`--drop` unter Gewähltem, Menüs und Dialogen) und der gestapelte Steinblock (`--block`) unter dem Hauptknopf. Weich ist nur der Schatten unter Brett und Dialogen über dem Brett.
 
 ### Named Rules
-**Die Knopf-Regel.** Nur der Hauptknopf einer Seite trägt den harten Schatten. Hover hebt ihn um 2px (Schatten wächst auf 6px), Druck senkt ihn um 3px.
+**Die Knopf-Regel.** Nur die Hauptaktion trägt `--block`. Der Block steht links und unten 6px über, dafür hat der Knopf dort Außenabstand; volle Breite heißt darum `calc(100% - 6px)`. Hover hebt ihn um 1px, Druck schiebt ihn 3px in den Block.
 
 ## Shapes
 
-Radien in fünf Stufen: `--r-xs` 3px (Marken, Tastenkappen, kleine Zähler), `--r-s` 6px (Felder, Listen, Kartenkästen), `--r-m` 12px (Karten, Menüzeilen), `--r-l` 16px (Panels, Gegner-Kacheln), `--r-pill` für Knöpfe, Chips und Eingaben. Rahmen 1px in `--line`, gewählte Zustände 2px oder in `--ink`.
+Radien: Hauptknopf eckig (Stein), `--r-xs` (Marken, Tastenkappen, kleine Zähler), `--r-s` (Knöpfe, Felder, Pillen der Auswahl, Kartenkästen), `--r-m` (Karten, Dialoge), `--r-l` (Panels, Gegner-Kacheln), `--r-pill` nur für Statusmarken. Ruhige Rahmen 1–2px in `--line`, Bedienbares und Gewähltes in `--ink`.
 
 ## Components
 
 ### Buttons
-- **Primary:** Kartengold, Pille, harter Schatten, Hover hebt um 2px in `--dur-m`.
-- **Ghost / Sekundär:** `--panel` mit Rahmen `--line`, Hover `--panel-2` in `--dur-s`.
-- **Focus:** 2px Umriss in `--evo-hi`, Abstand 2px (`:focus-visible`).
+- **Primary:** `--go`, eckig, Steinblock (Knopf-Regel).
+- **Ghost / Sekundär:** `--panel` mit Rand in `--ink`, Hover `--panel-2` in `--dur-s`.
+- **Focus:** 3px Umriss in `--focus` (`:focus-visible`).
 - **Klassen:** `.btn-primary` und `.btn-ghost` in `src/app.css`, dazu das Seitengerüst `.page` (Titel in Display-Größe) und die klebende Aktionsleiste `.page-actions`. Menü- und Einrichtungsseiten nutzen diese Klassen statt eigener Kopien. Für kleine Aktionen im Inhalt (Link kopieren, neu würfeln) gibt es `.btn-ghost.btn-sm` (36px, auf dem Handy und bei Finger-Bedienung 44px).
 
-### Chips
-- **Kartenchips:** Grund in der Mechanik-Farbe, Schrift `--on-evo` bzw. `--on-mech`, Pille, 12px fett.
-
 ### Cards / Containers
-- **Kartenkästen** (Kartenleiste, Rätsel, Auswahl): `--panel`, voller 1px-Rahmen in der hellen Kartenfarbe (`--hero-hi`/`--champ-hi`, 60 % mit `--line` gemischt) und 10 % Tönung. Keine Streifen an nur einer Seite.
-- **Panels:** `--panel`, Rahmen `--line`, Radius `--r-s` bis `--r-l`. Keine Karte in einer Karte: Gruppen ohne eigenen Rahmen, die Überschrift gruppiert.
+- **Vollfarbige Karten** (`.full-card` plus `evo`/`hero`/`champ` in `src/app.css`): die eigenen, gewählten oder verteilten Karten. Die Klasse dreht die Papierfarben innen auf Creme, der Inhalt braucht keine eigenen Regeln.
+- **Ruhende Kartenkästen** (Kartenleiste, Rätsel): `--panel`, voller Rahmen in der Kartenfarbe und 12 % Tönung. Karten zur Auswahl liegen als Blatt mit `--line`. Keine Streifen an nur einer Seite.
+- **Panels:** `--panel`, Radius `--r-s` bis `--r-l`. Keine Karte in einer Karte: Gruppen ohne eigenen Rahmen, die Überschrift gruppiert.
+
+### Bots
+Jeder Bot ist eine Schachfigur (`src/lib/BotPortrait.svelte`): in der Auswahl als Stich, gewählt und in der Partie farbig mit Augen. Dieselben Figuren laufen auf der Wartetreppe.
 
 ### Inputs / Fields
-- **Style:** Pille, 2px Rahmen `--line`, Grund `--panel`, 16px Schrift (kein Zoom auf iOS). Fehler: Rahmen `--champ-hi`.
+- **Style:** Radius `--r-s`, 2px Rahmen, 16px Schrift (kein Zoom auf iOS). Fehler: Rahmen `--danger`.
 
 ### Navigation
-- Kopfzeile mit Logo, Menügruppen (Aufklappmenüs) und Werkzeugen; aktuelle Seite mit goldener Tönung. Auf dem Handy Tab-Leiste unten.
-
-### Gefächerte Karten (Startseite)
-Drei Karten in Gold, Blau, Rot, je ±4° gedreht samt Text, überlappend. Hover hebt die Karte um 10px in `--dur-m`. Auf schmalen Schirmen gerade.
+- Kopfzeile mit Logo, Menügruppen (Aufklappmenüs) und Werkzeugen; aktuelle Seite mit Unterstrich in Tinte. Auf dem Handy Tab-Leiste unten, aktuelle Seite in `--go`.
 
 ### Aufstieg und Wartetreppe
-Der Aufstieg (`src/screens/Ascent.svelte`) ist der erste Eindruck für Neue und bricht bewusst mit dem dunklen Tisch: Schach als heller Kupferstich, in den jede Karte Farbe bringt. Der Stich spricht Schachspieler an, die farbige Welt mit Figuren, die Augen haben, Kartenspieler. Die Wartetreppe (`src/lib/Stairs.svelte`) in Lobby und Warteschlange nimmt beide Welten als kleine Animation auf.
+Der Aufstieg (`src/screens/Ascent.svelte`) ist der erste Eindruck für Neue und die Quelle des Looks: Schach als heller Kupferstich, in den jede Karte Farbe bringt. Die Wartetreppe (`src/lib/Stairs.svelte`) in Lobby und Warteschlange nimmt beide Welten als kleine Animation auf.
 
-- **Farben:** `--art-*` in `src/app.css`, für die Zeichnung gespiegelt in `ART` (`src/lib/iso.ts`). Die übrigen Farben der Zeichnung sind Daten der Zeichenmodule (`THEMES` in `src/lib/ascentScene.ts`, `WALKERS` in `src/lib/stairsScene.ts`), weil Canvas keine Tokens kennt. Die Kartenfarbe bleibt bei der Mechanik: Rot Champion, Blau Held, Gold-Orange Evolution.
+- **Farben:** `--art-*` in `src/app.css`, für die Zeichnung gespiegelt in `ART` (`src/lib/iso.ts`). Die übrigen Farben der Zeichnung sind Daten der Zeichenmodule (`THEMES` in `src/lib/ascentScene.ts`, `BOTS` in `src/lib/bots.ts`), weil Canvas keine Tokens kennt. Die Kartenfarbe bleibt bei der Mechanik: Rot Champion, Blau Held, Orange Evolution.
 - **Schrift:** Young Serif im Stich, Dela Gothic One in der farbigen Welt des Aufstiegs, sonst nirgends. An der Treppe steht das Logo in Young Serif.
 - **Bewegung:** nur als Antwort auf eine Handlung, dazu pulsiert das Zielfeld, bis man zieht; der Farbkreis läuft ausnahmsweise über `mask` und `clip-path`. Die Treppe läuft dauernd, steht aber bei reduzierter Bewegung. Canvas-Animationen fragen `isStill()` (`src/lib/prefs.svelte.ts`) selbst ab.
-- **Grenze:** Partie, Einrichtung und alle anderen Seiten bleiben beim Spieltisch.
+- **Grenze:** Farbwelten mit Strahlen gibt es nur hier. Partie und Einrichtung bleiben auf Papier.
 
 ## Do's and Don'ts
 
@@ -234,5 +232,5 @@ Der Aufstieg (`src/screens/Ascent.svelte`) ist der erste Eindruck für Neue und 
 ### Don't:
 - **Don't** Casino- oder Gacha-Effekte: kein Neon, kein Glitzer, keine Lootbox-Animationen.
 - **Don't** graues, steriles Turnier-Portal-Design.
-- **Don't** Comic-Optik oder Bonbonfarben außerhalb von Aufstieg und Wartetreppe.
+- **Don't** Farbe als Schmuck: Was nicht gewählt, bereit oder gespielt ist, bleibt Papier und Tinte.
 - **Don't** Streifen an nur einer Seite eines abgerundeten Kastens, Karten in Karten, feste Millisekunden in `transition` oder `animation`.

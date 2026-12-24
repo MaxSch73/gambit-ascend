@@ -111,8 +111,8 @@
   @keyframes think { 30% { opacity: 1; translate: 0 -2px; } 60% { opacity: .3; translate: 0 0; } }
   :global(.no-motion) .think i { animation: none; opacity: .8; }
   @media (prefers-reduced-motion: reduce) { .think i { animation: none; opacity: .8; } }
-  .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(var(--paper-rgb) / .45); }
-  .dot.w { background: var(--ink); } .dot.b { background: var(--table); }
+  .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(var(--shade-rgb) / .45); }
+  .dot.w { background: var(--side-w); } .dot.b { background: var(--side-b); }
 
   .mat { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
   .cap-pill {
