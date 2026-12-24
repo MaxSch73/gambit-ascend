@@ -1322,14 +1322,32 @@ await test('Kartenwahl: nach dem Neuladen hat der Gastgeber dieselben Einstellun
   again.room.lobbyCfg();
   let last = await reload(again);
   assert.equal(last.v.hostColorPref, 'b');
-  // Fremder oder fehlender Wert im Speicher ergibt „Zufall“
-  for (const stored of ['mirror 5+0  x', 'mirror 5+0']) {
+  // Kein JSON, fremde oder fehlende Werte ergeben die Vorgaben und werfen nie
+  for (const stored of ['', 'mirror 5+0 960 w', 'null', '7', '[]', '{}', '{"format":"x","tc":5,"c960":"960","color":"x"}']) {
     sessionStorage.setItem('s27:lobby:' + code, stored);
     last = await reload(last);
-    assert.equal(last.v.hostColorPref, 'random', stored);
-    assert.deepEqual(cfg(last), ['mirror', '5+0', false], stored);
+    assert.deepEqual([...cfg(last), last.v.hostColorPref], ['mirror', 'none', false, 'random'], stored);
   }
   last.room.close(); B.room.close();
+});
+
+await test('Lobby: schon beim Betreten geltende Einstellungen überstehen das Neuladen', async () => {
+  // Zweiter Raum im selben Tab, Chess960 aus einer anderen Einrichtung: nichts wird geändert oder gestartet
+  const enter = async (host: boolean, ranked: object | null = null) => {
+    const code = newCode();
+    const v = makeView('Anna', L1);
+    Object.assign(v, { onlineFormat: 'draft', onlineTc: '5+0', c960: true, hostColorPref: 'b', ranked });
+    const s = wire(v, unranked, { code, host, compat: 'test', setHash() {}, reopen() {} });
+    await s.room.ready;
+    s.room.close();
+    return code;
+  };
+  const back = await side(await enter(true), true, 'Anna', L1);
+  assert.deepEqual([back.v.onlineFormat, back.v.onlineTc, back.v.c960, back.v.hostColorPref], ['draft', '5+0', true, 'b']);
+  back.room.close();
+  // Gäste und gewertete Räume merken sich nichts
+  assert.equal(sessionStorage.getItem('s27:lobby:' + (await enter(false))), null);
+  assert.equal(sessionStorage.getItem('s27:lobby:' + (await enter(true, { id: 'r' }))), null);
 });
 
 await test('Duplizierter Tab: ein mitkopierter Merker der Kartenwahl meldet keinen Abbruch, wenn die Partie läuft', async () => {
