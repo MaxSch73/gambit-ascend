@@ -138,8 +138,8 @@ export function createMatch(o: MatchOpts) {
 
   const offline = () => o.offline?.() ?? globalThis.navigator?.onLine === false;
 
-  /** Die eigene Verbindung ist wieder da oder das Gerät aufgewacht; `from`: seit wann wir fehlten. Kurz weg: Die Frist
-   *  stand solange still. So lange weg, dass der Gegner den Abbruch feststellen durfte: Sie beginnt neu, erst jetzt lässt
+  /** Die eigene Verbindung ist wieder da oder das Gerät aufgewacht; `from`: seit wann wir fehlten. Kurz ohne Verbindung: Die
+   *  Frist stand solange still. So lange weg, dass der Gegner den Abbruch feststellen durfte: Sie beginnt neu, erst jetzt lässt
    *  er sich wieder antreffen. */
   function comeBack(now: number, from: number) {
     const g = v.game;
@@ -447,10 +447,11 @@ export function createMatch(o: MatchOpts) {
   /** Takt (alle 100 ms, solange eine Online-Partie, Uhr oder Abbruch-Frist läuft): eigener Schlaf, Zeitablauf und Ende
    *  durch Abbruch (Sieg durch Abgang des Gegners oder eigene Niederlage nach langer Abwesenheit). */
   function tick(now = Date.now()) {
+    const before = lastBeat;
     beat(now);
     v.clockNow = now;
     const cut = !!v.game?.start && offline();
-    if (cut) offlineSince ??= now;
+    if (cut) offlineSince ??= before; // ab dem letzten Takt mit Verbindung, ein Schlaf direkt davor zählt mit
     else if (offlineSince !== null) {
       comeBack(now, offlineSince);
       offlineSince = null;

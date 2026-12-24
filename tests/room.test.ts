@@ -2134,6 +2134,21 @@ await test('Abbruch: nach langem Schlaf des Geräts verliert, wer niemanden mehr
   B.room.close();
 });
 
+await test('Abbruch: Schlaf und direkt danach fehlende Verbindung sind eine einzige Abwesenheit', async () => {
+  const { A, B } = await played(['e2e4']);
+  beats(B, 1_000);
+  B.device.offline = true;
+  mock.timers.tick(50_000); // Zeitgeber standen still
+  B.match.tick(Date.now());
+  A.room.close();
+  await until(() => B.v.peerGone, 'Gastgeber weg');
+  beats(B, 20_000);
+  B.device.offline = false;
+  beats(B, 62_000);
+  assert.deepEqual(result(B), WHITE_WINS);
+  B.room.close();
+});
+
 await test('Abbruch: eigene Verbindung 60 s weg bei offenem Tab -> kein Sieg offline, danach verloren', async () => {
   const { A, B } = await played(['e2e4']);
   B.device.offline = true;
