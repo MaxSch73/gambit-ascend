@@ -623,7 +623,7 @@ export function createRoom(o: RoomOpts) {
       v.netErrorKey = null;
       peerN = Number.isInteger(d.n) && d.n >= 0 ? d.n : g.actions.length;
       const { awayAt, returnedAt, ...rest } = g;
-      cameBack = returnedAt !== undefined ? { id: g.id, ply: Math.max(g.actions.length, peerN) } : null;
+      cameBack = returnedAt !== undefined ? { id: g.id, ply: Math.max(g.actions.length, peerN ?? 0) } : null;
       awayMs = awayAt === undefined ? 0 : Date.now() - awayAt;
       // Übergabe-Link: Wie lange er unterwegs war, weiß nur der Gegner sicher (die Geräteuhren können verschieden gehen).
       // Seine Restzeit zählt bei gleichem Stand, begrenzt auf den Abstand zwischen Link-Zeitstempel und eigener Uhr.
