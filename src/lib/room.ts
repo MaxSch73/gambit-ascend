@@ -160,15 +160,23 @@ export function createRoom(o: RoomOpts) {
   // Lobby-Einstellungen des Gastgebers überstehen das Neuladen (gewertet kommen sie aus der Partie)
   const cfgKey = 's27:lobby:' + code;
   function keepCfg() {
-    if (!closed && v.isHost && !v.ranked) writeSession(cfgKey, [v.onlineFormat, v.onlineTc, v.c960 ? 960 : '', v.hostColorPref].join(' '));
+    if (closed || !v.isHost || v.ranked) return;
+    writeSession(cfgKey, JSON.stringify({ format: v.onlineFormat, tc: v.onlineTc, c960: v.c960, color: v.hostColorPref }));
   }
+  /** Was nicht lesbar oder fremd ist, ergibt die Vorgabe. */
   function restoreCfg() {
-    const [format, tc, c960, color] = (readSession(cfgKey) ?? '').split(' ');
-    if (!host || v.ranked || !isGameFormat(format) || !isTimeControlId(tc)) return;
-    v.onlineFormat = format;
-    v.onlineTc = tc;
-    v.c960 = c960 === '960';
-    v.hostColorPref = color === 'w' || color === 'b' ? color : 'random';
+    const raw = readSession(cfgKey);
+    if (!host || v.ranked || raw === null) return;
+    let d: Partial<Record<'format' | 'tc' | 'c960' | 'color', unknown>> = {};
+    try {
+      d = JSON.parse(raw) ?? {};
+    } catch {
+      // kein JSON: alles Vorgaben
+    }
+    v.onlineFormat = isGameFormat(d.format) ? d.format : 'mirror';
+    v.onlineTc = isTimeControlId(d.tc) ? d.tc : 'none';
+    v.c960 = d.c960 === true;
+    v.hostColorPref = d.color === 'w' || d.color === 'b' ? d.color : 'random';
   }
 
   const canSend = () => !closed && v.peerConnected && seatShown;
@@ -474,6 +482,7 @@ export function createRoom(o: RoomOpts) {
   v.screen = 'lobby';
   v.draftAborted = readSession(draftKey) === '1';
   restoreCfg();
+  keepCfg(); // auch was schon beim Betreten gilt, übersteht das Neuladen
   writeSession(draftKey, '');
 
   // Eigene gespeicherte Partie in diesem Raum fortsetzen (komplett über play() geprüft).
