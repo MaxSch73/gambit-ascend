@@ -24,6 +24,18 @@
       font-weight: 700; text-decoration: none; box-shadow: -1px 1px 0 #4a1029, -2px 2px 0 #4a1029, -3px 3px 0 #4a1029, -4px 4px 0 #4a1029; }
     a:hover { background: #4a1029; }
     a:focus-visible { outline: 3px solid #14264a; outline-offset: 4px; }
+    /* Ohne Skript: die Fehlerseite folgt nur dem Gerät */
+    @media (prefers-color-scheme: dark) {
+      :root { color-scheme: dark; }
+      body { background: #0f1930; color: #f0e8d8; }
+      .logo em { color: #ff93ad; }
+      main { background: #19253f; border-color: #f0e8d8; }
+      section + section { border-color: #5f7197; }
+      p { color: #aeb6c8; }
+      a { background: #a62c53; box-shadow: -1px 1px 0 #6c1a39, -2px 2px 0 #6c1a39, -3px 3px 0 #6c1a39, -4px 4px 0 #6c1a39; }
+      a:hover { background: #6c1a39; }
+      a:focus-visible { outline-color: #f0e8d8; }
+    }
   </style>
 </head>
 <body>

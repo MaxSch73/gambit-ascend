@@ -186,8 +186,8 @@ export class AscentScene {
     if (this.small) haze(g, sky, this.textTop - Math.min(2, (this.textTop - iso.at(8, 8)[1]) / unit) * unit, this.textTop - .15 * unit, this.w, this.h);
     else haze(g, sky, this.h * .84, this.h, this.w, this.h);
   }
-  /** Nach einem Sprachwechsel: Kartennamen am Turm neu schreiben */
-  redraw() { this.engraveBack(); }
+  /** Nach einem Wechsel von Sprache oder Darstellung: Kartennamen und Stich neu zeichnen */
+  redraw() { this.images.clear(); this.engraveBack(); }
   private engraveBack() {
     const { g } = this.back;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);

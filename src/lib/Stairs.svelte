@@ -1,6 +1,6 @@
 <script lang="ts">
   // Wartetreppe als Zeitvertreib, solange kein Gegner da ist (Lobby, Warteschlange). Reiner Schmuck, darum für Hilfstechnik unsichtbar.
-  import { isStill, prefs } from './prefs.svelte';
+  import { isStill, look, prefs } from './prefs.svelte';
   import { StairsScene, WALKERS } from './stairsScene';
 
   let box: HTMLElement, canvas: HTMLCanvasElement;
@@ -10,6 +10,7 @@
   const SPEAK_S = 6;
 
   $effect(() => {
+    void look.dark; // die Szene zeichnet ihre Figuren beim Anlegen
     const scene = new StairsScene(canvas);
     const still = isStill();
     let time = 0, last = 0, frame = 0, visible = true;

@@ -132,7 +132,7 @@
     return () => clearInterval(id);
   });
 
-  // Tischfarbe folgt dem Brett-Theme (Variablen in app.css)
+  // Tischfarbe folgt dem Brett-Theme (Variablen in app.css); wechselt die Darstellung, setzt public/theme.js die Browserleiste
   $effect(() => {
     document.documentElement.dataset.board = prefs.board;
     const bg = getComputedStyle(document.documentElement).getPropertyValue('--table').trim();

@@ -138,12 +138,22 @@ Gambit Ascend sieht nie aus wie ein Casino oder Gacha-Spiel (kein Neon, keine Lo
 - **Seiten** (`--side-w`, `--side-b`): Weiß und Schwarz als Punkte und in der Bewertung, unabhängig von der Schriftfarbe.
 - **Kachel** (`--tile`): Grund hinter Figurensymbolen.
 
+### Dunkle Darstellung
+Derselbe Stich auf dunklem Papier: tiefes Tintenblau als Grund, warme helle Tinte für Schrift und Linie. Kein reines Schwarz, kein Neon, kein Leuchten. „Darstellung“ in den Einstellungen wählt Automatisch (folgt dem Gerät), Hell oder Dunkel; `public/theme.js` setzt `html[data-scheme]` vor dem ersten Zeichnen, die Werte stehen im Block `html[data-scheme='dark']` in `src/app.css`.
+
+- **Papier und Tinte:** `--table`, `--panel`, `--panel-2` sind dunkel und je Brett-Theme getönt, `--ink` und seine Stufen hell. Mechanik-Schrift (`--evo-ink` usw.) wird heller.
+- **Bleibt gleich:** vollfarbige Karten, Auswahlgelb und die Felder des Bretts. Der Hauptknopf ist eine Spur heller, damit er sich vom Grund abhebt.
+- **Schrift auf Gewähltem** ist auch dunkel die dunkle Tinte: Jede Fläche in `--pick` steht in der Liste „Schrift auf Gewähltem“ in `src/app.css`.
+- **Zwei Zwecke, zwei Tokens:** Kupferrot als Schrift ist `--go-ink`, Schrift auf einer Fläche in `--ink` ist `--on-solid`.
+- **Harte Schatten:** `--drop` steht in `--line` (helle Tinte sähe nach Leuchten aus, Schwarz verschwände), `--block` bekommt eine hellere Kante.
+- **Zeichnung:** Aufstieg und Wartetreppe stechen auf Nachtpapier; die Tinte bleibt dunkler als das Papier, damit schwarze Figuren schwarz bleiben (`paintArt` in `src/lib/iso.ts`). Die Farbwelten bleiben hell.
+
 ### Named Rules
 **Die Mechanik-Regel.** Orange, Blau und Rot stehen für Evolution, Held und Champion. Orange als Schrift (`--evo-ink`) steht zusätzlich für Erreichtes und für Links auf den Rechtsseiten. Neue Farben bekommen ein Token in `src/app.css`, keine Hex-Werte in Komponenten.
 
-**Die Kontrast-Regel.** Jede Schriftfarbe erreicht mindestens 4,5:1 auf `--table`, `--panel` und `--panel-2` in allen Brett-Themes, ebenso die Schrift auf Karten, Auswahl und Hauptknopf. `tests/tokens.test.ts` rechnet nach.
+**Die Kontrast-Regel.** Jede Schriftfarbe erreicht hell und dunkel mindestens 4,5:1 auf `--table`, `--panel` und `--panel-2` in allen Brett-Themes, ebenso die Schrift auf Karten, Auswahl und Hauptknopf. `tests/tokens.test.ts` rechnet nach.
 
-**Die Token-Regel.** Farben, Dauern und Radien stehen als Token in `src/app.css`; Komponenten schreiben keine Hex-/rgb()-Werte, keine festen Millisekunden und keine festen Radien. Flächen mit Deckkraft nutzen die Farbanteile: `rgb(var(--hero-rgb) / .12)` (alle `*-rgb` in `:root`). Zeichenfarben auf dem Brett: `--draw-*`; Marken der Analyse: `--mark-*`. Ausnahmen: die Töne der Bots (`src/lib/bots.ts`, Daten je Bot) und die Zeichnung von Aufstieg und Wartetreppe (siehe dort). `public/404.html` lädt keine Stile und wiederholt die Farben.
+**Die Token-Regel.** Farben, Dauern und Radien stehen als Token in `src/app.css`; Komponenten schreiben keine Hex-/rgb()-Werte, keine festen Millisekunden und keine festen Radien. Flächen mit Deckkraft nutzen die Farbanteile: `rgb(var(--hero-rgb) / .12)` (alle `*-rgb` in `:root`). Zeichenfarben auf dem Brett: `--draw-*`; Marken der Analyse: `--mark-*`. Ausnahmen: die Töne der Bots (`src/lib/bots.ts`, Daten je Bot) und die Zeichnung von Aufstieg und Wartetreppe (siehe dort). `public/404.html` und `public/theme.js` laden keine Stile und wiederholen die Farben.
 
 **Die Warn-Regel.** Fehler, Zeitnot und Aufgeben nutzen `--danger` für Rahmen und Flächen und `--danger-ink` für Text.
 
@@ -182,7 +192,7 @@ Mit Finger-Bedienung (`pointer: coarse`) sind Bedienelemente in jeder Breite min
 
 ## Elevation & Depth
 
-Tiefe ist gezeichnet, nicht weich: harte Schatten in Tinte ohne Unschärfe (`--drop` unter Gewähltem, Menüs und Dialogen) und der gestapelte Steinblock (`--block`) unter dem Hauptknopf. Weich ist nur der Schatten unter Brett und Dialogen über dem Brett.
+Tiefe ist gezeichnet, nicht weich: harte Schatten in Tinte (dunkel: in `--line`) ohne Unschärfe (`--drop` unter Gewähltem, Menüs und Dialogen) und der gestapelte Steinblock (`--block`) unter dem Hauptknopf. Weich ist nur der Schatten unter Brett und Dialogen über dem Brett.
 
 ### Named Rules
 **Die Knopf-Regel.** Nur die Hauptaktion trägt `--block`. Der Block steht links und unten 6px über, dafür hat der Knopf dort Außenabstand; volle Breite heißt darum `calc(100% - 6px)`. Hover hebt ihn um 1px, Druck schiebt ihn 3px in den Block.

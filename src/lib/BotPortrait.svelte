@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { look } from './prefs.svelte';
   import { SPRITE, drawSprite, engrave, eyes, headOf, sprite } from './iso';
   // Jede Figur wird nur einmal gezeichnet
   const drawn = new Map<string, HTMLCanvasElement>();
@@ -12,7 +13,7 @@
   let canvas: HTMLCanvasElement;
 
   $effect(() => {
-    const key = bot.id + quiet;
+    const key = bot.id + quiet + (quiet && look.dark); // der Stich hat je Darstellung eigene Farben
     let image = drawn.get(key);
     if (!image) drawn.set(key, (image = quiet ? engrave(bot.kind, false) : sprite(bot.kind, bot.tone)));
     const px = (canvas.width = canvas.height = Math.round(size * Math.min(3, devicePixelRatio || 1)));

@@ -10,7 +10,7 @@
   import { pieceName, t } from '../lib/i18n';
   import { readReturning, skipOnboarding } from '../lib/onboarding.svelte';
   import { quickStartBot, startFirstGame } from '../lib/play.svelte';
-  import { isStill, prefs } from '../lib/prefs.svelte';
+  import { isStill, look, prefs } from '../lib/prefs.svelte';
   import { app, preferredBot } from '../lib/session.svelte';
 
   const { onknow }: { onknow?: () => void } = $props();
@@ -71,7 +71,7 @@
     void document.fonts.load("1em 'Dela Gothic One'").then(layout, () => {}); // Kartennamen am Turm
     return () => { gone = true; resize.disconnect(); scene.destroy(); };
   });
-  $effect(() => { void prefs.lang; scene.redraw(); });
+  $effect(() => { void prefs.lang; void look.dark; scene.redraw(); });
   $effect(() => { if (figure) cardFigure(figure, round); });
 
   async function open(at?: [number, number]) {
@@ -215,7 +215,7 @@
   .ascent {
     --r: 0px; --x: 50%; --y: 50%; --top: 0px; --dx: 0px; --dy: 0px;
     position: relative; display: grid; align-items: center; min-height: calc(100dvh - var(--bar)); overflow: hidden; text-align: left;
-    background: var(--art-paper); color: var(--art-ink); padding: 84px clamp(20px, 3.6vw, 60px) 40px;
+    background: var(--art-paper); color: var(--art-text); padding: 84px clamp(20px, 3.6vw, 60px) 40px;
   }
   .ascent > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .quick { position: absolute; z-index: 3; top: 14px; right: clamp(20px, 3.6vw, 60px); display: flex; align-items: center; gap: 8px 20px; }
@@ -262,6 +262,10 @@
   .goal { position: absolute; z-index: 3; padding: 0; border: 0; background: none; cursor: pointer; translate: -50% -50%; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
   .goal:focus-visible { clip-path: none; outline-color: var(--art-plum); }
   .ascent :is(button, a):not(.goal):focus-visible { outline-color: var(--art-wine); outline-offset: 4px; }
+  /* Dunkel: Sobald die Farbwelt offen liegt (heller Himmel), steht dort wieder dunkle Schrift; im Stich heller Fokusring */
+  :global(html[data-scheme='dark']) .ascent :is(button, a):not(.goal):focus-visible { outline-color: var(--art-cream); }
+  :global(html[data-scheme='dark']) .ascent:has(.calm[inert]) :is(.quick, .basics) { color: var(--art-plum); }
+  :global(html[data-scheme='dark']) .ascent:has(.calm[inert]) :is(button, a):not(.goal):focus-visible { outline-color: var(--art-plum); }
   .ascent:global(.small) { align-items: start; padding: var(--top) 20px 16px; min-height: calc(100dvh - var(--bar)); }
   .ascent:global(.small) .layers { width: 100%; }
   .ascent:global(.small) h2 { margin-bottom: 8px; font-size: clamp(1.9rem, 1rem + 5vw, 3.4rem); }

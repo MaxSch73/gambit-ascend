@@ -54,7 +54,7 @@
       min-height: 60px; display: grid; justify-items: center; align-content: center; gap: 2px; text-decoration: none; font-size: var(--fs-12); color: var(--muted);
       width: 100%; border-radius: 0; padding: 0;
     }
-    .tabs > a[aria-current='page'], .tabs :global(.nm.cur .nm-btn) { color: var(--go); font-weight: 700; }
+    .tabs > a[aria-current='page'], .tabs :global(.nm.cur .nm-btn) { color: var(--go-ink); font-weight: 700; }
     .tabs > a:focus-visible { outline: 3px solid var(--focus); outline-offset: -4px; }
     .ico { width: 22px; height: 22px; display: block; }
     .tabs :global(.menu) { top: auto; bottom: calc(100% + 8px); left: auto; right: 8px; width: min(280px, calc(100vw - 16px)); max-height: calc(100dvh - 80px); overflow: auto; }

@@ -56,8 +56,8 @@ export class StairsScene {
       g.fillStyle = sky; g.fillRect(0, 0, w, h);
       if (!old) b.rays(iso.ox, iso.oy + 2.5 * iso.unit, '#b7e4de');
       ORDER.forEach((n) => this.column(b, n, old));
-      b.wall(b.at(LONG - SHORT, LONG + 1), 1, () => b.word('Gambit', .28, -.35, 3.44, old ? ART.ink : ART.cream, FONT, old ? ART.paper : undefined));
-      b.wall(b.at(LONG + 1, LONG + 1), -1, () => b.word('Ascend', .35, .62, 6.25, old ? ART.ink : '#ff9b7d', FONT, old ? ART.paper : undefined));
+      b.wall(b.at(LONG - SHORT, LONG + 1), 1, () => b.word('Gambit', .28, -.35, 3.44, old ? ART.text : ART.cream, FONT, old ? ART.paper : undefined));
+      b.wall(b.at(LONG + 1, LONG + 1), -1, () => b.word('Ascend', .35, .62, 6.25, old ? ART.text : '#ff9b7d', FONT, old ? ART.paper : undefined));
       haze(g, sky, h * .84, h, w, h);
     });
   }

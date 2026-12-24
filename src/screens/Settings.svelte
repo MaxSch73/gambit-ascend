@@ -1,7 +1,7 @@
 <script lang="ts">
   // Einstellungen: Desktop im Aufklappmenü der Kopfzeile, mobil als Seite #settings (dieselbe Komponente).
   import {
-    prefs, setBoard, setLang, setPieces, toggleCardText, toggleFigurines, toggleFocus, toggleFocusKey, toggleMotion, toggleSound, toggleVibrate, pieceSet,
+    prefs, SCHEMES, type Scheme, setBoard, setLang, setScheme, setPieces, toggleCardText, toggleFigurines, toggleFocus, toggleFocusKey, toggleMotion, toggleSound, toggleVibrate, pieceSet,
   } from '../lib/prefs.svelte';
   import { pieceUrl } from '../lib/pieces';
   import { hints, resetHints } from '../lib/onboarding.svelte';
@@ -14,6 +14,7 @@
   let { inMenu = false }: { inMenu?: boolean } = $props();
   const tr = $derived(t(prefs.lang));
   const ach = readAch();
+  const SCHEME_LABELS = { auto: 'schemeAuto', light: 'schemeLight', dark: 'schemeDark' } as const;
   const switches = $derived([
     [tr.settingsMotion, prefs.motion, toggleMotion],
     [tr.settingsVibrate, prefs.vibrate, toggleVibrate],
@@ -43,6 +44,11 @@
     <label>{tr.settingsLang}
       <select value={prefs.lang} onchange={(e) => setLang(e.currentTarget.value as Lang)}>
         <option value="de">Deutsch</option><option value="en">English</option>
+      </select>
+    </label>
+    <label>{tr.settingsScheme}
+      <select value={prefs.scheme} onchange={(e) => setScheme(e.currentTarget.value as Scheme)}>
+        {#each SCHEMES as s}<option value={s}>{tr[SCHEME_LABELS[s]]}</option>{/each}
       </select>
     </label>
   </div>

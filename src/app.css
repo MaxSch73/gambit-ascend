@@ -25,8 +25,10 @@
   --side-w: #fffaf0; --side-b: #1c0d15;
   --ink-dark: #170f1c; --on-mech: #fff; /* auf dem Brett */
   /* Aufstieg und Wartetreppe (heller Kupferstich gegen Farbe), dieselben Werte wie ART in src/lib/iso.ts */
-  --art-ink: #14264a; --art-paper: #dde6e4; --art-cream: #fff6e3; --art-plum: #4a1029; --art-wine: #8e2344; --art-wall: #e9573f; --art-sky: #a9dcd6;
+  --art-light: #f6f9f8; --art-text: #14264a; --art-ink: #14264a; --art-paper: #dde6e4; --art-cream: #fff6e3; --art-plum: #4a1029; --art-wine: #8e2344; --art-wall: #e9573f; --art-sky: #a9dcd6;
   --tile: #e2d5bb; /* helle Kachel hinter Figurensymbolen in Chips und Spielerleiste */
+  --go-ink: var(--go); /* Kupferrot als Schrift (Logo, aktuelle Seite) */
+  --on-solid: var(--on-ink); /* Schrift auf einer Fläche in --ink */
 
   /* Mechaniken: nur für Spielzustand */
   --evo: #e8b84a; --evo-hi: #f4c860; --evo-lo: #2b2117;
@@ -82,6 +84,36 @@ html.no-motion *, html.no-motion ::before, html.no-motion ::after { animation-du
 html[data-board='slate'] { --table: #e1e5e9; --panel: #f6f8f9; --panel-2: #ced7de; }
 html[data-board='tournament'] { --table: #dfe8dc; --panel: #f5f9f3; --panel-2: #cbdac7; }
 html[data-board='sea'] { --table: #d9e8ec; --panel: #f3f9fb; --panel-2: #c4dae1; }
+
+/* Dunkle Darstellung: derselbe Stich auf dunklem Papier (tiefes Tintenblau), warme helle Tinte. Das Attribut setzt public/theme.js
+   vor dem ersten Zeichnen. Karten, Auswahl und Hauptknopf behalten ihre Farben, das Brett seine Felder. */
+html[data-scheme='dark'] {
+  --table: #0f1930; --panel: #19253f; --panel-2: #263553; --line: #5f7197;
+  --ink: #f0e8d8; --ink-2: #d9d5cb; --muted: #aeb6c8; --focus: #f0e8d8; --danger-ink: #ff9d8e; --ok: #74d3a0; --on-ok: #0f1930; --on-solid: #14264a;
+  --go: #a62c53; --go-edge: #6c1a39; --go-ink: #ff93ad;
+  --evo-ink: #ffad5e; --hero-ink: #9dbeff; --champ-ink: #ff97a9;
+  /* Harter Schatten als Kante: helle Tinte wäre ein Leuchten, Schwarz unsichtbar */
+  --drop: 3px 4px 0 var(--line);
+  /* Zeichnung von Aufstieg und Wartetreppe auf Nachtpapier, dieselben Werte wie ART_DARK in src/lib/iso.ts */
+  --art-paper: #24314e; --art-ink: #0a1122; --art-light: #c3cad8; --art-text: #f0e8d8;
+  color-scheme: dark;
+}
+html[data-scheme='dark'][data-board='slate'] { --table: #141a26; --panel: #1e2736; --panel-2: #2b374a; }
+html[data-scheme='dark'][data-board='tournament'] { --table: #0f1f21; --panel: #182c2e; --panel-2: #243d3d; }
+html[data-scheme='dark'][data-board='sea'] { --table: #0a1e2e; --panel: #122c40; --panel-2: #1d3d54; }
+/* Dunkel: Schrift auf Gewähltem. Die Auswahl bleibt gelb, dort gilt wieder die dunkle Tinte (Werte wie im hellen Satz).
+   Wer eine neue Fläche in --pick legt, trägt sie hier ein. */
+html[data-scheme='dark'] :is(.seg-card.on, .pills > .pill.on, .tabs button[aria-selected='true']:not(.tab), .side-card.acting, .opt.empty.picked, .opt.empty.on,
+  .preset.on, .pill.on, .btn.on, .seg button.on, .toggle[aria-checked='true'], .bot-card.on, .menu a[aria-current='page'], .bot[aria-checked='true'],
+  .time button[aria-checked='true'], a.next, .pick button.on, .sw[aria-checked='true']) {
+  --ink: #14264a; --ink-2: #2a3c60; --muted: #435370; --evo-ink: #8a3d00; --hero-ink: #1a47bd; --champ-ink: #a8173a; --table: #dde6e4; --line: #7d8ea5;
+  color: var(--ink);
+}
+/* Der Fokusring der Menüeinträge liegt innen, also auf dem Gelb */
+html[data-scheme='dark'] .menu a[aria-current='page'] { --focus: #14264a; }
+html[data-scheme='dark'] .google { background: var(--panel-2); }
+/* Schwarze Seitenpunkte: der dunkle Ring verschwände im Grund */
+html[data-scheme='dark'] :is(.dot.b, .handoff-dot) { box-shadow: 0 0 0 1.5px rgb(var(--stone-rgb)); }
 
 * { box-sizing: border-box; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

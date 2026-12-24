@@ -708,7 +708,7 @@
     font-size: var(--fs-14);
   }
   .hist-live {
-    border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink);
+    border: 1px solid var(--ink); background: var(--ink); color: var(--on-solid);
     border-radius: var(--r-xs); padding: 3px 9px; font-size: var(--fs-13); font-weight: 600; cursor: pointer; white-space: nowrap;
   }
   .hist-live:hover { opacity: .92; }

@@ -123,7 +123,7 @@
   .logo { all: unset; cursor: pointer; display: inline-block; padding: 11px 0; font: 400 var(--fs-22)/1 var(--display); white-space: nowrap; margin-right: 14px; }
   .logo.static { cursor: default; }
   .logo:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: var(--r-xs); }
-  .logo em { font-style: normal; color: var(--go); }
+  .logo em { font-style: normal; color: var(--go-ink); }
   .grps { display: flex; gap: 2px; align-items: center; }
   .lk {
     position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--r-s);
