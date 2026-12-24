@@ -7,6 +7,7 @@ import { sanitizeBotRating } from '../src/lib/botRating.ts';
 import { CHAPTERS, offerSaveProgress } from '../src/lib/campaign.ts';
 import { clockRemaining, LAG_CREDIT_MAX_MS, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
 import { createMatch, parseSavedGame, type MatchPersist, type MatchPort, type SavedGame } from '../src/lib/match.ts';
+import { mergeResults } from '../src/lib/protocol.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
 import { encodeReplay } from '../src/lib/replay.ts';
 
@@ -65,7 +66,7 @@ function claimAfter(beats: number[]) {
   const t0 = 1_000_000;
   a.match.startLocal(W, B, 'mirror', 'none', undefined, t0);
   for (const b of beats) a.match.tick(t0 + b);
-  a.match.peerEnd({ winner: 'w', reason: 'disconnect' }, 100, t0 + beats.at(-1)! + 100);
+  a.match.peerEnd({ winner: 'w', reason: 'disconnect' }, 100, false, t0 + beats.at(-1)! + 100);
   return a.v.game!.s.result;
 }
 const roundtrip = (x: unknown) => JSON.parse(JSON.stringify(x));
@@ -108,6 +109,7 @@ function lagged(measured: number, rtt: number, moves: number, think: number, rep
 }
 
 let count = 0;
+
 const test = (name: string, fn: () => void) => { fn(); count++; console.log('ok ' + name); };
 
 test('Bot-Partie sichern und neu aufbauen: gleiche Stellung, Karten, Restzeit, Uhr stand', () => {
@@ -343,6 +345,21 @@ test('Laufzeit: 60 Züge mit 250 ms Hin- und Rückweg, der ehrliche Gegner in Ze
 test('Laufzeit: eine aufgeblähte Messung bringt je Zug höchstens die Obergrenze', () => {
   const { v, t } = lagged(60_000, 0, 10, 1_000, () => 999_999);
   assert.equal(clockRemaining(v.clock!, 'b', t), 180_000 - 10 * (1_000 - LAG_CREDIT_MAX_MS) + P2P_CLOCK_TOLERANCE_MS);
+});
+
+test('mergeResults: wer lange weg war, macht aus dem zugestandenen Abbruch-Sieg ein Remis', () => {
+  const concedes = { winner: 'b', reason: 'disconnect' } as const;
+  const draw = { winner: null, reason: 'disconnect' } as const;
+  assert.deepEqual(mergeResults(null, concedes, false, 'b'), draw);
+  assert.deepEqual(mergeResults(null, concedes, true, 'b'), draw);
+  // Ohne diese Beobachtung, bei eigenem Ergebnis oder anderer Meldung bleibt alles wie zuvor
+  assert.deepEqual(mergeResults(null, concedes, true), concedes);
+  assert.equal(mergeResults(null, concedes, false), null);
+  const mine = { winner: 'b', reason: 'disconnect' } as const;
+  assert.equal(mergeResults(mine, concedes, true, 'b'), mine);
+  assert.deepEqual(mergeResults(null, concedes, true, 'w'), concedes);
+  const timeout = { winner: 'b', reason: 'timeout' } as const;
+  assert.deepEqual(mergeResults(null, timeout, true, 'b'), timeout);
 });
 
 console.log(`\n${count} Tests ok`);

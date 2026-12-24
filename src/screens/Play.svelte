@@ -11,12 +11,12 @@
   import { newGame, other, replayStates } from '../core/chess';
   import { CHAPTERS, offerSaveProgress } from '../lib/campaign';
   import { cardStats, MIN_ANALYSIS_PLIES } from '../lib/analysis';
-  import { app } from '../lib/session.svelte';
+  import { app, preferredBot } from '../lib/session.svelte';
   import { botClient, sendEmote, offerDraw, replyDraw, restart, startCampaign, toMenu, onact, leaveReplay, matchView } from '../lib/play.svelte';
-  import { nextBot, showFirstGameEnd } from '../lib/onboarding';
+  import { firstResult, showFirstGameEnd } from '../lib/onboarding';
   import { readGamesStarted } from '../lib/progress';
   import { loadoutCards } from '../lib/cards';
-  import { forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
+  import { forfeitAgainstMe, forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
   import { rankedOn, watchRatingChange } from '../lib/ranked.svelte';
   import { serverOnlyReason } from '../lib/protocol';
   import { createHandoverLink } from '../lib/online.svelte';
@@ -81,11 +81,12 @@
       const g = app.game;
       if (!g?.s.result || !g.me) return null;
       if (!g.bot?.id || !showFirstGameEnd({ gamesStarted: readGamesStarted(), bot: true, campaign: g.campaign })) return null;
-      return { cards: loadoutCards(g.s.loadout[g.me], prefs.lang), next: botById(nextBot(g.bot.id, g.s.result.winner === g.me)) };
+      return { cards: loadoutCards(g.s.loadout[g.me], prefs.lang), next: botById(preferredBot(firstResult(g.bot.id, g.s.result.winner === g.me))) };
     });
     const forfeitSecs = $derived.by<number | null>(() => {
+      const now = app.clockNow; // zuerst lesen: die eigene Verbindung ist kein Zustand, erst der Takt rechnet neu
       if (!app.game || !forfeitPending(matchView(app.game))) return null;
-      return Math.ceil(abandonRemaining(app.disconnectedAt, app.clockNow) / 1000);
+      return Math.ceil(abandonRemaining(app.disconnectedAt, now) / 1000);
     });
     /** Gewertet und eine Uhr auf 0: Das Ergebnis kommt erst vom Server. */
     const timeCheck = $derived.by(() => {
@@ -139,6 +140,7 @@
   emotes={emoteControl}
   reactions={app.reactions}
   {forfeitSecs}
+  forfeitMine={!!app.game && forfeitAgainstMe(matchView(app.game))}
   peerNote={rankedOn(app.game) ? tr.rankedPeerAway : null}
   serverHint={timeCheck ? tr.rankedTimeCheck : null}
   bots={gameBots}
@@ -159,8 +161,9 @@
   </BottomSheet>
 {/if}
 {#if app.handoverLink}
-  <div class="result handover" role="dialog" aria-label={tr.handoverBtn}
-    {@attach takeFocus('.btn-primary')} {@attach returnFocus(['.menu-open', '.board .sq[tabindex="0"]'])}>
+  <!-- showModal: der Rest der Seite ist gesperrt, der Fokus bleibt im Dialog. returnFocus steht davor und merkt sich den Auslöser. -->
+  <dialog class="result handover" aria-label={tr.handoverBtn} onclose={() => (app.handoverLink = null)}
+    {@attach returnFocus(['.menu-open', '.board .sq[tabindex="0"]'])} {@attach (el: HTMLDialogElement) => el.showModal()} {@attach takeFocus('.btn-primary')}>
     <h2>{tr.handoverBtn}</h2>
     <p class="warn" role="alert">{tr.handoverWarn}</p>
     <input bind:this={handoverEl} readonly value={app.handoverLink} aria-label={tr.handoverCopy} onfocus={(e) => e.currentTarget.select()} />
@@ -168,7 +171,7 @@
       <button type="button" class="btn-primary" onclick={copyHandover}>{handoverCopied ? tr.copied : tr.handoverCopy}</button>
       <button type="button" class="btn-ghost" onclick={() => (app.handoverLink = null)}>{tr.handoverClose}</button>
     </div>
-  </div>
+  </dialog>
 {/if}
 {#if app.screen === 'game' && app.game.s.result && !app.hideResult}
   {@const canRestart = !app.game.start || app.isHost}
@@ -268,7 +271,9 @@
   .result h2:focus { outline: none; }
   .result p { margin: 4px 0 0; color: var(--muted); }
   .result .row { justify-content: center; margin-top: 10px; gap: 8px; }
-  .handover { width: min(480px, calc(100vw - 32px)); z-index: 6; }
+  /* <dialog>: Vorgaben des Browsers (Lage, Rand, Schriftfarbe) zurück auf die von .result */
+  .handover { width: min(480px, calc(100vw - 32px)); top: auto; right: auto; margin: 0; color: var(--ink); }
+  .handover::backdrop { background: rgb(var(--scrim-rgb) / .6); }
   .handover .warn { color: var(--ink); }
   .handover input { width: 100%; margin-top: 10px; min-height: 44px; box-sizing: border-box; }
   .elo-line { color: var(--ink) !important; }
@@ -277,6 +282,13 @@
   .card-stats { margin: 12px auto 0; border-collapse: collapse; font-size: var(--fs-13); text-align: left; font-variant-numeric: tabular-nums; }
   .card-stats th, .card-stats td { padding: 3px 8px; border-bottom: 1px solid var(--line); }
   .card-stats thead th { color: var(--muted); font-weight: 600; }
+  /* Lange Namen ohne Leerzeichen brechen um, statt die Tabelle aus dem Dialog zu schieben */
+  .card-stats :is(thead th, td) { overflow-wrap: anywhere; }
+  /* Schmale Handys: mehr Platz für die Spalten, damit Kartennamen nicht mitten im Wort umbrechen */
+  @media (max-width: 420px) {
+    .result { padding-inline: 12px; }
+    .card-stats th, .card-stats td { padding-inline: 4px; }
+  }
   .card-stats tbody th { color: var(--muted); font-weight: 500; }
   .result-main { display: grid; gap: 2px; width: calc(100% - 6px); margin-top: 14px; padding: 10px 16px; }
   .result-main b { font-size: var(--fs-18); }

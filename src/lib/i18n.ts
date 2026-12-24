@@ -856,7 +856,7 @@ const DE = {
   navLastTitle: 'Zum aktuellen Zug (Ende)',
 
   // Regelblatt & Einstellungen
-  rulesIntro: `Es gelten die normalen Schachregeln mit Rochade, en passant und Umwandlung. Schachmatt gewinnt. Remis ist es bei Patt, ungenügendem Material, dreifacher Stellungswiederholung und nach der 50-Züge-Regel. Ungenügend ist König gegen König mit höchstens einem Läufer oder einem Springer ohne die Evolution „${EVO_COPY.de.n!.name}“. Die 50 Züge beginnen nach Bauernzug, Schlagzug oder Held neu, nicht nach einem Champion-Einsatz ohne Schlag.`,
+  rulesIntro: `Es gelten die normalen Schachregeln mit Rochade, en passant und Umwandlung. Schachmatt gewinnt. Remis ist es bei Patt, ungenügendem Material, dreifacher Stellungswiederholung und nach der 50-Züge-Regel. Ungenügend ist König gegen König mit höchstens einem Läufer oder einem Springer ohne die Evolution „${EVO_COPY.de.n!.name}“, außerdem König und Läufer gegen König und Läufer auf gleicher Feldfarbe, wenn kein Läufer die Evolution „${EVO_COPY.de.b!.name}“ hat. Die 50 Züge beginnen nach Bauernzug, Schlagzug oder Held neu, nicht nach einem Champion-Einsatz ohne Schlag.`,
   rulesPick: 'Vor der Partie hat jeder bis zu drei Karten.',
   rulesHeadBasics: 'Grundregeln',
   rulesHeadCards: 'Die drei Karten',
@@ -1506,7 +1506,7 @@ const EN: Dict = {
   navLastTitle: 'Latest move (End)',
 
   // RulesDrawer & Settings
-  rulesIntro: `Normal chess rules apply, with castling, en passant and promotion. Checkmate wins. Stalemate, insufficient material, threefold repetition and the fifty-move rule are draws. Insufficient material means King against King with at most one Bishop or one Knight without the ${EVO_COPY.en.n!.name} Evolution. The fifty-move count restarts after a pawn move, a capture or a Hero ability, not after a Champion ability without a capture.`,
+  rulesIntro: `Normal chess rules apply, with castling, en passant and promotion. Checkmate wins. Stalemate, insufficient material, threefold repetition and the fifty-move rule are draws. Insufficient material means King against King with at most one Bishop or one Knight without the ${EVO_COPY.en.n!.name} Evolution, and also King and Bishop against King and Bishop on the same square color, unless a Bishop has the ${EVO_COPY.en.b!.name} Evolution. The fifty-move count restarts after a pawn move, a capture or a Hero ability, not after a Champion ability without a capture.`,
   rulesPick: 'Before the game, each player has up to three cards.',
   rulesHeadBasics: 'Basic rules',
   rulesHeadCards: 'The three cards',
@@ -1644,13 +1644,23 @@ export function keyMomentLabel(kind: KeyMoment['kind'], lang: Lang): string {
   }
 }
 
+/** Beschriftung des Konto-Knopfs für Screenreader. */
+export const accountAriaText = (name: string, rating: number, lang: Lang) =>
+  lang === 'de' ? `Konto: ${name}, Wertung ${rating}` : `Account: ${name}, score ${rating}`;
+
 export const connReadyText = (name: string, lang: Lang) =>
   lang === 'de' ? `${name} ist verbunden` : `${name} connected`;
 
+/** Gegenstück für den Rückkehrer nach langer Abwesenheit: Die Frist läuft gegen ihn selbst. */
+export const forfeitSelfText = (seconds: number, lang: Lang) =>
+  lang === 'de'
+    ? `Du warst lange weg. Kommt dein Gegner nicht zurück, verlierst du in ${seconds} s`
+    : `You were away for a long time. If your opponent doesn’t come back, you lose in ${seconds} s`;
+
 export const forfeitCountdownText = (seconds: number, lang: Lang) =>
   lang === 'de'
-    ? `Gegner nicht verbunden · verliert in ${seconds} s`
-    : `Opponent not connected · loses in ${seconds} s`;
+    ? `Gegner ist nicht verbunden und verliert in ${seconds} s`
+    : `Opponent is not connected and loses in ${seconds} s`;
 
 export const winsText = (name: string, lang: Lang) =>
   lang === 'de' ? `${name} gewinnt` : `${name} wins`;
@@ -1758,8 +1768,8 @@ export const evoProgressText = (evCount: number, total: number, need: number, la
 
 export const evoChargingText = (cur: number, need: number, lang: Lang) =>
   lang === 'de'
-    ? `Höchste Ladung ${cur}/${need} · durch Gegnerhälfte, Schlagen oder Schach`
-    : `Highest charge ${cur}/${need} · from enemy half, captures or checks`;
+    ? `Am weitesten geladen: ${cur}/${need} · lädt in der Gegnerhälfte, durch Schlagen oder Schach`
+    : `Furthest charged: ${cur}/${need} · charges in the enemy half, by capturing or giving check`;
 
 export const evoChargeShortText = (cur: number, need: number, lang: Lang) =>
   lang === 'de' ? `Ladung ${cur}/${need}` : `Charge ${cur}/${need}`;
@@ -1788,6 +1798,9 @@ export const hintKingOnlyText = (left: number, lang: Lang) =>
 
 export const cardUsedText = (name: string, card: string, lang: Lang) =>
   lang === 'de' ? `${name} hat ${card} eingesetzt` : `${name} used ${card}`;
+
+export const cardUnlockedText = (name: string, card: string, lang: Lang) =>
+  lang === 'de' ? `${name} hat ${card} freigeschaltet` : `${name} unlocked ${card}`;
 
 export const tapMarkedText = (kind: Kind, lang: Lang) =>
   lang === 'de'

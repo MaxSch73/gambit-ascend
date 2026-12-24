@@ -5,6 +5,7 @@ import { cleanName, makeNonce } from './protocol';
 import { applyDraftMove, botDraftMove, draftSeat, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollLoadoutUnlike, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
 import { type TimeControlId } from './clock';
 import { createMatch, readSavedGame } from './match';
+import { saveRecord } from './onlineRecord';
 import { createBotClient } from './botClient';
 import { counter } from './telemetry';
 import { trackGame, type GameMode, type Live } from './counter';
@@ -16,8 +17,8 @@ import { humanThinkMs } from './ui';
 import { ACH_KEY, readAch } from './achievements';
 import { progressInput, readGamesStarted, recordCampaignWin, recordGameStarted } from './progress';
 import { readJson, removeKey, writeJson, writeText } from './storage';
-import { FIRST_GAME } from './onboarding';
-import { type DraftSession, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app } from './session.svelte';
+import { FIRST_GAME, firstResult, showFirstGameEnd, type FirstResult } from './onboarding';
+import { type DraftSession, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app, preferredBot, saveBotPick } from './session.svelte';
 import { canSend, finishOnlineDraft, hostStart, latency, leave, send } from './online.svelte';
 import { log, rankedLog, rankedOn } from './ranked.svelte';
 import { startsViaServer } from './rankedLog';
@@ -38,6 +39,7 @@ export const match = createMatch({
   send: { act: (id, p) => send.act(id, p), flag: (id, c) => send.flag(id, c) },
   canSend: () => canSend(),
   latency: () => latency(),
+  alive: () => saveRecord(app),
   ranked: { log: (g) => log(g), rankedOn: (g) => rankedOn(g) },
   cancelBot,
   persist: {
@@ -50,7 +52,10 @@ export const match = createMatch({
     readAch,
     writeAch: (next) => { writeJson(ACH_KEY, next); },
     progressInput: (now) => progressInput(app.campaignDone, now),
-    onBotEnd: (botId, botColor, won) => botSays(botId, botColor, { kind: 'end', won }),
+    onBotEnd: (botId, botColor, won) => {
+      if (showFirstGameEnd({ gamesStarted: readGamesStarted(), bot: true, campaign: app.game?.campaign })) rememberFirst(firstResult(botId, won === false)); // `won`: Sieg des Bots (null = Remis)
+      botSays(botId, botColor, { kind: 'end', won });
+    },
   },
 });
 export const matchView = match.view;
@@ -138,9 +143,16 @@ export function beginLocalSetup() {
   }
 }
 
+/** Stand der ersten Partie festhalten und die Vorwahl nachziehen. */
+function rememberFirst(first: FirstResult) {
+  saveBotPick({ first });
+  app.botId = preferredBot();
+}
+
 /** Zuletzt gewählter Bot (Vorauswahl beim nächsten Besuch, Revanche auf der Startseite). */
 function rememberBot() {
   app.lastBot = app.botId;
+  saveBotPick({ chosen: app.botId });
   writeText(LAST_BOT_KEY, app.botId);
 }
 
@@ -167,6 +179,7 @@ function startFreeBotGame(humanColor: Color) {
 
 /** Einführung: „Erste Partie“ gegen den festen Bot, Weiß, ohne Uhr, mit den festen Karten (onboarding.ts); der Bot nie mit denselben, damit die Hinweise erscheinen. */
 export function startFirstGame() {
+  rememberFirst(firstResult(FIRST_GAME.bot, false)); // auch eine nie beendete erste Partie führt zu diesem Bot
   startBotGame(FIRST_GAME.loadout, sanitizeLoadout(rollLoadoutUnlike(makeNonce(), FIRST_GAME.loadout)), 'w', FIRST_GAME.bot, 'free', 'none', null);
 }
 
@@ -306,10 +319,11 @@ export function initPlayEffects() {
     for (const [event, key] of r.events) counter.send(event, key);
   });
 
-  // Gesicherte Partie beim Verbergen/Schließen der Seite festhalten (einmal registriert, ohne Reaktivität auf app.game)
+  // Gesicherte Partie beim Verbergen/Schließen der Seite festhalten (einmal registriert, ohne Reaktivität auf app.game);
+  // online zählt der Stand auch als letztes Lebenszeichen
   $effect(() => {
-    const hide = () => { if (document.visibilityState === 'hidden') match.persist(); };
-    const persistNow = () => match.persist();
+    const persistNow = () => { match.persist(); if (navigator.onLine) saveRecord(app); };
+    const hide = () => { if (document.visibilityState === 'hidden') persistNow(); };
     document.addEventListener('visibilitychange', hide);
     addEventListener('pagehide', persistNow);
     return () => {

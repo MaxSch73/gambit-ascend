@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { forfeitPending, mayHandover, resolveHostColor, mayOfferDraw, type MatchView } from '../src/lib/matchRules.ts';
 
-const base: MatchView = { over: false, online: true, bot: false, ranked: false, myTurn: false, peerGone: false, disconnectedAt: null, canSend: true, handedOver: false, drawPending: false };
+const base: MatchView = { over: false, online: true, bot: false, ranked: false, myTurn: false, peerGone: false, disconnectedAt: null, canSend: true, offline: false, handedOver: false, drawPending: false };
 const m = (x: Partial<MatchView>): MatchView => ({ ...base, ...x });
 let count = 0;
 const test = (name: string, fn: () => void) => { fn(); count++; console.log('ok ' + name); };
@@ -14,6 +14,7 @@ test('Abbruchsieg: Frist läuft nur online, ungewertet oder gewertet mit Gegner 
   assert.equal(forfeitPending(m({ ...gone, ranked: true, myTurn: true })), false);
   assert.equal(forfeitPending(m({ ...gone, myTurn: true })), true, 'ungewertet zählt der Zug nicht');
   assert.equal(forfeitPending(m({ ...gone, over: true })), false);
+  assert.equal(forfeitPending(m({ ...gone, offline: true })), false, 'ohne eigene Verbindung keine Frist');
   assert.equal(forfeitPending(m({ ...gone, online: false })), false);
   assert.equal(forfeitPending(m({ peerGone: true })), false, 'ohne Zeitpunkt keine Frist');
   assert.equal(forfeitPending(m({ disconnectedAt: 1000 })), false, 'Gegner wieder da');

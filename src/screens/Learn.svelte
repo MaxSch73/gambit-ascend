@@ -110,4 +110,12 @@
   .card h3 { margin: 0; font: 400 var(--fs-22)/1.1 var(--display); }
   .card p { margin: 0; font-size: var(--fs-14); line-height: 1.42; color: var(--ink-2); }
   h2 { flex-wrap: wrap; }
+  /* Schmal im Verhältnis zur Schrift (Handy mit großer Systemschrift): Fortschritt und Status rutschen unter den Text */
+  @media (max-width: 18em) {
+    a, .row { grid-template-columns: 44px minmax(0, 1fr); }
+    .stat { grid-row: auto; grid-column: 2; text-align: left; }
+    .ach li { grid-template-columns: 1.5em minmax(0, 1fr); } /* Symbol wächst mit der Schrift */
+    .ach .st { grid-row: auto; grid-column: 2; }
+    h2 { font-size: 1.3rem; }
+  }
 </style>

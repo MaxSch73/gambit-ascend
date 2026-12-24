@@ -1,6 +1,6 @@
 // Tests der Einführung (reine Funktionen): node --no-warnings tests/onboarding.test.ts
 import assert from 'node:assert/strict';
-import { FIRST_GAME, hintDue, isReturning, knowGameHints, legacyReturning, nextBot, sanitizeSeen, showFirstGameEnd } from '../src/lib/onboarding.ts';
+import { FIRST_GAME, hintDue, isReturning, knowGameHints, legacyReturning, firstResult, knowsChess, sanitizeBotPick, sanitizeSeen, showFirstGameEnd, suggestBot } from '../src/lib/onboarding.ts';
 import { BOTS } from '../src/lib/bots.ts';
 import { rollLoadoutUnlike } from '../src/lib/modes.ts';
 import { sanitizeLoadout } from '../src/core/chess.ts';
@@ -46,11 +46,31 @@ check('Bildschirm nach der ersten Partie: nur nach der ersten, nur gegen Bot, ni
   assert.equal(showFirstGameEnd({ ...bot, bot: false }), false);
   assert.equal(showFirstGameEnd({ ...bot, campaign: 0 }), false);
 });
-check('Nochmal nach der ersten Partie: nach einem Sieg über Pip kommt Ludo, sonst wieder Pip; wer stärker begonnen hat, bleibt beim Gegner', () => {
-  assert.equal(nextBot('pip', true), 'ludo');
-  assert.equal(nextBot('pip', false), 'pip');
-  assert.equal(nextBot('wilma', true), 'wilma');
-  assert.equal(nextBot('wilma', false), 'wilma');
+const none = { chosen: null, knows: false, first: null };
+check('Vorschlag aus der ersten Partie: nach einem Sieg über Pip Ludo, sonst wieder Pip; wer stärker begonnen hat, bleibt beim Gegner', () => {
+  const after = (bot: 'pip' | 'wilma', won: boolean) => suggestBot({ ...none, first: firstResult(bot, won) });
+  assert.equal(after('pip', true), 'ludo');
+  assert.equal(after('pip', false), 'pip', 'Niederlage oder Remis');
+  assert.equal(after('wilma', true), 'wilma');
+  assert.equal(after('wilma', false), 'wilma');
+});
+check('Vorschlag: eigene Wahl vor Schachkenner vor erster Partie; ohne alles keiner', () => {
+  const first = firstResult('pip', true);
+  assert.equal(suggestBot(none), null);
+  assert.equal(suggestBot({ ...none, knows: true }), 'wilma');
+  assert.equal(suggestBot({ ...none, knows: true, first }), 'wilma');
+  assert.equal(suggestBot({ chosen: 'pip', knows: true, first }), 'pip');
+});
+check('Schachkenner: nur „Ich kenne das Spiel schon“, nicht der alte Einführungsstand mit „übersprungen“', () => {
+  assert.equal(knowsChess({ v: 1, skipped: true }), true);
+  for (const raw of [null, 'x', {}, { v: 2, skipped: true }, { v: 1, skipped: false }, { v: 1, level: null, steps: { game: false }, skipped: true }]) assert.equal(knowsChess(raw), false, JSON.stringify(raw));
+});
+check('Gespeicherte Bot-Wahl: gültige Werte bleiben, fremde zählen nicht', () => {
+  const stored = { v: 1, chosen: 'ludo', first: { bot: 'pip', won: true } };
+  assert.deepEqual(sanitizeBotPick(stored), { chosen: 'ludo', first: { bot: 'pip', won: true } });
+  for (const raw of [null, 5, 'x', [], {}, { v: 2, chosen: 'ludo' }, { v: 1, chosen: 'evil', first: { bot: 'evil', won: true } }, { v: 1, first: { bot: 'pip', won: 'ja' } }]) {
+    assert.deepEqual(sanitizeBotPick(raw), { chosen: null, first: null }, JSON.stringify(raw));
+  }
 });
 check('Hinweis: nur solange die Karte nicht eingesetzt wurde, Zurücksetzen stellt ihn wieder her', () => {
   assert.equal(hintDue([], 'hero', true), true);

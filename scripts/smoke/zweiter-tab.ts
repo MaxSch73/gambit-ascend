@@ -24,7 +24,13 @@ await section('Zweiter Tab', async () => {
     page.waitForFunction((s) => document.querySelector(`.board [aria-label^="${s}"]`)?.getAttribute('aria-label')?.includes(','), sq);
   await has(guest, 'e4');
   const code = new URL(link).hash.match(/room=([a-z0-9]+)/)![1];
-  const saved = () => guest.evaluate((k) => localStorage.getItem(k), `s27:match:${code}:g`);
+  // Ohne `at` und `seenAt`: die erneuert der laufende erste Tab jede Sekunde
+  const saved = () => guest.evaluate((k) => {
+    const raw = localStorage.getItem(k);
+    if (!raw) return null;
+    const { at: _at, seenAt: _seenAt, ...rest } = JSON.parse(raw);
+    return JSON.stringify(rest);
+  }, `s27:match:${code}:g`);
   const before = await saved();
   assert.ok(before, 'Gast-Stand ist gespeichert');
   const blocked = (page: Page) => page.getByRole('alert').filter({ hasText: 'in einem anderen Tab offen' }).waitFor();

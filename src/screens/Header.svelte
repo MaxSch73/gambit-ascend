@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { account, onlineEnabled, rankedShown, ratingLabel } from '../lib/account.svelte';
+  import { account, onlineEnabled, provisionalRating, rankedShown, ratingLabel } from '../lib/account.svelte';
   import Icon from '../lib/Icon.svelte';
   import FeedbackLink from '../lib/FeedbackLink.svelte';
   import NavMenu from '../lib/NavMenu.svelte';
   import LearnLinks from '../lib/LearnLinks.svelte';
   import Settings from './Settings.svelte';
   import { prefs, toggleSound } from '../lib/prefs.svelte';
-  import { t, watchersText } from '../lib/i18n';
+  import { accountAriaText, t, watchersText } from '../lib/i18n';
   import { app } from '../lib/session.svelte';
   import { isBusyScreen } from '../lib/route';
   import { leaveReplay } from '../lib/play.svelte';
@@ -100,8 +100,13 @@
     {#if rulesHere}<button type="button" class="tool" onclick={() => (app.showRules = true)}>{tr.rules}</button>{/if}
     {#if onlineEnabled}
       {#if account.profile}
-        <button type="button" class="tool acct" onclick={() => app.openAccount()}>
-          <span class="lbl">{account.profile.name}</span> <b class="tnum" title={tr.ratingProvisional}>{ratingLabel(account.profile)}</b>
+        {@const p = account.profile}
+        {@const prov = provisionalRating(p)}
+        <!-- Am Handy fehlt der Name: das Symbol sagt „Konto“, das aria-label nennt alles -->
+        <button type="button" class="tool acct" onclick={() => app.openAccount()}
+          aria-label={accountAriaText(p.name, p.rating, prefs.lang) + (prov ? ', ' + tr.ratingProvisionalWord : '')}>
+          <span class="ico me"><Icon name="user" /></span>
+          <span class="lbl">{p.name}</span> <b class="tnum" title={prov ? tr.ratingProvisional : undefined}>{ratingLabel(p)}</b>
         </button>
       {:else if account.ready}
         <!-- Ohne Konto immer „Anmelden“ (ruhig); Registrieren liegt im Konto-Fenster -->
@@ -138,7 +143,8 @@
   .acct { border: 2px solid var(--line); color: var(--ink); }
   .acct b { margin-left: 2px; }
   .ico { display: inline-block; width: 18px; height: 18px; flex: none; }
-  .tools :global(.nm-btn) { font-size: var(--fs-14); }
+  .me { display: none; }
+  .tools :global(.nm-btn) { font-size: var(--fs-14); min-width: 44px; justify-content: center; }
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); color: var(--ink); white-space: nowrap; margin-right: 6px; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
   /* Punktfarbe trägt den Zustand, der Text daneben (bzw. title/aria auf dem Handy) sagt ihn in Worten */
@@ -157,6 +163,7 @@
     .top { padding: 0 10px 0 14px; gap: 2px; }
     .grps { display: none; }
     .lbl { display: none; }
+    .me { display: inline-block; }
     .logo { font-size: var(--fs-18); margin-right: 4px; }
     .tool { padding: 0 8px; min-width: 44px; }
     /* In Partie, Draft und Lobby fehlt die Tab-Leiste, dafür steht das Einstellungs-Symbol oben: Anmelden ist dort entbehrlich. */

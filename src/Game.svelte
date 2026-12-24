@@ -28,11 +28,11 @@
   import Icon from './lib/Icon.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
   import { legalActions, inCheck, newGame, replayStates, evolved, type State, type Action, type Color, type Kind } from './core/chess';
-  import { abilityClick, abilityHint, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, resolvePremove, sameLoadout, selection, opponentAbility, otherGist } from './lib/ui';
+  import { abilityClick, abilityHint, gameEvents, lastActionKind, moveAnnouncement, premoveTargets, resolvePremove, sameLoadout, selection, opponentAbility, opponentEvolution, otherGist } from './lib/ui';
   import { cardInfo, deployPlan, type CardSlot } from './lib/cards';
   import { markHintSeen } from './lib/onboarding.svelte';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
-  import { cardUsedText, forfeitCountdownText, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
+  import { cardUnlockedText, cardUsedText, forfeitCountdownText, forfeitSelfText, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
   import { play as sfx } from './lib/sound';
   import { encodeReplay, formatS27Pgn, REPLAY_HASH_PREFIX } from './lib/replay';
   import Analysis from './Analysis.svelte';
@@ -67,6 +67,7 @@
     emotes = null,
     reactions = {},
     forfeitSecs = null,
+    forfeitMine = false,
     peerNote = null,
     serverHint = null,
     analyze,
@@ -106,8 +107,10 @@
     draw?: DrawControl | null;
     emotes?: EmoteControl | null;
     reactions?: Partial<Record<Color, Reaction>>;
-    /** Sekunden bis zum Sieg durch Verbindungsabbruch des Gegners. */
+    /** Sekunden, bis die Partie durch Verbindungsabbruch endet. */
     forfeitSecs?: number | null;
+    /** Die Frist läuft gegen uns selbst (lange weg gewesen), sonst gegen den Gegner. */
+    forfeitMine?: boolean;
     /** Statt „Gegner nicht verbunden“, wenn die Partie ohne ihn weitergeht. */
     peerNote?: string | null;
     /** Kurzer Hinweis, worauf gerade gewartet wird. */
@@ -204,10 +207,17 @@
     return me === s.turn ? tr.yourTurn : nameToMoveText(names[s.turn], prefs.lang);
   });
 
-  // Kartenmeldungen statt der Statuszeile: was der Gegner eben eingesetzt hat, und der Hinweis, wo keine Kartenspalte steht (siehe CSS)
+  // Kartenmeldungen statt der Statuszeile: was der Gegner eben eingesetzt hat oder was sich bei ihm verwandelt hat,
+  // und der Hinweis, wo keine Kartenspalte steht (siehe CSS)
+  // Eine Verwandlung, die beim Öffnen schon auf dem Brett stand (Neuladen), gilt als gemeldet
+  const openedAt = untrack(() => s.history.join());
   const used = $derived.by(() => {
-    const u = viewingHistory || replay ? null : opponentAbility(display, me);
-    return u && { ...u, card: cardInfo(u.slot, u.kind, prefs.lang) };
+    if (viewingHistory || replay) return null;
+    const u = opponentAbility(display, me) ?? (s.history.join() === openedAt ? null : opponentEvolution(display, me));
+    if (!u) return null;
+    const text = u.slot === 'evo' ? cardUnlockedText : cardUsedText;
+    const card = cardInfo(u.slot, u.kind, prefs.lang);
+    return { slot: u.slot, card, title: text(names[u.by], card.name, prefs.lang) };
   });
   const due = $derived.by(() => {
     if (!cardHint || !canAct || viewingHistory || actor !== railC) return null;
@@ -345,7 +355,7 @@
       if (t.isContentEditable) return;
       const tag = t.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if ((t.closest('.board') && t.matches(':focus-visible')) || t.closest('[role="dialog"]')) return;
+      if ((t.closest('.board') && t.matches(':focus-visible')) || t.closest('dialog, [role="dialog"]')) return;
     }
     if (prefs.focusKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); toggleFocus(); return; }
     if (s.history.length === 0) return;
@@ -445,9 +455,9 @@
 {#snippet news()}
   <div class="news" class:check aria-live="polite">
     {#if used}
-      <p class={used.slot}><span class="ic"><Icon name={used.card.icon} /></span><b>{check ? tr.checkPrefix : ''}{cardUsedText(names[used.by], used.card.name, prefs.lang)}.</b> {otherGist(used.card.gist, prefs.lang)}</p>
+      <p class={used.slot}><span class="ic"><Icon name={used.card.icon} /></span><b>{check ? tr.checkPrefix : ''}{used.title}.</b> {otherGist(used.card.gist, prefs.lang)}</p>
     {/if}
-    <!-- Nur eine Meldung zugleich, am Handy ist nicht mehr Platz; der gegnerische Einsatz geht vor -->
+    <!-- Nur eine Meldung zugleich, am Handy ist nicht mehr Platz; die Meldung über den Gegner geht vor -->
     {#if due && !used}
       <p class="due {due.slot}"><span class="ic"><Icon name={due.icon} /></span><b>{check ? tr.checkPrefix : ''}{tr.hintTitle}: {due.name}.</b> {due.gist}</p>
     {/if}
@@ -563,7 +573,7 @@
       {#if draw?.accepted && !s.result}<p class="ab-hint" role="status">{tr.drawAccepted}</p>{/if}
       {#if serverHint && !s.result}<p class="ab-hint" role="status">{serverHint}</p>{/if}
       {#if peerGone && !s.result}
-        <p class="warn">{forfeitSecs !== null ? forfeitCountdownText(forfeitSecs, prefs.lang) : peerNote ?? tr.peerDisconnected}</p>
+        <p class="warn">{forfeitSecs !== null ? (forfeitMine ? forfeitSelfText : forfeitCountdownText)(forfeitSecs, prefs.lang) : peerNote ?? tr.peerDisconnected}</p>
       {/if}
       {#if notice}<p class="warn" role="alert">{notice}</p>{/if}
     </div>

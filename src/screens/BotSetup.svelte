@@ -1,5 +1,6 @@
 <script lang="ts">
   import { botRatingText } from '../lib/botRating';
+  import { isProvisional } from '../core/glicko';
   import Picker from '../Picker.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { botLevelName, formatDesc, formatName, t, timeControlName } from '../lib/i18n';
@@ -18,7 +19,7 @@
 <section class="page" class:wide={app.botFormat === 'free'}>
   <h1>{tr.modeBotTitle}</h1>
   <p class="muted">{tr.modeBotDesc}</p>
-  <p class="muted rating">{tr.botElo} <b class="tnum" title={tr.ratingProvisional}>{botRatingText(app.botRating, tr.ratingProvisionalWord)}</b></p>
+  <p class="muted rating">{tr.botElo} <b class="tnum" title={isProvisional(app.botRating) ? tr.ratingProvisional : undefined}>{botRatingText(app.botRating, tr.ratingProvisionalWord)}</b></p>
 
   <div class="cfg-panel">
     <div class="cfg-two">
@@ -32,7 +33,7 @@
               role="radio"
               aria-checked={app.botId === b.id}
               class:on={app.botId === b.id}
-              onclick={() => (app.botId = b.id)}
+              onclick={() => app.chooseBot(b.id)}
             >
               <BotPortrait bot={b} size={40} quiet={app.botId !== b.id} />
               <span class="bot-txt">
