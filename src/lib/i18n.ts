@@ -1797,6 +1797,9 @@ export const hintKingOnlyText = (left: number, lang: Lang) =>
 export const cardUsedText = (name: string, card: string, lang: Lang) =>
   lang === 'de' ? `${name} hat ${card} eingesetzt` : `${name} used ${card}`;
 
+export const cardUnlockedText = (name: string, card: string, lang: Lang) =>
+  lang === 'de' ? `${name} hat ${card} freigeschaltet` : `${name} unlocked ${card}`;
+
 export const tapMarkedText = (kind: Kind, lang: Lang) =>
   lang === 'de'
     ? `Tippe ${kind === 'q' ? 'eine markierte' : 'einen markierten'} ${PIECE_NAMES.de[kind]} an`
