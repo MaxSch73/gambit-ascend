@@ -29,6 +29,12 @@ typography:
     fontWeight: 400
     lineHeight: 1.1
     letterSpacing: "-0.01em"
+  ascent-display:
+    fontFamily: "Dela Gothic One, Young Serif, Young Serif Fallback, Georgia, serif"
+    fontSize: "clamp(2rem, 0.8rem + 3.2vw, 4.4rem)"
+    fontWeight: 400
+    lineHeight: 1.05
+    letterSpacing: "-0.02em"
   headline:
     fontFamily: "Young Serif, Young Serif Fallback, Georgia, serif"
     fontSize: "26px"
