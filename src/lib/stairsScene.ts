@@ -1,7 +1,7 @@
 // Wartetreppe: endlose Treppe (Penrose) auf der Grenze zweier Welten. Links Kupferstich, rechts farbig; die Bots laufen hinüber und werden dabei lebendig.
 import type { Kind } from '../core/chess.ts';
 import type { BotId } from './bots.ts';
-import { ART, HALF, Iso, TILT_COS, TILT_SIN, drawSprite, engrave, eyes, haze, headOf, sprite, type Pt, type Tone } from './iso.ts';
+import { ART, HALF, Iso, TILT_COS, TILT_SIN, drawSprite, ease, engrave, eyes, haze, headOf, sprite, type Pt, type Tone } from './iso.ts';
 
 interface Walker { id: BotId; kind: Kind; tone: Tone; line: { de: string; en: string } }
 export const WALKERS: readonly Walker[] = [
@@ -81,7 +81,7 @@ export class StairsScene {
   private place(i: number, time: number) {
     const p = i * 3 + 1 + time * .62, n = Math.floor(p), f = p - n, go = Math.max(0, (f - .42) / .58), a = step(n);
     const b = wrap(n) === STEPS - 1 ? { x: a.x, y: a.y - 1, z: a.z + RISE } : step(n + 1); // über die Nahtstelle weiter nach oben
-    const t = go < .5 ? 2 * go * go : 1 - (2 - 2 * go) ** 2 / 2, hop = Math.sin(go * Math.PI) * (CARD_STEPS[wrap(n)] ? 1.15 : .42);
+    const t = ease(go), hop = Math.sin(go * Math.PI) * (CARD_STEPS[wrap(n)] ? 1.15 : .42);
     const ground = this.iso.at(a.x + (b.x - a.x) * t + .5, a.y + (b.y - a.y) * t + .5, a.z + (b.z - a.z) * t);
     const stretch = go > 0 ? 1 + .1 * Math.sin(go * Math.PI) : 1 - .1 * Math.sin(Math.min(1, f / .2) * Math.PI);
     return { i, n: wrap(n), ground, y: ground[1] - hop * this.iso.unit * TILT_COS, hop, go, stretch, left: b.x - b.y < a.x - a.y };

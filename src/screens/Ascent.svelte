@@ -10,7 +10,7 @@
   import { pieceName, t } from '../lib/i18n';
   import { readReturning, skipOnboarding } from '../lib/onboarding.svelte';
   import { quickStartBot, startFirstGame } from '../lib/play.svelte';
-  import { prefs } from '../lib/prefs.svelte';
+  import { isStill, prefs } from '../lib/prefs.svelte';
   import { app } from '../lib/session.svelte';
 
   const { onknow }: { onknow?: () => void } = $props();
@@ -28,6 +28,8 @@
   let goals = $state.raw<MoveAction[]>([]);
   let position = $state.raw<State>(ROUNDS[0].start);
   let layoutNo = $state(0); // zählt neue Maße, damit die Zielfelder mitwandern
+  // Die farbige Fassung behält ihren Text, bis der Kreis zu ist
+  let loudRound = $state(0), won = $state(false);
   let closing = $state(false);
   let busy = false;
   let box: HTMLElement, layers: HTMLElement, canvas: HTMLCanvasElement;
@@ -38,9 +40,10 @@
   const card = $derived(cardInfo(ROUNDS[round].slot, ROUNDS[round].kind, prefs.lang));
   const last = $derived(round === ROUNDS.length - 1);
   const loud = $derived(phase !== 'calm');
-  const live = $derived(phase === 'won' ? tr[text.won] + ' ' + tr[text.done] : loud ? tr.ascentSo + ' ' + tr[text.go] : '');
+  const loudText = $derived(TEXT[loudRound]);
+  const loudTitle = $derived(won ? tr[loudText.won] : tr.ascentSo), loudBody = $derived(won ? tr[loudText.done] : tr[loudText.go]);
+  const live = $derived(loud ? loudTitle + ' ' + loudBody : round ? tr[text.title] + ' ' + tr[text.text] : '');
   const board = $derived(position.board.flatMap((p, sq) => (p ? [(p.c === 'w' ? tr.white : tr.black) + ' ' + pieceName(p.k, prefs.lang) + ' ' + sqName(sq)] : [])).join(', '));
-  const isStill = () => !prefs.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = (ms: number) => new Promise((r) => setTimeout(r, isStill() ? 0 : ms));
 
   onMount(() => {
@@ -68,12 +71,13 @@
     void document.fonts.load("1em 'Dela Gothic One'").then(layout, () => {}); // Kartennamen am Turm
     return () => { gone = true; resize.disconnect(); scene.destroy(); };
   });
+  $effect(() => { void prefs.lang; scene.redraw(); });
   $effect(() => { if (figure) cardFigure(figure, round); });
 
   async function open(at?: [number, number]) {
     if (busy) return;
     busy = true;
-    phase = 'opening';
+    phase = 'opening'; loudRound = round; won = false;
     await tick();
     await scene.open(at);
     const states = playCard(round);
@@ -97,7 +101,7 @@
     scene.setGoals(round, null);
     position = play(position, a)!;
     await wait(scene.move(position) + 80);
-    phase = 'won';
+    phase = 'won'; won = true;
     busy = false; // der Turm wächst weiter, der Knopf geht schon
     void scene.raise();
     await tick();
@@ -112,6 +116,7 @@
     await tick();
     await scene.close(round);
     closing = busy = false;
+    await tick(); // erst jetzt ist die Karte wieder bedienbar
     cardEl?.focus({ preventScroll: true });
   }
   function know() {
@@ -143,11 +148,12 @@
     if (dragged && e.type === 'pointerup' && scene.onBoard(...local(e))) void open(local(e));
     else cardEl!.style.transform = '';
   }
-  function click() {
-    if (dragged) { dragged = false; return; }
+  function click(e: MouseEvent) {
+    if (dragged && e.detail) { dragged = false; return; } // Ende des Ziehens, kein Tippen (Tastatur: detail 0)
     void open();
   }
-  const spot = (a: MoveAction, _layout: number) => { const f = scene.field(a.to); return 'left:' + f.x + 'px;top:' + f.y + 'px;width:' + f.w + 'px;height:' + f.h + 'px'; };
+  /** Lage der Schaltfläche über dem Zielfeld; _layout nur, damit sie nach neuen Maßen neu berechnet wird */
+  const goalStyle = (a: MoveAction, _layout: number) => { const f = scene.field(a.to); return 'left:' + f.x + 'px;top:' + f.y + 'px;width:' + f.w + 'px;height:' + f.h + 'px'; };
 </script>
 
 <!-- Zeigerbewegung lenkt nur den Blick der Figur -->
@@ -168,7 +174,7 @@
   </div>
 
   <div class="layers" bind:this={layers}>
-    <div class="layer calm" class:cut={loud || closing} inert={loud}>
+    <div class="layer calm" class:cut={loud || closing} inert={loud || closing}>
       <h2>{tr[text.title]}</h2>
       <p>{tr[text.text]}</p>
       {#key round}
@@ -181,9 +187,9 @@
     </div>
     <!-- Bleibt beim Schließen stehen, bis der Kreis zu ist (--r = 0) -->
     <div class="layer loud" inert={!loud}>
-      <h2>{phase === 'won' ? tr[text.won] : tr.ascentSo}</h2>
-      <p>{phase === 'won' ? tr[text.done] : tr[text.go]}</p>
-      {#if phase === 'won'}
+      <h2>{loudTitle}</h2>
+      <p>{loudBody}</p>
+      {#if won}
         <div class="act">
           {#if !last}
             <button type="button" class="stone" bind:this={nextEl} onclick={next}>{tr.ascentNext}</button>
@@ -199,7 +205,7 @@
   </div>
 
   {#each goals as a (a.to)}
-    <button type="button" class="goal" style={spot(a, layoutNo)} onclick={() => finish(a)}
+    <button type="button" class="goal" style={goalStyle(a, layoutNo)} onclick={() => finish(a)}
       aria-label={pieceName(position.board[a.from]!.k, prefs.lang) + ' ' + sqName(a.from) + '–' + sqName(a.to)}></button>
   {/each}
   <p class="sr" aria-live="polite">{live}</p>
@@ -229,7 +235,7 @@
   h2 { margin: 0 0 16px; font: 400 clamp(2.4rem, 1rem + 4vw, 5.4rem)/1 var(--display); letter-spacing: -.02em; }
   .loud { color: var(--art-plum); }
   .loud h2 { font-family: 'Dela Gothic One', var(--display); font-size: clamp(2rem, .8rem + 3.2vw, 4.4rem); line-height: 1.05; }
-  .layer p { margin: 0 0 20px; max-width: 27em; font-size: clamp(1.0625rem, .9rem + .4vw, 1.375rem); line-height: 1.42; }
+  .layer p { margin: 0 0 20px; max-width: 27em; font-size: var(--fs-18); line-height: 1.42; }
   .layer .tip { margin: 18px 0 0; font-size: var(--fs-16); }
   .card {
     position: relative; display: flex; align-items: center; gap: 12px; width: min(24rem, 100%); padding: 8px 14px 8px 8px; text-align: left; cursor: grab; touch-action: none; user-select: none;
@@ -254,7 +260,7 @@
   .stone:active { translate: -4px 4px; }
   .basics { position: relative; z-index: 3; justify-self: start; margin-top: 14px; }
   .goal { position: absolute; z-index: 3; padding: 0; border: 0; background: none; cursor: pointer; translate: -50% -50%; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-  .goal:focus-visible { outline: none; background: rgb(var(--paper-rgb) / .55); }
+  .goal:focus-visible { clip-path: none; outline-color: var(--art-plum); }
   .ascent :is(button, a):not(.goal):focus-visible { outline-color: var(--art-wine); outline-offset: 4px; }
   .ascent:global(.small) { align-items: start; padding: var(--top) 20px 16px; min-height: calc(100dvh - var(--bar)); }
   .ascent:global(.small) .layers { width: 100%; }

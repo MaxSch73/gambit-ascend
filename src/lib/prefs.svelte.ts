@@ -34,6 +34,8 @@ export const pieceSet = (): PieceSet => prefs.pieces;
 export function setPieces(p: PieceSet) { prefs.pieces = p; writeText('s27:pieces', p); }
 export function toggleSound() { prefs.sound = !prefs.sound; writeText('s27:sound', prefs.sound ? 'on' : 'off'); }
 export function toggleMotion() { prefs.motion = !prefs.motion; writeText('s27:motion', prefs.motion ? 'on' : 'off'); }
+/** Für Canvas-Animationen, die app.css nicht anhalten kann: Einstellung und System */
+export const isStill = () => !prefs.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function toggleVibrate() { prefs.vibrate = !prefs.vibrate; writeText('s27:vibrate', prefs.vibrate ? 'on' : 'off'); }
 export function toggleFigurines() { prefs.figurines = !prefs.figurines; writeText('s27:figurines', prefs.figurines ? 'on' : 'off'); }
 export function toggleCardText() { prefs.cardText = !prefs.cardText; writeText('s27:cardText', prefs.cardText ? 'on' : 'off'); }

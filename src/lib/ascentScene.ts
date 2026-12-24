@@ -1,7 +1,7 @@
 // Bild des Aufstiegs auf einem Canvas: unten die gestochene, darüber in einem Kreis die farbige Fassung derselben Stellung. Regeln in ascent.ts.
 import type { Kind, State } from '../core/chess.ts';
 import { ROUNDS, targets } from './ascent.ts';
-import { ART, HALF, Iso, SPRITE, TILT_COS, TILT_SIN, drawSprite, engrave, eyes, haze, sprite, type Pt, type Tone } from './iso.ts';
+import { ART, HALF, Iso, SPRITE, TILT_COS, TILT_SIN, drawSprite, ease, engrave, eyes, haze, sprite, type Pt, type Tone } from './iso.ts';
 
 interface Theme { sky: string; ray: string; left: string; right: string; light: string; dark: string; rim: string; rimSide: string; window: string; lit: string; hero: Tone }
 /** Je Runde eine Farbwelt. Die Kartenfarbe (hero) folgt der Mechanik: Rot Champion, Blau Held, Gold-Orange Evolution. */
@@ -17,7 +17,6 @@ const FONT = "'Dela Gothic One', sans-serif";
 interface Piece { id: number; c: 'w' | 'b'; k: Kind; x: number; y: number; hero: boolean; move?: { x: number; y: number; start: number; ms: number }; gone?: number }
 interface View { round: number; floors: number; grow: number; goals: number[]; shield: boolean; end: number; pieces: Piece[] }
 const col = (sq: number) => sq & 7, row = (sq: number) => 7 - (sq >> 3);
-const ease = (t: number) => (t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 
 export class AscentScene {
   private iso: Iso;
@@ -187,6 +186,8 @@ export class AscentScene {
     if (this.small) haze(g, sky, this.textTop - Math.min(2, (this.textTop - iso.at(8, 8)[1]) / unit) * unit, this.textTop - .15 * unit, this.w, this.h);
     else haze(g, sky, this.h * .84, this.h, this.w, this.h);
   }
+  /** Nach einem Sprachwechsel: Kartennamen am Turm neu schreiben */
+  redraw() { this.engraveBack(); }
   private engraveBack() {
     const { g } = this.back;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);

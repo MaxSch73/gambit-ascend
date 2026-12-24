@@ -26,6 +26,8 @@ await section('Aufstieg: drei Runden, am Ende die erste Partie', async () => {
     assert.deepEqual(await goal.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))), ['König e1–g3']);
     await goal.click();
     await page.getByRole('button', { name: 'Ein Stockwerk höher' }).click();
+    assert.equal(await page.locator('.loud h2').textContent(), 'Entwischt.', 'Beim Schließen steht schon der Text der nächsten Runde da');
+    await page.waitForFunction(() => document.querySelector('.ascent [aria-live]')?.textContent?.startsWith('Dein Turm hängt.'));
 
     // Runde 2 und 3 mit der Tastatur: Der Fokus wandert von selbst zum nächsten Schritt
     for (const [name, target, next] of [['Bollwerk', 'Turm a1–a8', 'Ein Stockwerk höher'], ['Rammbock', 'Turm e1–e8', 'Erste Partie']] as const) {
@@ -41,6 +43,14 @@ await section('Aufstieg: drei Runden, am Ende die erste Partie', async () => {
     await shot(page, 'aufstieg-ende-' + width);
     await page.keyboard.press('Enter');
     await page.locator('.board').first().waitFor();
+    await ctx.close();
+  }
+  for (const height of [640, 844]) { // auch auf Englisch über der Tab-Leiste
+    const ctx = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block', viewport: { width: height === 640 ? 360 : 390, height } });
+    const page = watch(await ctx.newPage(), 'aufstieg-en');
+    await page.goto(base);
+    const box = (await page.getByRole('button', { name: 'First game' }).boundingBox())!, tabs = (await page.locator('nav.tabs').boundingBox())!;
+    assert.ok(box.y + box.height <= tabs.y, '„First game“ liegt unter der Falz');
     await ctx.close();
   }
   ok('Aufstieg: Ziehen, Tippen und Tastatur führen bis in die erste Partie');

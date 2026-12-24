@@ -114,8 +114,13 @@ Geführte Erklärung jeder Karte mit Diagramm und passendem Rätsel.
 _Avoid_: Tutorial
 
 **Einführung**:
-Schlanke Startseite für Neue mit „Erste Partie“; wiederkehrend ist man ab der ersten begonnenen Partie (`src/lib/onboarding.ts`).
+Startseite für Neue: der Aufstieg mit „Erste Partie“; wiederkehrend ist man ab der ersten begonnenen Partie (`src/lib/onboarding.ts`).
 _Avoid_: Onboarding
+
+**Aufstieg**:
+Drei Runden auf einem Turm, je eine mit Champion, Held und Evolution; jede gespielte Karte wird ein Stockwerk. Startseite für Neue, für alle anderen über einen Link erreichbar. Im Code `ascent`.
+_Avoid_: Tutorial
+_Nicht zu verwechseln mit_: Kartenkurs und Grundkurs (Übungen zum Lernen)
 
 **Erfolg**:
 Einmalige Auszeichnung für eine Leistung, nur auf dem eigenen Gerät gespeichert.

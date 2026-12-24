@@ -8,6 +8,7 @@ const GOLD = '#ffc93c';
 const TILT = (43 * Math.PI) / 180;
 export const TILT_SIN = Math.sin(TILT), TILT_COS = Math.cos(TILT), HALF = Math.SQRT1_2;
 export type Pt = [number, number];
+export const ease = (t: number) => (t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 
 export class Iso {
   g: CanvasRenderingContext2D;

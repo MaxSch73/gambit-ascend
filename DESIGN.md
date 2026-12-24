@@ -137,7 +137,7 @@ Dunkelviolette Flächen in drei Stufen, Elfenbein als Schrift, drei Mechanik-Far
 
 **Die Hellton-Regel.** Icons und Rahmen der Mechaniken auf `--panel`/`--panel-2` nutzen `--hero-hi` und `--champ-hi` (mindestens 3:1 in allen Brett-Themes); die kräftigen Töne `--hero`/`--champ` nur als Fläche hinter weißer Schrift und auf dem Brett. `tests/tokens.test.ts` rechnet den Kontrast nach.
 
-**Die Token-Regel.** Farben, Dauern und Radien stehen als Token in `src/app.css`; Komponenten schreiben keine Hex-/rgb()-Werte, keine festen Millisekunden und keine festen Radien. Flächen mit Deckkraft nutzen die Farbanteile: `rgb(var(--hero-rgb) / .12)` (`--black-rgb`, `--shade-rgb`, `--paper-rgb`, `--stone-rgb`, `--scrim-rgb`, `--evo-rgb`, `--hero-rgb`, `--champ-rgb`, `--danger-rgb` und weitere in `:root`). Zeichenfarben auf dem Brett: `--draw-green`, `--draw-red`, `--draw-blue`, `--draw-violet`; Marken der Analyse: `--mark-mistake`, `--mark-inaccuracy`. Ausnahme: die Palette der Bot-Porträts (`src/lib/bots.ts`, Daten je Bot).
+**Die Token-Regel.** Farben, Dauern und Radien stehen als Token in `src/app.css`; Komponenten schreiben keine Hex-/rgb()-Werte, keine festen Millisekunden und keine festen Radien. Flächen mit Deckkraft nutzen die Farbanteile: `rgb(var(--hero-rgb) / .12)` (`--black-rgb`, `--shade-rgb`, `--paper-rgb`, `--stone-rgb`, `--scrim-rgb`, `--evo-rgb`, `--hero-rgb`, `--champ-rgb`, `--danger-rgb` und weitere in `:root`). Zeichenfarben auf dem Brett: `--draw-green`, `--draw-red`, `--draw-blue`, `--draw-violet`; Marken der Analyse: `--mark-mistake`, `--mark-inaccuracy`. Ausnahmen: die Palette der Bot-Porträts (`src/lib/bots.ts`, Daten je Bot) und die Zeichnung von Aufstieg und Wartetreppe (siehe dort).
 
 **Die Warn-Regel.** Fehler, Zeitnot und Aufgeben nutzen `--danger` für Rahmen und Flächen und `--danger-ink` für Text.
 
@@ -212,9 +212,9 @@ Drei Karten in Gold, Blau, Rot, je ±4° gedreht samt Text, überlappend. Hover 
 ### Aufstieg und Wartetreppe
 Der Aufstieg (`src/screens/Ascent.svelte`) ist der erste Eindruck für Neue und bricht bewusst mit dem dunklen Tisch: Schach als heller Kupferstich, in den jede Karte Farbe bringt. Der Stich spricht Schachspieler an, die farbige Welt mit Figuren, die Augen haben, Kartenspieler. Die Wartetreppe (`src/lib/Stairs.svelte`) in Lobby und Warteschlange nimmt beide Welten als kleine Animation auf.
 
-- **Farben:** `--art-*` in `src/app.css`, für die Zeichnung gespiegelt in `ART` (`src/lib/iso.ts`). Die Kartenfarbe bleibt bei der Mechanik: Rot Champion, Blau Held, Gold-Orange Evolution.
-- **Schrift:** Young Serif im Stich, Dela Gothic One in der farbigen Welt, sonst nirgends.
-- **Bewegung:** nur als Antwort auf eine Handlung; die Treppe läuft dauernd, steht aber bei reduzierter Bewegung. Canvas-Animationen fragen `prefs.motion` und `prefers-reduced-motion` selbst ab.
+- **Farben:** `--art-*` in `src/app.css`, für die Zeichnung gespiegelt in `ART` (`src/lib/iso.ts`). Die übrigen Farben der Zeichnung sind Daten der Zeichenmodule (`THEMES` in `src/lib/ascentScene.ts`, `WALKERS` in `src/lib/stairsScene.ts`), weil Canvas keine Tokens kennt. Die Kartenfarbe bleibt bei der Mechanik: Rot Champion, Blau Held, Gold-Orange Evolution.
+- **Schrift:** Young Serif im Stich, Dela Gothic One in der farbigen Welt des Aufstiegs, sonst nirgends. An der Treppe steht das Logo in Young Serif.
+- **Bewegung:** nur als Antwort auf eine Handlung, dazu pulsiert das Zielfeld, bis man zieht; der Farbkreis läuft ausnahmsweise über `mask` und `clip-path`. Die Treppe läuft dauernd, steht aber bei reduzierter Bewegung. Canvas-Animationen fragen `isStill()` (`src/lib/prefs.svelte.ts`) selbst ab.
 - **Grenze:** Partie, Einrichtung und alle anderen Seiten bleiben beim Spieltisch.
 
 ## Do's and Don'ts
