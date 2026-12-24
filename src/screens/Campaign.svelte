@@ -49,7 +49,7 @@
   .chapters li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel); }
   .chapters li > div { display: grid; gap: 3px; }
   .chapters li small { color: var(--muted); font-size: var(--fs-14); }
-  .chapters li.done { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
+  .chapters li.done { border-color: var(--card-evo); background-image: linear-gradient(color-mix(in srgb, var(--card-evo) 12%, transparent), color-mix(in srgb, var(--card-evo) 12%, transparent)); }
   /* Gesperrt: gedämpft über Farbe statt Deckkraft, damit der Text lesbar bleibt (WCAG 1.4.3) */
   .chapters li.locked { background: transparent; }
   .chapters li.locked > div { color: var(--muted); }

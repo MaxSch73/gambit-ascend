@@ -618,7 +618,7 @@
   .rush-time.low { color: var(--danger-ink); }
   .rush-score b { font-size: var(--fs-18); }
   .rush-lives { display: inline-flex; gap: 6px; }
-  .rush-lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--evo); }
+  .rush-lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--go); }
   .rush-lives i.lost { background: var(--line); }
   .mode-box { display: grid; gap: 10px; justify-items: start; }
   .mode-box h2 { margin: 0; }
@@ -636,7 +636,7 @@
     font-size: var(--fs-13); color: var(--muted); padding: 2px 8px; white-space: nowrap;
     border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel);
   }
-  .pz-prog.done { border-color: var(--evo); color: var(--evo-hi); background: rgb(var(--evo-rgb) / .12); }
+  .pz-prog.done { border-color: var(--card-evo); color: var(--evo-ink); background: rgb(var(--evo-rgb) / .12); }
 
   .strip {
     display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;
@@ -650,15 +650,16 @@
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .pill:hover { background: var(--panel-2); }
-  .pill.evo { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
-  .pill.hero { border-color: color-mix(in srgb, var(--hero-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); }
-  .pill.champ { border-color: color-mix(in srgb, var(--champ-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); }
-  .pill.on { background: var(--panel-2); border-color: var(--ink); font-weight: 600; }
+  .pill.evo { border-color: var(--card-evo); background-image: linear-gradient(color-mix(in srgb, var(--card-evo) 12%, transparent), color-mix(in srgb, var(--card-evo) 12%, transparent)); }
+  .pill.hero { border-color: var(--card-hero); background-image: linear-gradient(color-mix(in srgb, var(--card-hero) 12%, transparent), color-mix(in srgb, var(--card-hero) 12%, transparent)); }
+  .pill.champ { border-color: var(--card-champ); background-image: linear-gradient(color-mix(in srgb, var(--card-champ) 12%, transparent), color-mix(in srgb, var(--card-champ) 12%, transparent)); }
+  .pill.on { background: var(--pick); border-color: var(--ink); font-weight: 600; }
+  .pill.on .ic { color: var(--ink); }
   .pill .ic { width: 12px; height: 12px; flex: none; }
-  .pill.evo .ic { color: var(--evo-hi); }
-  .pill.hero .ic { color: var(--hero-hi); }
-  .pill.champ .ic { color: var(--champ-hi); }
-  .chk { width: 13px; height: 13px; color: var(--evo-hi); flex: none; }
+  .pill.evo .ic { color: var(--evo-ink); }
+  .pill.hero .ic { color: var(--hero-ink); }
+  .pill.champ .ic { color: var(--champ-ink); }
+  .chk { width: 13px; height: 13px; color: var(--evo-ink); flex: none; }
 
   .workspace {
     --bs: min(100%, 720px);
@@ -674,7 +675,7 @@
   /* Kartenkurs: Aufgabe und Schritte */
   .task-lbl { font: 700 var(--fs-12) var(--ui); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
   .demo { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
-  .demo-msg { font-size: var(--fs-16); font-weight: 600; color: var(--evo-hi); }
+  .demo-msg { font-size: var(--fs-16); font-weight: 600; color: var(--evo-ink); }
   /* Aufgabe groß direkt über dem Brett */
   .task-big { margin: 0; font: 400 var(--fs-22)/1.25 var(--display); color: var(--ink); text-wrap: balance; }
   .coach { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-m); background: rgb(var(--black-rgb) / .18); border: 1px solid var(--line); }
@@ -687,9 +688,9 @@
     border: 1.5px solid var(--line); font: 700 var(--fs-14) var(--ui); color: var(--muted);
   }
   .num :global(svg) { width: 13px; height: 13px; }
-  .coach li.active .num { border-color: var(--evo-hi); background: var(--evo); color: var(--on-evo); }
-  .card-box.hero .coach li.active .num { border-color: var(--hero-hi); background: var(--hero); color: var(--on-mech); }
-  .card-box.champ .coach li.active .num { border-color: var(--champ-hi); background: var(--champ); color: var(--on-mech); }
+  .coach li.active .num { border-color: var(--evo-ink); background: var(--go); color: var(--on-go); }
+  .card-box.hero .coach li.active .num { border-color: var(--hero-ink); background: var(--card-hero); color: var(--on-ink); }
+  .card-box.champ .coach li.active .num { border-color: var(--champ-ink); background: var(--card-champ); color: var(--on-ink); }
   .coach li.done .num { border-color: var(--ok); background: var(--ok); color: var(--on-ok); }
   .coach-fin { margin: 0; font-size: var(--fs-14); font-weight: 600; color: var(--ok); }
   .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -699,22 +700,22 @@
     border-radius: var(--r-s); border: 1px solid var(--line);
     background: var(--panel);
   }
-  .card-box.evo { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
-  .card-box.hero { border-color: color-mix(in srgb, var(--hero-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); }
-  .card-box.champ { border-color: color-mix(in srgb, var(--champ-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); }
+  .card-box.evo { border-color: var(--card-evo); background-image: linear-gradient(color-mix(in srgb, var(--card-evo) 12%, transparent), color-mix(in srgb, var(--card-evo) 12%, transparent)); }
+  .card-box.hero { border-color: var(--card-hero); background-image: linear-gradient(color-mix(in srgb, var(--card-hero) 12%, transparent), color-mix(in srgb, var(--card-hero) 12%, transparent)); }
+  .card-box.champ { border-color: var(--card-champ); background-image: linear-gradient(color-mix(in srgb, var(--card-champ) 12%, transparent), color-mix(in srgb, var(--card-champ) 12%, transparent)); }
 
   .card-head { display: flex; gap: 11px; align-items: flex-start; }
   .card-info { display: grid; gap: 4px; min-width: 0; flex: 1; }
   .slot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-12); color: var(--muted); }
   .slot-row .ic { width: 12px; height: 12px; flex: none; }
-  .card-box.evo .slot-row .ic { color: var(--evo-hi); }
-  .card-box.hero .slot-row .ic { color: var(--hero-hi); }
-  .card-box.champ .slot-row .ic { color: var(--champ-hi); }
+  .card-box.evo .slot-row .ic { color: var(--evo-ink); }
+  .card-box.hero .slot-row .ic { color: var(--hero-ink); }
+  .card-box.champ .slot-row .ic { color: var(--champ-ink); }
   .slot-name { font-weight: 600; color: var(--ink); }
   .card-sub { color: var(--muted); }
   .solved-tag {
     margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
-    font-size: var(--fs-12); font-weight: 600; color: var(--evo-hi);
+    font-size: var(--fs-12); font-weight: 600; color: var(--evo-ink);
   }
   .sic { width: 12px; height: 12px; display: block; }
   .card-info h2 { margin: 0; font: 400 var(--fs-18)/1.25 var(--display); }
@@ -734,12 +735,12 @@
   }
   .fb.ok {
     display: grid; gap: 8px;
-    border: 1px solid var(--evo); background: rgb(var(--evo-rgb) / .11);
+    border: 1px solid var(--card-evo); background: rgb(var(--evo-rgb) / .11);
   }
-  .ok-head { display: flex; align-items: center; gap: 6px; color: var(--evo-hi); font-size: var(--fs-14); }
+  .ok-head { display: flex; align-items: center; gap: 6px; color: var(--evo-ink); font-size: var(--fs-14); }
   .ok-ic { width: 15px; height: 15px; display: block; }
   .fb.ok p { margin: 0; color: var(--ink); }
-  .all-done { color: var(--evo-hi) !important; font-weight: 600; font-size: var(--fs-13); }
+  .all-done { color: var(--evo-ink) !important; font-weight: 600; font-size: var(--fs-13); }
   .next-btn { justify-self: start; }
 
   .hint-box {
@@ -754,15 +755,15 @@
 
   /* Gleiche Familie wie .btn-ghost.btn-sm und .btn-primary (app.css), nur flacher für die enge Seitenspalte; auf Touch 44 px */
   .btn {
-    min-height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line);
+    min-height: 36px; padding: 0 14px; border-radius: var(--r-s); border: 1.5px solid var(--ink);
     background: var(--panel); color: var(--ink); cursor: pointer; font-size: var(--fs-14); font-weight: 600; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }
   .btn:hover:not(:disabled) { background: var(--panel-2); }
   .btn:disabled { opacity: .45; cursor: default; }
-  .btn.on { border-color: var(--ink); background: var(--panel-2); }
-  .btn.primary { background: var(--evo); color: var(--on-evo); border-color: var(--evo); font-weight: 700; box-shadow: 0 3px 0 var(--evo-edge); }
-  .btn.primary:hover:not(:disabled) { background: var(--evo); }
+  .btn.on { background: var(--pick); }
+  .btn.primary { background: var(--go); color: var(--on-go); border: 0; border-radius: 0; margin: 0 0 6px 6px; font-weight: 700; box-shadow: var(--block); }
+  .btn.primary:hover:not(:disabled) { background: var(--go); transform: translate(1px, -1px); }
   .bic { width: 14px; height: 14px; display: block; flex: none; }
 
   @media (min-width: 780px) {

@@ -10,7 +10,6 @@ const read = (p: string) => readFileSync(new URL(p, root), 'utf8');
 const EXCEPTIONS: [string, string, string][] = [
   ['src/Board.svelte', 'max(11px, 1.75cqw)', 'Brettkoordinaten skalieren mit der Feldgröße (cqw), mindestens 11 px'],
   ['src/lib/PieceView.svelte', 'clamp(11px, 16cqw, 12.5px)', 'Fähigkeits-Badge auf der Figur skaliert mit der Feldgröße'],
-  ['src/lib/BotPortrait.svelte', 'font-size="28"', 'Glyphe im SVG skaliert mit dem Porträt (viewBox), kein Fließtext'],
 ];
 
 const css = read('src/app.css');

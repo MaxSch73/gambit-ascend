@@ -22,7 +22,7 @@
   </div>
   <div class="mirror-grid">
     {#each cards as c (c.slot)}
-      <div class="mcard {c.slot}">
+      <div class="mcard full-card {c.slot}">
         <CardDiagram slot={c.slot} kind={c.kind} {color} size={48} />
         <div class="mbody">
           <span class="mtag {c.slot}">{c.label} · {pieceName(c.kind, prefs.lang)}</span>
@@ -45,16 +45,12 @@
   .mirror-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .mcard {
     display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: var(--r-s);
-    background: var(--panel); border: 1px solid var(--line);
   }
-  .mcard.evo { border-color: color-mix(in srgb, var(--evo) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--evo) 10%, transparent), color-mix(in srgb, var(--evo) 10%, transparent)); }
-  .mcard.hero { border-color: color-mix(in srgb, var(--hero-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--hero) 10%, transparent), color-mix(in srgb, var(--hero) 10%, transparent)); }
-  .mcard.champ { border-color: color-mix(in srgb, var(--champ-hi) 60%, var(--line)); background-image: linear-gradient(color-mix(in srgb, var(--champ) 10%, transparent), color-mix(in srgb, var(--champ) 10%, transparent)); }
   .mbody { display: grid; gap: 2px; min-width: 0; }
   .mtag { font-size: var(--fs-12); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-  .mtag.evo { color: var(--evo-hi); }
-  .mtag.hero { color: var(--hero-hi); }
-  .mtag.champ { color: var(--champ-hi); }
+  .mtag.evo { color: var(--evo-ink); }
+  .mtag.hero { color: var(--hero-ink); }
+  .mtag.champ { color: var(--champ-ink); }
   .mbody b { font-size: var(--fs-15); font-weight: 600; }
   .mbody small { font-size: var(--fs-13); color: var(--muted); line-height: 1.35; }
   @media (max-width: 760px) {

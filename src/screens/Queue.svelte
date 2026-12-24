@@ -84,7 +84,7 @@
   .qstatus { flex-basis: 100%; margin: 0; min-height: 1.4em; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; }
   .qlong { flex-basis: 100%; font-weight: 400; font-size: var(--fs-14); }
   .qstatus:not(:has(.dot)) { display: none; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--evo); animation: pulse calc(var(--dur-l) * 4) var(--ease) infinite; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--card-evo); animation: pulse calc(var(--dur-l) * 4) var(--ease) infinite; }
   @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
   :global(html.no-motion) .dot { animation: none; }
   @keyframes pulse { 50% { opacity: .3; } }

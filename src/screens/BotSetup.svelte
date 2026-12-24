@@ -34,7 +34,7 @@
               class:on={app.botId === b.id}
               onclick={() => (app.botId = b.id)}
             >
-              <BotPortrait bot={b} size={40} />
+              <BotPortrait bot={b} size={40} quiet={app.botId !== b.id} />
               <span class="bot-txt">
                 <b>{b.name}</b>
                 <small class="tnum"><span class="lvl">{botLevelName(b.level, prefs.lang)}</span><span class="num">{b.elo}</span></small>
@@ -125,7 +125,7 @@
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
   .bot-card:hover { background: var(--panel-2); border-color: var(--muted); }
-  .bot-card.on { border-color: var(--evo); background: var(--panel-2); }
+  .bot-card.on { border-color: var(--ink); background: var(--pick); }
   .bot-txt { display: grid; gap: 1px; min-width: 0; }
   .bot-txt b { font-size: var(--fs-15); }
   .bot-txt small { display: grid; font-size: var(--fs-12); color: var(--muted); line-height: 1.3; }

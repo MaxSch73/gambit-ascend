@@ -116,7 +116,7 @@
       <div class="bots" role="radiogroup" aria-label={tr.homeChooseBot}>
         {#each BOTS as b, i (b.id)}
           <button type="button" class="bot" style="--i:{i}" role="radio" aria-checked={app.botId === b.id} onclick={() => (app.botId = b.id)}>
-            <BotPortrait bot={b} size={44} />
+            <BotPortrait bot={b} size={44} quiet={app.botId !== b.id} />
             <span class="nm">{b.name}</span>
             <span class="elo"><span class="lvl">{botLevelName(b.level, prefs.lang)}</span><span class="num">{b.elo}</span></span>
           </button>
@@ -132,7 +132,7 @@
         </div>
         <div class="slots">
           {#each slots as s (s.id)}
-            <button type="button" class="slot {s.id}" class:empty={!s.k} aria-label="{s.title}: {s.name ?? tr.emptySlot}" onclick={() => (sheet = s.id)}>
+            <button type="button" class="slot {s.id}" class:full-card={s.k} class:empty={!s.k} aria-label="{s.title}: {s.name ?? tr.emptySlot}" onclick={() => (sheet = s.id)}>
               {#if s.k}<span class="dg" aria-hidden="true"><CardDiagram slot={s.id} kind={s.k} size={32} /></span>{/if}
               <span class="st"><span class="ic"><Icon name={s.icon} /></span>{s.title}</span>
               <b>{s.name ?? tr.emptySlot}</b>
@@ -208,21 +208,21 @@
   .home.two { max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 48px; }
   .home.two > :is(h1, .opt, .legal) { grid-column: 1 / -1; }
   .after { text-align: left; }
-  h1 { font: 400 clamp(1.75rem, 3vw, 2.5rem)/1.1 var(--display); margin: 18px auto 22px; max-width: 22em; letter-spacing: -.01em; }
+  h1 { font: 400 clamp(1.75rem, 1.1rem + 2.4vw, 3.2rem)/1.05 var(--display); margin: 18px auto 22px; max-width: 22em; letter-spacing: -.01em; }
   h1 em { font-style: normal; }
   .nw { white-space: nowrap; }
-  h1 .evo { color: var(--evo-hi); }
-  h1 .hero { color: var(--hero-hi); }
-  h1 .champ { color: var(--champ-hi); }
+  h1 .evo { color: var(--evo-ink); }
+  h1 .hero { color: var(--hero-ink); }
+  h1 .champ { color: var(--champ-ink); }
   .h2 { font: 400 var(--fs-22)/1.2 var(--display); margin: 0 0 12px; }
   .bots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 auto 8px; max-width: 860px; }
   .two .bots { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 520px; }
   .bot {
     min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 10px 6px 8px; border-radius: var(--r-l); background: var(--panel); color: var(--ink);
-    border: 2px solid transparent; position: relative; cursor: pointer; min-height: 44px; transition: background-color var(--dur-m) var(--ease), border-color var(--dur-m) var(--ease), transform var(--dur-m) var(--ease);
+    border: 2px solid var(--line); position: relative; cursor: pointer; min-height: 44px; transition: background-color var(--dur-m) var(--ease), border-color var(--dur-m) var(--ease), transform var(--dur-m) var(--ease);
   }
   .bot:hover { background: var(--panel-2); }
-  .bot[aria-checked='true'] { border-color: var(--evo); background: var(--panel-2); }
+  .bot[aria-checked='true'] { border-color: var(--ink); background: var(--pick); }
   .nm { font-weight: 700; }
   .elo { display: grid; justify-items: center; font: 500 var(--fs-12)/1.3 var(--mono); color: var(--muted); }
   .style { color: var(--muted); font-size: var(--fs-14); margin: 0; min-height: 1.4em; }
@@ -234,7 +234,7 @@
   .edit { all: unset; cursor: pointer; font-size: var(--fs-13); color: var(--muted); text-decoration: underline; text-underline-offset: 3px; padding: 10px 2px; margin: -10px -2px; }
   .edit:hover { color: var(--ink); }
   @media (pointer: coarse) { .edit { padding: 12px 6px; margin: -12px -6px; } }
-  .edit:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; border-radius: var(--r-s); }
+  .edit:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--r-s); }
   .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .loadout { container-type: inline-size; }
   .slot {
@@ -243,14 +243,12 @@
     border-radius: var(--r-m); border: 1px solid var(--line); background: var(--panel);
     transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
   }
-  .slot:hover { background: var(--panel-2); }
+  .slot:hover { rotate: -1deg; }
+  .slot.empty:hover { background: var(--panel-2); }
   .slot .dg { grid-row: 1 / 3; display: grid; }
   .slot.empty { border-style: dashed; padding-left: 12px; grid-template-columns: minmax(0, 1fr); }
   .slot .st { display: flex; align-items: center; gap: 5px; font: 700 var(--fs-12) var(--ui); }
   .slot .ic { width: 11px; height: 11px; flex: none; }
-  .slot.evo .st { color: var(--evo-hi); }
-  .slot.hero .st { color: var(--hero-hi); }
-  .slot.champ .st { color: var(--champ-hi); }
   .slot.hero .ic, .slot.champ .ic { --icon-rim: currentColor; }
   .slot b { font-weight: 600; font-size: var(--fs-14); line-height: 1.25; hyphens: auto; overflow-wrap: break-word; }
   /* Zu schmal für Diagramm und Namen nebeneinander: nur Platz und Name */
@@ -262,18 +260,18 @@
   .slot.empty b { font-weight: 500; color: var(--muted); }
   .startrow { display: flex; gap: 16px; justify-content: center; align-items: center; flex-wrap: wrap; }
   .nameb { display: flex; gap: 8px; align-items: center; font-size: var(--fs-14); color: var(--muted); margin: 4px 0 10px; }
-  input { padding: 11px 14px; border-radius: var(--r-pill); border: 2px solid var(--line); background: var(--panel-2); color: var(--ink); font: inherit; font-size: var(--fs-16); width: 180px; }
+  input { padding: 11px 14px; border-radius: var(--r-s); border: 2px solid var(--line); background: var(--panel-2); color: var(--ink); font: inherit; font-size: var(--fs-16); width: 180px; }
   .time { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; font-size: var(--fs-14); color: var(--muted); }
   .time div { display: flex; flex-wrap: wrap; gap: 6px; }
   .time button { cursor: pointer; }
-  .time button { white-space: nowrap; min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); border: 2px solid var(--line); background: var(--panel); color: var(--ink); font-size: var(--fs-14); }
-  .time button[aria-checked='true'] { border-color: var(--evo); background: var(--panel-2); }
+  .time button { white-space: nowrap; min-height: 44px; padding: 0 14px; border-radius: var(--r-s); border: 2px solid var(--line); background: var(--panel); color: var(--ink); font-size: var(--fs-14); }
+  .time button[aria-checked='true'] { border-color: var(--ink); background: var(--pick); }
   .btn {
-    font: 700 var(--fs-18) var(--ui); padding: 15px 40px; min-height: 44px; border-radius: var(--r-pill); border: 0; background: var(--evo); color: var(--on-evo); cursor: pointer;
-    box-shadow: 0 4px 0 var(--evo-edge); transition: transform var(--dur-m) var(--ease), box-shadow var(--dur-m) var(--ease);
+    font: 700 var(--fs-18) var(--ui); padding: 15px 40px; min-height: 44px; margin: 0 0 6px 6px; border-radius: 0; border: 0; background: var(--go); color: var(--on-go); cursor: pointer;
+    box-shadow: var(--block); transition: transform var(--dur-m) var(--ease), box-shadow var(--dur-m) var(--ease);
   }
-  .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--evo-edge); }
-  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--evo-edge); }
+  .btn:hover { transform: translate(1px, -1px); }
+  .btn:active { transform: translate(-3px, 3px); }
   .more { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: var(--fs-14); font-weight: 500; color: var(--muted); }
   /* Einführung: ruhige Startseite für Neue */
   .lead { max-width: 30em; margin: 0 auto 28px; font-size: var(--fs-18); line-height: 1.45; color: var(--muted); }
@@ -281,7 +279,7 @@
   .links { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 18px 0 0; }
   .links :is(a, .link) { all: unset; cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; font-size: var(--fs-14); color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
   .links :is(a, .link):hover { color: var(--ink); }
-  .links :is(a, .link):focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; border-radius: var(--r-s); }
+  .links :is(a, .link):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--r-s); }
   .opt { width: 100%; max-width: 520px; margin: 10px auto 18px; text-align: left; }
   .opt .mini { width: 100%; }
   .problem { display: grid; justify-items: start; gap: 8px; padding: 12px 16px; margin-bottom: 18px; border-radius: var(--r-m); background: var(--panel); border: 1px solid var(--line); }
@@ -294,10 +292,10 @@
   }
   .mini { transition: background-color var(--dur-m) var(--ease); }
   .mini:hover { background: var(--panel-2); }
-  .mini:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: 2px; }
+  .mini:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .mini b { font-weight: 600; }
   .mini small { color: var(--muted); font-size: var(--fs-13); }
-  .mini span { font: 700 var(--fs-12) var(--ui); color: var(--evo-hi); }
+  .mini span { font: 700 var(--fs-12) var(--ui); color: var(--evo-ink); }
   /* Auftritt der Startseite: Blöcke steigen nacheinander auf, Bots einzeln */
   .home :is(h1, .h2, .style, .loadout, .startrow, .alt, .opt, .again, .lead, .links) { animation: rise var(--dur-xl) var(--ease) backwards; }
   .home .h2 { animation-delay: .08s; }
@@ -308,8 +306,8 @@
   .home .again { animation-delay: .36s; }
   .bot { animation: rise var(--dur-xl) var(--ease) backwards; animation-delay: calc(.1s + var(--i, 0) * 45ms); }
   .bot:hover { transform: translateY(-3px); }
-  .bot :global(svg), .bot :global(img) { transition: transform var(--dur-m) var(--ease); }
-  .bot:hover :global(svg), .bot:hover :global(img), .bot[aria-checked='true'] :global(svg) { transform: scale(1.08) rotate(-4deg); }
+  .bot :global(canvas) { transition: transform var(--dur-m) var(--ease); }
+  .bot:hover :global(canvas), .bot[aria-checked='true'] :global(canvas) { transform: scale(1.08) rotate(-4deg); }
   h1 em { display: inline-block; animation: pop var(--dur-xl) var(--ease) backwards; }
   h1 .evo { animation-delay: .15s; }
   h1 .hero { animation-delay: .27s; }
@@ -354,21 +352,21 @@
     .time div { gap: 4px; justify-content: space-between; }
     .time button { padding: 0 9px; flex: 1; }
     .startrow :is(.btn, .more) { width: 100%; }
-    .startrow .btn { padding: 13px 40px; }
-    .loadout { margin-bottom: 14px; }
+    .startrow .btn { width: calc(100% - 6px); padding: 13px 40px; }
+    .loadout { margin-bottom: 10px; }
     .slots { gap: 6px; }
     .slot { min-height: 56px; }
   }
   /* Niedrige Bildschirme und Handys (dort steht oft noch „Weiterspielen“ darüber): kompakte Bot-Kacheln, damit der Start ohne Scrollen sichtbar bleibt */
   @media (max-height: 699px), (max-width: 720px) and (max-height: 899px) {
     .bot { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; column-gap: 6px; padding: 6px 4px; }
-    .bot :global(svg), .bot :global(img) { width: 32px; height: 32px; }
+    .bot :global(canvas) { width: 32px; height: 32px; }
     .bot .nm { text-align: left; }
     /* Stufe und Zahl brauchen die ganze Kachelbreite */
     .bot .elo { grid-column: 1 / -1; justify-self: center; text-align: center; }
     @media (max-width: 360px) {
       .bot { column-gap: 4px; }
-      .bot :global(svg), .bot :global(img) { width: 28px; height: 28px; }
+      .bot :global(canvas) { width: 28px; height: 28px; }
       .bot .nm { font-size: var(--fs-13); }
     }
     .style { min-height: 0; }
@@ -381,7 +379,7 @@
   /* 320 px: Porträt wieder über dem Namen, sonst ragt die dritte Kachel hinaus */
   @media (max-width: 359px) {
     .bot { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-    .bot :global(svg), .bot :global(img) { grid-row: auto; }
+    .bot :global(canvas) { grid-row: auto; }
     .bot .nm, .bot .elo { text-align: center; }
   }
   /* em in der Abfrage folgt der Browser-Schrift: trifft bei 200 %, nicht am normalen Handy */

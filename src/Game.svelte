@@ -685,12 +685,12 @@
   .news p { margin: 0; font-size: var(--fs-14); line-height: 1.35; color: var(--ink-2); }
   /* Kartenart am Symbol, in derselben Farbe wie in der Fähigkeiten-Leiste */
   .news .ic { display: inline-block; width: 13px; height: 13px; margin-right: 6px; vertical-align: -2px; }
-  .news .evo .ic { color: var(--evo-hi); } .news .hero .ic { color: var(--hero-hi); } .news .champ .ic { color: var(--champ-hi); --icon-rim: var(--champ-hi); }
+  .news .evo .ic { color: var(--evo-ink); } .news .hero .ic { color: var(--hero-ink); } .news .champ .ic { color: var(--champ-ink); --icon-rim: var(--champ-ink); }
   .news b { color: var(--ink); }
   .news.check b { color: var(--danger-ink); }
   .status.check { color: var(--danger-ink); font-weight: 600; }
   .ab-hint { margin: 0; color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
-  .warn { margin: 0; color: var(--evo-hi); font-size: var(--fs-13); line-height: 1.35; }
+  .warn { margin: 0; color: var(--evo-ink); font-size: var(--fs-13); line-height: 1.35; }
 
   .hist-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -698,7 +698,7 @@
     font-size: var(--fs-14);
   }
   .hist-live {
-    border: 1px solid var(--ink); background: var(--ink); color: var(--ink-dark);
+    border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink);
     border-radius: var(--r-xs); padding: 3px 9px; font-size: var(--fs-13); font-weight: 600; cursor: pointer; white-space: nowrap;
   }
   .hist-live:hover { opacity: .92; }
@@ -707,7 +707,7 @@
 
   /* Gleiche Familie wie .btn-ghost.btn-sm und .btn-primary (app.css), nur flacher für die enge Seitenspalte; auf Touch 44 px */
   .btn {
-    min-height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line);
+    min-height: 36px; padding: 0 14px; border-radius: var(--r-s); border: 1.5px solid var(--ink);
     background: var(--panel); color: var(--ink); cursor: pointer; font-size: var(--fs-14); font-weight: 600; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }
@@ -736,9 +736,9 @@
     flex: 1; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 2px;
     font-size: var(--fs-13); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap;
   }
-  .replay-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--evo-hi); flex: none; }
-  .btn.primary { background: var(--evo); color: var(--on-evo); border-color: var(--evo); font-weight: 700; box-shadow: 0 3px 0 var(--evo-edge); }
-  .btn.primary:hover:not(:disabled) { background: var(--evo); }
+  .replay-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--evo-ink); flex: none; }
+  .btn.primary { background: var(--go); color: var(--on-go); border: 0; border-radius: 0; margin: 0 0 6px 6px; font-weight: 700; box-shadow: var(--block); }
+  .btn.primary:hover:not(:disabled) { background: var(--go); transform: translate(1px, -1px); }
   .btn.danger { border-color: var(--danger); color: var(--danger-ink); }
   .bic { width: 14px; height: 14px; display: block; flex: none; }
 
@@ -799,7 +799,7 @@
     .own-full :global(.rail .top .meta) { grid-column: 3; margin-left: 0; align-self: start; white-space: normal; }
     .own-full :global(.rail .gauge) { display: block; height: 8px; border-radius: var(--r-pill); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
     .own-full :global(.rail .gauge i) { display: block; height: 100%; border-radius: inherit; background: var(--muted); transition: width var(--dur-m) var(--ease); }
-    .own-full :global(.rail .card.evo .gauge i) { background: var(--evo-hi); } .own-full :global(.rail .card.hero .gauge i) { background: var(--hero-hi); } .own-full :global(.rail .card.champ .gauge i) { background: var(--champ-hi); }
+    .own-full :global(.rail .card.evo .gauge i) { background: var(--evo-ink); } .own-full :global(.rail .card.hero .gauge i) { background: var(--hero-ink); } .own-full :global(.rail .card.champ .gauge i) { background: var(--champ-ink); }
     .own-full :global(.rail .use.big) { display: block; justify-self: stretch; min-height: 40px; }
     .own-full :global(.rail .use.big:disabled) { opacity: .45; cursor: not-allowed; }
     .own-full :global(.rail .use.big.lit) { background: var(--c); color: var(--on-mech); box-shadow: 0 0 14px 2px color-mix(in srgb, var(--c) 70%, transparent); }

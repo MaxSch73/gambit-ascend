@@ -588,7 +588,7 @@
   /* Schach: das Königsfeld schlägt einmal aus (nur transform, kein Neuzeichnen pro Bild) */
   @keyframes check-pulse { 0% { transform: scale(.2); } 55% { transform: scale(1.4); } 100% { transform: scale(1); } }
   /* spezifischer als die Kartenmarken (.sq.spot-*), die denselben box-shadow nutzen */
-  .board .squares .sq:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink-dark), inset 0 0 0 4px var(--ink); }
+  .board .squares .sq:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink-dark), inset 0 0 0 4px var(--side-w); }
 
   /* Aufgabe: gemeinte Figur (Rahmen) und Zielfelder (gestrichelter Kreis), unter den Figuren */
   .sq.task-piece::before, .sq.task-to::before { content: ''; position: absolute; pointer-events: none; border: max(3px, .7cqw) solid var(--evo); box-shadow: 0 0 0 max(1.5px, .3cqw) rgb(var(--shade-rgb) / .6), inset 0 0 0 max(1.5px, .3cqw) rgb(var(--shade-rgb) / .35); }
@@ -671,7 +671,7 @@
   .pc.mated > :global(.pv) { animation: mated var(--dur-l) var(--ease-io) var(--dur-m) forwards; transform-origin: 50% 88%; }
   @keyframes mated { to { rotate: -14deg; translate: 0 4%; filter: saturate(.5) brightness(.85); } }
   .promo-back { position: absolute; inset: 0; border: 0; padding: 0; background: rgb(var(--shade-rgb) / .55); cursor: default; z-index: 3; }
-  .promo { position: absolute; width: 12.5%; height: 50%; display: flex; background: var(--ink); border-radius: var(--r-xs); box-shadow: 0 8px 24px rgb(var(--black-rgb) / .45); overflow: hidden; z-index: 4; }
+  .promo { position: absolute; width: 12.5%; height: 50%; display: flex; background: var(--side-w); border-radius: var(--r-xs); box-shadow: 0 8px 24px rgb(var(--black-rgb) / .45); overflow: hidden; z-index: 4; }
   .promo button { flex: 1; border: 0; padding: 6%; background: transparent; cursor: pointer; }
   .promo button:hover, .promo button:focus-visible { background: var(--sq-light); }
   .promo button:focus-visible { outline: 3px solid var(--ink-dark); outline-offset: -3px; }

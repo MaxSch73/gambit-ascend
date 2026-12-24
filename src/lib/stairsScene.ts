@@ -1,17 +1,16 @@
 // Wartetreppe: endlose Treppe (Penrose) auf der Grenze zweier Welten. Links Kupferstich, rechts farbig; die Bots laufen hinüber und werden dabei lebendig.
-import type { Kind } from '../core/chess.ts';
-import type { BotId } from './bots.ts';
-import { ART, HALF, Iso, TILT_COS, TILT_SIN, drawSprite, ease, engrave, eyes, haze, headOf, sprite, type Pt, type Tone } from './iso.ts';
+import { BOTS, type BotId } from './bots.ts';
+import { ART, HALF, Iso, TILT_COS, TILT_SIN, drawSprite, ease, engrave, eyes, haze, headOf, sprite, type Pt } from './iso.ts';
 
-interface Walker { id: BotId; kind: Kind; tone: Tone; line: { de: string; en: string } }
-export const WALKERS: readonly Walker[] = [
-  { id: 'pip', kind: 'p', tone: { c: '#ffc93c', d: '#d98a00', l: '#ffe693' }, line: { de: 'Noch eine Stufe! Und noch eine!', en: 'One more step! And another!' } },
-  { id: 'ludo', kind: 'n', tone: { c: '#f4f0e8', d: '#b9a7a0', l: '#ffffff' }, line: { de: 'Aus dem Weg!', en: 'Out of the way!' } },
-  { id: 'wilma', kind: 'r', tone: { c: '#2f8f78', d: '#17594a', l: '#6fc4ab' }, line: { de: 'An mir kommt keiner vorbei.', en: 'Nobody gets past me.' } },
-  { id: 'kasimir', kind: 'b', tone: { c: '#3f6fd1', d: '#213f8a', l: '#8fb1f2' }, line: { de: 'Gleich bin ich aufgeladen.', en: 'Almost fully charged.' } },
-  { id: 'nova', kind: 'q', tone: { c: '#8c5bd6', d: '#52309a', l: '#bd98f0' }, line: { de: 'Ich nehme zwei auf einmal.', en: 'I’ll take two at once.' } },
-  { id: 'sela', kind: 'k', tone: { c: '#3b2430', d: '#1c0d15', l: '#74505f' }, line: { de: 'Diese Treppe geht nicht auf.', en: 'This staircase doesn’t add up.' } },
-];
+const LINES: Record<BotId, { de: string; en: string }> = {
+  pip: { de: 'Noch eine Stufe! Und noch eine!', en: 'One more step! And another!' },
+  ludo: { de: 'Aus dem Weg!', en: 'Out of the way!' },
+  wilma: { de: 'An mir kommt keiner vorbei.', en: 'Nobody gets past me.' },
+  kasimir: { de: 'Gleich bin ich aufgeladen.', en: 'Almost fully charged.' },
+  nova: { de: 'Ich nehme zwei auf einmal.', en: 'I’ll take two at once.' },
+  sela: { de: 'Diese Treppe geht nicht auf.', en: 'This staircase doesn’t add up.' },
+};
+export const WALKERS = BOTS.map(({ id, kind, tone }) => ({ kind, tone, line: LINES[id] }));
 
 /* Drei Seiten sind länger als die anderen, und die Stufenhöhe ist so gewählt, dass die letzte Stufe im Bild genau auf der ersten landet.
    In echt läge sie mehrere Felder höher. */

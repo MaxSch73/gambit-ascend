@@ -51,7 +51,7 @@
     <h2>{tr.homeFanTitle}</h2>
     <div class="fan">
       {#each hand as c}
-        <article class="card {c.slot}">
+        <article class="card full-card {c.slot}">
           <CardDiagram slot={c.slot} kind={c.kind} color="w" size={48} />
           <div class="body"><span class="kind">{c.label} · {pieceName(c.kind, prefs.lang)}</span><h3>{c.name}</h3><p><CardText card={c} /></p></div>
         </article>
@@ -72,7 +72,7 @@
 
 <style>
   .page { max-width: 760px; margin: 0 auto; display: grid; gap: 10px; }
-  h1 { font: 400 clamp(1.75rem, 4vw, 2.375rem)/1.15 var(--display); margin: 8px 0 0; }
+  h1 { font: 400 clamp(2rem, 1.3rem + 2.6vw, 3.4rem)/1.05 var(--display); letter-spacing: -.02em; margin: 8px 0 0; }
   .muted { color: var(--muted); margin: 0 0 10px; }
   .list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
   .list li { border-bottom: 1px solid var(--line); }
@@ -81,32 +81,32 @@
     padding: 14px 8px; min-height: 72px; color: var(--ink); transition: background-color var(--dur-s) var(--ease);
   }
   a:hover, .row:hover { background: var(--panel-2); }
-  a:focus-visible, .row:focus-visible { outline: 2px solid var(--evo-hi); outline-offset: -2px; }
-  .n { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 700 var(--fs-16) var(--mono); background: var(--panel-2); color: var(--muted); grid-row: 1 / 3; }
+  a:focus-visible, .row:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
+  .n { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 700 var(--fs-16) var(--mono); background: var(--panel); border: 2px solid var(--ink); box-sizing: border-box; color: var(--ink); grid-row: 1 / 3; }
   b { font-weight: 600; font-size: var(--fs-18); }
   small { grid-column: 2; color: var(--muted); font-size: var(--fs-14); line-height: 1.35; }
   .stat { grid-row: 1 / 3; grid-column: 3; font: 500 var(--fs-13) var(--mono); color: var(--muted); text-align: right; }
-  a.next { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--evo) 60%, transparent); background: color-mix(in srgb, var(--evo) 8%, transparent); }
-  a.next .n { background: var(--evo); color: var(--on-evo); }
-  .badge { display: inline-block; font: 700 var(--fs-12) var(--ui); padding: 2px 10px; border-radius: var(--r-pill); background: var(--evo); color: var(--on-evo); margin-left: 8px; vertical-align: 2px; }
+  a.next { background: var(--pick); box-shadow: inset 0 0 0 2px var(--ink); }
+  a.next:hover { background: var(--pick); }
+  a.next .n { color: var(--on-go); }
+  a.next .n { background: var(--go); color: var(--on-go); }
+  .badge { display: inline-block; font: 700 var(--fs-12) var(--ui); padding: 2px 10px; border-radius: var(--r-pill); background: var(--go); color: var(--on-go); margin-left: 8px; vertical-align: 2px; }
   h2 { font: 400 var(--fs-26)/1.2 var(--display); margin: 22px 0 0; display: flex; gap: 10px; align-items: baseline; }
   .cnt { font: 500 var(--fs-14) var(--mono); color: var(--muted); }
   .ach { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-  .ach li { display: grid; grid-template-columns: 24px 1fr auto; gap: 0 10px; align-items: baseline; padding: 10px 4px; border-bottom: 1px solid var(--line); color: var(--muted); opacity: .75; }
-  .ach li.got { color: var(--ink); opacity: 1; }
+  .ach li { display: grid; grid-template-columns: 24px 1fr auto; gap: 0 10px; align-items: baseline; padding: 10px 4px; border-bottom: 1px solid var(--line); color: var(--muted); }
+  .ach li.got { color: var(--ink); }
   .ach .mark { grid-row: 1 / 3; color: var(--muted); text-align: center; }
   .ach li.got .mark { color: var(--ok); }
   .ach b { font-weight: 700; font-size: var(--fs-16); }
   .ach small { grid-column: 2; font-size: var(--fs-13); line-height: 1.4; }
   .ach .rw { display: block; color: var(--ink-2); }
   .ach .st { grid-row: 1 / 3; grid-column: 3; font: 600 var(--fs-12) var(--mono); text-transform: uppercase; letter-spacing: .04em; }
-  .ach li.got .st { color: var(--evo-hi); }
-  .fan { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-  .card { --c: var(--evo); --ch: var(--evo-hi); display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-m); color: var(--ink); background: color-mix(in srgb, var(--c) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--c) 60%, var(--line)); }
-  .card.hero { --c: var(--hero); --ch: var(--hero-hi); }
-  .card.champ { --c: var(--champ); --ch: var(--champ-hi); }
+  .ach li.got .st { color: var(--evo-ink); }
+  .fan { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .card { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-m); }
   .card .body { display: grid; gap: 4px; min-width: 0; }
-  .card .kind { font: 600 var(--fs-12) var(--ui); text-transform: uppercase; letter-spacing: .04em; color: var(--ch); }
+  .card .kind { font: 600 var(--fs-12) var(--ui); text-transform: uppercase; letter-spacing: .04em; }
   .card h3 { margin: 0; font: 400 var(--fs-22)/1.1 var(--display); }
   .card p { margin: 0; font-size: var(--fs-14); line-height: 1.42; color: var(--ink-2); }
   h2 { flex-wrap: wrap; }

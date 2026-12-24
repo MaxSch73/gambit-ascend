@@ -191,7 +191,7 @@
   .x:hover { background: var(--panel); }
   .slots { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
   .slots b { font-weight: 600; margin-right: 4px; }
-  .evo { color: var(--evo-hi); } .hero { color: var(--hero-hi); } .champ { color: var(--champ-hi); }
+  .evo { color: var(--evo-ink); } .hero { color: var(--hero-ink); } .champ { color: var(--champ-ink); }
 
   .formats { margin: 0 0 10px; display: grid; gap: 6px; }
   .formats div { display: grid; grid-template-columns: 9.5em 1fr; gap: 10px; align-items: baseline; font-size: var(--fs-15); line-height: 1.4; }
@@ -217,7 +217,7 @@
   .mk.evo-dot { background: var(--sq-dark); }
   .mk.evo-dot::after {
     content: ''; position: absolute; inset: 31%; border-radius: 50%; background: var(--evo);
-    box-shadow: inset 0 0 0 1.5px var(--evo-hi), 0 0 0 1.5px rgb(var(--shade-rgb) / .65);
+    box-shadow: inset 0 0 0 1.5px var(--evo-ink), 0 0 0 1.5px rgb(var(--shade-rgb) / .65);
   }
   .mk.aim { background: var(--sq-dark); }
   .mk.aim::after { content: ''; position: absolute; inset: 21%; transform: rotate(45deg); border-radius: var(--r-xs); border: 2px solid var(--hero); background: rgb(var(--hero-rgb) / .2); }
@@ -225,7 +225,7 @@
   .set { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-15); }
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }
   .seg button, .toggle { height: 34px; padding: 0 10px; border-radius: var(--r-s); border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: var(--fs-14); display: inline-flex; align-items: center; gap: 6px; }
-  .seg button.on, .toggle[aria-checked='true'] { background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600; }
+  .seg button.on, .toggle[aria-checked='true'] { background: var(--pick); border-color: var(--ink); font-weight: 600; }
   .pc { width: 20px; height: 20px; }
   .sw { width: 12px; height: 12px; border-radius: var(--r-xs); background: conic-gradient(var(--sq-light) 0 25%, var(--sq-dark) 0 50%, var(--sq-light) 0 75%, var(--sq-dark) 0); box-shadow: 0 0 0 1px rgb(var(--black-rgb) / .4); }
 

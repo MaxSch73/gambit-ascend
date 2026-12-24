@@ -34,7 +34,7 @@ for (const f of files) {
 assert.deepEqual(errors, [], 'Werte außerhalb der Tokens (Token aus src/app.css nehmen oder Ausnahme oben begründen)');
 console.log('ok Farben, Dauern, Radien über Tokens');
 
-// Kontrast: Mechanik-Icons und -Ränder in den hellen Tönen, mind. 3:1 auf panel und panel-2 in allen Brett-Themes
+// Kontrast: jede Schriftfarbe mind. 4,5:1 auf jeder Papierfläche in allen Brett-Themes, Schrift auf vollfarbigen Karten, Auswahl und Hauptknopf ebenso
 const lum = (hex: string) => {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -51,16 +51,13 @@ for (const t of THEMES) {
   assert.ok(block, 'Tischfarben fehlen: ' + t);
   themes.push([t, block[0]]);
 }
-for (const [theme, block] of themes) for (const surface of ['panel', 'panel-2']) for (const c of ['hero-hi', 'champ-hi']) {
+for (const [theme, block] of themes) for (const surface of ['table', 'panel', 'panel-2']) for (const c of ['ink', 'ink-2', 'muted', 'evo-ink', 'hero-ink', 'champ-ink', 'danger-ink', 'ok']) {
   const bg = tok(block, surface) ?? tok(root0, surface)!, fg = tok(root0, c)!;
-  assert.ok(ratio(fg, bg) >= 3, `${c} auf ${surface} (${theme}) hat ${ratio(fg, bg).toFixed(2)}:1, unter 3:1`);
+  assert.ok(ratio(fg, bg) >= 4.5, `${theme}: --${c} auf --${surface} nur ${ratio(fg, bg).toFixed(2)}:1`);
 }
-const iconErrors: string[] = [];
-for (const f of files) for (const [n, l] of lines(f)) {
-  if (/\.(ic|icon)\b[^{]*\{[^}]*(?<![-\w])color:\s*var\(--(hero|champ)\)/.test(l) && !/PieceView/.test(f)) iconErrors.push(`Icon in kräftigem Ton (nur als Fläche mit Weiß) ${f}:${n}`);
-}
-assert.deepEqual(iconErrors, [], 'Icons nutzen --hero-hi/--champ-hi');
-console.log('ok Icon-Kontrast >= 3:1');
+for (const [fg, bg] of [['on-ink', 'card-evo'], ['on-ink', 'card-hero'], ['on-ink', 'card-champ'], ['ink', 'pick'], ['muted', 'pick'], ['on-go', 'go'], ['on-ink', 'ink']])
+  assert.ok(ratio(tok(root0, fg)!, tok(root0, bg)!) >= 4.5, `--${fg} auf --${bg} nur ${ratio(tok(root0, fg)!, tok(root0, bg)!).toFixed(2)}:1`);
+console.log('ok Schrift-Kontrast >= 4,5:1');
 
 // Farbanteile (--x-rgb) stimmen mit den Hex-Tönen überein
 for (const [rgbName, hexName] of [['evo-hi', 'evo-hi'], ['hero', 'hero'], ['hero-hi', 'hero-hi'], ['champ', 'champ'], ['danger', 'danger']]) {

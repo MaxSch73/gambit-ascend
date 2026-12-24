@@ -197,7 +197,7 @@
   .item:disabled { opacity: .45; cursor: default; }
   .ic {
     width: 18px; flex: none; text-align: center;
-    font-weight: 600; font-size: var(--fs-12); color: var(--evo-hi);
+    font-weight: 600; font-size: var(--fs-12); color: var(--evo-ink);
   }
   .tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -213,7 +213,7 @@
   }
   .sw:hover { background: var(--panel-2); }
   .sw[aria-checked='true'] {
-    background: var(--ink); color: var(--ink-dark); border-color: var(--ink); font-weight: 600;
+    background: var(--pick); border-color: var(--ink); font-weight: 600;
   }
   @media (pointer: coarse) {
     .btn { height: auto; min-height: 44px; }

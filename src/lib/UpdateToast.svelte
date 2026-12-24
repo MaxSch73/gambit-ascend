@@ -69,7 +69,7 @@
     border: 0;
     border-radius: var(--r-s);
     background: var(--ink);
-    color: var(--ink-dark);
+    color: var(--on-ink);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
