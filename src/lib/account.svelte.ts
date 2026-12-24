@@ -48,8 +48,10 @@ async function sb(): Promise<SupabaseClient> {
   return client;
 }
 
+export const provisionalRating = (p: Pick<Profile, 'rd'>) => p.rd !== undefined && p.rd > PROVISIONAL_RD;
+
 /** Wertung als Text, mit „?“ solange vorläufig. */
-export const ratingLabel = (p: Pick<Profile, 'rating' | 'rd'>, word?: string) => formatRating(p.rating, p.rd !== undefined && p.rd > PROVISIONAL_RD, word);
+export const ratingLabel = (p: Pick<Profile, 'rating' | 'rd'>, word?: string) => formatRating(p.rating, provisionalRating(p), word);
 
 const PROFILE_COLS = 'id, name, rating, rd, games, wins, draws, losses';
 

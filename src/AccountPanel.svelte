@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import {
-    account, accountStartMode, keepName, ratingLabel, type AccResult, deleteAccount, downloadMyData, rename, resendConfirm, resetPassword,
+    account, accountStartMode, keepName, provisionalRating, ratingLabel, type AccResult, deleteAccount, downloadMyData, rename, resendConfirm, resetPassword,
     signIn, signInGoogle, signOut, signUp,
   } from './lib/account.svelte';
   import { prefs } from './lib/prefs.svelte';
@@ -199,7 +199,7 @@
     <h2 id="acc-h">{p.name}</h2>
     <p class="muted">{account.email}</p>
     <div class="stats tnum">
-      <div><b title={tr.ratingProvisional}>{ratingLabel(p, tr.ratingProvisionalWord)}</b><small>{tr.onlineScore}</small></div>
+      <div><b title={provisionalRating(p) ? tr.ratingProvisional : undefined}>{ratingLabel(p, tr.ratingProvisionalWord)}</b><small>{tr.onlineScore}</small></div>
       <div><b>{p.games}</b><small>{tr.accGames}</small></div>
       <div><b>{p.wins} / {p.draws} / {p.losses}</b><small>{tr.accWdl}</small></div>
     </div>
