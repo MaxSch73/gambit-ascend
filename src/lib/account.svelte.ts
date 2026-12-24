@@ -8,7 +8,7 @@ import { parseRecord, parseSeatKeys, type RankedRecord, type SeatKeys } from '..
 import type { Reply } from '../core/rankedFlow.ts';
 import { accountErrorKey, type AccountErrorKey } from './accountError.ts';
 import { needsAccountCheck } from './route.ts';
-import { withMyCards, type CardRow } from './dataExport.ts';
+import { withMyCards, withMyKeys, type MatchRow } from './dataExport.ts';
 import { keysWithPrefix, readText, writeText } from './storage.ts';
 import { RANKED_OPEN } from './rankedOpen.ts';
 import { HAD_ACCOUNT_KEY, defaultAccMode, type AccMode } from './accountForm.ts';
@@ -145,16 +145,16 @@ export async function downloadMyData(): Promise<AccResult> {
   const c = await sb();
   const { data, error } = await c.rpc('export_my_data');
   if (error) return accountErrorKey(error);
-  // Karten stehen nicht in export_my_data; die Leseregel gibt nur eigene Partien frei. In Seiten, weil die Schnittstelle Antworten kürzt.
+  // Karten und gewechselte Schlüssel stehen nicht in export_my_data; die Leseregel gibt nur eigene Partien frei. In Seiten, weil die Schnittstelle Antworten kürzt.
   const PAGE = 1000;
-  const cards: CardRow[] = [];
+  const rows: MatchRow[] = [];
   for (let from = 0; ; from += PAGE) {
-    const page = await c.from('matches').select('id, loadout_w, loadout_b, setup_w, setup_b').order('id').range(from, from + PAGE - 1);
+    const page = await c.from('matches').select('id, loadout_w, loadout_b, setup_w, setup_b, keys_w, keys_b').order('id').range(from, from + PAGE - 1);
     if (page.error) return accountErrorKey(page.error);
-    cards.push(...(page.data as CardRow[]));
+    rows.push(...(page.data as MatchRow[]));
     if (page.data.length < PAGE) break;
   }
-  const url = URL_.createObjectURL(new Blob([JSON.stringify(withMyCards(data, cards), null, 2)], { type: 'application/json' }));
+  const url = URL_.createObjectURL(new Blob([JSON.stringify(withMyKeys(withMyCards(data, rows), rows), null, 2)], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = 'gambit-ascend-daten.json';

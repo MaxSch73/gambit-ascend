@@ -1,7 +1,7 @@
-// Datenexport: die gewählten Karten kommen zu dem dazu, was export_my_data liefert: node --no-warnings tests/dataExport.test.ts
+// Datenexport: Karten und gewechselte Schlüssel kommen zu dem dazu, was export_my_data liefert: node --no-warnings tests/dataExport.test.ts
 import assert from 'node:assert/strict';
 import type { Loadout } from '../src/core/chess.ts';
-import { withMyCards } from '../src/lib/dataExport.ts';
+import { withMyCards, withMyKeys } from '../src/lib/dataExport.ts';
 
 const mine: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
 const theirs: Loadout = { evo: 'p', hero: 'r', champ: 'q' };
@@ -19,3 +19,17 @@ const out = withMyCards(data, [
 
 assert.deepEqual(out, { email: 'a@example.org', matches: [{ id: '1', color: 'w', my_cards: mine }, { id: '2', color: 'b', my_cards: mine }, { id: '3', color: 'w', my_cards: mine }] });
 console.log('ok Datenexport enthält die eigenen Karten je Partie');
+
+// Gerätewechsel: die späteren Schlüssel stehen in keys_*, die Zeile trägt auch die des Gegners
+const later = (side: string) => [{ from: 4, key: `${side}-second` }, { from: 9, key: `${side}-third` }];
+const switched = withMyKeys(
+  { matches: [{ id: '1', color: 'w' as const, my_key: 'w-first' }, { id: '2', color: 'b' as const, my_key: 'b-first' }, { id: '3', color: 'w' as const, my_key: null }] },
+  [
+    { ...none, id: '1', keys_w: later('w'), keys_b: later('their') },
+    { ...none, id: '2', keys_w: later('their'), keys_b: later('b') },
+  ],
+);
+assert.deepEqual(switched.matches.map((m) => m.my_key_changes), [later('w'), later('b'), []]);
+assert.deepEqual(switched.matches.map((m) => m.my_key), ['w-first', 'b-first', null]);
+assert.doesNotMatch(JSON.stringify(switched), /their/, 'keine Schlüssel des Gegners in der Datei');
+console.log('ok Datenexport enthält alle eigenen Schlüssel, keine fremden');
