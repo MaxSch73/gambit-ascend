@@ -2,6 +2,7 @@
 // Netz-Nachrichten stehen im Raum (room.ts); diese Datei verdrahtet ihn mit `app`, play.svelte.ts und ranked.svelte.ts.
 import type { Color } from '../core/chess';
 import { decodeHandover, encodeHandover, HANDOVER_HASH_PREFIX, ownStandsFirst } from './handover';
+import { leaveRoom, saveRecord } from './onlineRecord';
 import { compatTag, parseMatchRecord } from './protocol';
 import { readJson, readSession, readText, recKey, writeJson, writeSession } from './storage';
 import { app, type DraftSession } from './session.svelte';
@@ -136,18 +137,9 @@ export function acceptHandover(hash: string): boolean {
 export function leave() {
   opening++;
   seat.release();
-  room?.close();
+  leaveRoom(app, { room, match, cancelBot, clearHash: () => history.replaceState(null, '', location.pathname + location.search) });
   room = null;
   takeover = null;
-  cancelBot();
-  clearTimeout(app.botDraftTimer);
-  resetRoomView(app);
-  match.reset('none');
-  app.room = '';
-  app.watchers = 0;
-  app.ranked = null;
-  history.replaceState(null, '', location.pathname + location.search);
-  app.screen = 'home';
 }
 
 export async function copy() {
@@ -170,12 +162,7 @@ export function share() {
 /** Effekte des Online-Ablaufs: Partie speichern, Lobby-Abgleich. Einmal aus App.svelte aufrufen. */
 export function initOnlineEffects() {
   // Online-Partie nach jeder Aktion speichern, damit Neuladen oder Tab-Schließen sie nicht beendet.
-  $effect(() => {
-    const rec = currentRecord(app);
-    // Abgelöst: der Stand gehört jetzt dem anderen Gerät
-    if (!rec || app.handedOver) return;
-    writeJson(recKey(app.room, app.isHost), rec);
-  });
+  $effect(() => saveRecord(app));
 
   // Gegner bekommt Commitment-Updates in der Lobby (nie das Klartext-Loadout!)
   $effect(() => {
