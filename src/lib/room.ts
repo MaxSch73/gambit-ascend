@@ -37,7 +37,7 @@ export type PendingGuest = { id: string; start: MatchStart; key: string; format:
 
 /** Was der Raum von der Oberfläche liest und schreibt. */
 export type RoomView = Pick<App,
-  | 'loadout' | 'name' | 'tr' | 'room' | 'isHost' | 'screen' | 'onlineFormat' | 'onlineTc' | 'c960'
+  | 'loadout' | 'name' | 'tr' | 'room' | 'isHost' | 'screen' | 'onlineFormat' | 'onlineTc' | 'c960' | 'hostColorPref'
   | 'game' | 'clock' | 'drawOffer' | 'draftSession' | 'ranked' | 'emotesMuted' | 'watchers' | 'disconnectedAt'
   | 'peerConnected' | 'peerGone' | 'peerName' | 'peerCommit' | 'starting' | 'draftAborted' | 'netErrorKey' | 'netKind' | 'handedOver'>;
 /** Partie-Sitzung (match.ts) plus Reaktion des Gegners anzeigen. */
@@ -160,14 +160,15 @@ export function createRoom(o: RoomOpts) {
   // Lobby-Einstellungen des Gastgebers überstehen das Neuladen (gewertet kommen sie aus der Partie)
   const cfgKey = 's27:lobby:' + code;
   function keepCfg() {
-    if (!closed && v.isHost && !v.ranked) writeSession(cfgKey, [v.onlineFormat, v.onlineTc, v.c960 ? 960 : ''].join(' '));
+    if (!closed && v.isHost && !v.ranked) writeSession(cfgKey, [v.onlineFormat, v.onlineTc, v.c960 ? 960 : '', v.hostColorPref].join(' '));
   }
   function restoreCfg() {
-    const [format, tc, c960] = (readSession(cfgKey) ?? '').split(' ');
+    const [format, tc, c960, color] = (readSession(cfgKey) ?? '').split(' ');
     if (!host || v.ranked || !isGameFormat(format) || !isTimeControlId(tc)) return;
     v.onlineFormat = format;
     v.onlineTc = tc;
     v.c960 = c960 === '960';
+    v.hostColorPref = color === 'w' || color === 'b' ? color : 'random';
   }
 
   const canSend = () => !closed && v.peerConnected && seatShown;
