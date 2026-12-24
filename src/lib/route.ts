@@ -7,7 +7,7 @@ import { HANDOVER_HASH_PREFIX } from './handover.ts';
 import { RANKED_OPEN } from './rankedOpen.ts';
 
 export type PuzzleMode = 'all' | 'tutorial' | 'daily' | 'rush' | 'basics';
-export type MenuPage = 'localSetup' | 'botSetup' | 'campaign' | 'queue' | 'leaderboard' | 'puzzles' | 'learn' | 'settings' | 'online' | 'stats';
+export type MenuPage = 'ascent' | 'localSetup' | 'botSetup' | 'campaign' | 'queue' | 'leaderboard' | 'puzzles' | 'learn' | 'settings' | 'online' | 'stats';
 export type Screen =
   | 'home' | MenuPage | 'pickW' | 'handoff' | 'pickB' | 'draft' | 'lobby' | 'game' | 'replay' | 'watch';
 
@@ -21,6 +21,7 @@ export type Route =
   | { kind: 'handover'; hash: string };
 
 const MENU_META: Record<MenuPage, { hash: string; title: DictKey }> = {
+  ascent: { hash: 'ascent', title: 'ascentTitle' },
   localSetup: { hash: 'local', title: 'modeLocalTitle' },
   botSetup: { hash: 'bot', title: 'modeBotTitle' },
   campaign: { hash: 'campaign', title: 'modeCampaignTitle' },

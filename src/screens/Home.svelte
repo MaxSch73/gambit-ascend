@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Startseite: Gegner, Karten, Bedenkzeit, Start, andere Spielarten. Neue sehen stattdessen nur die „Erste Partie“ (Einführung), Wiederkehrende zusätzlich Weiterspielen.
+  // Startseite: Gegner, Karten, Bedenkzeit, Start, andere Spielarten. Neue sehen stattdessen den Aufstieg (Ascent.svelte) mit der „Ersten Partie“, Wiederkehrende zusätzlich Weiterspielen.
   // Die Karten stehen sichtbar über dem Startknopf; Antippen öffnet die Wahl als Blatt am angetippten Platz.
   import Picker from '../Picker.svelte';
   import BottomSheet from '../lib/BottomSheet.svelte';
@@ -69,9 +69,13 @@
   }
 </script>
 
-<section class="home" class:two={returning && hasAfter}>
+{#snippet title()}
   <!-- Satzzeichen mit dem Wort zusammen (nowrap), sonst beginnt eine Zeile mit dem Komma -->
   <h1>{tr.homeH1Before}<span class="nw"><em class="evo">{tr.homeEvoPlural}</em>{tr.homeH1Mid.trimEnd()}</span>{tr.homeH1Mid.slice(tr.homeH1Mid.trimEnd().length)}<em class="hero">{tr.homeHeroPlural}</em>{tr.homeH1And}<span class="nw"><em class="champ">{tr.homeChampPlural}</em>{tr.homeH1After}</span></h1>
+{/snippet}
+
+<section class="home" class:new={!returning} class:two={returning && hasAfter}>
+  {#if returning}{@render title()}{/if}
 
   {#if savedProblem}
     <div class="opt problem" role="alert">
@@ -81,12 +85,20 @@
   {/if}
 
   {#if !returning}
-    <p class="lead">{tr.firstLead} {tr.firstChosen}</p>
-    <button type="button" id="first-game" class="btn big" onclick={startFirstGame}>{tr.firstGame}</button>
-    <p class="links">
-      <a href="#puzzles/basics">{tr.firstBasics}</a>
-      <button type="button" class="link" onclick={knowGame}>{tr.firstKnow}</button>
-    </p>
+    {#await import('./Ascent.svelte')}
+      <div class="ascent wait"></div>
+    {:then { default: Ascent }}
+      <Ascent onknow={() => (returning = true)} />
+    {:catch}
+      <!-- Aufstieg nicht geladen (Netz weg): der Einstieg geht trotzdem -->
+      {@render title()}
+      <p class="lead">{tr.firstLead} {tr.firstChosen}</p>
+      <button type="button" id="first-game" class="btn big" onclick={startFirstGame}>{tr.firstGame}</button>
+      <p class="links">
+        <a href="#puzzles/basics">{tr.firstBasics}</a>
+        <button type="button" class="link" onclick={knowGame}>{tr.firstKnow}</button>
+      </p>
+    {/await}
   {:else}
     {#if saved}
       <div class="opt">
@@ -148,6 +160,7 @@
           <a class="li" href="#online"><b>{tr.modeOnlineTitle}</b><small>{tr.modeOnlineDesc}</small></a>
           <a class="li" href="#local"><b>{tr.modeLocalTitle}</b><small>{tr.modeLocalDesc}</small></a>
           {#if rankedShown}<a class="li" href="#ranked"><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>{/if}
+          <a class="li" href="#ascent"><b>{tr.ascentTitle}</b><small>{tr.ascentDesc}</small></a>
         </div>
       </div>
     </div>
@@ -190,6 +203,8 @@
 <style>
   .home { max-width: 1000px; margin: 0 auto; text-align: center; }
   /* Breit: Start links, Nochmal rechts. Ohne zweiten Block bleibt eine Spalte. */
+  .home.new { max-width: none; }
+  .ascent.wait { min-height: calc(100dvh - var(--bar)); background: var(--art-paper); }
   .home.two { max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 48px; }
   .home.two > :is(h1, .opt, .legal) { grid-column: 1 / -1; }
   .after { text-align: left; }
@@ -314,6 +329,7 @@
   .li b { font-weight: 600; font-size: var(--fs-16); }
   .li small { color: var(--muted); font-size: var(--fs-14); line-height: 1.35; }
   .legal { margin: 30px 0 0; font-size: var(--fs-13); color: var(--muted); text-align: center; }
+  .new .legal { margin: 24px 14px; }
   .legal a { color: inherit; display: inline-block; padding: 6px 4px; margin-left: 2px; }
   @media (pointer: coarse) { .legal a { padding: 12px 4px; } }
   /* Einspaltig: alle Blöcke in derselben Spalte, Weiterspielen mit Luft unter den Spielarten */

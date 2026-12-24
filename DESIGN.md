@@ -105,7 +105,7 @@ Ein warmer, dunkler Tisch, auf dem Brett und Karten liegen. Die Fläche ist ruhi
 
 Die Haptik ist greifbar und verspielt: Der Hauptknopf sitzt mit hartem Schatten wie ein echter Knopf auf dem Tisch und gibt beim Drücken nach, Karten liegen gefächert und heben sich beim Hover. Bewegung ist kurz und weich, nie verspielt um ihrer selbst willen.
 
-Gambit Ascend sieht nie aus wie ein Casino oder Gacha-Spiel (kein Neon, keine Lootbox-Effekte, keine Belohnungs-Explosionen), nie wie ein steriles Schach-Portal in Grau und Weiß und nie wie ein Kinderspiel (keine Comic-Optik, keine Bonbonfarben).
+Gambit Ascend sieht nie aus wie ein Casino oder Gacha-Spiel (kein Neon, keine Lootbox-Effekte, keine Belohnungs-Explosionen), nie wie ein steriles Schach-Portal in Grau und Weiß und nie wie ein Kinderspiel (keine Comic-Optik, keine Bonbonfarben). Die eine gewollte Ausnahme sind Aufstieg und Wartetreppe, siehe dort.
 
 **Key Characteristics:**
 - Dunkler, warmer Tisch; Farbe gehört den drei Kartenarten.
@@ -209,6 +209,14 @@ Radien in fünf Stufen: `--r-xs` 3px (Marken, Tastenkappen, kleine Zähler), `--
 ### Gefächerte Karten (Startseite)
 Drei Karten in Gold, Blau, Rot, je ±4° gedreht samt Text, überlappend. Hover hebt die Karte um 10px in `--dur-m`. Auf schmalen Schirmen gerade.
 
+### Aufstieg und Wartetreppe
+Der Aufstieg (`src/screens/Ascent.svelte`) ist der erste Eindruck für Neue und bricht bewusst mit dem dunklen Tisch: Schach als heller Kupferstich, in den jede Karte Farbe bringt. Der Stich spricht Schachspieler an, die farbige Welt mit Figuren, die Augen haben, Kartenspieler. Die Wartetreppe (`src/lib/Stairs.svelte`) in Lobby und Warteschlange nimmt beide Welten als kleine Animation auf.
+
+- **Farben:** `--art-*` in `src/app.css`, für die Zeichnung gespiegelt in `ART` (`src/lib/iso.ts`). Die Kartenfarbe bleibt bei der Mechanik: Rot Champion, Blau Held, Gold-Orange Evolution.
+- **Schrift:** Young Serif im Stich, Dela Gothic One in der farbigen Welt, sonst nirgends.
+- **Bewegung:** nur als Antwort auf eine Handlung; die Treppe läuft dauernd, steht aber bei reduzierter Bewegung. Canvas-Animationen fragen `prefs.motion` und `prefers-reduced-motion` selbst ab.
+- **Grenze:** Partie, Einrichtung und alle anderen Seiten bleiben beim Spieltisch.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -220,5 +228,5 @@ Drei Karten in Gold, Blau, Rot, je ±4° gedreht samt Text, überlappend. Hover 
 ### Don't:
 - **Don't** Casino- oder Gacha-Effekte: kein Neon, kein Glitzer, keine Lootbox-Animationen.
 - **Don't** graues, steriles Turnier-Portal-Design.
-- **Don't** Comic-Optik oder Bonbonfarben.
+- **Don't** Comic-Optik oder Bonbonfarben außerhalb von Aufstieg und Wartetreppe.
 - **Don't** Streifen an nur einer Seite eines abgerundeten Kastens, Karten in Karten, feste Millisekunden in `transition` oder `animation`.

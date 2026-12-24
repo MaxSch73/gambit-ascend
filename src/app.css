@@ -2,6 +2,8 @@
 @font-face { font-family: 'Young Serif'; font-style: normal; font-display: swap; font-weight: 400; src: url('./assets/fonts/young-serif-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Schibsted Grotesk Variable'; font-style: normal; font-display: swap; font-weight: 400 900; src: url('./assets/fonts/schibsted-grotesk-latin-wght-normal.woff2') format('woff2-variations'); }
 @font-face { font-family: 'JetBrains Mono Variable'; font-style: normal; font-display: swap; font-weight: 100 800; src: url('./assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations'); }
+/* Nur im Aufstieg (src/screens/Ascent.svelte), darum nicht vorgeladen */
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-display: swap; font-weight: 400; src: url('./assets/fonts/dela-gothic-one-latin-400-normal.woff2') format('woff2'); }
 /* Ersatzschriften mit angepassten Maßen: bis die Webschrift da ist, nimmt der Text denselben Platz ein (kein Layout-Sprung).
    Werte im Browser gemessen (Breite eines Mustertexts, fontBoundingBoxAscent/Descent bei 100 px). */
 @font-face { font-family: 'Young Serif Fallback'; src: local('Georgia'), local('Times New Roman'); size-adjust: 111.24%; ascent-override: 94.39%; descent-override: 33.26%; line-gap-override: 0%; }
@@ -12,6 +14,8 @@
   /* Tisch (Stil B: Dunkelviolett mit Gold) */
   --table: #170f1c; --panel: #241829; --panel-2: #2f2036; --line: #46314f;
   --ink: #f6ecdc; --ink-2: #e2d8c7; --danger-ink: #f7c3ba; --evo-edge: #8f6a14; --muted: #bdacc0; --ink-dark: #170f1c; --on-evo: #231606; --on-mech: #fff; --ok: #8fd19e;
+  /* Aufstieg und Wartetreppe (heller Kupferstich gegen Farbe), dieselben Werte wie ART in src/lib/iso.ts */
+  --art-ink: #14264a; --art-paper: #dde6e4; --art-cream: #fff6e3; --art-plum: #4a1029; --art-wine: #8e2344; --art-wall: #e9573f; --art-sky: #a9dcd6;
   --tile: #e2d5bb; /* helle Kachel hinter Figurensymbolen in Chips und Spielerleiste */
 
   /* Mechaniken: nur für Spielzustand */
