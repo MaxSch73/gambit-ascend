@@ -8,7 +8,7 @@ import { parseRecord, parseSeatKeys, type RankedRecord, type SeatKeys } from '..
 import type { Reply } from '../core/rankedFlow.ts';
 import { accountErrorKey, type AccountErrorKey } from './accountError.ts';
 import { needsAccountCheck } from './route.ts';
-import { withMyCards, withMyKeys, type MatchRow } from './dataExport.ts';
+import { withMyCardsAndKeys, type MatchRow } from './dataExport.ts';
 import { keysWithPrefix, readText, writeText } from './storage.ts';
 import { RANKED_OPEN } from './rankedOpen.ts';
 import { HAD_ACCOUNT_KEY, defaultAccMode, type AccMode } from './accountForm.ts';
@@ -154,7 +154,7 @@ export async function downloadMyData(): Promise<AccResult> {
     rows.push(...(page.data as MatchRow[]));
     if (page.data.length < PAGE) break;
   }
-  const url = URL_.createObjectURL(new Blob([JSON.stringify(withMyKeys(withMyCards(data, rows), rows), null, 2)], { type: 'application/json' }));
+  const url = URL_.createObjectURL(new Blob([JSON.stringify(withMyCardsAndKeys(data, rows), null, 2)], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = 'gambit-ascend-daten.json';

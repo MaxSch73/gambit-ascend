@@ -20,22 +20,18 @@ function reported(r: Report | null | undefined, color: Color): Loadout | null {
   return lo;
 }
 
-export function withMyCards<T extends { matches: { id: string; color: Color }[] }>(data: T, rows: MatchRow[]) {
+/** Je Partie die eigenen Karten und die Schlüsselwechsel nur der eigenen Farbe: die Zeile trägt auch die des Gegners. */
+export function withMyCardsAndKeys<M extends { id: string; color: Color }>(data: { matches: M[] }, rows: MatchRow[]) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   return {
     ...data,
     matches: data.matches.map((m) => {
       const r = byId.get(m.id);
-      return { ...m, my_cards: r?.[`loadout_${m.color}`] ?? reported(r?.[`setup_${m.color}`], m.color) };
+      return {
+        ...m,
+        my_cards: r?.[`loadout_${m.color}`] ?? reported(r?.[`setup_${m.color}`], m.color),
+        my_key_changes: parseSeatKeys(null, r?.[`keys_${m.color}`]).changes,
+      };
     }),
-  };
-}
-
-/** Je Partie nur die Wechsel der eigenen Farbe: die Zeile trägt auch die Schlüssel des Gegners. */
-export function withMyKeys<M extends { id: string; color: Color }>(data: { matches: M[] }, rows: MatchRow[]) {
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  return {
-    ...data,
-    matches: data.matches.map((m) => ({ ...m, my_key_changes: parseSeatKeys(null, byId.get(m.id)?.[`keys_${m.color}`]).changes })),
   };
 }
