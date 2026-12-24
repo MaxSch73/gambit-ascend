@@ -4,7 +4,7 @@ import { sanitizeLoadout, other, type Action, type Color, type Kind, type Loadou
 import { cleanName, makeNonce } from './protocol';
 import { createDraft, rollLoadoutUnlike, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
 import { type TimeControlId } from './clock';
-import { createMatch, readSavedGame } from './match';
+import { createMatch, readStoredGame } from './match';
 import { saveRecord } from './onlineRecord';
 import { createBotClient } from './botClient';
 import { counter } from './telemetry';
@@ -16,7 +16,7 @@ import { CHAPTERS, chapterAfter } from './campaign';
 import { humanThinkMs } from './ui';
 import { ACH_KEY, readAch } from './achievements';
 import { progressInput, readGamesStarted, recordCampaignWin, recordGameStarted } from './progress';
-import { readJson, removeKey, writeJson, writeText } from './storage';
+import { readJson, readText, removeKey, writeJson, writeText } from './storage';
 import { FIRST_GAME, firstResult, showFirstGameEnd, type FirstResult } from './onboarding';
 import { BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app, preferredBot, saveBotPick } from './session.svelte';
 import { canSend, finishOnlineDraft, hostStart, latency, leave, send } from './online.svelte';
@@ -264,10 +264,7 @@ export function toMenu() {
 
 // ---------- Gesicherte Partie ----------
 /** Gesicherte Partie für die Startseite: fortsetzbar, der Grund, warum nicht, oder null = keine. */
-export function storedGame() {
-  const raw = readJson(SAVED_KEY, null);
-  return raw === null ? null : readSavedGame(raw);
-}
+export const storedGame = () => readStoredGame(readText(SAVED_KEY, null));
 
 /** Nur auf Wunsch des Spielers, nachdem die Startseite erklärt hat, warum die Partie nicht mehr geht. */
 export const removeSavedGame = () => removeKey(SAVED_KEY);
