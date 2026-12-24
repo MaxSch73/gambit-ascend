@@ -16,7 +16,7 @@
   import { firstResult, showFirstGameEnd } from '../lib/onboarding';
   import { readGamesStarted } from '../lib/progress';
   import { loadoutCards } from '../lib/cards';
-  import { forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
+  import { forfeitAgainstMe, forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
   import { rankedOn, watchRatingChange } from '../lib/ranked.svelte';
   import { serverOnlyReason } from '../lib/protocol';
   import { createHandoverLink } from '../lib/online.svelte';
@@ -139,6 +139,7 @@
   emotes={emoteControl}
   reactions={app.reactions}
   {forfeitSecs}
+  forfeitMine={!!app.game && forfeitAgainstMe(matchView(app.game))}
   peerNote={rankedOn(app.game) ? tr.rankedPeerAway : null}
   serverHint={timeCheck ? tr.rankedTimeCheck : null}
   bots={gameBots}

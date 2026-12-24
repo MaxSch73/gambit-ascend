@@ -65,7 +65,7 @@ function claimAfter(beats: number[]) {
   const t0 = 1_000_000;
   a.match.startLocal(W, B, 'mirror', 'none', undefined, t0);
   for (const b of beats) a.match.tick(t0 + b);
-  a.match.peerEnd({ winner: 'w', reason: 'disconnect' }, 100, t0 + beats.at(-1)! + 100);
+  a.match.peerEnd({ winner: 'w', reason: 'disconnect' }, 100, false, t0 + beats.at(-1)! + 100);
   return a.v.game!.s.result;
 }
 const roundtrip = (x: unknown) => JSON.parse(JSON.stringify(x));

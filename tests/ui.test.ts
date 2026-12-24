@@ -8,7 +8,7 @@ import {
 import {
   ownTurnsUntil, champUnlockingSoon, pieceStatus, parseNotation, gameEvents,
   isEvoMove, abilityPreview, abilityHint, materialSummary, lastActionKind,
-  squareLabel, squareAt, drawColor, toggleDrawing, previewDrawings, sameLoadout, moveAnnouncement, speakable, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, puzzleTitle, opponentAbility, otherGist, type Drawing,
+  squareLabel, squareAt, drawColor, toggleDrawing, previewDrawings, sameLoadout, moveAnnouncement, speakable, lastAbility, selection, abilityClick, premoveTargets, resolvePremove, puzzleTitle, opponentAbility, opponentEvolution, otherGist, type Drawing,
 } from '../src/lib/ui.ts';
 import { PIECE_SETS } from '../src/lib/looks.ts';
 
@@ -600,6 +600,33 @@ test('opponentAbility: Held oder Champion des Gegners, nicht der eigene, nicht n
   assert.equal(opponentAbility(used, 'w'), null);
   assert.equal(opponentAbility({ ...used, result: { winner: 'w', reason: 'resign' } }, 'b'), null);
   assert.equal(opponentAbility(mv(used, 'e7', 'e5')!, 'b'), null);
+});
+
+test('opponentEvolution: nur der Zug, der eine gegnerische Figur verwandelt', () => {
+  const lo: Loadout = { evo: 'p', hero: null, champ: null };
+  let s = newGame(lo, NONE);
+  s = mv(s, 'e2', 'e4')!;
+  s = mv(s, 'a7', 'a6')!;
+  assert.equal(opponentEvolution(s, 'b'), null);
+  const evolved = mv(s, 'e4', 'e5')!; // erstes Feld in der gegnerischen Hälfte: Veteran
+  const expected = { by: 'w', slot: 'evo', kind: 'p' } as const;
+  assert.deepEqual(opponentEvolution(evolved, 'b'), expected);
+  assert.deepEqual(opponentEvolution(evolved, null), expected);
+  assert.equal(opponentEvolution(evolved, 'w'), null); // eigene Verwandlung
+  assert.equal(opponentEvolution({ ...evolved, result: { winner: 'b', reason: 'resign' } }, 'b'), null);
+  const later = mv(mv(evolved, 'a6', 'a5')!, 'e5', 'e6')!; // dieselbe Figur zieht weiter
+  assert.equal(opponentEvolution(later, 'b'), null);
+});
+
+test('otherGist: Evolutionen sprechen über den Gegner und meinen mit „eigene“ seine Figuren', () => {
+  for (const card of Object.values(EVOS)) {
+    assert.match(otherGist(card.gist.de, 'de'), /^Sein /);
+    assert.match(otherGist(card.gist.en, 'en'), /^Their /);
+    assert.doesNotMatch(otherGist(card.gist.de, 'de'), /eigene|dein/i);
+    assert.doesNotMatch(otherGist(card.gist.en, 'en'), /your/i);
+  }
+  assert.equal(otherGist(EVOS.r!.gist.de, 'de'), 'Sein Turm darf über eine seiner Figuren hinwegziehen.');
+  assert.equal(otherGist(EVOS.r!.gist.en, 'en'), 'Their rook may leap over one of their own pieces.');
 });
 
 test('otherGist: jeder Kurzsatz einer Helden- oder Champion-Karte spricht über den Gegner statt ihn anzusprechen', () => {

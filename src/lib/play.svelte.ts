@@ -5,6 +5,7 @@ import { cleanName, makeNonce } from './protocol';
 import { applyDraftMove, botDraftMove, draftSeat, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollLoadoutUnlike, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
 import { type TimeControlId } from './clock';
 import { createMatch, readSavedGame } from './match';
+import { saveRecord } from './onlineRecord';
 import { createBotClient } from './botClient';
 import { counter } from './telemetry';
 import { trackGame, type GameMode, type Live } from './counter';
@@ -38,6 +39,7 @@ export const match = createMatch({
   send: { act: (id, p) => send.act(id, p), flag: (id, c) => send.flag(id, c) },
   canSend: () => canSend(),
   latency: () => latency(),
+  alive: () => saveRecord(app),
   ranked: { log: (g) => log(g), rankedOn: (g) => rankedOn(g) },
   cancelBot,
   persist: {
@@ -317,10 +319,11 @@ export function initPlayEffects() {
     for (const [event, key] of r.events) counter.send(event, key);
   });
 
-  // Gesicherte Partie beim Verbergen/Schließen der Seite festhalten (einmal registriert, ohne Reaktivität auf app.game)
+  // Gesicherte Partie beim Verbergen/Schließen der Seite festhalten (einmal registriert, ohne Reaktivität auf app.game);
+  // online zählt der Stand auch als letztes Lebenszeichen
   $effect(() => {
-    const hide = () => { if (document.visibilityState === 'hidden') match.persist(); };
-    const persistNow = () => match.persist();
+    const persistNow = () => { match.persist(); if (navigator.onLine) saveRecord(app); };
+    const hide = () => { if (document.visibilityState === 'hidden') persistNow(); };
     document.addEventListener('visibilitychange', hide);
     addEventListener('pagehide', persistNow);
     return () => {
