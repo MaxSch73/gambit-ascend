@@ -125,7 +125,7 @@
       const h1 = document.querySelector<HTMLElement>('main h1');
       if (h1 || ++tries > 40) clearInterval(id);
       if (!h1) return;
-      if (document.activeElement?.closest('[role="dialog"]')) return; // inzwischen geöffneter Dialog (z. B. Regeln) behält den Fokus
+      if (document.activeElement?.closest('dialog, [role="dialog"]')) return; // inzwischen geöffneter Dialog (z. B. Regeln) behält den Fokus
       if (!h1.hasAttribute('tabindex')) h1.tabIndex = -1;
       h1.focus({ preventScroll: true });
     }, 50);
@@ -366,5 +366,9 @@
     main:has(:global(.ascent)) { padding: 0; }
     main.tabs:not(.play) { padding-bottom: calc(60px + env(safe-area-inset-bottom) + 24px); }
     main.tabs.play { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  }
+  /* Rätsel im niedrigen Querformat: ohne Tab-Leiste (TabBar.svelte) auch kein Platz dafür */
+  @media (min-width: 640px) and (max-width: 720px) and (orientation: landscape) and (max-height: 519px) {
+    main.tabs:has(:global(.pz-page)) { padding-bottom: 24px; }
   }
 </style>
