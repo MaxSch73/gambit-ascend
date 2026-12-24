@@ -121,11 +121,19 @@ export function opponentAbility(s: State, me: Color | null): { by: Color; slot: 
   return used && !s.result && by !== me ? { by, ...used } : null;
 }
 
-/** Kurzsatz einer Helden- oder Champion-Karte für die Gegenseite: Die Kurzsätze sprechen den Besitzer an, und
+/** Hat der letzte Zug eine Figur des Gegners von `me` verwandelt (null = zu zweit am Gerät: die Seite am Zug liest mit)?
+ *  Nur dieser eine Zug trägt die Marke ⚡, spätere Züge der Figur nicht. */
+export function opponentEvolution(s: State, me: Color | null): { by: Color; slot: 'evo'; kind: Kind } | null {
+  const by = other(s.turn);
+  if (s.result || by === me || !parseNotation(s.history[s.history.length - 1] ?? '').evo) return null;
+  return { by, slot: 'evo', kind: s.board[s.last![1]]!.k };
+}
+
+/** Kurzsatz einer Karte für die Gegenseite: Die Kurzsätze sprechen den Besitzer an, und
  *  „gegnerisch“ meint darin die Seite, die die Meldung liest. */
 export const otherGist = (gist: string, lang: Lang) => (lang === 'de'
-  ? gist.replace(/^Dein/, 'Sein').replace('eine gegnerische Figur', 'eine deiner Figuren').replace('gegnerische Züge', 'deiner Züge')
-  : gist.replace(/^Your/, 'Their').replace('an enemy piece', 'one of your pieces').replace('enemy turns', 'of your turns'));
+  ? gist.replace(/^Dein/, 'Sein').replace('eine eigene Figur', 'eine seiner Figuren').replace('eine gegnerische Figur', 'eine deiner Figuren').replace('gegnerische Züge', 'deiner Züge')
+  : gist.replace(/^Your/, 'Their').replace('your own pieces', 'their own pieces').replace('an enemy piece', 'one of your pieces').replace('enemy turns', 'of your turns'));
 
 /** Ist `a` ein Zug, der nur durch die freigeschaltete Evolution der Figur möglich ist? */
 export function isEvoMove(s: State, a: Action): boolean {
