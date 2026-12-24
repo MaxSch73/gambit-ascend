@@ -93,7 +93,7 @@ const newCode = () => 'room-test-' + ++roomNo;
 function makeView(name: string, loadout: Loadout): LeaveView & MatchPort {
   return {
     loadout, name, tr: { defaultPlayer: 'Spieler', defaultOpponent: 'Gegner' }, room: '', isHost: false, screen: 'home',
-    onlineFormat: 'free', onlineTc: 'none', c960: false, game: null, clock: null, drawOffer: 'none', draftSession: null,
+    onlineFormat: 'free', onlineTc: 'none', c960: false, hostColorPref: 'random', game: null, clock: null, drawOffer: 'none', draftSession: null,
     ranked: null, emotesMuted: false, watchers: 0, disconnectedAt: null, peerConnected: false, peerGone: false, peerName: null,
     peerCommit: null, starting: false, draftAborted: false, netErrorKey: null, netKind: null, handedOver: false,
     clockNow: 0, reactions: {}, reactionTimers: { w: undefined, b: undefined }, hideResult: false, flipped: false,
@@ -1282,6 +1282,72 @@ await test('Kartenwahl: lädt eine Seite neu, steht bei beiden, dass sie abgebro
     assert.ok(!back.v.draftAborted && !stays.v.draftAborted);
     back.room.close(); stays.room.close();
   }
+});
+
+await test('Kartenwahl: nach dem Neuladen hat der Gastgeber dieselben Einstellungen, und der Gast sieht sie', async () => {
+  const { code, A, B } = await lobby();
+  // Neuladen: Die Seite stirbt ohne Verlassen, nur der Tab-Speicher bleibt; die neue beginnt mit den Vorgaben
+  const reload = async (host: Side) => {
+    const tab = [...Array(sessionStorage.length)].map((_, i) => sessionStorage.key(i)!).map((k) => [k, sessionStorage.getItem(k)!] as const);
+    host.room.close();
+    for (const [k, val] of tab) sessionStorage.setItem(k, val);
+    await until(() => B.v.peerGone, 'Gastgeber weg');
+    B.v.onlineFormat = 'free'; B.v.onlineTc = 'none'; B.v.c960 = false; // zeigt: die Werte kommen neu vom Gastgeber
+    const back = await side(code, true, 'Anna', L1);
+    await until(() => back.v.peerConnected && B.v.peerConnected, 'wieder verbunden');
+    await pause();
+    return back;
+  };
+  const cfg = (s: Side) => [s.v.onlineFormat, s.v.onlineTc, s.v.c960];
+  A.v.onlineFormat = 'draft';
+  A.v.onlineTc = '5+0';
+  A.v.c960 = true;
+  A.v.hostColorPref = 'w';
+  A.room.hostStart('w');
+  await until(() => B.v.draftSession && A.v.draftSession?.mode === 'online' && A.v.draftSession.guestNonce, 'Wahl begonnen');
+  const back = await reload(A);
+  assert.deepEqual(cfg(back), ['draft', '5+0', true]);
+  assert.deepEqual(cfg(B), ['draft', '5+0', true]);
+  // Die Farbwahl behält nur der Gastgeber, der Gast erfährt sie nicht
+  assert.equal(back.v.hostColorPref, 'w');
+  assert.equal(B.v.hostColorPref, 'random');
+  // Was er danach umstellt, gilt: kein Zurückfallen auf die abgebrochene Wahl
+  back.v.onlineFormat = 'mirror';
+  back.room.lobbyCfg(); // in der App ein Effekt
+  const again = await reload(back);
+  assert.deepEqual(cfg(again), ['mirror', '5+0', true]);
+  assert.deepEqual(cfg(B), ['mirror', '5+0', true]);
+  // Nur die Farbwahl umgestellt, ohne Start
+  again.v.hostColorPref = 'b';
+  again.room.lobbyCfg();
+  let last = await reload(again);
+  assert.equal(last.v.hostColorPref, 'b');
+  // Kein JSON, fremde oder fehlende Werte ergeben die Vorgaben und werfen nie
+  for (const stored of ['', 'mirror 5+0 960 w', 'null', '7', '[]', '{}', '{"format":"x","tc":5,"c960":"960","color":"x"}']) {
+    sessionStorage.setItem('s27:lobby:' + code, stored);
+    last = await reload(last);
+    assert.deepEqual([...cfg(last), last.v.hostColorPref], ['mirror', 'none', false, 'random'], stored);
+  }
+  last.room.close(); B.room.close();
+});
+
+await test('Lobby: schon beim Betreten geltende Einstellungen überstehen das Neuladen', async () => {
+  // Zweiter Raum im selben Tab, Chess960 aus einer anderen Einrichtung: nichts wird geändert oder gestartet
+  const enter = async (host: boolean, ranked: object | null = null) => {
+    const code = newCode();
+    const v = makeView('Anna', L1);
+    Object.assign(v, { onlineFormat: 'draft', onlineTc: '5+0', c960: true, hostColorPref: 'b', ranked });
+    const s = wire(v, unranked, { code, host, compat: 'test', setHash() {}, reopen() {} });
+    await s.room.ready;
+    s.room.close();
+    return code;
+  };
+  const back = await side(await enter(true), true, 'Anna', L1);
+  assert.deepEqual([back.v.onlineFormat, back.v.onlineTc, back.v.c960, back.v.hostColorPref], ['draft', '5+0', true, 'b']);
+  back.room.close();
+  // Gäste und gewertete Räume merken sich nichts
+  assert.equal(sessionStorage.getItem('s27:lobby:' + (await enter(false))), null);
+  assert.equal(sessionStorage.getItem('s27:lobby:' + (await enter(true, { id: 'r' }))), null);
 });
 
 await test('Duplizierter Tab: ein mitkopierter Merker der Kartenwahl meldet keinen Abbruch, wenn die Partie läuft', async () => {

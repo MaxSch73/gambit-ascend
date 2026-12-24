@@ -7,7 +7,7 @@ import { detectOpening } from '../src/lib/openings.ts';
 import {
   MARK_GLYPH, analysisJump, cardEvents, cardStats, evalLabel, markedSans, plyInsight, resolvedMoments, stepTurning, turningPlies, winChance,
 } from '../src/lib/analysis.ts';
-import { classify, reviewGame } from '../src/lib/review.ts';
+import { classify, reviewGame, reviewGameAsync } from '../src/lib/review.ts';
 import { formatS27Pgn } from '../src/lib/replay.ts';
 import { isEvoMove } from '../src/lib/ui.ts';
 
@@ -177,6 +177,31 @@ test('Analyse: verlorene Stellungsfolge ohne Kette von Patzer-Marken', () => {
     if (m) assert.ok(r.best[i] && !sameAction(r.best[i], actions[i]), `Halbzug ${i}: gespielter Zug als bessere Alternative`);
   });
   for (const m of r.moments) assert.ok(r.marks[m.ply - 1], `Schlüsselmoment ohne Marke bei Halbzug ${m.ply}`);
+});
+
+/** Partie ohne Karten bis einschließlich Halbzug `ply` (Zählung ab 0), davon die Stellung davor und danach. */
+const around = (moves: string, ply: number): State[] => game(NONE, NONE, moves.split(' ').map(mv)).slice(ply, ply + 2);
+
+// Partie, in der die flache Suche "??" setzt, der Zug aber fast so gut ist wie der beste (mit Stockfish geprüft)
+const QUIET_MOVE_GAME = 'e2e3 e7e6 g1f3 b8c6 b1c3 g8e7 f1d3 c6b4 d3e4 b4a6 e1f1 a6b4 a1b1 c7c5 f1e1 e6e5 f3e5 h7h5 c3b5 d8b6 h1f1 b6b5 c2c4 b5a5 e1e2 a7a6 f1h1 e8d8 e5f7 d8e8 f7h8 b4a2 d2d3 a2c1 b1c1 a8b8 h1f1 b8a8 e4g6 e7g6 h8g6 f8d6 h2h4 b7b6 e3e4 a8a7 f2f3 e8f7 g6h8 f7f6 f1f2 a5a2 e2f1 a6a5 d1e1 a7a6 e4e5 d6e5 e1e4 e5d6 e4g6';
+
+test('Analyse: kein "??", wenn die tiefere Nachrechnung den Verlust nicht bestätigt', () => {
+  const r = reviewGame(around(QUIET_MOVE_GAME, 53));
+  assert.notEqual(r.marks[0], 'blunder');
+});
+
+// Auch die tiefere Nachrechnung sieht einen Verlust, aber keinen so großen, dass er "??" verdient
+const CLOSE_CALL_GAME = 'e2e4 b8c6 f1e2 c6d4 e2g4 g8f6 b1c3 e7e5 e1f1 f8b4 g4h5 f6h5 c3d5 d4c2 d1c2 b4a5 c2a4 c7c6 d5e3 a5b6 e3c4 d7d5 e4d5 h5f6 g1e2 e8g8 a4b4 f6d5 b4a3 d8d7 c4b6 d5b6 a3a5 d7g4 f2f3 g4g5 d2d3 g5f6 a5b4 c8e6 h2h3 f6h6 c1h6 g7h6 h3h4 e6f5 g2g4 f5d3 f1g1 d3e2 a1e1 e2f3 h1h3 b6d5 b4b7 f3g4 h3d3 f8b8 b7c6 d5e7 c6e4 h6h5 e4e5 e7f5 e1c1 b8e8 e5d5 a8d8 d5d8 e8d8 d3d8 g8g7 d8d7 h7h6 c1c4 a7a5 d7d5';
+
+test('Analyse: "??" braucht nach der Nachrechnung einen klaren Verlust, sonst bleibt "?"', () => {
+  assert.equal(reviewGame(around(CLOSE_CALL_GAME, 76)).marks[0], 'mistake');
+});
+
+test('Analyse: Schlüsselmoment heißt nur dann Patzer, wenn der Zug "??" trägt', () => {
+  // Halbzug 60 verpasst ein Matt, steht aber weiter klar besser: großer Sprung, trotzdem nur "?"
+  const r = reviewGame(around(QUIET_MOVE_GAME, 60));
+  assert.equal(r.marks[0], 'mistake');
+  assert.deepEqual(r.moments.map((m) => m.kind), ['mistake']);
 });
 
 test('Analyse: gleiches Ergebnis auf schnellem und langsamem Gerät, ganz oder häppchenweise', () => {

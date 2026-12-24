@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { encodeReplay } from '../../src/lib/replay.ts';
-import { base, at, ok, section, known, newContext, watch } from '../smoke-lib.ts';
+import { base, at, ok, section, known, newContext, watch, shot } from '../smoke-lib.ts';
 
 // Ungültige Links und nicht mehr fortsetzbare Gesicherte Partien werden erklärt, die 404-Seite führt zum Spiel.
 await section('Ungültige Links, alte Partien, 404', async () => {
@@ -32,6 +32,17 @@ await section('Ungültige Links, alte Partien, 404', async () => {
   assert.equal(await page.evaluate(() => localStorage.getItem('s27:saved')), stored, 'still gelöscht');
   await page.getByRole('button', { name: 'Gesicherte Partie entfernen' }).click();
   assert.equal(await page.evaluate(() => localStorage.getItem('s27:saved')), null);
+
+  at('beschädigte Gesicherte Partie (kein JSON)');
+  const broken = '{"v":1,"r":"abgeschn';
+  await page.evaluate((v) => localStorage.setItem('s27:saved', v), broken);
+  await page.reload();
+  await page.getByRole('alert').filter({ hasText: 'Deine gesicherte Partie ist beschädigt' }).waitFor();
+  await shot(page, 'beschaedigt-de');
+  assert.equal(await page.evaluate(() => localStorage.getItem('s27:saved')), broken, 'still überschrieben oder gelöscht');
+  await page.getByRole('button', { name: 'Gesicherte Partie entfernen' }).click();
+  assert.equal(await page.evaluate(() => localStorage.getItem('s27:saved')), null);
+  await page.getByRole('alert').waitFor({ state: 'detached' });
   await ctx.close();
 
   at('404-Seite');

@@ -129,6 +129,16 @@ export function readSavedGame(raw: unknown): ReadGame | ReplayProblem {
   return x.tc !== 'none' ? { game, ms: { w: ms!.w as number, b: ms!.b as number }, outdated } : { game, outdated };
 }
 
+/** Gesicherte Partie aus dem Speichertext; null = keine. Kein gültiges JSON gilt als beschädigt, nicht als „keine“. */
+export function readStoredGame(text: string | null): ReadGame | ReplayProblem | null {
+  if (text === null) return null;
+  try {
+    return readSavedGame(JSON.parse(text));
+  } catch {
+    return 'invalid';
+  }
+}
+
 export function createMatch(o: MatchOpts) {
   const v = o.view;
   let lastBeat = 0;

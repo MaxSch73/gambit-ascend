@@ -499,7 +499,7 @@ const DE = {
   keyMoments: 'Wichtige Momente',
   analyzing: 'Partie wird ausgewertet …',
   momentBlunder: 'Grober Fehler',
-  momentMistake: 'Ungenauigkeit',
+  momentMistake: 'Fehler',
   momentTurning: 'Wendepunkt',
 
   // Taktik-Puzzles
@@ -551,6 +551,7 @@ const DE = {
   rushStart: 'Start',
   rushAgain: 'Nochmal',
   rushOver: 'Zeit um',
+  rushNoLives: 'Keine Leben mehr',
   rushScore: 'Gelöst',
   rushBest: 'Rekord:',
   rushNewBest: 'Neuer Rekord!',
@@ -913,6 +914,8 @@ const DE = {
   hintHeroUsed: 'Heldenfähigkeit schon eingesetzt',
   hintInCheck: 'Du stehst im Schach, und die Fähigkeit hilft nicht dagegen',
   hintSeerNoTarget: 'Keine gegnerische Figur auf den Diagonalen',
+  hintSeerBlocked: 'Diagonale blockiert: Der Seher trifft nur die erste Figur',
+  hintSeerKing: 'Den König kann der Seher nicht versteinern',
   hintScoutNoTarget: 'Keine eigene Figur in Springer-Reichweite',
   hintNoTarget: 'Kein legales Ziel',
 } as const;
@@ -1201,6 +1204,7 @@ const EN: Dict = {
   rushStart: 'Start',
   rushAgain: 'Again',
   rushOver: 'Time is up',
+  rushNoLives: 'Out of lives',
   rushScore: 'Solved',
   rushBest: 'Best:',
   rushNewBest: 'New best!',
@@ -1563,6 +1567,8 @@ const EN: Dict = {
   hintHeroUsed: 'Hero ability already used',
   hintInCheck: 'You’re in check, and this ability doesn’t help',
   hintSeerNoTarget: 'No enemy piece on the diagonals',
+  hintSeerBlocked: 'Diagonal blocked: the Seer only reaches the first piece',
+  hintSeerKing: 'The Seer can’t petrify the king',
   hintScoutNoTarget: 'No friendly piece within knight’s reach',
   hintNoTarget: 'No legal target',
 };

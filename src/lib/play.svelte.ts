@@ -2,9 +2,9 @@
 import { prefs } from './prefs.svelte';
 import { sanitizeLoadout, other, type Action, type Color, type Kind, type Loadout } from '../core/chess';
 import { cleanName, makeNonce } from './protocol';
-import { applyDraftMove, botDraftMove, draftSeat, createDraft, draftLoadouts, draftProgress, isDraftComplete, rollLoadoutUnlike, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
+import { createDraft, rollLoadoutUnlike, rollMirrorLoadout, restartPlan, type DraftSlot, type GameFormat } from './modes';
 import { type TimeControlId } from './clock';
-import { createMatch, readSavedGame } from './match';
+import { createMatch, readStoredGame } from './match';
 import { saveRecord } from './onlineRecord';
 import { createBotClient } from './botClient';
 import { counter } from './telemetry';
@@ -16,14 +16,15 @@ import { CHAPTERS, chapterAfter } from './campaign';
 import { humanThinkMs } from './ui';
 import { ACH_KEY, readAch } from './achievements';
 import { progressInput, readGamesStarted, recordCampaignWin, recordGameStarted } from './progress';
-import { readJson, removeKey, writeJson, writeText } from './storage';
+import { readJson, readText, removeKey, writeJson, writeText } from './storage';
 import { FIRST_GAME, firstResult, showFirstGameEnd, type FirstResult } from './onboarding';
-import { type DraftSession, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app, preferredBot, saveBotPick } from './session.svelte';
+import { BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app, preferredBot, saveBotPick } from './session.svelte';
 import { canSend, finishOnlineDraft, hostStart, latency, leave, send } from './online.svelte';
 import { log, rankedLog, rankedOn } from './ranked.svelte';
 import { startsViaServer } from './rankedLog';
 import { createDraw } from './draw';
 import { onlineDraftStep } from './onlineDraft';
+import { botDraftTurn, draftStep, leaveDraft as leaveDraftView, type LocalDraftPort } from './localDraft';
 
 // Web Worker Bot und Analyse
 export const botClient = createBotClient();
@@ -190,35 +191,16 @@ export function quickStartBot() {
 }
 
 // ---------- Offener Draft ----------
-export function finishDraftIfDone(ds: DraftSession) {
-  if (!isDraftComplete(ds.state)) return;
-  const los = draftLoadouts(ds.state);
-  if (ds.mode === 'local') {
-    app.draftSession = null;
-    startLocalGame(los.w, los.b, 'draft', ds.tc);
-  } else if (ds.mode === 'bot') {
-    app.draftSession = null;
-    startBotGame(los.w, los.b, ds.myColor, ds.botId, 'draft', ds.tc);
-  } else {
-    finishOnlineDraft(ds); // Partiebeginn aus beiden Nonces bildet der Raum (room.ts)
-  }
-}
+/** Abwechselnd wählen an diesem Gerät (localDraft.ts) mit `app`. */
+const draftPort: LocalDraftPort = { view: app, startLocal: startLocalGame, startBot: startBotGame, random: () => Math.random() };
 
-/** Eigener Schritt beim Abwechselnd-Wählen; wer am Zug ist, prüft `applyDraftMove`. */
+/** Eigener Schritt beim Abwechselnd-Wählen. */
 function handleDraftMove(phase: 'ban' | 'pick', slot: DraftSlot, kind: Kind | null) {
-  const ds = app.draftSession;
-  if (!ds) return;
-  if (ds.mode === 'online') {
+  if (app.draftSession?.mode === 'online') {
     const ranked = startsViaServer(app.ranked) ? rankedLog() : null;
     return onlineDraftStep({ view: app, send, finish: finishOnlineDraft, ...(ranked ? { signed: ranked.draft } : {}) }, phase, slot, kind);
   }
-  const by = ds.mode === 'local' ? draftProgress(ds.state).actor : draftSeat(ds, app.isHost);
-  if (!by) return;
-  const next = applyDraftMove(ds.state, by, { phase, slot, kind });
-  if (!next) return;
-  const updated = { ...ds, state: next };
-  app.draftSession = updated;
-  finishDraftIfDone(updated);
+  draftStep(draftPort, phase, slot, kind);
 }
 export const handleDraftBan = (slot: DraftSlot, kind: Kind) => handleDraftMove('ban', slot, kind);
 export const handleDraftPick = (slot: DraftSlot, kind: Kind | null) => handleDraftMove('pick', slot, kind);
@@ -282,10 +264,7 @@ export function toMenu() {
 
 // ---------- Gesicherte Partie ----------
 /** Gesicherte Partie für die Startseite: fortsetzbar, der Grund, warum nicht, oder null = keine. */
-export function storedGame() {
-  const raw = readJson(SAVED_KEY, null);
-  return raw === null ? null : readSavedGame(raw);
-}
+export const storedGame = () => readStoredGame(readText(SAVED_KEY, null));
 
 /** Nur auf Wunsch des Spielers, nachdem die Startseite erklärt hat, warum die Partie nicht mehr geht. */
 export const removeSavedGame = () => removeKey(SAVED_KEY);
@@ -295,14 +274,7 @@ export function continueSaved() {
   match.resume(readJson(SAVED_KEY, null));
 }
 
-export function leaveDraft() {
-  clearTimeout(app.botDraftTimer);
-  const ds = app.draftSession;
-  app.draftSession = null;
-  if (ds?.mode === 'online') app.screen = 'lobby';
-  else if (ds?.mode === 'bot') app.screen = 'botSetup';
-  else app.screen = 'localSetup';
-}
+export const leaveDraft = () => leaveDraftView(app);
 
 /** Effekte der Partie: Tageszähler, Seitenwechsel-Sicherung, Draft-Bot, Bot-Züge, Schachuhr. Einmal aus App.svelte aufrufen. */
 export function initPlayEffects() {
@@ -333,25 +305,7 @@ export function initPlayEffects() {
   });
 
   // Bot macht im Offenen Draft automatisch nach ~350 ms seinen Bann/Pick
-  $effect(() => {
-    clearTimeout(app.botDraftTimer);
-    const ds = app.draftSession;
-    if (app.screen !== 'draft' || !ds || ds.mode !== 'bot') return;
-    const prog = draftProgress(ds.state);
-    if (prog.phase === 'done' || prog.actor === ds.myColor) return;
-    app.botDraftTimer = setTimeout(() => {
-      const cur = app.draftSession;
-      if (!cur || cur.mode !== 'bot' || cur.state.step !== ds.state.step) return;
-      const actor = draftProgress(cur.state).actor;
-      const m = botDraftMove(cur.state, Math.random());
-      const next = actor && m ? applyDraftMove(cur.state, actor, m) : null;
-      if (!next) return;
-      const updated = { ...cur, state: next };
-      app.draftSession = updated;
-      finishDraftIfDone(updated);
-    }, 350);
-    return () => clearTimeout(app.botDraftTimer);
-  });
+  $effect(() => botDraftTurn(draftPort));
 
   // ---------- Web Worker Bot ----------
   $effect(() => {

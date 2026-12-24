@@ -6,7 +6,7 @@ import type { Glicko } from '../src/core/glicko.ts';
 import { sanitizeBotRating } from '../src/lib/botRating.ts';
 import { CHAPTERS, offerSaveProgress } from '../src/lib/campaign.ts';
 import { clockRemaining, LAG_CREDIT_MAX_MS, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
-import { createMatch, parseSavedGame, type MatchPersist, type MatchPort, type SavedGame } from '../src/lib/match.ts';
+import { createMatch, parseSavedGame, readStoredGame, type MatchPersist, type MatchPort, type SavedGame } from '../src/lib/match.ts';
 import { mergeResults } from '../src/lib/protocol.ts';
 import { NO_LOG } from '../src/lib/rankedLog.ts';
 import { encodeReplay } from '../src/lib/replay.ts';
@@ -184,6 +184,15 @@ test('Kaputte oder fremde Daten ergeben keine gesicherte Partie', () => {
   assert.equal(session().match.resume(roundtrip(c.match.save(20)), 0), false);
 });
 
+test('Gesicherter Text, der kein JSON ist, gilt als beschädigt; ohne Eintrag gibt es keine Gesicherte Partie', () => {
+  for (const text of ['{"v":1,"r":"abgeschn', '', 'null']) assert.equal(readStoredGame(text), 'invalid', JSON.stringify(text));
+  assert.equal(readStoredGame(null), null);
+  const a = session();
+  a.match.startLocal(W, B, 'free', 'none', undefined, 0);
+  const read = readStoredGame(JSON.stringify(a.match.save(0)));
+  assert.ok(read && typeof read !== 'string');
+});
+
 test('Vor dem ersten Zug steht die Uhr auch nach dem Fortsetzen', () => {
   const a = session();
   a.match.startLocal(W, B, 'mirror', '5+0', undefined, 0);
@@ -261,6 +270,31 @@ test('Die erste Partie des Geräts ändert die Bot-Wertung nicht, die zweite sch
   resign();
   assert.ok(store.s.botRating.rating < before.rating);
   assert.equal(store.s.botRating.games, 1);
+});
+
+test('Jede Bot-Partie zählt genau einmal: nachgereichte Ereignisse und Neuladen nach dem Ende verbuchen sie nicht erneut', () => {
+  const store = makeStore();
+  store.s.gamesStarted = 2; // die erste Partie des Geräts zählt nie
+  const a = botGame(1_000_000, store.persist);
+  a.match.own(mv('e2e4'), 1_000_000);
+  // Zeitablauf: steht nicht in den Zügen, eine liegengebliebene Sicherung wäre also wieder spielbar
+  a.match.tick(1_400_000);
+  assert.equal(a.v.game!.s.result?.reason, 'timeout');
+  const booked = { ...store.s.botRating };
+  assert.equal(booked.games, 1);
+
+  // Neu laden, mit und ohne letztes Sichern beim Schließen der Seite: nichts mehr fortzusetzen
+  const reload = () => session(store.persist).match.resume(store.s.saved, 1_500_000);
+  assert.equal(reload(), false);
+  a.match.persist(1_400_001);
+  assert.equal(reload(), false);
+
+  // Später eintreffende Ereignisse derselben Partie; das Nachholen (catchup) rechnet ein Ende ohne Zug neu ab
+  a.match.own({ t: 'resign', c: 'b' }, 1_400_002);
+  a.match.finish({ winner: 'b', reason: 'resign' }, 1_400_003);
+  a.match.catchup([{ t: 'resign', c: 'b' }], 1_400_004);
+  assert.deepEqual(store.s.botRating, booked);
+  assert.equal(store.s.botEnds.length, 1);
 });
 
 test('Kampagnen-Partie merkt sich den Kapitelstand vor der Partie: „Fortschritt sichern“ nur beim ersten Sieg in Kapitel 1', () => {
