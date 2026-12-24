@@ -293,6 +293,10 @@ export interface MatchRecord {
   actions: Action[];
   /** Zuletzt gespeichert, bei getrennter Verbindung: seit wann getrennt. */
   at: number;
+  /** Wann der Tab mit dieser Partie zuletzt lief. */
+  seen?: number;
+  /** Aus eigener langer Abwesenheit zurück, Gegner seither nicht angetroffen (match.ts). */
+  returned?: number;
   /** Ende ohne Zug (Zeit, Remis-Einigung, Abbruch): steht nicht in `actions`, darum extra. */
   end?: State['result'];
   /** Vom Server ohne Wertung beendet; `end` ist dann nur die Sperre. */
@@ -397,8 +401,12 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
   const format: GameFormat | undefined = isGameFormat(raw.format) ? raw.format : undefined;
   const tc = isTimeControlId(raw.tc) ? raw.tc : undefined;
   const clock = tc && tc !== 'none' ? parseSavedClock(raw.clock) : undefined;
+  const time = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined);
+  const seen = time(raw.seen), returned = time(raw.returned);
   return {
     id: raw.id, key: raw.key, start, actions: synced.actions, at, state,
+    ...(seen !== undefined ? { seen } : {}),
+    ...(!state.result && returned !== undefined ? { returned } : {}),
     ...(state.result ? { end: state.result } : {}),
     ...(state.result && raw.unrated === true ? { unrated: true } : {}),
     ...(format ? { format } : {}),

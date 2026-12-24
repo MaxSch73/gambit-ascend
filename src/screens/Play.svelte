@@ -16,7 +16,7 @@
   import { nextBot, showFirstGameEnd } from '../lib/onboarding';
   import { readGamesStarted } from '../lib/progress';
   import { loadoutCards } from '../lib/cards';
-  import { forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
+  import { forfeitAgainstMe, forfeitPending, mayHandover, mayOfferDraw } from '../lib/matchRules';
   import { rankedOn, watchRatingChange } from '../lib/ranked.svelte';
   import { serverOnlyReason } from '../lib/protocol';
   import { createHandoverLink } from '../lib/online.svelte';
@@ -84,7 +84,8 @@
       return { cards: loadoutCards(g.s.loadout[g.me], prefs.lang), next: botById(nextBot(g.bot.id, g.s.result.winner === g.me)) };
     });
     const forfeitSecs = $derived.by<number | null>(() => {
-      if (!app.game || !forfeitPending(matchView(app.game))) return null;
+      // Gegen uns selbst zählt keine Frist „des Gegners“ herunter
+      if (!app.game || !forfeitPending(matchView(app.game)) || forfeitAgainstMe(matchView(app.game))) return null;
       return Math.ceil(abandonRemaining(app.disconnectedAt, app.clockNow) / 1000);
     });
     /** Gewertet und eine Uhr auf 0: Das Ergebnis kommt erst vom Server. */

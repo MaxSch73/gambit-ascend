@@ -1,6 +1,8 @@
 // Regeln einer laufenden Partie, die Anzeige (Play.svelte) und Durchsetzung (match.ts, play.svelte.ts, online.svelte.ts) gleich beantworten müssen.
 // Rein und ohne Svelte; den Ausschnitt `MatchView` baut `view()` der Partie-Sitzung (match.ts) aus `app`.
 
+import { ABANDON_TIMEOUT_MS } from './clock.ts';
+
 export interface MatchView {
   /** Partie entschieden */
   over: boolean;
@@ -15,6 +17,8 @@ export interface MatchView {
   peerGone: boolean;
   /** Seit wann (ms) der Gegner fehlt, sonst null */
   disconnectedAt: number | null;
+  /** Rückkehr aus eigener langer Abwesenheit (`App['game'].returned`). */
+  returned?: number;
   /** Raum darf gerade senden */
   canSend: boolean;
   /** Partie wurde schon auf ein anderes Gerät übergeben */
@@ -29,6 +33,12 @@ export interface MatchView {
  * Läuft die Frist, nach der die Partie durch den Abgang des Gegners gewonnen ist?
  * Gewertet: nie; über Abwesenheit entscheidet allein der Server.
  */
+/** Läuft die Frist gegen uns selbst? Wer lange weg war und danach niemanden mehr antrifft, verliert durch Abbruch. Nur
+ *  eine Trennung kurz nach der Rückkehr zählt: Hielt die Verbindung, geht der Gegner erst später selbst. */
+export function forfeitAgainstMe(m: MatchView): boolean {
+  return m.returned !== undefined && m.disconnectedAt !== null && m.disconnectedAt <= m.returned + ABANDON_TIMEOUT_MS;
+}
+
 export function forfeitPending(m: MatchView): boolean {
   return m.online && !m.over && m.peerGone && m.disconnectedAt !== null && !m.ranked;
 }

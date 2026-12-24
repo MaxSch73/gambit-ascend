@@ -14,7 +14,7 @@ import { newGame, play, sanitizeLoadout, other, type Color, type Loadout } from 
 import { checkTakeover, makeReplayGuard, makeTakeover } from './handover.ts';
 import { applyCatchup, checkSeatProof, cleanName, commitLoadout, isToken, makeNonce, matchStart, parseMatchRecord, parseResult, seatProof, validateRemoteAct, verifyCommit, withoutUnmoved, type MatchRecord, type MatchStart, type Seat } from './protocol.ts';
 import { applyDraftMove, createDraft, draftLoadouts, isDraftComplete, isGameFormat, seatColor, type GameFormat } from './modes.ts';
-import { clockRemaining, clockStop, isTimeControlId, type TimeControlId } from './clock.ts';
+import { ABANDON_TIMEOUT_MS, clockRemaining, clockStop, isTimeControlId, type TimeControlId } from './clock.ts';
 import { isValidEmoteId } from './emotes.ts';
 import { peerDrawOffer, peerDrawReply, resendDraw, restoreDraw, savedDraw, type DrawPeerPort } from './draw.ts';
 import { readJson, readSession, recKey, writeJson, writeSession } from './storage.ts';
@@ -83,8 +83,9 @@ export function currentRecord(v: Pick<RoomView, 'game' | 'clock' | 'room' | 'dra
   if (!g?.id || !g.key || !g.start || !v.room) return null;
   const c = v.clock;
   return {
-    id: g.id, key: g.key, start: g.start, actions: g.actions, at: g.awayAt ?? Date.now(), end: g.s.result, format: g.format, tc: g.tc,
+    id: g.id, key: g.key, start: g.start, actions: g.actions, at: g.awayAt ?? Date.now(), seen: Date.now(), end: g.s.result, format: g.format, tc: g.tc,
     ...(g.unrated ? { unrated: true } : {}),
+    ...(g.returned !== undefined && !g.s.result ? { returned: g.returned } : {}),
     ...savedDraw(v, g.actions.length),
     ...(c ? { clock: { ms: c.ms, active: c.active, lastTick: c.lastTick, running: c.running, ...(c.lead ? { lead: c.lead } : {}) } } : {}),
   };
@@ -136,6 +137,7 @@ export function createRoom(o: RoomOpts) {
   let peerN: number | null = null; // Aktionsanzahl des Gegners laut `resume`
   let proven = false; // Brett neu vom Server geholt, die Sitze sind auf dieser Verbindung schon bewiesen
   let awayMs = 0; // so lange fehlte die Verbindung vor dem letzten `resume`
+  let cameBack = false; // beim letzten `resume` waren wir selbst gerade lange weg gewesen
   let admitTimer: ReturnType<typeof setTimeout> | undefined;
   // Nacheinander abarbeiten: Signaturprüfung ist asynchron, ein Zug darf den nächsten nicht überholen
   let actQueue = Promise.resolve();
@@ -468,7 +470,9 @@ export function createRoom(o: RoomOpts) {
     if (!rec.state.result) v.draftAborted = false;
     v.peerGone = true;
     if (!rec.state.result) v.disconnectedAt = Date.now();
-    v.game = { ...v.game!, awayAt: rec.at || Date.now() };
+    // Selbst lange weg war, wessen Tab so lange nicht lief (ältere Stände kennen das nicht)
+    const gone = !rec.state.result && (rec.returned !== undefined || (rec.seen !== undefined && Date.now() - rec.seen >= ABANDON_TIMEOUT_MS));
+    v.game = { ...v.game!, awayAt: rec.at || Date.now(), ...(gone ? { returned: Date.now() } : {}) };
   }
 
   const ready = connect(code).then((connNet) => {
@@ -616,7 +620,8 @@ export function createRoom(o: RoomOpts) {
       v.disconnectedAt = null;
       v.netErrorKey = null;
       peerN = Number.isInteger(d.n) && d.n >= 0 ? d.n : g.actions.length;
-      const { awayAt, ...rest } = g;
+      const { awayAt, returned, ...rest } = g;
+      cameBack = returned !== undefined;
       awayMs = awayAt === undefined ? 0 : Date.now() - awayAt;
       // Übergabe-Link: Wie lange er unterwegs war, weiß nur der Gegner sicher (die Geräteuhren können verschieden gehen).
       // Seine Restzeit zählt bei gleichem Stand, begrenzt auf den Abstand zwischen Link-Zeitstempel und eigener Uhr.
@@ -638,7 +643,8 @@ export function createRoom(o: RoomOpts) {
       const g = v.game;
       if (closed || !v.peerConnected || !g?.id || d?.match !== g.id) return;
       const result = parseResult(d.end);
-      if (result) game.peerEnd(result, awayMs);
+      // Aus seinem Sieg wurde hier Remis: Er muss es erfahren
+      if (result && game.peerEnd(result, awayMs, cameBack)) sendEnd(connNet);
     }
 
     // Gewertete Partie, Gerätewechsel: Wer mit dem beim Server gültigen Schlüssel unseres Gegners (oder unseres Sitzes) signiert,
