@@ -4,7 +4,7 @@
 export const MATCH_PREFIX = 's27:match:';
 export const recKey = (code: string, host: boolean) => MATCH_PREFIX + code + (host ? ':h' : ':g');
 
-export function readText(key: string, fallback: string): string {
+export function readText<F extends string | null>(key: string, fallback: F): string | F {
   try {
     const v = globalThis.localStorage.getItem(key);
     return v === null ? fallback : v;

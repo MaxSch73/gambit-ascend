@@ -179,11 +179,12 @@ export function initOnlineEffects() {
   });
 
 
-  // Gastgeber synchronisiert Format & Bedenkzeit in der Lobby
+  // Gastgeber synchronisiert Format & Bedenkzeit in der Lobby und merkt sie sich samt Farbwahl für das Neuladen
   $effect(() => {
     void app.onlineFormat;
     void app.onlineTc;
     void app.c960;
+    void app.hostColorPref;
     room?.lobbyCfg();
   });
 }

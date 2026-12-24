@@ -245,6 +245,23 @@ test('abilityPreview liefert Vorschaufelder für alle Helden und Champions (inkl
   });
   assert.equal(abilityHint(sbEmpty, sq('c1'), legalActions(sbEmpty)), 'Keine gegnerische Figur auf den Diagonalen');
 
+  // Gegner hinter einer anderen Figur: die Diagonale ist blockiert, nicht leer
+  const seerOn = (...extra: { sq: number; c: 'w' | 'b'; k: 'p' | 'r' }[]) => createPosition({
+    pieces: [{ sq: sq('a1'), c: 'w', k: 'k' }, { sq: sq('c1'), c: 'w', k: 'b' }, { sq: sq('a8'), c: 'b', k: 'k' }, ...extra],
+    loadout: { w: { ...NONE, hero: 'b' } },
+  });
+  const blocked = seerOn({ sq: sq('d2'), c: 'w', k: 'p' }, { sq: sq('f4'), c: 'b', k: 'r' });
+  assert.equal(abilityHint(blocked, sq('c1'), legalActions(blocked)), 'Diagonale blockiert: Der Seher trifft nur die erste Figur');
+  assert.equal(abilityHint(blocked, sq('c1'), legalActions(blocked), 'en'), 'Diagonal blocked: the Seer only reaches the first piece');
+
+  // Nur der gegnerische König steht frei auf der Diagonale: er ist kein Ziel
+  const kingOnly = createPosition({
+    pieces: [{ sq: sq('a1'), c: 'w', k: 'k' }, { sq: sq('c1'), c: 'w', k: 'b' }, { sq: sq('h6'), c: 'b', k: 'k' }],
+    loadout: { w: { ...NONE, hero: 'b' } },
+  });
+  assert.equal(abilityHint(kingOnly, sq('c1'), legalActions(kingOnly)), 'Den König kann der Seher nicht versteinern');
+  assert.equal(abilityHint(kingOnly, sq('c1'), legalActions(kingOnly), 'en'), 'The Seer can’t petrify the king');
+
   // Monarch: nur freie 1-2-Feld-Gleitzüge (keine Sprünge über Figuren!)
   const sm = createPosition({
     pieces: [

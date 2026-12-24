@@ -37,7 +37,7 @@ export type PendingGuest = { id: string; start: MatchStart; key: string; format:
 
 /** Was der Raum von der Oberfläche liest und schreibt. */
 export type RoomView = Pick<App,
-  | 'loadout' | 'name' | 'tr' | 'room' | 'isHost' | 'screen' | 'onlineFormat' | 'onlineTc' | 'c960'
+  | 'loadout' | 'name' | 'tr' | 'room' | 'isHost' | 'screen' | 'onlineFormat' | 'onlineTc' | 'c960' | 'hostColorPref'
   | 'game' | 'clock' | 'drawOffer' | 'draftSession' | 'ranked' | 'emotesMuted' | 'watchers' | 'disconnectedAt'
   | 'peerConnected' | 'peerGone' | 'peerName' | 'peerCommit' | 'starting' | 'draftAborted' | 'netErrorKey' | 'netKind' | 'handedOver'>;
 /** Partie-Sitzung (match.ts) plus Reaktion des Gegners anzeigen. */
@@ -155,6 +155,20 @@ export function createRoom(o: RoomOpts) {
   function markDraft(running: boolean) {
     writeSession(draftKey, running ? '1' : '');
     if (running) v.draftAborted = false;
+  }
+
+  // Lobby-Einstellungen des Gastgebers überstehen das Neuladen (gewertet kommen sie aus der Partie)
+  const cfgKey = 's27:lobby:' + code;
+  function keepCfg() {
+    if (!closed && v.isHost && !v.ranked) writeSession(cfgKey, [v.onlineFormat, v.onlineTc, v.c960 ? 960 : '', v.hostColorPref].join(' '));
+  }
+  function restoreCfg() {
+    const [format, tc, c960, color] = (readSession(cfgKey) ?? '').split(' ');
+    if (!host || v.ranked || !isGameFormat(format) || !isTimeControlId(tc)) return;
+    v.onlineFormat = format;
+    v.onlineTc = tc;
+    v.c960 = c960 === '960';
+    v.hostColorPref = color === 'w' || color === 'b' ? color : 'random';
   }
 
   const canSend = () => !closed && v.peerConnected && seatShown;
@@ -307,6 +321,7 @@ export function createRoom(o: RoomOpts) {
     // Gewertet beginnt die Partie nur über den Server (startFromServer)
     if (!open() || !v.isHost || !v.peerConnected || v.peerGone || v.starting || v.ranked?.resuming || startsViaServer(v.ranked)) return;
     if (v.game?.id && !v.game.s.result) return;
+    keepCfg();
     if (v.onlineFormat === 'draft') {
       const matchId = makeNonce();
       const hostNonce = makeNonce();
@@ -458,6 +473,7 @@ export function createRoom(o: RoomOpts) {
   o.setHash(code);
   v.screen = 'lobby';
   v.draftAborted = readSession(draftKey) === '1';
+  restoreCfg();
   writeSession(draftKey, '');
 
   // Eigene gespeicherte Partie in diesem Raum fortsetzen (komplett über play() geprüft).
@@ -900,7 +916,11 @@ export function createRoom(o: RoomOpts) {
     hello: sendHello,
     /** Karten in der Lobby geändert: neue Nonce, damit das alte Commitment nicht wiederverwendbar ist. */
     renewNonce() { nonce = makeNonce(); },
-    lobbyCfg() { if (open() && v.isHost && v.peerConnected && v.screen === 'lobby') sendLobbyCfg(net!); },
+    lobbyCfg() {
+      if (v.screen !== 'lobby') return;
+      keepCfg();
+      if (open() && v.isHost && v.peerConnected) sendLobbyCfg(net!);
+    },
     /** Alles, was Partie, Draft und Zuschauer an den Gegner senden. Wann gesendet werden darf, steht nur hier. */
     send: {
       /** Eigener Zug; nur, solange diese Partie noch läuft (das Signieren davor ist asynchron). */
