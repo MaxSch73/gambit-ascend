@@ -360,7 +360,7 @@
 
 {#snippet rushBox()}
   <div class="card-box mode-box">
-    <h2>{rushOver ? tr.rushOver : tr.rushTitle}</h2>
+    <h2>{!rushOver ? tr.rushTitle : rushLives <= 0 ? tr.rushNoLives : tr.rushOver}</h2>
     {#if rushOver}
       <p class="big-num tnum">{rushScore}</p>
       <p class="prompt">{rushScore >= rushBest && rushScore > 0 ? tr.rushNewBest : `${tr.rushBest} ${rushBest}`}</p>

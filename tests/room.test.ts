@@ -93,7 +93,7 @@ const newCode = () => 'room-test-' + ++roomNo;
 function makeView(name: string, loadout: Loadout): LeaveView & MatchPort {
   return {
     loadout, name, tr: { defaultPlayer: 'Spieler', defaultOpponent: 'Gegner' }, room: '', isHost: false, screen: 'home',
-    onlineFormat: 'free', onlineTc: 'none', c960: false, game: null, clock: null, drawOffer: 'none', draftSession: null,
+    onlineFormat: 'free', onlineTc: 'none', c960: false, hostColorPref: 'random', game: null, clock: null, drawOffer: 'none', draftSession: null,
     ranked: null, emotesMuted: false, watchers: 0, disconnectedAt: null, peerConnected: false, peerGone: false, peerName: null,
     peerCommit: null, starting: false, draftAborted: false, netErrorKey: null, netKind: null, handedOver: false,
     clockNow: 0, reactions: {}, reactionTimers: { w: undefined, b: undefined }, hideResult: false, flipped: false,
@@ -1302,18 +1302,34 @@ await test('Kartenwahl: nach dem Neuladen hat der Gastgeber dieselben Einstellun
   A.v.onlineFormat = 'draft';
   A.v.onlineTc = '5+0';
   A.v.c960 = true;
+  A.v.hostColorPref = 'w';
   A.room.hostStart('w');
   await until(() => B.v.draftSession && A.v.draftSession?.mode === 'online' && A.v.draftSession.guestNonce, 'Wahl begonnen');
   const back = await reload(A);
   assert.deepEqual(cfg(back), ['draft', '5+0', true]);
   assert.deepEqual(cfg(B), ['draft', '5+0', true]);
+  // Die Farbwahl behält nur der Gastgeber, der Gast erfährt sie nicht
+  assert.equal(back.v.hostColorPref, 'w');
+  assert.equal(B.v.hostColorPref, 'random');
   // Was er danach umstellt, gilt: kein Zurückfallen auf die abgebrochene Wahl
   back.v.onlineFormat = 'mirror';
   back.room.lobbyCfg(); // in der App ein Effekt
   const again = await reload(back);
   assert.deepEqual(cfg(again), ['mirror', '5+0', true]);
   assert.deepEqual(cfg(B), ['mirror', '5+0', true]);
-  again.room.close(); B.room.close();
+  // Nur die Farbwahl umgestellt, ohne Start
+  again.v.hostColorPref = 'b';
+  again.room.lobbyCfg();
+  let last = await reload(again);
+  assert.equal(last.v.hostColorPref, 'b');
+  // Fremder oder fehlender Wert im Speicher ergibt „Zufall“
+  for (const stored of ['mirror 5+0  x', 'mirror 5+0']) {
+    sessionStorage.setItem('s27:lobby:' + code, stored);
+    last = await reload(last);
+    assert.equal(last.v.hostColorPref, 'random', stored);
+    assert.deepEqual(cfg(last), ['mirror', '5+0', false], stored);
+  }
+  last.room.close(); B.room.close();
 });
 
 await test('Duplizierter Tab: ein mitkopierter Merker der Kartenwahl meldet keinen Abbruch, wenn die Partie läuft', async () => {
