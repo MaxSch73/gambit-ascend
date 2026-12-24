@@ -114,7 +114,7 @@
   @media (max-width: 18em) {
     a, .row { grid-template-columns: 44px minmax(0, 1fr); }
     .stat { grid-row: auto; grid-column: 2; text-align: left; }
-    .ach li { grid-template-columns: 24px minmax(0, 1fr); }
+    .ach li { grid-template-columns: 1.5em minmax(0, 1fr); } /* Symbol wächst mit der Schrift */
     .ach .st { grid-row: auto; grid-column: 2; }
     h2 { font-size: 1.3rem; }
   }
