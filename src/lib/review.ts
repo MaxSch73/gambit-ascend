@@ -8,8 +8,8 @@ export { MATE_CP, winChance, type GameReview, type Mark };
 
 /** Ab diesem Verlust an Gewinnchance rechnet die Analyse einen Zug tiefer nach. */
 const RECHECK_LOSS = 0.3;
-/** „??“ braucht in der tieferen Rechnung mehr als das; knapp darunter ist die Suche des Bots zu ungenau, das bleibt „?“. */
-const BLUNDER_LOSS = 0.5;
+/** „??“ braucht in der tieferen Rechnung mindestens diesen Verlust; knapp darunter ist die Suche des Bots zu ungenau, das bleibt „?“. */
+const BLUNDER_LOSS = 0.4;
 
 /** Verlust an Gewinnchance für den Ziehenden. */
 const lossOf = (before: number, after: number, mover: Color) => (mover === 'w' ? 1 : -1) * (winChance(before) - winChance(after));
@@ -33,7 +33,7 @@ function terminalEval(s: State, prev: number): number {
  */
 export const REVIEW_DEPTH = 3;
 /** Feste Tiefe der Nachrechnung möglicher „??“: die flache Suche allein setzt zu viele davon. */
-const DEEP_DEPTH = 4;
+const DEEP_DEPTH = 5;
 
 type ReviewOpts = { depth?: number; maxMoments?: number };
 
