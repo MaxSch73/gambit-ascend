@@ -29,7 +29,7 @@ await section('Konto', () => withOnlineBuild(async (base) => {
     });
     const page = watch(await ctx.newPage(), signedIn ? 'konto' : 'registrieren');
     await page.goto(base);
-    await page.locator('header.top').getByRole('button', { name: signedIn ? '1200?' : tr.accSignIn }).click();
+    await page.locator('header.top').getByRole('button', { name: signedIn ? /1200/ : tr.accSignIn }).click();
     return { ctx, page, sent, dialog: page.getByRole('dialog') };
   };
 
