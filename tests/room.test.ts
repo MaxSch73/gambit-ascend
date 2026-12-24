@@ -1284,6 +1284,38 @@ await test('Kartenwahl: lädt eine Seite neu, steht bei beiden, dass sie abgebro
   }
 });
 
+await test('Kartenwahl: nach dem Neuladen hat der Gastgeber dieselben Einstellungen, und der Gast sieht sie', async () => {
+  const { code, A, B } = await lobby();
+  // Neuladen: Die Seite stirbt ohne Verlassen, nur der Tab-Speicher bleibt; die neue beginnt mit den Vorgaben
+  const reload = async (host: Side) => {
+    const tab = [...Array(sessionStorage.length)].map((_, i) => sessionStorage.key(i)!).map((k) => [k, sessionStorage.getItem(k)!] as const);
+    host.room.close();
+    for (const [k, val] of tab) sessionStorage.setItem(k, val);
+    await until(() => B.v.peerGone, 'Gastgeber weg');
+    B.v.onlineFormat = 'free'; B.v.onlineTc = 'none'; B.v.c960 = false; // zeigt: die Werte kommen neu vom Gastgeber
+    const back = await side(code, true, 'Anna', L1);
+    await until(() => back.v.peerConnected && B.v.peerConnected, 'wieder verbunden');
+    await pause();
+    return back;
+  };
+  const cfg = (s: Side) => [s.v.onlineFormat, s.v.onlineTc, s.v.c960];
+  A.v.onlineFormat = 'draft';
+  A.v.onlineTc = '5+0';
+  A.v.c960 = true;
+  A.room.hostStart('w');
+  await until(() => B.v.draftSession && A.v.draftSession?.mode === 'online' && A.v.draftSession.guestNonce, 'Wahl begonnen');
+  const back = await reload(A);
+  assert.deepEqual(cfg(back), ['draft', '5+0', true]);
+  assert.deepEqual(cfg(B), ['draft', '5+0', true]);
+  // Was er danach umstellt, gilt: kein Zurückfallen auf die abgebrochene Wahl
+  back.v.onlineFormat = 'mirror';
+  back.room.lobbyCfg(); // in der App ein Effekt
+  const again = await reload(back);
+  assert.deepEqual(cfg(again), ['mirror', '5+0', true]);
+  assert.deepEqual(cfg(B), ['mirror', '5+0', true]);
+  again.room.close(); B.room.close();
+});
+
 await test('Duplizierter Tab: ein mitkopierter Merker der Kartenwahl meldet keinen Abbruch, wenn die Partie läuft', async () => {
   const { code, A, B } = await started();
   A.save();
