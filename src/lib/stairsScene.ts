@@ -22,8 +22,8 @@ function step(n: number) {
   return { x, y, z: i * RISE };
 }
 const ORDER = Array.from({ length: STEPS }, (_, i) => i).sort((a, b) => { const p = step(a), q = step(b); return p.x + p.y - q.x - q.y; });
-/** Stufen mit Karte: Gold Evolution, Blau Held, Rot Champion */
-const CARD_STEPS: Record<number, string> = { 3: '#ffc93c', 10: '#3f6fd1', 14: '#d11f45' };
+/** Stufen mit Karte: Orange Evolution, Blau Held, Rot Champion */
+const CARD_STEPS: Record<number, string> = { 3: '#f0892b', 10: '#3f6fd1', 14: '#d11f45' };
 const EDGE = .09;
 const FONT = "'Young Serif', Georgia, serif";
 

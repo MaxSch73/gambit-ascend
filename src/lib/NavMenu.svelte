@@ -3,8 +3,8 @@
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
 
-  let { label, cur = false, color = 'var(--ink)', align = 'left', plain = false, trigger, children }: {
-    label: string; cur?: boolean; color?: string; align?: 'left' | 'right'; plain?: boolean;
+  let { label, cur = false, align = 'left', plain = false, trigger, children }: {
+    label: string; cur?: boolean; align?: 'left' | 'right'; plain?: boolean;
     /** Inhalt der Taste (Standard: Beschriftung und Pfeil). */
     trigger?: Snippet; children: Snippet;
   } = $props();
@@ -37,7 +37,7 @@
 <!-- Tastatur (Esc, Pfeile) und Klick sind an den Container delegiert, die Bedienelemente darin sind echte Knöpfe und Links -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  class="nm" class:cur class:plain bind:this={root} style:--g={color}
+  class="nm" class:cur class:plain bind:this={root}
   onkeydown={onkey}
   onfocusout={(e) => { if (open && !root?.contains(e.relatedTarget as Node | null)) open = false; }}
 >
@@ -62,7 +62,7 @@
   .nm-btn:hover, .nm-btn[aria-expanded='true'] { color: var(--ink); background: var(--panel); }
   .nm-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .nm.cur .nm-btn { color: var(--ink); }
-  .nm.cur:not(.plain)::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 3px; border-radius: var(--r-xs); background: var(--g); }
+  .nm.cur:not(.plain)::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 3px; border-radius: var(--r-xs); background: var(--ink); }
   .chev { width: 12px; height: 12px; display: block; transition: transform var(--dur-m) var(--ease); transform: rotate(180deg); }
   .nm-btn[aria-expanded='true'] .chev { transform: none; }
   .menu {

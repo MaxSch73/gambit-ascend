@@ -124,7 +124,7 @@ Gambit Ascend sieht nie aus wie ein Casino oder Gacha-Spiel (kein Neon, keine Lo
 
 ### Entscheidung
 - **Gewählt** (`--pick`): die gewählte Option, der empfohlene nächste Schritt, das offene Menü. Immer mit Rand in `--ink`, Schrift bleibt Tinte.
-- **Hauptaktion** (`--go`, Kante `--go-edge`, Schrift `--on-go`): der eine Hauptknopf, das Logo und die aktuelle Seite in der Tab-Leiste.
+- **Hauptaktion** (`--go`, Kante `--go-edge`, Schrift `--on-go`): der eine Hauptknopf. In kleiner Fläche auch das Logo, die aktuelle Seite in der Tab-Leiste, der aktuelle Schritt in Kursen, Häkchen und Leben im Rush.
 
 ### Karten
 - **Evolution** (`--card-evo`), **Held** (`--card-hero`), **Champion** (`--card-champ`): volle Fläche mit Schrift `--on-ink`, dazu Rahmen und 12 % Tönung ruhender Kartenkästen.
@@ -216,7 +216,7 @@ Jeder Bot ist eine Schachfigur (`src/lib/BotPortrait.svelte`): in der Auswahl al
 ### Aufstieg und Wartetreppe
 Der Aufstieg (`src/screens/Ascent.svelte`) ist der erste Eindruck für Neue und die Quelle des Looks: Schach als heller Kupferstich, in den jede Karte Farbe bringt. Die Wartetreppe (`src/lib/Stairs.svelte`) in Lobby und Warteschlange nimmt beide Welten als kleine Animation auf.
 
-- **Farben:** `--art-*` in `src/app.css`, für die Zeichnung gespiegelt in `ART` (`src/lib/iso.ts`). Die übrigen Farben der Zeichnung sind Daten der Zeichenmodule (`THEMES` in `src/lib/ascentScene.ts`, `BOTS` in `src/lib/bots.ts`), weil Canvas keine Tokens kennt. Die Kartenfarbe bleibt bei der Mechanik: Rot Champion, Blau Held, Gold-Orange Evolution.
+- **Farben:** `--art-*` in `src/app.css`, für die Zeichnung gespiegelt in `ART` (`src/lib/iso.ts`). Die übrigen Farben der Zeichnung sind Daten der Zeichenmodule (`THEMES` in `src/lib/ascentScene.ts`, `BOTS` in `src/lib/bots.ts`), weil Canvas keine Tokens kennt. Die Kartenfarbe bleibt bei der Mechanik: Rot Champion, Blau Held, Orange Evolution.
 - **Schrift:** Young Serif im Stich, Dela Gothic One in der farbigen Welt des Aufstiegs, sonst nirgends. An der Treppe steht das Logo in Young Serif.
 - **Bewegung:** nur als Antwort auf eine Handlung, dazu pulsiert das Zielfeld, bis man zieht; der Farbkreis läuft ausnahmsweise über `mask` und `clip-path`. Die Treppe läuft dauernd, steht aber bei reduzierter Bewegung. Canvas-Animationen fragen `isStill()` (`src/lib/prefs.svelte.ts`) selbst ab.
 - **Grenze:** Farbwelten mit Strahlen gibt es nur hier. Partie und Einrichtung bleiben auf Papier.

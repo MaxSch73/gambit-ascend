@@ -152,7 +152,7 @@
 
   .clash-note {
     margin: 0; display: flex; gap: 8px; align-items: flex-start; padding: 8px 11px; border-radius: var(--r-s);
-    font-size: var(--fs-13); line-height: 1.4; color: var(--ink-2); background: rgb(var(--evo-rgb) / .08); border: 1px solid rgb(var(--evo-rgb) / .45);
+    font-size: var(--fs-13); line-height: 1.4; color: var(--ink-2); background: color-mix(in srgb, var(--card-evo) 8%, transparent); border: 1px solid color-mix(in srgb, var(--card-evo) 45%, transparent);
   }
   .clash-note b { font-weight: 600; color: var(--evo-ink); }
   .clash-ic { width: 12px; height: 12px; flex: none; margin-top: 3px; color: var(--evo-ink); --icon-rim: var(--evo-ink); }

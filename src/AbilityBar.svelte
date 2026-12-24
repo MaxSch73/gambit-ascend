@@ -174,7 +174,7 @@
   button.tile.ready .sb { color: var(--ink-2); }
   button.tile.ready:hover { background: color-mix(in srgb, var(--c) 26%, var(--panel)); transform: translateY(-1px); }
   /* Die gewählte Figur kann es jetzt: gefüllt, wie die Hauptaktion */
-  button.tile.here { border-color: var(--c); background: var(--c); color: var(--f); box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 60%, black); }
+  button.tile.here { border-color: var(--c); background: var(--c); color: var(--f); box-shadow: var(--drop); }
   button.tile.here .ic, button.tile.here .sb { color: inherit; }
   button.tile.here:hover { filter: brightness(1.08); }
   button.tile.armed { border-color: var(--hi); background: color-mix(in srgb, var(--c) 22%, var(--panel)); box-shadow: inset 0 0 0 1px var(--hi); }
@@ -193,9 +193,9 @@
   }
   .more:hover { color: var(--ink); background: var(--panel-2); }
   .aim { margin: 6px 0 0; padding: 7px 10px; border-radius: var(--r-s); font-size: var(--fs-14); line-height: 1.35; border: 1px solid; }
-  .aim.hero { border-color: var(--hero-ink); background: rgb(var(--hero-rgb) / .12); }
-  .aim.champ { border-color: var(--champ-ink); background: rgb(var(--champ-rgb) / .14); }
-  .aim.evo { border-color: var(--evo-ink); background: rgb(var(--evo-rgb) / .1); }
+  .aim.hero { border-color: var(--hero-ink); background: color-mix(in srgb, var(--card-hero) 12%, transparent); }
+  .aim.champ { border-color: var(--champ-ink); background: color-mix(in srgb, var(--card-champ) 14%, transparent); }
+  .aim.evo { border-color: var(--evo-ink); background: color-mix(in srgb, var(--card-evo) 10%, transparent); }
   .hd .why { margin-left: auto; width: 12px; height: 12px; flex: none; color: var(--muted); }
   .texts { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
   .texts li { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }

@@ -48,7 +48,7 @@
 
   {#if !busy}
     <nav class="grps" aria-label={tr.navMain}>
-      <NavMenu label={tr.navPlay} cur={curPlay} color="var(--ink)">
+      <NavMenu label={tr.navPlay} cur={curPlay}>
         <a href="#bot" aria-current={scr === 'botSetup' ? 'page' : undefined}><b>{tr.modeBotTitle}</b><small>{tr.modeBotDesc}</small></a>
         <a href="#local" aria-current={scr === 'localSetup' ? 'page' : undefined}><b>{tr.modeLocalTitle}</b><small>{tr.modeLocalDesc}</small></a>
         <a href="#online" aria-current={scr === 'online' ? 'page' : undefined}><b>{tr.modeOnlineTitle}</b><small>{tr.modeOnlineDesc}</small></a>
@@ -56,14 +56,14 @@
           <a href="#ranked" aria-current={scr === 'queue' ? 'page' : undefined}><b>{tr.modeRankedTitle}</b><small>{tr.modeRankedDesc}</small></a>
         {/if}
       </NavMenu>
-      <NavMenu label={tr.navLearn} cur={curLearn} color="var(--ink)">
+      <NavMenu label={tr.navLearn} cur={curLearn}>
         <LearnLinks />
       </NavMenu>
       {#if rankedShown}
-        <a class="lk" class:cur={scr === 'leaderboard'} style="--g: var(--ok)" href="#leaderboard" aria-current={scr === 'leaderboard' ? 'page' : undefined}>{tr.leaderboardTitle}</a>
+        <a class="lk" class:cur={scr === 'leaderboard'} href="#leaderboard" aria-current={scr === 'leaderboard' ? 'page' : undefined}>{tr.leaderboardTitle}</a>
       {/if}
       {#if account.isAdmin}
-        <a class="lk" class:cur={scr === 'stats'} style="--g: var(--ok)" href="#stats" aria-current={scr === 'stats' ? 'page' : undefined}>{tr.statsTitle}</a>
+        <a class="lk" class:cur={scr === 'stats'} href="#stats" aria-current={scr === 'stats' ? 'page' : undefined}>{tr.statsTitle}</a>
       {/if}
     </nav>
   {/if}
@@ -126,7 +126,7 @@
   }
   .lk:hover { color: var(--ink); background: var(--panel); }
   .lk.cur { color: var(--ink); }
-  .lk.cur::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; border-radius: var(--r-xs); background: var(--g); }
+  .lk.cur::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 3px; border-radius: var(--r-xs); background: var(--ink); }
   .sp { flex: 1; }
   .tools { display: flex; align-items: center; gap: 2px; }
   .tool {

@@ -636,7 +636,7 @@
     font-size: var(--fs-13); color: var(--muted); padding: 2px 8px; white-space: nowrap;
     border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel);
   }
-  .pz-prog.done { border-color: var(--card-evo); color: var(--evo-ink); background: rgb(var(--evo-rgb) / .12); }
+  .pz-prog.done { border-color: var(--card-evo); color: var(--evo-ink); background: color-mix(in srgb, var(--card-evo) 12%, transparent); }
 
   .strip {
     display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;
@@ -678,7 +678,7 @@
   .demo-msg { font-size: var(--fs-16); font-weight: 600; color: var(--evo-ink); }
   /* Aufgabe groß direkt über dem Brett */
   .task-big { margin: 0; font: 400 var(--fs-22)/1.25 var(--display); color: var(--ink); text-wrap: balance; }
-  .coach { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-m); background: rgb(var(--black-rgb) / .18); border: 1px solid var(--line); }
+  .coach { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-m); background: var(--panel); border: 1px solid var(--line); }
   .coach ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .coach li { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-16); line-height: 1.4; color: var(--muted); transition: color var(--dur-s) var(--ease); }
   .coach li.active { color: var(--ink); font-weight: 600; }
@@ -735,7 +735,7 @@
   }
   .fb.ok {
     display: grid; gap: 8px;
-    border: 1px solid var(--card-evo); background: rgb(var(--evo-rgb) / .11);
+    border: 1px solid var(--card-evo); background: color-mix(in srgb, var(--card-evo) 11%, transparent);
   }
   .ok-head { display: flex; align-items: center; gap: 6px; color: var(--evo-ink); font-size: var(--fs-14); }
   .ok-ic { width: 15px; height: 15px; display: block; }
@@ -764,6 +764,7 @@
   .btn.on { background: var(--pick); }
   .btn.primary { background: var(--go); color: var(--on-go); border: 0; border-radius: 0; margin: 0 0 6px 6px; font-weight: 700; box-shadow: var(--block); }
   .btn.primary:hover:not(:disabled) { background: var(--go); transform: translate(1px, -1px); }
+  .btn.primary:active:not(:disabled) { transform: translate(-3px, 3px); }
   .bic { width: 14px; height: 14px; display: block; flex: none; }
 
   @media (min-width: 780px) {

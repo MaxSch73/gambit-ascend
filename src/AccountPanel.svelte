@@ -313,7 +313,7 @@
   .tabs button:hover { color: var(--ink); }
   .perks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-14); }
   .perks li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.35; }
-  .pi { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--evo-ink); }
+  .pi { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--ink); }
   form { display: grid; gap: 4px; }
   form.row { display: flex; gap: 8px; }
   form.row input { flex: 1; min-width: 0; }
@@ -332,14 +332,15 @@
   .pw input { padding-right: 48px; }
   .eye { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 42px; height: 40px; display: grid; place-items: center; padding: 10px; background: none; border: 0; color: var(--muted); }
   .eye:hover { color: var(--ink); }
-  .eye.on { color: var(--evo-ink); }
+  .eye.on { color: var(--ink); }
   button { cursor: pointer; border-radius: var(--r-s); padding: 9px 14px; font-size: var(--fs-15); }
   button:disabled { opacity: .5; cursor: not-allowed; }
   .primary {
     margin: 10px 0 6px 6px; min-height: 48px; border: 0; border-radius: 0; font: 700 var(--fs-16) var(--ui);
     background: var(--go); color: var(--on-go); box-shadow: var(--block);
   }
-  .primary:hover:not(:disabled) { filter: brightness(1.05); }
+  .primary:hover:not(:disabled) { transform: translate(1px, -1px); }
+  .primary:active:not(:disabled) { transform: translate(-3px, 3px); }
   .ghost { min-height: 44px; background: none; border: 2px solid var(--ink); color: var(--ink); border-radius: var(--r-s); }
   .ghost:hover:not(:disabled) { background: var(--panel-2); }
   .danger { background: none; border: 1px solid var(--danger); color: var(--danger-ink); font-weight: 600; }
@@ -357,7 +358,7 @@
   .stats small { color: var(--muted); font-size: var(--fs-12); }
   .captcha { min-height: 65px; }
   .msg { margin: 0; font-size: var(--fs-14); color: var(--ink); background: var(--panel-2); padding: 8px 10px; border-radius: var(--r-s); }
-  .welcome { margin: 0 40px 0 0; font-weight: 600; color: var(--evo-ink); }
+  .welcome { margin: 0 40px 0 0; font-weight: 600; color: var(--ink); }
   .sent { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 8px 0 4px; }
   .sent p { margin: 0; line-height: 1.45; }
   .sent-ic { width: 44px; height: 44px; padding: 11px; box-sizing: border-box; border-radius: 50%; background: var(--ok); color: var(--on-ok); }

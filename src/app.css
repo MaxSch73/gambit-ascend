@@ -23,7 +23,7 @@
   --evo-ink: #8a3d00; --hero-ink: #1a47bd; --champ-ink: #a8173a;
   /* Seiten der Partie: Punkte, Bewertungsbalken */
   --side-w: #fffaf0; --side-b: #1c0d15;
-  --ink-dark: #170f1c; --on-evo: #231606; --on-mech: #fff; /* auf dem Brett */
+  --ink-dark: #170f1c; --on-mech: #fff; /* auf dem Brett */
   /* Aufstieg und Wartetreppe (heller Kupferstich gegen Farbe), dieselben Werte wie ART in src/lib/iso.ts */
   --art-ink: #14264a; --art-paper: #dde6e4; --art-cream: #fff6e3; --art-plum: #4a1029; --art-wine: #8e2344; --art-wall: #e9573f; --art-sky: #a9dcd6;
   --tile: #e2d5bb; /* helle Kachel hinter Figurensymbolen in Chips und Spielerleiste */

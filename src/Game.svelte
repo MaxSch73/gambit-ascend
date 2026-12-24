@@ -690,7 +690,7 @@
   .news.check b { color: var(--danger-ink); }
   .status.check { color: var(--danger-ink); font-weight: 600; }
   .ab-hint { margin: 0; color: var(--muted); font-size: var(--fs-13); line-height: 1.35; }
-  .warn { margin: 0; color: var(--evo-ink); font-size: var(--fs-13); line-height: 1.35; }
+  .warn { margin: 0; color: var(--danger-ink); font-size: var(--fs-13); line-height: 1.35; }
 
   .hist-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -736,9 +736,10 @@
     flex: 1; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 2px;
     font-size: var(--fs-13); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap;
   }
-  .replay-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--evo-ink); flex: none; }
+  .replay-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--go); flex: none; }
   .btn.primary { background: var(--go); color: var(--on-go); border: 0; border-radius: 0; margin: 0 0 6px 6px; font-weight: 700; box-shadow: var(--block); }
   .btn.primary:hover:not(:disabled) { background: var(--go); transform: translate(1px, -1px); }
+  .btn.primary:active:not(:disabled) { transform: translate(-3px, 3px); }
   .btn.danger { border-color: var(--danger); color: var(--danger-ink); }
   .bic { width: 14px; height: 14px; display: block; flex: none; }
 
@@ -802,7 +803,7 @@
     .own-full :global(.rail .card.evo .gauge i) { background: var(--evo-ink); } .own-full :global(.rail .card.hero .gauge i) { background: var(--hero-ink); } .own-full :global(.rail .card.champ .gauge i) { background: var(--champ-ink); }
     .own-full :global(.rail .use.big) { display: block; justify-self: stretch; min-height: 40px; }
     .own-full :global(.rail .use.big:disabled) { opacity: .45; cursor: not-allowed; }
-    .own-full :global(.rail .use.big.lit) { background: var(--c); color: var(--on-mech); box-shadow: 0 0 14px 2px color-mix(in srgb, var(--c) 70%, transparent); }
+    .own-full :global(.rail .use.big.lit) { background: var(--c); color: var(--on-ink); box-shadow: var(--drop); }
   }
   /* Sehr breite Monitore (ab 2200 px, z. B. 2560×1440): Seiten- und Kartenspalte wachsen mit dem Brett */
   @media (min-width: 2200px) and (orientation: landscape) and (min-height: 1200px) {

@@ -180,8 +180,8 @@
   .pop {
     position: fixed; z-index: 35; /* Lage: place(); über der Kopfzeile, weil es im flachen Querformat bis dorthin reicht */
     width: min(296px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); overflow: auto; box-sizing: border-box;
-    padding: 8px; border-radius: var(--r-s); border: 1px solid var(--line);
-    background: var(--panel); box-shadow: 0 10px 28px rgb(var(--black-rgb) / .48);
+    padding: 8px; border-radius: var(--r-s); border: 2px solid var(--ink);
+    background: var(--panel); box-shadow: var(--drop);
     display: grid; gap: 8px;
   }
 
