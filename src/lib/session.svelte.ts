@@ -16,7 +16,8 @@ import type { BotLevel } from './bot';
 import { sanitizeBotRating } from './botRating';
 import { BOTS, defaultBot, type BotId } from './bots';
 import { readCampaignDone, readPuzzleCount } from './progress';
-import { readJson, readSession, readText } from './storage';
+import { readJson, readSession, readText, writeJson } from './storage';
+import { BOT_PICK_KEY, ONB_KEY, knowsChess, sanitizeBotPick, suggestBot, type FirstResult } from './onboarding';
 import type { PuzzleMode, Screen } from './route';
 import type { ReplayProblem } from './replay';
 export type { Screen };
@@ -78,6 +79,13 @@ export const LAST_BOT_KEY = 's27:lastBot';
 export const SAVED_KEY = 's27:saved';
 /** Zuletzt gewählter Bot; ein Wert, der nicht in BOTS steht, zählt als nicht gesetzt. */
 export const readLastBot = (): BotId | null => BOTS.find((b) => b.id === readText(LAST_BOT_KEY, ''))?.id ?? null;
+const readBotPick = () => readJson(BOT_PICK_KEY, sanitizeBotPick(null), sanitizeBotPick);
+export const saveBotPick = (patch: Partial<ReturnType<typeof readBotPick>>) => { writeJson(BOT_PICK_KEY, { v: 1, ...readBotPick(), ...patch }); };
+/** Vorwahl und „Nochmal“ nach der ersten Partie (Regel: `suggestBot`); `first` = eben beendete erste Partie. Ohne eigene Wahl im Speicher gilt der zuletzt gespielte Bot. */
+export const preferredBot = (first?: FirstResult): BotId => {
+  const pick = readBotPick();
+  return suggestBot({ chosen: pick.chosen ?? readLastBot(), knows: knowsChess(readJson<unknown>(ONB_KEY, null)), first: first ?? pick.first }) ?? defaultBot(2).id;
+};
 export const DEFAULT_LOADOUT: Loadout = { evo: 'n', hero: 'b', champ: 'k' };
 
 /** Gewertete Partie: `key` eigenes Signaturpaar (privat nur in sessionStorage), `gameId` die gewertete Partie im
@@ -142,7 +150,9 @@ export class App {
   localFormat = $state<GameFormat>('mirror');
   localTc = $state<TimeControlId>('none');
   lastBot = $state<BotId | null>(readLastBot());
-  botId = $state<BotId>(this.lastBot ?? defaultBot(2).id);
+  botId = $state<BotId>(preferredBot());
+  /** Eigene Gegnerwahl: geht ab jetzt jedem Vorschlag vor. */
+  chooseBot = (id: BotId) => { this.botId = id; saveBotPick({ chosen: id }); };
   botColorPref = $state<'w' | 'b' | 'random'>('w');
   hostColorPref = $state<'w' | 'b' | 'random'>('random');
   botFormat = $state<GameFormat>('mirror');

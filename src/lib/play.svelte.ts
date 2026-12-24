@@ -17,8 +17,8 @@ import { humanThinkMs } from './ui';
 import { ACH_KEY, readAch } from './achievements';
 import { progressInput, readGamesStarted, recordCampaignWin, recordGameStarted } from './progress';
 import { readJson, removeKey, writeJson, writeText } from './storage';
-import { FIRST_GAME } from './onboarding';
-import { type DraftSession, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app } from './session.svelte';
+import { FIRST_GAME, firstResult, showFirstGameEnd, type FirstResult } from './onboarding';
+import { type DraftSession, BOT_ELO_KEY, LAST_BOT_KEY, SAVED_KEY, app, preferredBot, saveBotPick } from './session.svelte';
 import { canSend, finishOnlineDraft, hostStart, latency, leave, send } from './online.svelte';
 import { log, rankedLog, rankedOn } from './ranked.svelte';
 import { startsViaServer } from './rankedLog';
@@ -52,7 +52,10 @@ export const match = createMatch({
     readAch,
     writeAch: (next) => { writeJson(ACH_KEY, next); },
     progressInput: (now) => progressInput(app.campaignDone, now),
-    onBotEnd: (botId, botColor, won) => botSays(botId, botColor, { kind: 'end', won }),
+    onBotEnd: (botId, botColor, won) => {
+      if (showFirstGameEnd({ gamesStarted: readGamesStarted(), bot: true, campaign: app.game?.campaign })) rememberFirst(firstResult(botId, won));
+      botSays(botId, botColor, { kind: 'end', won });
+    },
   },
 });
 export const matchView = match.view;
@@ -140,9 +143,16 @@ export function beginLocalSetup() {
   }
 }
 
+/** Stand der ersten Partie festhalten und die Vorwahl nachziehen. */
+function rememberFirst(first: FirstResult) {
+  saveBotPick({ first });
+  app.botId = preferredBot();
+}
+
 /** Zuletzt gewählter Bot (Vorauswahl beim nächsten Besuch, Revanche auf der Startseite). */
 function rememberBot() {
   app.lastBot = app.botId;
+  saveBotPick({ chosen: app.botId });
   writeText(LAST_BOT_KEY, app.botId);
 }
 
@@ -169,6 +179,7 @@ function startFreeBotGame(humanColor: Color) {
 
 /** Einführung: „Erste Partie“ gegen den festen Bot, Weiß, ohne Uhr, mit den festen Karten (onboarding.ts); der Bot nie mit denselben, damit die Hinweise erscheinen. */
 export function startFirstGame() {
+  rememberFirst(firstResult(FIRST_GAME.bot, null)); // auch eine nie beendete erste Partie führt zu diesem Bot
   startBotGame(FIRST_GAME.loadout, sanitizeLoadout(rollLoadoutUnlike(makeNonce(), FIRST_GAME.loadout)), 'w', FIRST_GAME.bot, 'free', 'none', null);
 }
 

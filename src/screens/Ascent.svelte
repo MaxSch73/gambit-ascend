@@ -11,7 +11,7 @@
   import { readReturning, skipOnboarding } from '../lib/onboarding.svelte';
   import { quickStartBot, startFirstGame } from '../lib/play.svelte';
   import { isStill, prefs } from '../lib/prefs.svelte';
-  import { app } from '../lib/session.svelte';
+  import { app, preferredBot } from '../lib/session.svelte';
 
   const { onknow }: { onknow?: () => void } = $props();
   const tr = $derived(t(prefs.lang));
@@ -121,7 +121,7 @@
   }
   function know() {
     skipOnboarding();
-    app.botId = 'wilma';
+    app.botId = preferredBot();
     if (onknow) onknow(); else app.screen = 'home';
   }
 

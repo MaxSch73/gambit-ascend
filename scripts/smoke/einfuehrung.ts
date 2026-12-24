@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { base, newContext, at, ok, section, watch, square, move } from '../smoke-lib.ts';
+import { base, newContext, at, ok, section, watch, square, move, shot } from '../smoke-lib.ts';
 
 // Einführung: leerer Speicher zeigt die schlanke Startseite; „Erste Partie“ startet gegen Pip ohne Uhr mit Veteran, Seher, Monarch;
 // nach Abbruch und Neuladen gilt man als wiederkehrend (volle Startseite ohne Level-Frage); „Ich kenne das Spiel schon“ zeigt die volle Startseite
@@ -74,9 +74,17 @@ await section('Einführung: „Ich kenne das Spiel schon“', async () => {
   await p2.goto(base);
   await p2.getByRole('button', { name: 'Ich kenne das Spiel schon' }).click();
   await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
-  assert.equal(await p2.getByRole('radio', { name: /Wilma/ }).getAttribute('aria-checked'), 'true', 'Wilma ist nicht vorgewählt');
+  const picked = (name: RegExp) => p2.getByRole('radio', { name }).getAttribute('aria-checked');
+  assert.equal(await picked(/Wilma/), 'true', 'Wilma ist nicht vorgewählt');
   await p2.reload();
   await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
+  assert.equal(await picked(/Wilma/), 'true', 'Wilma ist nach dem Neuladen nicht vorgewählt');
+  await shot(p2, 't187-wilma-nach-neuladen');
+  // Eigene Wahl geht vor, auch ohne gestartete Partie
+  await p2.getByRole('radio', { name: /Ludo/ }).click();
+  await p2.reload();
+  await p2.getByRole('button', { name: 'Partie starten' }).waitFor();
+  assert.equal(await picked(/Ludo/), 'true', 'eigene Wahl nach dem Neuladen verloren');
   await ctx2.close();
 });
 
@@ -95,6 +103,13 @@ await section('Einführung: Bildschirm nach der ersten Partie', async () => {
   await square(p3, 'e2').waitFor();
   await resign();
   at('erste Partie aufgegeben');
+  // Vorwahl folgt derselben Regel wie „Nochmal“: nach der Niederlage Pip, auch nach dem Neuladen
+  const menu = watch(await ctx3.newPage(), 'einführung-vorwahl');
+  await menu.goto(base);
+  await menu.getByRole('button', { name: 'Partie starten' }).waitFor();
+  assert.equal(await menu.getByRole('radio', { name: /Pip/ }).getAttribute('aria-checked'), 'true', 'Pip ist nach der Niederlage nicht vorgewählt');
+  await shot(menu, 't187-pip-nach-niederlage');
+  await menu.close();
   const result = p3.getByRole('dialog', { name: 'Partieergebnis' });
   await result.getByText('Das war deine erste Partie.').waitFor();
   for (const name of ['Veteran', 'Seher', 'Monarch']) await result.getByText(name + ':', { exact: true }).waitFor();

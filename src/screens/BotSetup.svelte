@@ -33,7 +33,7 @@
               role="radio"
               aria-checked={app.botId === b.id}
               class:on={app.botId === b.id}
-              onclick={() => (app.botId = b.id)}
+              onclick={() => app.chooseBot(b.id)}
             >
               <BotPortrait bot={b} size={40} quiet={app.botId !== b.id} />
               <span class="bot-txt">
