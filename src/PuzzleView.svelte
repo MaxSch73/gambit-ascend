@@ -821,6 +821,26 @@
     .board-col > :global(.board) { grid-column: 1; grid-row: 1 / -1; width: var(--bs); }
     .side { grid-column: 2; }
   }
+  /* Kleines Handy quer (mit Tab-Leiste, die hier weicht: TabBar.svelte, oder sehr niedrig): auch der Kopf steht rechts neben dem Brett */
+  @media (min-width: 640px) and (max-width: 720px) and (orientation: landscape) and (max-height: 519px),
+         (min-width: 640px) and (orientation: landscape) and (max-height: 389px) {
+    .pz-page:has(> .workspace), .pz-page > .workspace { --bs: max(260px, calc(100dvh - var(--bar) - 16px)); }
+    .pz-page:has(> .workspace) {
+      grid-template-columns: var(--bs) minmax(0, 420px);
+      grid-template-rows: repeat(5, auto) 1fr;
+      justify-content: center; align-items: start; column-gap: 16px;
+    }
+    .pz-page > .workspace { display: contents; }
+    .pz-page:has(> .workspace) > .pz-top { grid-column: 2; }
+    .pz-page > .strip { grid-column: 1 / -1; }
+    /* Schmale Spalte: Zurück nur als Symbol, sonst schiebt der umbrechende Kopf den Rush-Start aus dem Bild */
+    .pz-top { gap: 8px; }
+    .pz-top .back-btn { position: relative; width: 44px; padding: 0; }
+    .back-btn span:not(.bic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .pz-title-wrap { flex: 1; min-width: 0; }
+    .pz-title-wrap h1 { font-size: var(--fs-22); }
+    .task-big { font-size: var(--fs-18); }
+  }
   @media (pointer: coarse) { .btn, .btn.sm, .strip .pill { min-height: 44px; } }
   /* Große Schrift: Spalte und Rush-Leiste brechen um */
   .board-col { grid-template-columns: minmax(0, 1fr); }

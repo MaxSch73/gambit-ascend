@@ -16,7 +16,8 @@ import { decodeHandover, encodeHandover, makeTakeover } from '../src/lib/handove
 import { recKey, writeJson } from '../src/lib/storage.ts';
 import { clockRemaining, createClock, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/clock.ts';
 import { connect, type Net } from '../src/net.ts';
-import { connErrorKey, createRoom, currentRecord, resetRoomView, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
+import { leaveRoom, saveRecord, type LeaveView } from '../src/lib/onlineRecord.ts';
+import { connErrorKey, createRoom, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
 import { resolveHostColor } from '../src/lib/matchRules.ts';
 import { createMatch, type MatchPort } from '../src/lib/match.ts';
 
@@ -89,14 +90,14 @@ const mv = (u: string): Action => ({ t: 'move', from: sq(u.slice(0, 2)), to: sq(
 let roomNo = 0;
 const newCode = () => 'room-test-' + ++roomNo;
 
-function makeView(name: string, loadout: Loadout): RoomView & MatchPort {
+function makeView(name: string, loadout: Loadout): LeaveView & MatchPort {
   return {
     loadout, name, tr: { defaultPlayer: 'Spieler', defaultOpponent: 'Gegner' }, room: '', isHost: false, screen: 'home',
     onlineFormat: 'free', onlineTc: 'none', c960: false, game: null, clock: null, drawOffer: 'none', draftSession: null,
     ranked: null, emotesMuted: false, watchers: 0, disconnectedAt: null, peerConnected: false, peerGone: false, peerName: null,
     peerCommit: null, starting: false, draftAborted: false, netErrorKey: null, netKind: null, handedOver: false,
     clockNow: 0, reactions: {}, reactionTimers: { w: undefined, b: undefined }, hideResult: false, flipped: false,
-  } as unknown as RoomView & MatchPort;
+  } as unknown as LeaveView & MatchPort;
 }
 const unranked = { log: () => NO_LOG, rankedLog: () => null, rankedOn: () => false, makeRTake: async () => null, checkRTake: async () => null } as unknown as RankedPort;
 
@@ -112,7 +113,10 @@ function wire(v: ReturnType<typeof makeView>, ranked: RankedPort, opts: Omit<Roo
   const draw = createDraw({ view: v, matchView: match.view, log: ranked.log, finish: match.finish, send: room.send });
   const draftStep = (phase: 'ban' | 'pick', slot: DraftSlot, kind: Kind | null) =>
     onlineDraftStep({ view: v, send: room.send, finish: room.finishDraft }, phase, slot, kind);
-  return { v, room, match, draw, draftStep, reactions };
+  // Speichern (in der App ein Effekt) und Verlassen: dieselben Funktionen wie in online.svelte.ts
+  const save = () => saveRecord(v);
+  const leave = () => leaveRoom(v, { room, match, cancelBot() {}, clearHash() {} });
+  return { v, room, match, draw, draftStep, reactions, save, leave };
 }
 async function side(code: string, host: boolean, name: string, lo: Loadout, extra: Partial<RoomOpts> = {}, ranked = unranked) {
   const s = wire(makeView(name, lo), ranked, { code, host, compat: 'test', setHash() {}, reopen() {}, admitMs: 400, startMs: 400, busyMs: 150, ...extra });
@@ -120,6 +124,8 @@ async function side(code: string, host: boolean, name: string, lo: Loadout, extr
   return s;
 }
 type Side = Awaited<ReturnType<typeof side>>;
+/** Was für diese Seite gerade im Gerätespeicher steht. */
+const stored = (p: Side): MatchRecord => JSON.parse(localStorage.getItem(recKey(p.v.room, p.v.isHost))!);
 
 async function lobby(code = newCode(), ranked = unranked) {
   const A = await side(code, true, 'Anna', L1, {}, ranked);
@@ -296,7 +302,7 @@ await test('Wiederaufnahme: Gast verbindet sich mit gespeicherter Partie neu und
   await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
   move(B, mv('e7e5'));
   await until(() => A.v.game!.actions.length === 2, 'Antwort beim Gastgeber');
-  writeJson(recKey(code, false), currentRecord(B.v)); // wie der Speicher-Effekt in online.svelte.ts
+  B.save();
   B.room.close();
   await until(() => A.v.peerGone, 'Gastgeber merkt Abgang');
   assert.equal(A.room.canSend(), false);
@@ -310,9 +316,23 @@ await test('Wiederaufnahme: Gast verbindet sich mit gespeicherter Partie neu und
   A.room.close(); B2.room.close();
 });
 
+await test('Verlassen: Anzeige leer, der Gegner merkt den Abgang, der gespeicherte Stand bleibt', async () => {
+  const { A, B } = await started('free', '5+0');
+  move(A, mv('e2e4'));
+  await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
+  B.save();
+  const key = recKey(B.v.room, false);
+  B.leave();
+  assert.deepEqual([B.v.screen, B.v.room, B.v.game, B.v.clock, B.v.peerConnected], ['home', '', null, null, false]);
+  B.save();
+  assert.equal(JSON.parse(localStorage.getItem(key)!).actions.length, 1);
+  await until(() => A.v.peerGone && A.v.disconnectedAt !== null, 'Gastgeber merkt Abgang');
+  A.room.close();
+});
+
 /** Gast geht mit gespeichertem Stand, Gastgeber zieht allein `solo`, Gast kommt wieder und holt nach. */
 async function rejoinAfter(code: string, A: Side, B: Side, solo: string[]) {
-  writeJson(recKey(code, false), currentRecord(B.v));
+  B.save();
   B.room.close();
   await until(() => A.v.peerGone, 'Gastgeber merkt Abgang');
   for (const u of solo) move(A, mv(u));
@@ -476,9 +496,7 @@ await test('Neuer Raum auf derselben Anzeige: keine alte Partie, kein Gegner, ke
   assert.equal(A.v.handedOver, false);
   assert.equal(A.v.netErrorKey, null);
   assert.equal(A.v.peerConnected, false);
-  again.room.close();
-  resetRoomView(A.v); // wie leave() in online.svelte.ts
-  assert.equal(A.v.peerGone, false);
+  again.leave();
 });
 
 await test('Eindringling: Peer ohne Sitznachweis in laufender Partie wird nach der Frist mit busy abgewiesen', async () => {
@@ -499,7 +517,7 @@ await test('Übergabe-Link: neues Gerät mit Partieschlüssel löst das alte ab,
   const { code, A, B } = await started();
   move(A, mv('e2e4'));
   await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
-  writeJson(recKey(code, true), currentRecord(A.v));
+  A.save();
   const g = A.v.game!;
   const claim: TakeoverClaim = { key: g.key!, id: g.id!, seat: 'h', until: Date.now() + 30_000 };
   const A2 = await side(code, true, 'Anna', L1, { takeover: claim });
@@ -509,6 +527,11 @@ await test('Übergabe-Link: neues Gerät mit Partieschlüssel löst das alte ab,
   move(B, mv('e7e5'));
   await until(() => A2.v.game!.actions.length === 2, 'Zug kommt beim neuen Gerät an');
   assert.equal(A.v.game!.actions.length, 1, 'altes Gerät bekommt nichts mehr');
+  localStorage.removeItem(recKey(code, true));
+  A.save();
+  assert.equal(localStorage.getItem(recKey(code, true)), null, 'altes Gerät speichert nicht mehr');
+  A2.save();
+  assert.equal(stored(A2).actions.length, 2, 'das neue schon');
   A2.room.close(); B.room.close();
 });
 
@@ -544,8 +567,8 @@ async function rankedStarted() {
   await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
   move(B, mv('e7e5'));
   await until(() => A.v.game!.actions.length === 2, 'Antwort beim Gastgeber');
-  writeJson(recKey(code, true), currentRecord(A.v));
-  writeJson(recKey(code, false), currentRecord(B.v));
+  A.save();
+  B.save();
   A.room.close(); B.room.close();
   const RA = await rankedSide(code, true, 'Anna', 'w', 'anna-alt');
   const RB = await rankedSide(code, false, 'Ben', 'b', 'ben');
@@ -661,8 +684,8 @@ async function serverSeat(db: RankedDb, data: ReturnType<typeof memoryDb>['data'
 async function serverGame(tc: RoomView['onlineTc'] = 'none') {
   const { code, A, B } = await started('free', tc);
   const lo = A.v.game!.s.loadout;
-  writeJson(recKey(code, true), currentRecord(A.v));
-  writeJson(recKey(code, false), currentRecord(B.v));
+  A.save();
+  B.save();
   A.room.close(); B.room.close();
   const { db, data } = memoryDb({
     matches: [{
@@ -866,7 +889,7 @@ await test('Zwei Gäste im selben Raum (Link ohne Gastgeber): genau einer wird G
 
 // ---------- Dasselbe Ergebnis nach dem Wiederverbinden ----------
 /** Gesicherter Stand einer Seite, wahlweise mit anderem Ende, anderer Uhr oder früherer Trennung (`at`). */
-const snapshot = (p: Side, patch: Partial<MatchRecord> = {}): MatchRecord => ({ ...currentRecord(p.v)!, ...patch });
+const snapshot = (p: Side, patch: Partial<MatchRecord> = {}): MatchRecord => { p.save(); return { ...stored(p), ...patch }; };
 /** Lange genug getrennt, dass der Gegner den Abbruch feststellen durfte. */
 const longAgo = () => Date.now() - 70_000;
 /** Beide Räume schließen und aus den gesicherten Ständen neu öffnen, in der angegebenen Reihenfolge. */
@@ -1144,7 +1167,7 @@ await test('Remis: läuft nach der Zusage die Uhr des schweigenden Anbieters ab,
   B.match.tick(now + 5 * P2P_CLOCK_TOLERANCE_MS);
   assert.deepEqual(B.v.game!.s.result, { winner: 'b', reason: 'timeout' });
   // Die Zusage bleibt gemerkt, auch über ein Neuladen: hat er doch rechtzeitig bestätigt, gilt das Remis
-  assert.equal(parseMatchRecord(JSON.parse(JSON.stringify(currentRecord(B.v))))!.accepted, 2);
+  assert.equal(parseMatchRecord(snapshot(B))!.accepted, 2);
   B.match.peerEnd({ winner: null, reason: 'agreement' }, 0);
   assert.deepEqual(B.v.game!.s.result, AGREED);
   B.room.close();
@@ -1159,7 +1182,7 @@ await test('Remis: Sieg durch Abbruch nach der Zusage weicht dem Remis, das der 
   B.draw.reply(true);
   B.match.tick(B.v.disconnectedAt! + 61_000);
   assert.equal(B.v.game!.s.result?.reason, 'disconnect');
-  assert.equal(parseMatchRecord(JSON.parse(JSON.stringify(currentRecord(B.v))))!.accepted, 2, 'übersteht das Neuladen');
+  assert.equal(parseMatchRecord(snapshot(B))!.accepted, 2, 'übersteht das Neuladen');
   B.match.peerEnd({ winner: null, reason: 'agreement' }, 0);
   assert.deepEqual(B.v.game!.s.result, AGREED);
   B.room.close();
@@ -1260,7 +1283,7 @@ await test('Kartenwahl: lädt eine Seite neu, steht bei beiden, dass sie abgebro
 
 await test('Duplizierter Tab: ein mitkopierter Merker der Kartenwahl meldet keinen Abbruch, wenn die Partie läuft', async () => {
   const { code, A, B } = await started();
-  writeJson(recKey(code, true), currentRecord(A.v));
+  A.save();
   A.room.close();
   sessionStorage.setItem(`s27:draft:${code}:h`, '1'); // kopiert, als der erste Tab noch in der Kartenwahl war
   const copy = await side(code, true, 'Anna', L1);
@@ -1367,7 +1390,7 @@ await test('Aufdecken: bricht die Verbindung vor `start` ab, steigt der Gast bei
   tamper('start', () => []);
   A.room.hostStart('w');
   await until(() => A.v.game, 'Partie beim Gastgeber');
-  writeJson(recKey(code, true), currentRecord(A.v));
+  A.save();
   A.room.close();
   await pause();
   assert.equal(B.v.game, null);
@@ -1482,7 +1505,7 @@ await test('Übergabe: ohne Partieschlüssel löst niemand das Gerät ab', async
 
 await test('Übergabe: eine wiederholte oder alte `takeover`-Nachricht löst nichts ab', async () => {
   const { code, A, B } = await started();
-  writeJson(recKey(code, true), currentRecord(A.v));
+  A.save();
   const { key, id } = A.v.game!;
   const sent = record('takeover');
   const A2 = await side(code, true, 'Anna', L1, { takeover: { key: key!, id: id!, seat: 'h', until: Date.now() + 30_000 } });
@@ -1533,7 +1556,7 @@ await test('Übergabe: der Gegner kann höchstens die Zeit abziehen, die der Lin
   await until(() => B.v.game!.actions.length === 1, 'Zug beim Gast');
   move(B, mv('e7e5'));
   await until(() => A.v.game!.actions.length === 2, 'Antwort beim Gastgeber');
-  writeJson(recKey(code, true), snapshot(A));
+  A.save();
   const { key, id } = A.v.game!;
   tap = (m) => (m.type === 'resume' ? [{ ...m, data: { ...m.data, ms: 0 } }] : undefined);
   const A2 = await side(code, true, 'Anna', L1, { takeover: { key: key!, id: id!, seat: 'h', until: Date.now() + 30_000 } });
@@ -1544,7 +1567,7 @@ await test('Übergabe: der Gegner kann höchstens die Zeit abziehen, die der Lin
 
 await test('Übergabe: der Nachweis wird nur gesendet, solange er gilt und noch nicht angenommen ist', async () => {
   const { code, A, B } = await started();
-  writeJson(recKey(code, true), currentRecord(A.v));
+  A.save();
   const { key, id } = A.v.game!;
   const claim: TakeoverClaim = { key: key!, id: id!, seat: 'h', until: Date.now() + 30_000 };
   A.room.close();
@@ -1905,7 +1928,7 @@ await test('Gewertet ohne Wertung beendet: auch nach dem Neuladen kein Remis, so
   await A.room.deliver(MATCH, { status: 'abandoned', reason: 'no-first-move', ply: 0, records: [] });
   assert.equal(A.v.game!.unrated, true);
   A.room.close(); B.room.close();
-  writeJson(recKey(f.code, true), JSON.parse(JSON.stringify({ ...currentRecord(A.v), id: makeNonce() })));
+  writeJson(recKey(f.code, true), snapshot(A, { id: makeNonce() }));
   const again = await side(f.code, true, 'Anna', L1);
   assert.ok(again.v.game!.s.result);
   assert.equal(again.v.game!.unrated, true);

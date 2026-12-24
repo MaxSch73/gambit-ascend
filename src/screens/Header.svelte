@@ -144,7 +144,7 @@
   .acct b { margin-left: 2px; }
   .ico { display: inline-block; width: 18px; height: 18px; flex: none; }
   .me { display: none; }
-  .tools :global(.nm-btn) { font-size: var(--fs-14); }
+  .tools :global(.nm-btn) { font-size: var(--fs-14); min-width: 44px; justify-content: center; }
   .conn { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); color: var(--ink); white-space: nowrap; margin-right: 6px; }
   .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
   /* Punktfarbe trägt den Zustand, der Text daneben (bzw. title/aria auf dem Handy) sagt ihn in Worten */
