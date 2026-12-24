@@ -1649,8 +1649,8 @@ export const connReadyText = (name: string, lang: Lang) =>
 
 export const forfeitCountdownText = (seconds: number, lang: Lang) =>
   lang === 'de'
-    ? `Gegner nicht verbunden · verliert in ${seconds} s`
-    : `Opponent not connected · loses in ${seconds} s`;
+    ? `Gegner ist nicht verbunden und verliert in ${seconds} s`
+    : `Opponent is not connected and loses in ${seconds} s`;
 
 export const winsText = (name: string, lang: Lang) =>
   lang === 'de' ? `${name} gewinnt` : `${name} wins`;
@@ -1758,8 +1758,8 @@ export const evoProgressText = (evCount: number, total: number, need: number, la
 
 export const evoChargingText = (cur: number, need: number, lang: Lang) =>
   lang === 'de'
-    ? `Höchste Ladung ${cur}/${need} · durch Gegnerhälfte, Schlagen oder Schach`
-    : `Highest charge ${cur}/${need} · from enemy half, captures or checks`;
+    ? `Am weitesten geladen: ${cur}/${need} · lädt in der Gegnerhälfte, durch Schlagen oder Schach`
+    : `Furthest charged: ${cur}/${need} · charges in the enemy half, by capturing or giving check`;
 
 export const evoChargeShortText = (cur: number, need: number, lang: Lang) =>
   lang === 'de' ? `Ladung ${cur}/${need}` : `Charge ${cur}/${need}`;
