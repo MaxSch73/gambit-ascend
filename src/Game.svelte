@@ -345,7 +345,7 @@
       if (t.isContentEditable) return;
       const tag = t.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if ((t.closest('.board') && t.matches(':focus-visible')) || t.closest('[role="dialog"]')) return;
+      if ((t.closest('.board') && t.matches(':focus-visible')) || t.closest('dialog, [role="dialog"]')) return;
     }
     if (prefs.focusKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); toggleFocus(); return; }
     if (s.history.length === 0) return;

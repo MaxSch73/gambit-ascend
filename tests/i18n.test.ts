@@ -12,7 +12,7 @@ import { BOTS } from '../src/lib/bots.ts';
 import { ACHIEVEMENTS } from '../src/lib/achievements.ts';
 import {
   achCopy, DICT, botLevelName, evoMetaText, evoProgressText, champCopy, detectLang, draftRemainingPicksText, draftStepOfText, draftStepSentence, presetLine,
-  evoCopy, forfeitCountdownText, formatDesc, formatName, formatNotation, formatResultReason,
+  evoChargingText, evoCopy, forfeitCountdownText, formatDesc, formatName, formatNotation, formatResultReason,
   heroCopy, keyMomentLabel, netErrorText, pieceName, pieceWithColor, presetName,
   puzzleProgressText, slotChampRuleText, themeName, timeControlName, watchersText,
   type Lang, type NetErrorKey, type PresetId,
@@ -331,8 +331,10 @@ test('v2-Helfer für Formate, Bot, Uhr, Draft, Analyse & Puzzles funktionieren i
     assert.ok(keyMomentLabel(kind, 'en').length > 3);
   }
 
-  assert.equal(forfeitCountdownText(42, 'de'), 'Gegner nicht verbunden · verliert in 42 s');
-  assert.equal(forfeitCountdownText(42, 'en'), 'Opponent not connected · loses in 42 s');
+  assert.equal(forfeitCountdownText(45, 'de'), 'Gegner ist nicht verbunden und verliert in 45 s');
+  assert.equal(forfeitCountdownText(45, 'en'), 'Opponent is not connected and loses in 45 s');
+  assert.equal(evoChargingText(2, 4, 'de'), 'Am weitesten geladen: 2/4 · lädt in der Gegnerhälfte, durch Schlagen oder Schach');
+  assert.equal(evoChargingText(2, 4, 'en'), 'Furthest charged: 2/4 · charges in the enemy half, by capturing or giving check');
   assert.equal(draftRemainingPicksText(1, 'de'), 'noch 1 Wahl');
   assert.equal(draftRemainingPicksText(2, 'de'), 'noch 2 Wahlen');
   assert.equal(draftRemainingPicksText(1, 'en'), '1 pick left');
