@@ -18,7 +18,7 @@
   import { readReturning, skipOnboarding } from '../lib/onboarding.svelte';
   import { dailyStatus, readGamesStarted } from '../lib/progress';
   import { isFirstGame } from '../lib/onboarding';
-  import { app } from '../lib/session.svelte';
+  import { app, preferredBot } from '../lib/session.svelte';
   import { continueSaved, quickStartBot, removeSavedGame, startFirstGame, storedGame } from '../lib/play.svelte';
   import { continueRanked } from '../lib/ranked.svelte';
 
@@ -64,7 +64,7 @@
   let sheet = $state<CardSlot | null>(null);
   function knowGame() {
     skipOnboarding();
-    app.botId = 'wilma';
+    app.botId = preferredBot();
     returning = true;
   }
 </script>
@@ -115,7 +115,7 @@
       <h2 class="h2">{tr.homeChooseBot}</h2>
       <div class="bots" role="radiogroup" aria-label={tr.homeChooseBot}>
         {#each BOTS as b, i (b.id)}
-          <button type="button" class="bot" style="--i:{i}" role="radio" aria-checked={app.botId === b.id} onclick={() => (app.botId = b.id)}>
+          <button type="button" class="bot" style="--i:{i}" role="radio" aria-checked={app.botId === b.id} onclick={() => app.chooseBot(b.id)}>
             <BotPortrait bot={b} size={44} quiet={app.botId !== b.id} />
             <span class="nm">{b.name}</span>
             <span class="elo"><span class="lvl">{botLevelName(b.level, prefs.lang)}</span><span class="num">{b.elo}</span></span>
