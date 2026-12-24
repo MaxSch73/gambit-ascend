@@ -32,7 +32,7 @@
   import { cardInfo, deployPlan, type CardSlot } from './lib/cards';
   import { markHintSeen } from './lib/onboarding.svelte';
   import { prefs, toggleFocus } from './lib/prefs.svelte';
-  import { cardUsedText, forfeitCountdownText, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
+  import { cardUsedText, forfeitCountdownText, forfeitSelfText, moveOfText, nameToMoveText, t, tapMarkedText } from './lib/i18n';
   import { play as sfx } from './lib/sound';
   import { encodeReplay, formatS27Pgn, REPLAY_HASH_PREFIX } from './lib/replay';
   import Analysis from './Analysis.svelte';
@@ -67,6 +67,7 @@
     emotes = null,
     reactions = {},
     forfeitSecs = null,
+    forfeitMine = false,
     peerNote = null,
     serverHint = null,
     analyze,
@@ -106,8 +107,10 @@
     draw?: DrawControl | null;
     emotes?: EmoteControl | null;
     reactions?: Partial<Record<Color, Reaction>>;
-    /** Sekunden bis zum Sieg durch Verbindungsabbruch des Gegners. */
+    /** Sekunden, bis die Partie durch Verbindungsabbruch endet. */
     forfeitSecs?: number | null;
+    /** Die Frist läuft gegen uns selbst (lange weg gewesen), sonst gegen den Gegner. */
+    forfeitMine?: boolean;
     /** Statt „Gegner nicht verbunden“, wenn die Partie ohne ihn weitergeht. */
     peerNote?: string | null;
     /** Kurzer Hinweis, worauf gerade gewartet wird. */
@@ -563,7 +566,7 @@
       {#if draw?.accepted && !s.result}<p class="ab-hint" role="status">{tr.drawAccepted}</p>{/if}
       {#if serverHint && !s.result}<p class="ab-hint" role="status">{serverHint}</p>{/if}
       {#if peerGone && !s.result}
-        <p class="warn">{forfeitSecs !== null ? forfeitCountdownText(forfeitSecs, prefs.lang) : peerNote ?? tr.peerDisconnected}</p>
+        <p class="warn">{forfeitSecs !== null ? (forfeitMine ? forfeitSelfText : forfeitCountdownText)(forfeitSecs, prefs.lang) : peerNote ?? tr.peerDisconnected}</p>
       {/if}
       {#if notice}<p class="warn" role="alert">{notice}</p>{/if}
     </div>

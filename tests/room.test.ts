@@ -104,8 +104,11 @@ const unranked = { log: () => NO_LOG, rankedLog: () => null, rankedOn: () => fal
 /** Raum mit echter Partie-Sitzung (match.ts) wie in der App, nur ohne Bot und Svelte. */
 function wire(v: ReturnType<typeof makeView>, ranked: RankedPort, opts: Omit<RoomOpts, 'view' | 'game' | 'ranked'>) {
   let room: Room;
+  /** Eigene Verbindung dieses Geräts (in der App `navigator.onLine`). */
+  const device = { offline: false };
   const match = createMatch({
     view: v, ranked, cancelBot() {}, canSend: () => room.canSend(), latency: () => room.latency(),
+    offline: () => device.offline, alive: () => saveRecord(v),
     send: { act: (id, p) => room.send.act(id, p), flag: (id, c) => room.send.flag(id, c) },
   });
   const reactions: [Color, string][] = [];
@@ -116,7 +119,7 @@ function wire(v: ReturnType<typeof makeView>, ranked: RankedPort, opts: Omit<Roo
   // Speichern (in der App ein Effekt) und Verlassen: dieselben Funktionen wie in online.svelte.ts
   const save = () => saveRecord(v);
   const leave = () => leaveRoom(v, { room, match, cancelBot() {}, clearHash() {} });
-  return { v, room, match, draw, draftStep, reactions, save, leave };
+  return { v, room, match, draw, draftStep, reactions, save, leave, device };
 }
 async function side(code: string, host: boolean, name: string, lo: Loadout, extra: Partial<RoomOpts> = {}, ranked = unranked) {
   const s = wire(makeView(name, lo), ranked, { code, host, compat: 'test', setHash() {}, reopen() {}, admitMs: 400, startMs: 400, busyMs: 150, ...extra });
@@ -1986,6 +1989,181 @@ await test('Gewertet: ein abgelehntes Remis ist auch beim Server abgelehnt', asy
   B.draw.offer();
   await until(() => A.v.drawOffer === 'incoming', 'neuer Halbzug, neues Angebot');
   A.room.close(); B.room.close();
+});
+
+// ---------- Abbruch: wer selbst lange weg war ----------
+const WHITE_WINS = { winner: 'w', reason: 'disconnect' } as const;
+const BLACK_WINS = { winner: 'b', reason: 'disconnect' } as const;
+const DRAW = { winner: null, reason: 'disconnect' } as const;
+const result = (p: Side) => p.v.game!.s.result;
+/** Takt jede Sekunde über `ms` gestellte Zeit, wie in der laufenden App. */
+function beats(p: Side, ms: number) {
+  for (let t = 0; t < ms; t += 1000) { mock.timers.tick(1000); p.match.tick(Date.now()); }
+}
+/** Tab zu (der letzte gesicherte Stand bleibt). */
+function shut(p: Side) { p.save(); p.room.close(); }
+/** Laufende Partie nach 1. e4, beide Tabs zu, `ms` vergehen. */
+async function bothShut(ms: number) {
+  const r = await played(['e2e4']);
+  shut(r.A); shut(r.B);
+  mock.timers.tick(ms);
+  return r;
+}
+const backB = (code: string) => side(code, false, 'Ben', L2);
+const backA = (code: string) => side(code, true, 'Anna', L1);
+
+await test('Abbruch: wer 60 s weg war und niemanden mehr antrifft, verliert; der Sieg des Gegners bleibt', async () => {
+  const { code, A, B } = await played(['e2e4']);
+  shut(B);
+  await until(() => A.v.peerGone, 'Gast weg');
+  beats(A, 61_000);
+  assert.deepEqual(result(A), WHITE_WINS);
+  shut(A);
+  const B2 = await backB(code);
+  beats(B2, 59_000);
+  assert.equal(result(B2), null, 'Frist, um doch noch jemanden anzutreffen');
+  beats(B2, 2_000);
+  assert.deepEqual(result(B2), WHITE_WINS);
+  shut(B2);
+  const A2 = await backA(code);
+  const B3 = await backB(code);
+  await until(() => A2.v.peerConnected && B3.v.peerConnected, 'wieder verbunden');
+  await pause(60);
+  assert.deepEqual([result(A2), result(B3)], [WHITE_WINS, WHITE_WINS]);
+  A2.room.close(); B3.room.close();
+});
+
+await test('Abbruch: kürzer weg gewesen -> weiterspielen wie bisher, bleibt der andere weg, gewinnt man', async () => {
+  const { code } = await bothShut(30_000);
+  const B2 = await backB(code);
+  beats(B2, 61_000);
+  assert.deepEqual(result(B2), BLACK_WINS);
+  B2.room.close();
+});
+
+await test('Abbruch: kurze Abwesenheiten zählen nicht zusammen, und Warten am offenen Tab ist keine', async () => {
+  const { code, A, B } = await played(['e2e4']);
+  beats(B, 100_000); // nichts passiert, nur der Takt hält den gesicherten Stand frisch
+  B.room.close(); A.room.close();
+  mock.timers.tick(40_000);
+  const B2 = await backB(code);
+  beats(B2, 10_000);
+  B2.room.close();
+  mock.timers.tick(40_000);
+  const B3 = await backB(code);
+  beats(B3, 61_000);
+  assert.deepEqual(result(B3), BLACK_WINS);
+  B3.room.close();
+});
+
+await test('Abbruch: alter gesicherter Stand ohne Lebenszeichen gilt nicht als lange Abwesenheit', async () => {
+  const { code, B } = await bothShut(0);
+  const { seen: _seen, ...old } = stored(B);
+  writeJson(recKey(code, false), { ...old, at: longAgo() });
+  const B2 = await backB(code);
+  beats(B2, 61_000);
+  assert.deepEqual(result(B2), BLACK_WINS);
+  B2.room.close();
+});
+
+await test('Abbruch: Neuladen während des Wartens rettet den Rückkehrer nicht', async () => {
+  const { code } = await bothShut(70_000);
+  const B2 = await backB(code);
+  beats(B2, 30_000);
+  shut(B2);
+  const B3 = await backB(code);
+  beats(B3, 61_000);
+  assert.deepEqual(result(B3), WHITE_WINS);
+  B3.room.close();
+});
+
+await test('Abbruch: wer nach der Rückkehr den Gegner angetroffen hat, gewinnt wieder, wenn der danach geht', async () => {
+  const { code } = await bothShut(70_000);
+  const A2 = await backA(code);
+  const B2 = await backB(code);
+  await until(() => A2.v.peerConnected && B2.v.peerConnected, 'wieder verbunden');
+  await pause(60);
+  assert.deepEqual([result(A2), result(B2)], [null, null]);
+  A2.room.close();
+  await until(() => B2.v.peerGone, 'Gastgeber weg');
+  beats(B2, 61_000);
+  assert.deepEqual(result(B2), BLACK_WINS);
+  B2.room.close();
+});
+
+await test('Abbruch: beide lange weg und jeder für sich aufgegeben -> Remis auf beiden Seiten', async () => {
+  const { code } = await bothShut(70_000);
+  const A2 = await backA(code);
+  beats(A2, 61_000);
+  assert.deepEqual(result(A2), BLACK_WINS);
+  shut(A2);
+  const B2 = await backB(code);
+  beats(B2, 61_000);
+  assert.deepEqual(result(B2), WHITE_WINS);
+  const A3 = await backA(code);
+  await until(() => A3.v.peerConnected && B2.v.peerConnected, 'wieder verbunden');
+  await pause(60);
+  assert.deepEqual([result(A3), result(B2)], [DRAW, DRAW]);
+  A3.room.close(); B2.room.close();
+});
+
+await test('Abbruch: beide lange weg, der erste hat schon aufgegeben, der zweite trifft ihn an -> Remis', async () => {
+  for (const first of ['host', 'guest'] as const) {
+    const { code } = await bothShut(70_000);
+    const early = first === 'host' ? await backA(code) : await backB(code);
+    beats(early, 61_000);
+    assert.ok(result(early));
+    const late = first === 'host' ? await backB(code) : await backA(code);
+    await until(() => early.v.peerConnected && late.v.peerConnected, 'wieder verbunden');
+    await pause(60);
+    assert.deepEqual([result(early), result(late)], [DRAW, DRAW]);
+    early.room.close(); late.room.close();
+  }
+});
+
+await test('Abbruch: nach langem Schlaf des Geräts verliert, wer niemanden mehr antrifft', async () => {
+  const { A, B } = await played(['e2e4']);
+  A.room.close();
+  await until(() => B.v.peerGone, 'Gastgeber weg');
+  beats(B, 10_000);
+  mock.timers.tick(200_000); // Zeitgeber standen still
+  B.match.tick(Date.now());
+  assert.equal(result(B), null, 'nicht sofort beim Aufwachen');
+  beats(B, 61_000);
+  assert.deepEqual(result(B), WHITE_WINS);
+  B.room.close();
+});
+
+await test('Abbruch: eigene Verbindung 60 s weg bei offenem Tab -> kein Sieg offline, danach verloren', async () => {
+  const { A, B } = await played(['e2e4']);
+  B.device.offline = true;
+  beats(B, 1_000);
+  A.room.close();
+  await until(() => B.v.peerGone, 'Gastgeber weg');
+  beats(B, 90_000);
+  assert.equal(result(B), null, 'offline lässt sich nichts feststellen');
+  B.device.offline = false;
+  beats(B, 59_000);
+  assert.equal(result(B), null);
+  beats(B, 2_000);
+  assert.deepEqual(result(B), WHITE_WINS);
+  B.room.close();
+});
+
+await test('Abbruch: kurze eigene Aussetzer zählen nicht zusammen', async () => {
+  const { A, B } = await played(['e2e4']);
+  A.room.close();
+  await until(() => B.v.peerGone, 'Gastgeber weg');
+  for (let i = 0; i < 3; i++) {
+    B.device.offline = true;
+    beats(B, 30_000);
+    B.device.offline = false;
+    beats(B, 5_000);
+  }
+  assert.equal(result(B), null);
+  beats(B, 61_000);
+  assert.deepEqual(result(B), BLACK_WINS);
+  B.room.close();
 });
 
 console.log(`\n${count} Raum-Szenarien bestanden`);
