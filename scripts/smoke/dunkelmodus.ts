@@ -27,6 +27,15 @@ await section('Darstellung: Einstellung und Gerät', async () => {
   await page.waitForFunction(() => document.querySelector('meta[name="theme-color"]')!.getAttribute('content') === '#0f1930');
   await page.emulateMedia({ colorScheme: 'light' });
   await becomes(page, LIGHT);
+  at('Browserleiste behält die Tönung des Brett-Themes');
+  const bar = () => page.evaluate(() => [document.querySelector('meta[name="theme-color"]')!.getAttribute('content'), getComputedStyle(document.documentElement).getPropertyValue('--table').trim()]);
+  await page.locator('.pick button', { hasText: 'Schiefer' }).click();
+  await choose.selectOption('light'); // dieselbe Darstellung wie bisher, nur fest gewählt
+  const [color, table] = await bar();
+  assert.equal(color, table);
+  assert.notEqual(color, '#dde6e4');
+  await page.locator('.pick button', { hasText: 'Nussbaum' }).click();
+  await choose.selectOption('auto');
   ok('Automatisch folgt dem Gerät auch während der Benutzung');
 
   at('Dunkel wählen und neu laden');
@@ -70,7 +79,7 @@ await section('Darstellung: axe im Dunkeln', async () => {
 
   const ctx = await known(opts);
   const page = watch(await ctx.newPage(), 'dunkel');
-  for (const hash of ['', '#bot', '#learn', '#online', '#puzzles', '#leaderboard', '#settings']) {
+  for (const hash of ['', '#bot', '#learn', '#online', '#puzzles', '#leaderboard', '#stats', '#campaign', '#settings']) {
     await page.goto(base + hash);
     await page.locator('main h1').first().waitFor();
     await check(page, 'axe-' + (hash.slice(1) || 'home'));
@@ -79,6 +88,34 @@ await section('Darstellung: axe im Dunkeln', async () => {
   await page.locator('.page-actions .btn-primary').click();
   await page.locator('.board .sq').first().waitFor();
   await check(page, 'axe-partie');
+  await page.getByRole('button', { name: 'Regeln', exact: true }).click();
+  await check(page, 'axe-regeln');
+  await page.goto('about:blank'); // die offene Partie verlassen
+  await page.goto(base + '#bot');
+  await page.getByRole('radio', { name: /Abwechselnd wählen/ }).click();
+  await page.locator('.page-actions .btn-primary').click();
+  await page.locator('.draft').first().waitFor();
+  await check(page, 'axe-abwechselnd');
+  await page.goto('about:blank');
+  await page.goto(base + '?net=local#online');
+  await page.getByRole('button', { name: 'Raum erstellen' }).click();
+  await page.getByText('Warte auf deinen Gegner').first().waitFor();
+  await check(page, 'axe-lobby');
+
+  at('Gewähltes unter der Maus und mit Tastaturfokus');
+  await page.goto('about:blank');
+  await page.goto(base + '#puzzles');
+  const hint = page.locator('.ctl .btn').first();
+  await hint.click();
+  await hint.hover();
+  await settled(page);
+  assert.equal(await hint.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(255, 201, 60)', 'dunkle Schrift auf dunklem Grund');
+  await page.goto(base + '#bot');
+  const here = page.locator(".menu a[aria-current='page']");
+  await page.getByRole('button', { name: 'Spielen', exact: true }).focus();
+  await page.keyboard.press('ArrowDown'); // öffnet das Menü, der erste Eintrag ist die aktuelle Seite
+  await here.waitFor();
+  assert.match(await here.evaluate((e) => getComputedStyle(e).boxShadow), /rgb\(20, 38, 74\)/, 'heller Fokusring auf Gelb');
   for (const path of ['datenschutz.html', 'impressum.html']) {
     await page.goto(base + path);
     await check(page, 'axe-' + path.split('.')[0]);

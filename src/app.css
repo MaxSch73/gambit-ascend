@@ -109,6 +109,8 @@ html[data-scheme='dark'] :is(.seg-card.on, .pills > .pill.on, .tabs button[aria-
   --ink: #14264a; --ink-2: #2a3c60; --muted: #435370; --evo-ink: #8a3d00; --hero-ink: #1a47bd; --champ-ink: #a8173a; --table: #dde6e4; --line: #7d8ea5;
   color: var(--ink);
 }
+/* Der Fokusring der Menüeinträge liegt innen, also auf dem Gelb */
+html[data-scheme='dark'] .menu a[aria-current='page'] { --focus: #14264a; }
 html[data-scheme='dark'] .google { background: var(--panel-2); }
 /* Schwarze Seitenpunkte: der dunkle Ring verschwände im Grund */
 html[data-scheme='dark'] :is(.dot.b, .handoff-dot) { box-shadow: 0 0 0 1.5px rgb(var(--stone-rgb)); }

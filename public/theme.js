@@ -7,9 +7,10 @@
   const apply = () => {
     const scheme = choice === 'light' || choice === 'dark' ? choice : device.matches ? 'dark' : 'light';
     document.documentElement.dataset.scheme = scheme;
-    // Canvas-Farbe vor dem Laden der Stile und Browserleiste (Werte wie --table; in der App tönt sie das Brett-Theme)
-    document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', scheme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scheme === 'dark' ? '#0f1930' : '#dde6e4');
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', scheme); // Canvas-Farbe vor dem Laden der Stile
+    // Browserleiste in --table, das auch das Brett-Theme tönt; vor dem Laden der Stile gelten die Grundwerte
+    const table = getComputedStyle(document.documentElement).getPropertyValue('--table').trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', table || (scheme === 'dark' ? '#0f1930' : '#dde6e4'));
     dispatchEvent(new Event('ga:scheme'));
   };
   addEventListener('ga:scheme-choice', (e) => { choice = e.detail; apply(); });

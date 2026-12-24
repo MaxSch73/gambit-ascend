@@ -618,7 +618,7 @@
   .rush-time.low { color: var(--danger-ink); }
   .rush-score b { font-size: var(--fs-18); }
   .rush-lives { display: inline-flex; gap: 6px; }
-  .rush-lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--go); }
+  .rush-lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--go-ink); }
   .rush-lives i.lost { background: var(--line); }
   .mode-box { display: grid; gap: 10px; justify-items: start; }
   .mode-box h2 { margin: 0; }
@@ -759,7 +759,7 @@
     background: var(--panel); color: var(--ink); cursor: pointer; font-size: var(--fs-14); font-weight: 600; white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }
-  .btn:hover:not(:disabled) { background: var(--panel-2); }
+  .btn:hover:not(:disabled, .on) { background: var(--panel-2); }
   .btn:disabled { opacity: .45; cursor: default; }
   .btn.on { background: var(--pick); }
   .btn.primary { background: var(--go); color: var(--on-go); border: 0; border-radius: 0; margin: 0 0 6px 6px; font-weight: 700; box-shadow: var(--block); }
