@@ -6,11 +6,18 @@ import { MATE_CP, winChance, type GameReview, type Mark } from './analysis.ts';
 
 export { MATE_CP, winChance, type GameReview, type Mark };
 
+/** Ab diesem Verlust an Gewinnchance rechnet die Analyse einen Zug tiefer nach. */
+const RECHECK_LOSS = 0.3;
+/** „??“ braucht in der tieferen Rechnung mehr als das; knapp darunter ist die Suche des Bots zu ungenau, das bleibt „?“. */
+const BLUNDER_LOSS = 0.5;
+
+/** Verlust an Gewinnchance für den Ziehenden. */
+const lossOf = (before: number, after: number, mover: Color) => (mover === 'w' ? 1 : -1) * (winChance(before) - winChance(after));
+
 /** Fehlerstufe nach Verlust an Gewinnchance für den Ziehenden. */
 export function classify(before: number, after: number, mover: Color): Mark | null {
-  const sign = mover === 'w' ? 1 : -1;
-  const loss = sign * (winChance(before) - winChance(after));
-  return loss >= 0.3 ? 'blunder' : loss >= 0.2 ? 'mistake' : loss >= 0.1 ? 'inaccuracy' : null;
+  const loss = lossOf(before, after, mover);
+  return loss >= BLUNDER_LOSS ? 'blunder' : loss >= 0.2 ? 'mistake' : loss >= 0.1 ? 'inaccuracy' : null;
 }
 
 /** Am Brett entschieden: Matt oder Remis. Aufgabe, Zeit, Einigung: Bewertung der Stellung davor bleibt. */
@@ -25,6 +32,8 @@ function terminalEval(s: State, prev: number): number {
  * Der Verlust eines Zugs ist bester gegen gespielten Zug aus derselben Suche, nicht der Vergleich zweier Stellungen.
  */
 export const REVIEW_DEPTH = 3;
+/** Feste Tiefe der Nachrechnung möglicher „??“: die flache Suche allein setzt zu viele davon. */
+const DEEP_DEPTH = 4;
 
 type ReviewOpts = { depth?: number; maxMoments?: number };
 
@@ -42,12 +51,18 @@ function playedAction(s: State, next: State | undefined): Action | null {
   }) ?? null;
 }
 
-function evalPly(s: State, next: State | undefined, prev: number, depth: number): Ply {
-  if (s.result) return [terminalEval(s, prev), null, null];
+function search(s: State, next: State | undefined, depth: number): Ply {
   const r = pickBotMove(s, 3, { timeBudgetMs: Infinity, maxDepth: depth, varietyCp: 0, played: playedAction(s, next) });
   const clamp = (v: number) => Math.max(-MATE_CP, Math.min(MATE_CP, v));
   if (!r) return [0, null, null];
   return [clamp(r.score), r.action, r.playedScore === undefined ? null : clamp(r.playedScore)];
+}
+
+function evalPly(s: State, next: State | undefined, prev: number, depth: number): Ply {
+  if (s.result) return [terminalEval(s, prev), null, null];
+  const ply = search(s, next, depth);
+  const [best, , played] = ply;
+  return lossOf(best, played ?? best, s.turn) >= RECHECK_LOSS ? search(s, next, Math.max(depth, DEEP_DEPTH)) : ply;
 }
 
 function finish(states: State[], plies: Ply[], maxMoments: number): GameReview {
