@@ -2,7 +2,12 @@
 import type { Kind } from '../core/chess.ts';
 
 /** Grundfarben der Zeichnung, dieselben Werte wie --art-* in app.css (tests/ascent.test.ts). */
-export const ART = { ink: '#14264a', paper: '#dde6e4', cream: '#fff6e3', plum: '#4a1029', wine: '#8e2344', wall: '#e9573f', sky: '#a9dcd6' } as const;
+export const ART = { ink: '#14264a', paper: '#dde6e4', light: '#f6f9f8', text: '#14264a', cream: '#fff6e3', plum: '#4a1029', wine: '#8e2344', wall: '#e9573f', sky: '#a9dcd6' };
+const ART_LIGHT = { ...ART };
+/* Dunkel: Nachtpapier. Die Tinte bleibt dunkler als das Papier, so liest sich der Stich wie im Hellen (schwarze Figuren dunkel). */
+const ART_DARK = { paper: '#24314e', ink: '#0a1122', light: '#c3cad8', text: '#f0e8d8' };
+/** Zeichenfarben der Darstellung; danach gezeichnete Bilder nehmen sie, fertige muss der Aufrufer neu zeichnen. */
+export function paintArt(dark: boolean) { Object.assign(ART, ART_LIGHT, dark ? ART_DARK : {}); }
 const GOLD = '#ffc93c';
 /** Blickwinkel auf den Turm */
 const TILT = (43 * Math.PI) / 180;
@@ -197,7 +202,7 @@ export function sprite(kind: Kind, tone: Tone, flip = false): HTMLCanvasElement 
 
 /** Dieselbe Figur als Stich: Jede Linie wird zur Schattenseite hin dicker */
 export function engrave(kind: Kind, dark: boolean, flip = false): HTMLCanvasElement {
-  const [canvas, x] = blank(), S = SPRITE, mx = S * .7, by = S * 1.72, light = '#f6f9f8', cap = dark ? ART.ink : light, line = 9;
+  const [canvas, x] = blank(), S = SPRITE, mx = S * .7, by = S * 1.72, light = ART.light, cap = dark ? ART.ink : light, line = 9;
   const phase = (y: number) => (((y / line) % 1) + 1) % 1;
   /** Helle Strecke einer Bildzeile, als Anteil der halben Breite (-1 bis 1) */
   const lit = (y: number): Pt => { const f = phase(y), q = Math.max(0, f - .6) * .75; return dark ? [-.4 - q, -.4 + q] : [-1, Math.min(1, f * 1.15 - .05)]; };

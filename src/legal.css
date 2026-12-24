@@ -4,7 +4,7 @@
 body { min-height: 100vh; background: var(--table); }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 46rem; margin: 0 auto; padding: 18px 20px; }
 .logo { font: 400 var(--fs-22)/1 var(--display); color: var(--ink); text-decoration: none; }
-.logo em { font-style: normal; color: var(--go); }
+.logo em { font-style: normal; color: var(--go-ink); }
 .back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 0; background: var(--go); color: var(--on-go); font-weight: 700; text-decoration: none; box-shadow: var(--block); }
 .back:hover { transform: translate(1px, -1px); }
 .back:active { transform: translate(-3px, 3px); }

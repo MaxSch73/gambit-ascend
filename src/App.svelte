@@ -2,7 +2,7 @@
   import Pending from './lib/Pending.svelte';
   import { untrack } from 'svelte';
   import { account, initAccount } from './lib/account.svelte';
-  import { prefs } from './lib/prefs.svelte';
+  import { look, prefs } from './lib/prefs.svelte';
   import { t } from './lib/i18n';
   import { unlockAudio } from './lib/sound';
   import { readReplay } from './lib/replay';
@@ -132,8 +132,9 @@
     return () => clearInterval(id);
   });
 
-  // Tischfarbe folgt dem Brett-Theme (Variablen in app.css)
+  // Tischfarbe folgt dem Brett-Theme und der Darstellung (Variablen in app.css)
   $effect(() => {
+    void look.dark;
     document.documentElement.dataset.board = prefs.board;
     const bg = getComputedStyle(document.documentElement).getPropertyValue('--table').trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);

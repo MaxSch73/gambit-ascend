@@ -59,6 +59,32 @@ for (const [fg, bg] of [['on-ink', 'card-evo'], ['on-ink', 'card-hero'], ['on-in
   assert.ok(ratio(tok(root0, fg)!, tok(root0, bg)!) >= 4.5, `--${fg} auf --${bg} nur ${ratio(tok(root0, fg)!, tok(root0, bg)!).toFixed(2)}:1`);
 console.log('ok Schrift-Kontrast >= 4,5:1');
 
+// Dunkle Darstellung (html[data-scheme='dark'] in app.css): derselbe Nachweis mit den dunklen Werten in allen Brett-Themes
+const blockOf = (selector: string) => {
+  const start = css.indexOf('\n' + selector + ' {');
+  assert.ok(start >= 0, 'Block fehlt: ' + selector);
+  return css.slice(start, css.indexOf('}', start));
+};
+const dark0 = blockOf("html[data-scheme='dark']");
+const darkOf = (name: string, theme = dark0) => tok(theme, name) ?? tok(dark0, name) ?? tok(root0, name)!;
+const need = (fg: string, bg: string, what: string) => assert.ok(ratio(fg, bg) >= 4.5, `dunkel: ${what} nur ${ratio(fg, bg).toFixed(2)}:1`);
+for (const t of THEMES) {
+  const theme = t === 'walnut' ? dark0 : blockOf("html[data-scheme='dark'][data-board='" + t + "']");
+  for (const surface of ['table', 'panel', 'panel-2']) for (const c of ['ink', 'ink-2', 'muted', 'evo-ink', 'hero-ink', 'champ-ink', 'danger-ink', 'ok', 'go-ink'])
+    need(darkOf(c, theme), darkOf(surface, theme), `${t}: --${c} auf --${surface}`);
+}
+for (const [fg, bg] of [['on-ink', 'card-evo'], ['on-ink', 'card-hero'], ['on-ink', 'card-champ'], ['on-go', 'go'], ['on-solid', 'ink'], ['on-ok', 'ok'], ['art-text', 'art-paper']])
+  need(darkOf(fg) ?? darkOf('on-ink'), darkOf(bg), `--${fg} auf --${bg}`);
+// Auf der gewählten Fläche (gelb) gilt wieder dunkle Tinte: eigener Satz für alle Elemente mit --pick-Grund
+const picked = css.slice(css.indexOf('Dunkel: Schrift auf Gewähltem'));
+assert.ok(css.includes('Dunkel: Schrift auf Gewähltem'), 'Satz für Gewähltes fehlt');
+const onPick = picked.slice(0, picked.indexOf('}'));
+for (const c of ['ink', 'ink-2', 'muted', 'evo-ink', 'hero-ink', 'champ-ink']) need(tok(onPick, c)!, darkOf('pick'), `--${c} auf --pick`);
+// theme.js setzt die Browserleiste vor dem ersten Zeichnen: dieselben Werte wie --table
+const themeJs = read('public/theme.js');
+for (const hex of [tok(root0, 'table')!, darkOf('table')]) assert.ok(themeJs.includes("'" + hex + "'"), 'theme.js kennt --table nicht: ' + hex);
+console.log('ok Schrift-Kontrast dunkel >= 4,5:1');
+
 // Farbanteile (--x-rgb) stimmen mit den Hex-Tönen überein
 for (const [rgbName, hexName] of [['evo-hi', 'evo-hi'], ['hero', 'hero'], ['hero-hi', 'hero-hi'], ['champ', 'champ'], ['danger', 'danger']]) {
   const hex = tok(root0, hexName)!, rgb = root0.match(new RegExp('--' + rgbName + '-rgb:\\s*(\\d+) (\\d+) (\\d+)'));

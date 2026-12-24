@@ -4,7 +4,7 @@
     account, accountStartMode, keepName, provisionalRating, ratingLabel, type AccResult, deleteAccount, downloadMyData, rename, resendConfirm, resetPassword,
     signIn, signInGoogle, signOut, signUp,
   } from './lib/account.svelte';
-  import { prefs } from './lib/prefs.svelte';
+  import { look, prefs } from './lib/prefs.svelte';
   import { DICT, t } from './lib/i18n';
   import { RANKED_OPEN } from './lib/rankedOpen';
   import { accountErrorKey } from './lib/accountError';
@@ -88,10 +88,10 @@
   $effect(() => {
     const box = captchaBox;
     if (!SITEKEY || !box) return;
-    const lang = prefs.lang;
+    const lang = prefs.lang, theme = look.dark ? 'dark' : 'light';
     const show = () => {
       widget = ts()!.render(box, {
-        sitekey: SITEKEY, theme: 'dark', language: lang,
+        sitekey: SITEKEY, theme, language: lang,
         callback: (tok: string) => (captcha = tok), 'expired-callback': () => (captcha = undefined),
       });
     };

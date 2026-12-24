@@ -1,5 +1,6 @@
 // Einstellungen pro Gerät. localStorage kann fehlen (privates Fenster), dann gelten die Vorgaben.
 import { detectLang, type Lang } from './i18n';
+import { paintArt } from './iso';
 import { PIECE_SETS, THEMES, type PieceSet, type ThemeId } from './looks';
 import { readText, writeText } from './storage';
 
@@ -11,7 +12,13 @@ const initialLang: Lang =
     ? storedLang
     : detectLang(typeof navigator !== 'undefined' ? navigator.language : undefined);
 
+export const SCHEMES = ['auto', 'light', 'dark'] as const;
+export type Scheme = (typeof SCHEMES)[number];
+const storedScheme = readText('s27:scheme', '');
+
 export const prefs = $state({
+  /** Darstellung; 'auto' folgt dem Gerät. Angewandt von public/theme.js. */
+  scheme: (SCHEMES.find((s) => s === storedScheme) ?? 'auto') as Scheme,
   board: (THEMES.some((t) => t === storedTheme) ? storedTheme : 'walnut') as ThemeId,
   sound: readText('s27:sound', 'on') !== 'off',
   motion: readText('s27:motion', 'on') !== 'off',
@@ -29,6 +36,16 @@ export const prefs = $state({
   pieces: (PIECE_SETS.some((p) => p.id === storedPieces) ? storedPieces : 'merida') as PieceSet,
 });
 
+const darkNow = () => typeof document !== 'undefined' && document.documentElement?.dataset.scheme === 'dark';
+/** Was gerade gilt (bei 'auto' die Geräteeinstellung); Canvas-Zeichnungen zeichnen danach neu */
+export const look = $state({ dark: darkNow() });
+paintArt(look.dark);
+if (typeof window !== 'undefined') window.addEventListener?.('ga:scheme', () => { paintArt(darkNow()); look.dark = darkNow(); });
+export function setScheme(s: Scheme) {
+  prefs.scheme = s;
+  writeText('s27:scheme', s);
+  window.dispatchEvent(new CustomEvent('ga:scheme-choice', { detail: s }));
+}
 export function setBoard(t: ThemeId) { prefs.board = t; writeText('s27:board', t); }
 export const pieceSet = (): PieceSet => prefs.pieces;
 export function setPieces(p: PieceSet) { prefs.pieces = p; writeText('s27:pieces', p); }
