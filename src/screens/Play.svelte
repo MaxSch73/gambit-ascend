@@ -84,8 +84,7 @@
       return { cards: loadoutCards(g.s.loadout[g.me], prefs.lang), next: botById(nextBot(g.bot.id, g.s.result.winner === g.me)) };
     });
     const forfeitSecs = $derived.by<number | null>(() => {
-      // Gegen uns selbst zählt keine Frist „des Gegners“ herunter
-      if (!app.game || !forfeitPending(matchView(app.game)) || forfeitAgainstMe(matchView(app.game))) return null;
+      if (!app.game || !forfeitPending(matchView(app.game))) return null;
       return Math.ceil(abandonRemaining(app.disconnectedAt, app.clockNow) / 1000);
     });
     /** Gewertet und eine Uhr auf 0: Das Ergebnis kommt erst vom Server. */
@@ -140,6 +139,7 @@
   emotes={emoteControl}
   reactions={app.reactions}
   {forfeitSecs}
+  forfeitMine={!!app.game && forfeitAgainstMe(matchView(app.game))}
   peerNote={rankedOn(app.game) ? tr.rankedPeerAway : null}
   serverHint={timeCheck ? tr.rankedTimeCheck : null}
   bots={gameBots}

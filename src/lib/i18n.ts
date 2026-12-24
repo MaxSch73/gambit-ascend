@@ -1647,6 +1647,12 @@ export function keyMomentLabel(kind: KeyMoment['kind'], lang: Lang): string {
 export const connReadyText = (name: string, lang: Lang) =>
   lang === 'de' ? `${name} ist verbunden` : `${name} connected`;
 
+/** Gegenstück für den Rückkehrer nach langer Abwesenheit: Die Frist läuft gegen ihn selbst. */
+export const forfeitSelfText = (seconds: number, lang: Lang) =>
+  lang === 'de'
+    ? `Du warst lange weg. Kommt dein Gegner nicht zurück, verlierst du in ${seconds} s`
+    : `You were away for a long time. If your opponent doesn’t come back, you lose in ${seconds} s`;
+
 export const forfeitCountdownText = (seconds: number, lang: Lang) =>
   lang === 'de'
     ? `Gegner ist nicht verbunden und verliert in ${seconds} s`

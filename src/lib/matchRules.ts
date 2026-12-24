@@ -29,16 +29,16 @@ export interface MatchView {
   drawClosed?: boolean;
 }
 
-/**
- * Läuft die Frist, nach der die Partie durch den Abgang des Gegners gewonnen ist?
- * Gewertet: nie; über Abwesenheit entscheidet allein der Server.
- */
 /** Läuft die Frist gegen uns selbst? Wer lange weg war und danach niemanden mehr antrifft, verliert durch Abbruch. Nur
  *  eine Trennung kurz nach der Rückkehr zählt: Hielt die Verbindung, geht der Gegner erst später selbst. */
 export function forfeitAgainstMe(m: MatchView): boolean {
   return m.returned !== undefined && m.disconnectedAt !== null && m.disconnectedAt <= m.returned + ABANDON_TIMEOUT_MS;
 }
 
+/**
+ * Läuft die Frist, nach der die Partie durch den Abgang des Gegners gewonnen ist (gegen uns selbst: `forfeitAgainstMe`)?
+ * Gewertet: nie; über Abwesenheit entscheidet allein der Server.
+ */
 export function forfeitPending(m: MatchView): boolean {
   return m.online && !m.over && m.peerGone && m.disconnectedAt !== null && !m.ranked;
 }
