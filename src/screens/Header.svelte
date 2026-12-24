@@ -6,7 +6,7 @@
   import LearnLinks from '../lib/LearnLinks.svelte';
   import Settings from './Settings.svelte';
   import { prefs, toggleSound } from '../lib/prefs.svelte';
-  import { t, watchersText } from '../lib/i18n';
+  import { accountAriaText, t, watchersText } from '../lib/i18n';
   import { app } from '../lib/session.svelte';
   import { isBusyScreen } from '../lib/route';
   import { leaveReplay } from '../lib/play.svelte';
@@ -104,7 +104,7 @@
         {@const prov = provisionalRating(p)}
         <!-- Am Handy fehlt der Name: das Symbol sagt „Konto“, das aria-label nennt alles -->
         <button type="button" class="tool acct" onclick={() => app.openAccount()}
-          aria-label={tr.accountAria.replace('{name}', () => p.name).replace('{value}', String(p.rating)) + (prov ? ', ' + tr.ratingProvisionalWord : '')}>
+          aria-label={accountAriaText(p.name, p.rating, prefs.lang) + (prov ? ', ' + tr.ratingProvisionalWord : '')}>
           <span class="ico me"><Icon name="user" /></span>
           <span class="lbl">{p.name}</span> <b class="tnum" title={prov ? tr.ratingProvisional : undefined}>{ratingLabel(p)}</b>
         </button>

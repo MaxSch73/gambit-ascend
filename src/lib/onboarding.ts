@@ -26,8 +26,8 @@ export const isFirstGame = (gamesStarted: number): boolean => gamesStarted === 1
 /** Gespeicherte Bot-Wahl: eigene Wahl (angetippt oder gestartet) und Ergebnis der ersten Partie. */
 export const BOT_PICK_KEY = 's27:botPick';
 export type FirstResult = { bot: BotId; won: boolean };
-/** `botWon`: null = Remis. */
-export const firstResult = (bot: BotId, botWon: boolean | null): FirstResult => ({ bot, won: botWon === false });
+/** `won`: Der Spieler hat gewonnen (Remis zählt nicht). */
+export const firstResult = (bot: BotId, won: boolean): FirstResult => ({ bot, won });
 
 export const sanitizeBotPick = (raw: unknown): { chosen: BotId | null; first: FirstResult | null } => {
   const o = raw as { v?: unknown; chosen?: unknown; first?: { bot?: unknown; won?: unknown } | null } | null;

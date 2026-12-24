@@ -170,7 +170,7 @@ Schriftgrößen kommen aus den Tokens `--fs-12`, `--fs-13`, `--fs-14`, `--fs-15`
 
 ## Layout
 
-Menü- und Einrichtungsseiten stehen mittig in einer begrenzten Spalte (`.page`, `.page.wide` in `src/app.css`; einzelne Bildschirme setzen eigene Breiten). Kopfzeile 56px, auf schmalen Schirmen dazu eine Tab-Leiste unten (`src/screens/TabBar.svelte`), die in Partie, Lobby und Auswahl ausgeblendet ist.
+Menü- und Einrichtungsseiten stehen mittig in einer begrenzten Spalte (`.page`, `.page.wide` in `src/app.css`; einzelne Bildschirme setzen eigene Breiten). Kopfzeile 56px, auf schmalen Schirmen dazu eine Tab-Leiste unten (`src/screens/TabBar.svelte`), die in Partie, Lobby und Auswahl ausgeblendet ist, auf Rätselseiten auch im niedrigen Querformat.
 
 Die Partie richtet sich nach Breite, Höhe und Ausrichtung; die Grenzen stehen im Stil von `src/Game.svelte`:
 

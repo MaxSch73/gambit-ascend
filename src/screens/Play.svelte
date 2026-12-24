@@ -81,11 +81,12 @@
       const g = app.game;
       if (!g?.s.result || !g.me) return null;
       if (!g.bot?.id || !showFirstGameEnd({ gamesStarted: readGamesStarted(), bot: true, campaign: g.campaign })) return null;
-      return { cards: loadoutCards(g.s.loadout[g.me], prefs.lang), next: botById(preferredBot(firstResult(g.bot.id, g.s.result.winner === null ? null : g.s.result.winner !== g.me))) };
+      return { cards: loadoutCards(g.s.loadout[g.me], prefs.lang), next: botById(preferredBot(firstResult(g.bot.id, g.s.result.winner === g.me))) };
     });
     const forfeitSecs = $derived.by<number | null>(() => {
+      const now = app.clockNow; // zuerst lesen: die eigene Verbindung ist kein Zustand, erst der Takt rechnet neu
       if (!app.game || !forfeitPending(matchView(app.game))) return null;
-      return Math.ceil(abandonRemaining(app.disconnectedAt, app.clockNow) / 1000);
+      return Math.ceil(abandonRemaining(app.disconnectedAt, now) / 1000);
     });
     /** Gewertet und eine Uhr auf 0: Das Ergebnis kommt erst vom Server. */
     const timeCheck = $derived.by(() => {

@@ -294,9 +294,9 @@ export interface MatchRecord {
   /** Zuletzt gespeichert, bei getrennter Verbindung: seit wann getrennt. */
   at: number;
   /** Wann der Tab mit dieser Partie zuletzt lief. */
-  seen?: number;
+  seenAt?: number;
   /** Aus eigener langer Abwesenheit zurück, Gegner seither nicht angetroffen (match.ts). */
-  returned?: number;
+  returnedAt?: number;
   /** Ende ohne Zug (Zeit, Remis-Einigung, Abbruch): steht nicht in `actions`, darum extra. */
   end?: State['result'];
   /** Vom Server ohne Wertung beendet; `end` ist dann nur die Sperre. */
@@ -374,11 +374,13 @@ export const withoutUnmoved = (s: State): State => (s.result && !endedByMove(s.r
  * Eigenes Ergebnis und das des Gegners zusammenführen, auf beiden Seiten mit demselben Ausgang: Ergebnis durch einen Zug
  * vor Remis-Einigung vor Zeitablauf vor Abbruch, bei gleichrangigem Widerspruch Remis. Ein Ergebnis durch einen Zug kommt
  * nur über die Zugliste, nie aus der Behauptung des Gegners; ein anderes höherrangiges nur, wenn es zur eigenen
- * Beobachtung passt (`fits`).
+ * Beobachtung passt (`fits`). `goneAs`: Wir (diese Farbe) waren selbst lange weg; gibt er dann den Abbruch gegen sich
+ * zu, während wir noch kein Ergebnis haben, waren beide weg, also Remis.
  */
-export function mergeResults(mine: GameResult | null, theirs: GameResult, fits: boolean): GameResult | null {
+export function mergeResults(mine: GameResult | null, theirs: GameResult, fits: boolean, goneAs?: Color): GameResult | null {
   const rank = RANK_WITHOUT_MOVE[theirs.reason];
   if (rank === undefined) return mine;
+  if (!mine && theirs.reason === 'disconnect' && theirs.winner === goneAs) return { winner: null, reason: 'disconnect' };
   if (!mine) return fits ? theirs : null;
   const own = RANK_WITHOUT_MOVE[mine.reason];
   if (own === undefined || rank < own) return mine;
@@ -402,11 +404,11 @@ export function parseMatchRecord(raw: unknown): (MatchRecord & { state: State })
   const tc = isTimeControlId(raw.tc) ? raw.tc : undefined;
   const clock = tc && tc !== 'none' ? parseSavedClock(raw.clock) : undefined;
   const time = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined);
-  const seen = time(raw.seen), returned = time(raw.returned);
+  const seenAt = time(raw.seenAt), returnedAt = time(raw.returnedAt);
   return {
     id: raw.id, key: raw.key, start, actions: synced.actions, at, state,
-    ...(seen !== undefined ? { seen } : {}),
-    ...(!state.result && returned !== undefined ? { returned } : {}),
+    ...(seenAt !== undefined ? { seenAt } : {}),
+    ...(!state.result && returnedAt !== undefined ? { returnedAt } : {}),
     ...(state.result ? { end: state.result } : {}),
     ...(state.result && raw.unrated === true ? { unrated: true } : {}),
     ...(format ? { format } : {}),

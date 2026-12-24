@@ -18,7 +18,7 @@ import { clockRemaining, createClock, P2P_CLOCK_TOLERANCE_MS } from '../src/lib/
 import { connect, type Net } from '../src/net.ts';
 import { leaveRoom, saveRecord, type LeaveView } from '../src/lib/onlineRecord.ts';
 import { connErrorKey, createRoom, type RankedPort, type Room, type RoomOpts, type RoomView, type TakeoverClaim } from '../src/lib/room.ts';
-import { resolveHostColor } from '../src/lib/matchRules.ts';
+import { forfeitPending, resolveHostColor } from '../src/lib/matchRules.ts';
 import { createMatch, type MatchPort } from '../src/lib/match.ts';
 
 // ---------- Umgebung: lokales Netz und Speicher wie im Browser mit ?net=local ----------
@@ -2058,7 +2058,7 @@ await test('Abbruch: kurze Abwesenheiten zählen nicht zusammen, und Warten am o
 
 await test('Abbruch: alter gesicherter Stand ohne Lebenszeichen gilt nicht als lange Abwesenheit', async () => {
   const { code, B } = await bothShut(0);
-  const { seen: _seen, ...old } = stored(B);
+  const { seenAt: _seenAt, ...old } = stored(B);
   writeJson(recKey(code, false), { ...old, at: longAgo() });
   const B2 = await backB(code);
   beats(B2, 61_000);
@@ -2150,7 +2150,7 @@ await test('Abbruch: eigene Verbindung 60 s weg bei offenem Tab -> kein Sieg off
   B.room.close();
 });
 
-await test('Abbruch: kurze eigene Aussetzer zählen nicht zusammen', async () => {
+await test('Abbruch: kurze eigene Aussetzer pausieren die Frist nur, sie zählen nicht zusammen', async () => {
   const { A, B } = await played(['e2e4']);
   A.room.close();
   await until(() => B.v.peerGone, 'Gastgeber weg');
@@ -2160,10 +2160,107 @@ await test('Abbruch: kurze eigene Aussetzer zählen nicht zusammen', async () =>
     B.device.offline = false;
     beats(B, 5_000);
   }
+  assert.equal(result(B), null, 'Aussetzer zusammen zählen nicht als lange Abwesenheit');
+  beats(B, 40_000); // zusammen rund 55 s mit Verbindung
   assert.equal(result(B), null);
-  beats(B, 61_000);
+  beats(B, 8_000);
   assert.deepEqual(result(B), BLACK_WINS);
   B.room.close();
+});
+
+await test('Abbruch: Aussetzer von 1 s alle 50 s halten die Frist nicht ewig an', async () => {
+  const { A, B } = await played(['e2e4']);
+  A.room.close();
+  await until(() => B.v.peerGone, 'Gastgeber weg');
+  const blip = () => {
+    B.device.offline = true;
+    beats(B, 1_000);
+    B.device.offline = false;
+  };
+  beats(B, 49_000);
+  blip();
+  beats(B, 8_000);
+  assert.equal(result(B), null, 'die Aussetzer selbst zählen nicht mit');
+  beats(B, 6_000);
+  assert.deepEqual(result(B), BLACK_WINS);
+  B.room.close();
+});
+
+await test('Abbruch: eigener Aussetzer nach langer Abwesenheit lässt die Frist gegen einen selbst stehen', async () => {
+  const { code } = await bothShut(70_000);
+  const B2 = await backB(code);
+  beats(B2, 30_000);
+  B2.device.offline = true;
+  beats(B2, 45_000);
+  B2.device.offline = false;
+  beats(B2, 35_000);
+  assert.deepEqual(result(B2), WHITE_WINS);
+  B2.room.close();
+});
+
+await test('Abbruch: ohne eigene Verbindung läuft keine Anzeige und keine Frist', async () => {
+  const { A, B } = await played(['e2e4']);
+  A.room.close();
+  await until(() => B.v.peerGone, 'Gastgeber weg');
+  assert.equal(forfeitPending(B.match.view(B.v.game!)), true);
+  B.device.offline = true;
+  assert.equal(forfeitPending(B.match.view(B.v.game!)), false);
+  B.room.close();
+});
+
+/** Beide lange weg und wieder verbunden, die Partie läuft weiter. */
+async function bothBack() {
+  const { code } = await bothShut(70_000);
+  const A = await backA(code);
+  const B = await backB(code);
+  await until(() => A.v.peerConnected && B.v.peerConnected, 'wieder verbunden');
+  await pause(60);
+  return { A, B };
+}
+/** `from` meldet mit seiner nächsten Nachricht zusätzlich diese Ergebnisse. */
+async function reportEnd(from: Side, ...ends: object[]) {
+  const match = from.v.game!.id!;
+  let done = false;
+  tap = (m) => {
+    if (done || m.type !== 'emote') return;
+    done = true;
+    return ends.map((end) => ({ ...m, type: 'end', data: { match, end } }));
+  };
+  from.room.send.emote(match, 'gg');
+  await pause(60);
+  tap = null;
+}
+
+await test('Abbruch: nach weiteren Zügen ergibt eine spätere Abbruch-Meldung nicht mehr Remis', async () => {
+  for (const side of ['eigener Zug', 'fremder Zug'] as const) {
+    const { A, B } = await bothBack();
+    move(B, mv('e7e5'));
+    await until(() => A.v.game!.actions.length === 2, 'Zug beim Gastgeber');
+    const [to, from, wins] = side === 'eigener Zug' ? [B, A, BLACK_WINS] : [A, B, WHITE_WINS];
+    await reportEnd(from, wins);
+    assert.deepEqual(result(to), wins, side);
+    A.room.close(); B.room.close();
+  }
+});
+
+await test('Abbruch: in der Revanche ergibt eine Abbruch-Meldung nicht mehr Remis', async () => {
+  const { A, B } = await bothBack();
+  A.match.own({ t: 'resign', c: 'w' });
+  await until(() => result(B), 'Aufgabe beim Gast');
+  await until(() => A.v.peerCommit && B.v.peerCommit, 'bereit für die Revanche');
+  await pause();
+  A.room.hostStart('b');
+  await until(() => B.v.game!.me === 'w' && A.v.game!.me === 'b', 'Revanche begonnen');
+  await reportEnd(A, WHITE_WINS);
+  assert.deepEqual(result(B), WHITE_WINS);
+  A.room.close(); B.room.close();
+});
+
+await test('Abbruch: nur die erste Ergebnis-Meldung nach dem Wiederverbinden zählt als beidseitig weg', async () => {
+  const { A, B } = await bothBack();
+  await reportEnd(A, { winner: null, reason: 'agreement' }, BLACK_WINS);
+  assert.deepEqual(result(B), BLACK_WINS);
+  A.room.close(); B.room.close();
 });
 
 console.log(`\n${count} Raum-Szenarien bestanden`);

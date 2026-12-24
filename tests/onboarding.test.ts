@@ -48,15 +48,14 @@ check('Bildschirm nach der ersten Partie: nur nach der ersten, nur gegen Bot, ni
 });
 const none = { chosen: null, knows: false, first: null };
 check('Vorschlag aus der ersten Partie: nach einem Sieg über Pip Ludo, sonst wieder Pip; wer stärker begonnen hat, bleibt beim Gegner', () => {
-  const after = (bot: 'pip' | 'wilma', botWon: boolean | null) => suggestBot({ ...none, first: firstResult(bot, botWon) });
-  assert.equal(after('pip', false), 'ludo');
-  assert.equal(after('pip', true), 'pip');
-  assert.equal(after('pip', null), 'pip', 'Remis ist kein Sieg');
-  assert.equal(after('wilma', false), 'wilma');
+  const after = (bot: 'pip' | 'wilma', won: boolean) => suggestBot({ ...none, first: firstResult(bot, won) });
+  assert.equal(after('pip', true), 'ludo');
+  assert.equal(after('pip', false), 'pip', 'Niederlage oder Remis');
   assert.equal(after('wilma', true), 'wilma');
+  assert.equal(after('wilma', false), 'wilma');
 });
 check('Vorschlag: eigene Wahl vor Schachkenner vor erster Partie; ohne alles keiner', () => {
-  const first = firstResult('pip', false);
+  const first = firstResult('pip', true);
   assert.equal(suggestBot(none), null);
   assert.equal(suggestBot({ ...none, knows: true }), 'wilma');
   assert.equal(suggestBot({ ...none, knows: true, first }), 'wilma');

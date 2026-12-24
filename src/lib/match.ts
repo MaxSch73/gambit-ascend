@@ -55,7 +55,7 @@ export interface MatchOpts {
   latency?(): number;
   /** Fehlt diesem Gerät gerade die eigene Verbindung? Ohne Angabe `navigator.onLine`. */
   offline?(): boolean;
-  /** Online-Partie läuft: Stand mit frischem Lebenszeichen sichern (`MatchRecord.seen`). */
+  /** Online-Partie läuft: Stand mit frischem Lebenszeichen sichern (`MatchRecord.seenAt`). */
   alive?(): void;
   /** Gewertet: eigenen Zug signieren, Wertung erkennen. */
   ranked: Pick<typeof Ranked, 'log' | 'rankedOn'>;
@@ -136,28 +136,35 @@ export function createMatch(o: MatchOpts) {
   let offlineSince: number | null = null;
   let aliveAt = 0;
 
-  /** Die eigene Verbindung ist wieder da oder das Gerät aufgewacht: Die Frist für den Gegner beginnt neu, erst jetzt
-   *  lässt er sich wieder antreffen. `long`: Wir waren selbst so lange weg, dass er den Abbruch feststellen durfte. */
-  function comeBack(now: number, long: boolean) {
+  const offline = () => o.offline?.() ?? globalThis.navigator?.onLine === false;
+
+  /** Die eigene Verbindung ist wieder da oder das Gerät aufgewacht; `from`: seit wann wir fehlten. Kurz weg: Die Frist
+   *  stand solange still. So lange weg, dass der Gegner den Abbruch feststellen durfte: Sie beginnt neu, erst jetzt lässt
+   *  er sich wieder antreffen. */
+  function comeBack(now: number, from: number) {
     const g = v.game;
     if (!g?.start || g.s.result) return;
-    if (v.peerGone && v.disconnectedAt !== null) v.disconnectedAt = now;
-    if (long || g.returned !== undefined) v.game = { ...g, returned: now };
+    const away = now - from;
+    const long = away >= ABANDON_TIMEOUT_MS;
+    if (v.peerGone && v.disconnectedAt !== null) v.disconnectedAt = long ? now : Math.min(now, v.disconnectedAt + away);
+    if (long) v.game = { ...g, returnedAt: now };
+    else if (g.returnedAt !== undefined) v.game = { ...g, returnedAt: g.returnedAt + away };
   }
 
   /** Lebenszeichen dieses Geräts; eine zu große Lücke davor war Schlaf und damit Abwesenheit. */
   function beat(now: number) {
-    const woke = now - lastBeat > SLEEP_GAP_MS;
-    if (woke) slept = { from: lastBeat, woke: now };
+    const from = lastBeat;
     lastBeat = now;
-    if (woke) comeBack(now, true);
+    if (now - from <= SLEEP_GAP_MS) return;
+    slept = { from, woke: now };
+    comeBack(now, from);
   }
 
   /** Ausschnitt der Partie für die Regeln in matchRules.ts; derselbe für Anzeige und Durchsetzung. */
   function view(g: Game): MatchView {
     return {
       over: !!g.s.result, online: !!g.start, bot: !!g.bot, ranked: o.ranked.rankedOn(g), myTurn: g.s.turn === g.me,
-      peerGone: v.peerGone, disconnectedAt: v.disconnectedAt, returned: g.returned, canSend: o.canSend(), handedOver: v.handedOver,
+      peerGone: v.peerGone, disconnectedAt: v.disconnectedAt, returnedAt: g.returnedAt, canSend: o.canSend(), offline: offline(), handedOver: v.handedOver,
       drawPending: v.drawOffer !== 'none', drawClosed: o.ranked.log(g).drawClosed(g.s.ply),
     };
   }
@@ -338,7 +345,7 @@ export function createMatch(o: MatchOpts) {
   /** Zug des Gegners, schon geprüft (`validateRemoteAct`, gewertet auch die Signatur); `ms` = seine gemeldete Restzeit. */
   function remote(a: Action, next: State, ms?: number, now = Date.now()) {
     if (!v.game || v.game.s.result) return;
-    const { returned: _met, ...g } = v.game; // ein Zug von ihm: angetroffen
+    const { returnedAt: _met, ...g } = v.game; // ein Zug von ihm: angetroffen
     settle(g, a, timedAction(g.s, next, a, v.clock, now, ms, clockGrace(g, P2P_CLOCK_TOLERANCE_MS), lag()), now);
   }
 
@@ -395,16 +402,15 @@ export function createMatch(o: MatchOpts) {
     if (!g || g.decided !== undefined || (o.ranked.rankedOn(g) && !endedByMove(theirs))) return;
     beat(now); // die Meldung kann vor dem ersten Takt nach dem Aufwachen ankommen
     g = v.game!;
-    // Er gibt den Abbruch gegen sich selbst zu und wir waren auch lange weg: beide weg, also Remis
-    if (!g.s.result && theirs.reason === 'disconnect' && theirs.winner === g.me && (cameBack || g.returned !== undefined)) {
-      finish({ winner: null, reason: 'disconnect' }, now);
-      return true;
-    }
     // Frisch aufgewacht zählt der Schlaf als eigene Abwesenheit, auch wenn die Trennung erst jetzt auffiel.
     const away = slept && now - slept.woke <= ABANDON_TIMEOUT_MS ? Math.max(awayMs, now - slept.from) : awayMs;
-    const r = mergeResults(g.s.result, theirs, observed(g, theirs, away, now));
+    const goneAs = cameBack || g.returnedAt !== undefined ? g.me ?? undefined : undefined;
+    const r = mergeResults(g.s.result, theirs, observed(g, theirs, away, now), goneAs);
     if (!r || r === g.s.result) return;
-    if (!g.s.result) return finish(r, now);
+    if (!g.s.result) {
+      finish(r, now);
+      return r.winner !== theirs.winner;
+    }
     v.game = { ...g, s: { ...g.s, result: r } };
   }
 
@@ -438,21 +444,21 @@ export function createMatch(o: MatchOpts) {
     finish(f.result, now);
   }
 
-  /** Takt (alle 100 ms, solange eine Online-Partie, Uhr oder Abbruch-Frist läuft): eigener Schlaf, Zeitablauf und Sieg
-   *  durch Abgang des Gegners. */
+  /** Takt (alle 100 ms, solange eine Online-Partie, Uhr oder Abbruch-Frist läuft): eigener Schlaf, Zeitablauf und Ende
+   *  durch Abbruch (Sieg durch Abgang des Gegners oder eigene Niederlage nach langer Abwesenheit). */
   function tick(now = Date.now()) {
     beat(now);
     v.clockNow = now;
-    const offline = !!v.game?.start && (o.offline?.() ?? globalThis.navigator?.onLine === false);
-    if (offline) offlineSince ??= now;
+    const cut = !!v.game?.start && offline();
+    if (cut) offlineSince ??= now;
     else if (offlineSince !== null) {
-      comeBack(now, now - offlineSince >= ABANDON_TIMEOUT_MS);
+      comeBack(now, offlineSince);
       offlineSince = null;
     }
     const g = v.game;
     if (!g || g.s.result) return;
     // Nur mit Verbindung: Sonst liefe das Lebenszeichen über eine Abwesenheit hinweg
-    if (g.start && !offline && now - aliveAt >= 1000) { aliveAt = now; o.alive?.(); }
+    if (g.start && !cut && now - aliveAt >= 1000) { aliveAt = now; o.alive?.(); }
     // Nach der Remis-Zusage stellt nur der Anbieter den Ablauf der eigenen Uhr fest: er entscheidet, ob das Remis noch
     // rechtzeitig kam. Schweigt er, verliert er selbst nach einer langen Frist auf Zeit.
     const accepted = v.drawOffer === 'accepted';
@@ -470,8 +476,7 @@ export function createMatch(o: MatchOpts) {
       }
     }
     // Ausnahme gewertet und selbst am Zug (forfeitPending)
-    // Offline lässt sich nicht feststellen, wer weg ist
-    if (!offline && forfeitPending(view(g)) && isAbandoned(v.disconnectedAt, now)) {
+    if (forfeitPending(view(g)) && isAbandoned(v.disconnectedAt, now)) {
       const winner = forfeitAgainstMe(view(g)) ? other(g.me!) : g.me;
       v.disconnectedAt = null;
       finish({ winner, reason: 'disconnect' }, now);
