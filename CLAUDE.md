@@ -23,8 +23,9 @@ Schach mit Evolutionen, Helden und Champions, lokal oder online (P2P) spielbar. 
 - Mehrere Sessions dürfen parallel laufen. Committet werden nur eigene Änderungen: vor `git add <datei>` deren `git diff` ansehen. Vor dem PR den aktuellen Stand holen, damit die CI ihn prüft: `git fetch`, dann vor dem ersten Push `git rebase origin/main`, danach `git merge origin/main`.
 - Prüfstufe, im Zweifel streng:
   - Streng: alles, was Netz-Nachrichten, laufende oder gewertete Partien (auch `match.ts`), Warteschlange, Konto oder gespeicherte Spielerdaten verarbeitet, dazu `supabase/`, `src/core/`, Abhängigkeiten, CI und Deploy. `/code-review` und `security-review` gegen `origin/main` ohne offene Punkte. Ändern Korrekturen danach Netz-Nachrichten, `supabase/` oder Wertung, prüft ein zweiter Durchgang deren Diff.
-  - Leicht: alles andere. Ein Prüfer (`sonnet`) liest einmal den Diff und meldet nur Kritisches in höchstens 10 Zeilen. Reine Doku-Änderungen brauchen keinen Prüfer.
-- Ein PR umfasst ein sichtbares Ergebnis, auch aus mehreren Issues.
+  - Leicht: alles andere mit Code. Ein Prüfer (`sonnet`) liest einmal den Diff und meldet nur Kritisches in höchstens 10 Zeilen.
+  - Ohne Prüfer: Texte, Doku, Regeln und kleine Korrekturen. Der Hauptchat sieht den Diff selbst an.
+- Ein PR umfasst ein Thema, Richtwert fünf Issues oder mehr. Geprüft wird einmal am Schluss, nicht je Issue.
 - Fertig heißt: Prüfbefehle lokal grün, Prüfung nach Prüfstufe erledigt, dann ein PR gegen `main` mit `Closes #<nummer>` für jedes erledigte Issue. Die CI prüft jeden PR mit denselben Schritten wie das Deploy, Smoke-Test inklusive.
 - Mergen darf der Agent selbst, sobald die CI grün ist: `gh pr merge <nr> --squash && git push origin --delete <branch>`, danach den eigenen Worktree samt Branch entfernen (ExitWorktree `remove`). Offen lassen und den Nutzer fragen, wenn der PR eine Entscheidung braucht, die weder im Issue noch in der Spec steht.
 - Zeigt ein PR gar keinen CI-Lauf, hat er Konflikte mit `main` (`gh pr view <nr> --json mergeable`): `origin/main` hineinholen, dann läuft sie an.
